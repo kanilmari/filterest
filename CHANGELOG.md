@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Docker installs PostgreSQL, PostGIS and pgvector from the same package repository and catches incompatible extensions when building the database image.
 - Visitors see translated search prompts for linked fields they can read, including “Search for creator name” and “Search for owner name.”
 
 ## [9.6.17] - 2026-11-28

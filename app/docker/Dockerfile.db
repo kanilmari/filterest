@@ -1,18 +1,20 @@
-FROM pgvector/pgvector:pg16
+FROM postgres:16.16-bookworm@sha256:cd0e9518bda5f2ea667ff84d22795d089720c883f288e215d97ce57437e8ef37
 
+# The official entrypoint sets ownership of the bind-mounted data directory
+# before dropping privileges to postgres.
 USER root
 
-# Keep pgvector from the base image and add PostGIS packages so derivative
-# instances can materialize PostGIS-backed tables during sync.
+# Resolve the server and both extensions from the same PGDG package repository.
+# A separately built server image can be older than the extension binaries.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
+        postgresql-16 \
         postgresql-16-postgis-3 \
         postgresql-16-postgis-3-scripts \
-    && dpkg-query -W postgresql-16-postgis-3 postgresql-16-postgis-3-scripts \
+        postgresql-16-pgvector \
+    && dpkg-query -W postgresql-16 postgresql-16-postgis-3 postgresql-16-postgis-3-scripts postgresql-16-pgvector \
     && rm -rf /var/lib/apt/lists/*
 
-# The official entrypoint starts as root only long enough to set the ownership
-# of a host bind-mounted PostgreSQL data directory, then drops to postgres.
-# This keeps the database inside the installation folder without making a
-# running raw data directory a portable backup format.
-USER root
+# Exercise the loaded libraries before this image can replace an installed DB.
+COPY docker/check_database_extensions.sh /usr/local/share/filterest/check_database_extensions.sh
+RUN sh /usr/local/share/filterest/check_database_extensions.sh

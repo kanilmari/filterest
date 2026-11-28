@@ -3,6 +3,9 @@
 # Keep text formats such as SVG in normal Git so reviews and diffs stay useful.
 # Generated build output should be ignored instead of tracked through LFS.
 
+# Docker runs this script with the Linux shell, including on Windows hosts.
+app/docker/check_database_extensions.sh text eol=lf
+
 # App source images
 app/apps/**/public/**/*.[aA][vV][iI][fF] filter=lfs diff=lfs merge=lfs -text
 app/apps/**/public/**/*.[bB][mM][pP] filter=lfs diff=lfs merge=lfs -text

@@ -1,2 +1,3 @@
 **
 !docker/Dockerfile.db
+!docker/check_database_extensions.sh

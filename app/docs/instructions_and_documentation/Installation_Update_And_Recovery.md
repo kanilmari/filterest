@@ -313,6 +313,12 @@ native setup marker and Docker settings, or a shell variable that would
 override a `keys/docker.env` value in Docker Compose, is refused before anything
 changes.
 
+The database image installs the PostgreSQL 16 server, PostGIS and pgvector from
+the same Debian package repository and tests both extensions during the build.
+When the rebuilt image includes a new PostgreSQL minor version, review its
+release notes for maintenance that applies to the installation, such as
+rebuilding affected indexes. [PostgreSQL 16 release notes](https://www.postgresql.org/docs/16/release.html)
+
 #### Roll back a Docker update
 
 If the new version does not become ready, the updater stops its application
