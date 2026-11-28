@@ -7715,6 +7715,20 @@ BEGIN
     RETURN true;
 END $check$;
 
+-- 20261129001005_add_payment_receipt_access.sql
+-- Bind new account payments to their Filterest user and give guest receipts an expiry.
+-- Historical payments have neither value. Billing and provider metadata are left intact.
+-- The gateway creates this optional table with the same columns when it is first enabled.
+-- VERSION_DB: 9.13.10
+-- VERSION_DB_OWNER: 20261129001006_record_database_release_payment_receipt_access.sql
+-- COMPLETION_MARKER: payment_receipt_access
+
+ALTER TABLE IF EXISTS public.payments
+    ADD COLUMN IF NOT EXISTS owner_user_id bigint
+        REFERENCES public.system_users(id) ON DELETE SET NULL CHECK (owner_user_id > 1),
+    ADD COLUMN IF NOT EXISTS guest_receipt_expires_at timestamptz
+        CHECK (owner_user_id IS NULL OR guest_receipt_expires_at IS NULL);
+
 -- row_actor_columns.schema.sql
 -- Completes the creator and owner structure of the sixteen public content tables.
 -- Bridges the common actor functions and the package's final schema, before seed rows

@@ -27,11 +27,12 @@ func TestSEC4PaymentStatusGETHasNoSideEffects(t *testing.T) {
 	t.Cleanup(func() { revolutClient = previous })
 	withPaymentCallbackDeliverer(t, func(string) (bool, error) { calls++; return true, nil })
 	for _, state := range []string{"pending", "authorised", "completed"} {
-		db, record := newWebhookTestDBWithQueryRow(1, []string{"id", "payment_token", "status", "amount_cents", "currency", "paid_at", "revolut_order_id", "created_at"}, []driver.Value{int64(1), "fixture", state, int64(100), "EUR", nil, "order-1", time.Now()})
+		token := "00000000-0000-4000-8000-000000000001"
+		db, record := newWebhookTestDBWithQueryRow(1, []string{"id", "payment_token", "status", "amount_cents", "currency", "paid_at", "revolut_order_id", "created_at", "guest"}, []driver.Value{int64(1), token, state, int64(100), "EUR", nil, "order-1", time.Now(), true})
 		withDB(t, db)
 		defer db.Close()
 		rec := httptest.NewRecorder()
-		GetPaymentStatusHandler(rec, httptest.NewRequest("GET", "/api/payments/fixture/status", nil))
+		GetPaymentStatusHandler(rec, httptest.NewRequest("GET", "/api/payments/"+token+"/status", nil))
 		if rec.Code != 200 || calls != 0 || len(record.execQueries) != 0 {
 			t.Errorf("%s: status=%d external=%d writes=%d", state, rec.Code, calls, len(record.execQueries))
 		}

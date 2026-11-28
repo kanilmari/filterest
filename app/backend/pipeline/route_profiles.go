@@ -173,7 +173,7 @@ var RouteProfiles = map[string]RouteProfile{
 	// External webhooks (use their own auth mechanisms)
 	"payment_gateway.CreatePaymentHandler":    PublicProfile, // App-level auth
 	"payment_gateway.WebhookHandler":          PublicProfile, // Revolut webhook
-	"payment_gateway.GetPaymentStatusHandler": PublicProfile, // Token auth
+	"payment_gateway.GetPaymentStatusHandler": PublicProfile, // Verified owner session or an explicitly issued, expiring guest receipt
 
 	// ── Login-only routes (auth required, no permission check) ──
 

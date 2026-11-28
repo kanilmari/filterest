@@ -131,6 +131,8 @@ type PaymentRequest struct {
 	AppName         string            `json:"app_name"`
 	ExternalOrderID string            `json:"external_order_id"`
 	CustomerEmail   string            `json:"customer_email"`
+	OwnerUserID     int64             `json:"owner_user_id,omitempty"`
+	GuestReceipt    bool              `json:"guest_receipt,omitempty"`
 	AmountCents     int               `json:"amount_cents"`
 	Currency        string            `json:"currency"`
 	Description     string            `json:"description"`
@@ -223,6 +225,8 @@ func ensurePaymentsTable() error {
 			app_name              VARCHAR(100) NOT NULL,
 			external_order_id     VARCHAR(255),
 			customer_email        VARCHAR(255) NOT NULL,
+			owner_user_id         BIGINT REFERENCES public.system_users(id) ON DELETE SET NULL CHECK (owner_user_id > 1),
+			guest_receipt_expires_at TIMESTAMPTZ CHECK (owner_user_id IS NULL OR guest_receipt_expires_at IS NULL),
 			amount_cents          INTEGER NOT NULL,
 			currency              VARCHAR(3) NOT NULL DEFAULT 'EUR',
 			status                VARCHAR(50) NOT NULL DEFAULT 'pending',
@@ -264,6 +268,9 @@ func CreatePayment(req PaymentRequest) (*PaymentResponse, error) {
 	if _, callerManagedCallback := req.Metadata["callback_url"]; callerManagedCallback {
 		return nil, ErrCallerManagedPaymentCallback
 	}
+	if req.OwnerUserID < 0 || req.OwnerUserID == 1 || (req.OwnerUserID > 1 && req.GuestReceipt) {
+		return nil, errInvalidPaymentAccess
+	}
 	if revolutClient == nil {
 		return nil, fmt.Errorf("payment gateway not initialized")
 	}
@@ -275,6 +282,16 @@ func CreatePayment(req PaymentRequest) (*PaymentResponse, error) {
 
 	if req.Currency == "" {
 		req.Currency = "EUR"
+	}
+	if req.OwnerUserID > 1 {
+		var exists bool
+		err := backend.Db.QueryRow(`SELECT EXISTS (SELECT 1 FROM public.system_users WHERE id = $1)`, req.OwnerUserID).Scan(&exists)
+		if err != nil {
+			return nil, fmt.Errorf("check payment owner: %w", err)
+		}
+		if !exists {
+			return nil, errInvalidPaymentAccess
+		}
 	}
 
 	// Create order in Revolut
@@ -293,21 +310,24 @@ func CreatePayment(req PaymentRequest) (*PaymentResponse, error) {
 		return nil, fmt.Errorf("failed to create Revolut order: %w", err)
 	}
 
-	// Convert metadata to JSON
-	metadataJSON, _ := json.Marshal(req.Metadata)
-
 	// Insert into payments table
+	metadataJSON, err := json.Marshal(req.Metadata)
+	if err != nil {
+		return nil, fmt.Errorf("encode payment metadata: %w", err)
+	}
 	var paymentID int
 	var paymentToken string
 	err = backend.Db.QueryRow(`
 		INSERT INTO payments (
 			app_name, external_order_id, customer_email, amount_cents, currency,
-			status, revolut_order_id, revolut_checkout_url, metadata, payment_token
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, gen_random_uuid())
+			status, revolut_order_id, revolut_checkout_url, metadata, payment_token,
+			owner_user_id, guest_receipt_expires_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, gen_random_uuid(),
+		          NULLIF($10::bigint, 0), CASE WHEN $11::boolean THEN CURRENT_TIMESTAMP + INTERVAL '24 hours' END)
 		RETURNING id, payment_token
 	`,
 		req.AppName, req.ExternalOrderID, req.CustomerEmail, req.AmountCents, req.Currency,
-		"pending", order.ID, order.CheckoutURL, string(metadataJSON),
+		"pending", order.ID, order.CheckoutURL, string(metadataJSON), req.OwnerUserID, req.GuestReceipt,
 	).Scan(&paymentID, &paymentToken)
 
 	if err != nil {
@@ -356,50 +376,13 @@ func CreatePaymentHandler(w http.ResponseWriter, r *http.Request) {
 			httpresponse.RespondWithError(w, http.StatusBadRequest, "callback_url_server_managed")
 			return
 		}
+		if errors.Is(err, errInvalidPaymentAccess) {
+			httpresponse.RespondWithError(w, http.StatusBadRequest, "payment_read_access_invalid")
+			return
+		}
 		httpresponse.RespondWithError(w, http.StatusInternalServerError, "payment_create_failed")
 		return
 	}
-
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
-}
-
-// GetPaymentStatusHandler handles GET /api/payments/:token or /api/payments/:token/status
-func GetPaymentStatusHandler(w http.ResponseWriter, r *http.Request) {
-
-	// Extract token from URL path: /api/payments/{token} or /api/payments/{token}/status
-	path := strings.TrimSuffix(r.URL.Path, "/")
-	path = strings.TrimSuffix(path, "/status")
-	parts := strings.Split(path, "/")
-	if len(parts) < 3 {
-		httpresponse.RespondWithError(w, http.StatusBadRequest, "Invalid path")
-		return
-	}
-	token := parts[len(parts)-1] // Last part is the token
-
-	var resp PaymentStatusResponse
-	var paidAt *time.Time
-
-	err := backend.Db.QueryRow(`
-		SELECT id, payment_token, status, amount_cents, currency, paid_at, revolut_order_id, created_at
-		FROM payments WHERE payment_token = $1
-	`, token).Scan(
-		&resp.PaymentID, &resp.PaymentToken, &resp.Status,
-		&resp.AmountCents, &resp.Currency, &paidAt,
-		&resp.RevolutOrderID, &resp.CreatedAt,
-	)
-
-	if err != nil {
-		httpresponse.RespondWithError(w, http.StatusNotFound, "Payment not found")
-		return
-	}
-
-	if paidAt != nil {
-		formatted := paidAt.Format(time.RFC3339)
-		resp.PaidAt = &formatted
-	}
-
-	// Status is a local read. Only verified webhooks advance state and deliver callbacks.
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(resp)

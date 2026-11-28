@@ -9874,6 +9874,11 @@ WHERE key='dataset_cover_theme_config' AND json_value->>'schema_version'='2'
 INSERT INTO public.system_data_repair_records(migration,action,detail)
 SELECT 'row_article_default_presentation','completed',jsonb_build_object('file','20261105000985_add_row_article_default_presentation.sql')
 WHERE NOT EXISTS(SELECT 1 FROM public.system_data_repair_records WHERE migration='row_article_default_presentation' AND action='completed');
+INSERT INTO public.system_data_repair_records (migration, action, detail)
+SELECT 'payment_receipt_access', 'completed', jsonb_build_object('file','20261129001005_add_payment_receipt_access.sql')
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.system_data_repair_records WHERE migration='payment_receipt_access' AND action='completed'
+);
 
 -- Drain article events before the next data migration without changing other constraints.
 DO $article_bundle_seed_boundary$
@@ -10390,7 +10395,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -10664,9 +10669,11 @@ BEGIN
       ('20261119000175_seed_public_article_language_keys.sql', '6c4e619fee2087ad9d3637916dd76e972a97d594ca36064223f6ef85fb44d905', 'bootstrap_baseline', 'bootstrap'),
       ('20261119000199_record_database_release_public_articles.sql', 'cf697fdaea2e122a5906088f01477b6dbc1fdbe091129a1a3981c85f943a463c', 'bootstrap_baseline', 'bootstrap'),
       ('20261121000175_seed_bar_surface_language_keys.sql', '66784a154f0b4854ad67cf8b45c916cfb93722e1c006130527464143583ff25b', 'bootstrap_baseline', 'bootstrap'),
-      ('20261121000199_record_database_release_bar_surface.sql', '76acee0bd07fe0d09d60b60fa1091ff5302187bca56c3ff9b817d58a57ef228e', 'bootstrap_baseline', 'bootstrap')
+      ('20261121000199_record_database_release_bar_surface.sql', '76acee0bd07fe0d09d60b60fa1091ff5302187bca56c3ff9b817d58a57ef228e', 'bootstrap_baseline', 'bootstrap'),
+      ('20261129001005_add_payment_receipt_access.sql', '7fe5f205faa381e178fa93e8893cb7ecee0d932a6209fe89abccd2ae777442d8', 'bootstrap_baseline', 'bootstrap'),
+      ('20261129001006_record_database_release_payment_receipt_access.sql', '12ccc89273eca7c7a951632ad1efaa61953bd54777a7608a56d1a1440c79c415', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.9', 'Filterest generated public bootstrap');
+    VALUES ('9.13.10', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;

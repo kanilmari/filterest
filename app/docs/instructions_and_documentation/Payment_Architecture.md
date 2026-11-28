@@ -18,7 +18,7 @@ The payment gateway lives in `filterest/app/backend/core_components/payment_gate
 |--------|------|---------|-----------|
 | `POST` | `/api/payments/create` | `CreatePaymentHandler` | `PublicProfile` — bearer `MCP_SERVICE_TOKEN`, required in every environment; an unset token refuses every caller |
 | `POST` | `/api/payments/webhook` | `WebhookHandler` | `PublicProfile` — timestamped Revolut v1 HMAC-SHA256 verification |
-| `GET` | `/api/payments/{token}/status` | `GetPaymentStatusHandler` | `PublicProfile` — opaque UUID token is the credential |
+| `GET` | `/api/payments/{token}/status` | `GetPaymentStatusHandler` | Bound, current sign-in of the recorded owner, or an explicitly issued 24-hour guest receipt |
 
 All three routes use `PublicProfile` in the `RouteProfiles` map's **External webhooks** section of [route_profiles.go](../../backend/pipeline/route_profiles.go), meaning Filterest's session/CSRF middleware is not applied. Each endpoint enforces its own authentication mechanism.
 
@@ -41,10 +41,14 @@ Client → POST /api/payments/create
   Response: { payment_id, payment_token, checkout_url, status: "pending" }
 ```
 
-The caller redirects the end user to `checkout_url`. The `payment_token` (a
-UUID) is the only credential needed for subsequent status checks. A database
-insert failure fails the request; an unpersisted provider order is never
-returned as a usable checkout.
+The trusted checkout service supplies `owner_user_id` from the purchaser's
+authenticated Filterest identity for an account purchase. For guest checkout it
+can instead set `guest_receipt: true` and give the UUID privately to the buyer.
+With neither field the payment can still be fulfilled by a verified webhook.
+It has no readable receipt. This is also how historical, unattributed
+payments are handled. Billing email does not establish ownership.
+
+The caller redirects the buyer to `checkout_url` after the database insert succeeds.
 
 ---
 
@@ -53,12 +57,17 @@ returned as a usable checkout.
 ```
 Client → GET /api/payments/{token}/status
          ↓
-  SELECT from payments WHERE payment_token = $1
+  Resolve the bound session and check its sign-in and account are still valid.
+  Select the matching token only for that owner or an unexpired guest receipt.
          ↓
-  Response: { payment_id, payment_token, status, amount_cents, currency, paid_at, revolut_order_id, created_at }
+  Owner response: { payment_id, payment_token, status, amount_cents, currency, paid_at, revolut_order_id, created_at }
+  Guest receipt: { status, amount_cents, currency }
 ```
 
-Status GETs perform only the local SELECT: no provider call, status update or callback delivery. Verified webhooks are the sole source of provider-state transitions and callback retries; an unavailable webhook leaves the stored status unchanged.
+Guest eligibility expires 24 hours after creation using the database clock.
+An unknown token, another user's account payment and an expired receipt all return
+404. Responses are marked `private, no-store`. The status GET reads local
+data. Verified webhooks advance the payment state and deliver callbacks.
 
 ---
 
@@ -94,13 +103,15 @@ CREATE TABLE IF NOT EXISTS payments (
     app_name              VARCHAR(100) NOT NULL,
     external_order_id     VARCHAR(255),
     customer_email        VARCHAR(255) NOT NULL,
+    owner_user_id         BIGINT REFERENCES public.system_users(id) ON DELETE SET NULL CHECK (owner_user_id > 1),
+    guest_receipt_expires_at TIMESTAMPTZ CHECK (owner_user_id IS NULL OR guest_receipt_expires_at IS NULL),
     amount_cents          INTEGER NOT NULL,
     currency              VARCHAR(3) NOT NULL DEFAULT 'EUR',
     status                VARCHAR(50) NOT NULL DEFAULT 'pending',  -- pending|authorised|completed|failed|cancelled
     revolut_order_id      VARCHAR(255),
     revolut_checkout_url  TEXT,
     metadata              JSONB DEFAULT '{}',
-    payment_token         UUID DEFAULT gen_random_uuid(),          -- opaque credential for status checks
+    payment_token         UUID DEFAULT gen_random_uuid(),          -- status lookup identifier, also the bearer credential for an issued guest receipt
     paid_at               TIMESTAMPTZ,
     webhook_received_at   TIMESTAMPTZ,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -115,6 +126,9 @@ The table is created idempotently at startup by `ensurePaymentsTable()`, called 
 ### `metadata` JSONB field
 
 The `metadata` field stores app purchase facts from `PaymentRequest.Metadata`.
+Receipt authorization uses the dedicated owner and expiration columns. Historical
+rows receive NULL in both columns when the database is upgraded. Removing the
+owner's account withdraws access to its payment.
 `callback_url` is explicitly rejected in both the top-level request and
 metadata. Callback destinations never come from caller-controlled or persisted
 metadata.
@@ -147,9 +161,8 @@ pending    → failed | cancelled
 authorised → failed | cancelled
 ```
 
-Completed, failed, and cancelled are terminal. The same SQL predicate protects
-webhook and live-status updates, and `RowsAffected` is checked before an
-in-memory status is reported as changed.
+Completed, failed, and cancelled are terminal. A verified webhook checks the
+transition in its SQL update. Status reads return the stored state.
 
 ---
 
@@ -168,8 +181,7 @@ HTTPS. Redirects are not followed. The synchronous delivery POSTs:
 ```
 
 Delivery has a 15-second timeout. A webhook returns HTTP 502 when delivery
-fails, causing a provider retry. A completed status lookup may also retry
-delivery. The Tukisuu claim is idempotent, so duplicate attempts cannot grant
+fails, causing a provider retry. The Tukisuu claim is idempotent, so duplicate attempts cannot grant
 credit twice.
 
 The payment gateway signs the exact JSON body with `PAYMENT_CALLBACK_SECRET` and

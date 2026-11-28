@@ -122,7 +122,7 @@
   "missing_media_check.AdminImageDimensionsBackfillHandler": "AdminImageDimensionsBackfillHandler measures stored pictures on demand and merges dimensions in independently committed batches; dry_run defaults to true.",
   "missing_media_check.AdminMissingMediaCheckHandler": "AdminMissingMediaCheckHandler reads the current state (GET) and runs or reconfigures the check (POST). It never repairs or deletes anything.",
   "payment_gateway.CreatePaymentHandler": "CreatePaymentHandler handles POST /api/payments/create",
-  "payment_gateway.GetPaymentStatusHandler": "GetPaymentStatusHandler handles GET /api/payments/:token or /api/payments/:token/status",
+  "payment_gateway.GetPaymentStatusHandler": "GetPaymentStatusHandler handles GET /api/payments/{token} and its /status alias.",
   "payment_gateway.WebhookHandler": "WebhookHandler handles POST /api/payments/webhook",
   "pipeline.IntrospectionHandler": "IntrospectionHandler returns the pipeline stages for a given handler. Query parameter: ?handler=\u003chandlerName\u003e If no handler is specified, returns stages for the default profile.",
   "product_identity.Handler": "",
