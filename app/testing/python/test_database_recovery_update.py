@@ -26,6 +26,21 @@ from test_filterest_launcher_install_profile import COPIED_APP_FILES, SOURCE_ROO
 from native_lifecycle_fixture import build_update_fixture, run_update, update_backups, logged_calls
 
 
+def seal_with_tools(environment, *arguments):
+    """Seal in this process with the fixture's database tools on PATH.
+
+    The seal lists the captured dump's catalogue with pg_restore (through the docker
+    transport for the docker profile), exactly as the updater's own process would.
+    """
+    saved = dict(os.environ)
+    os.environ.update(environment)
+    try:
+        update.seal_update(*arguments)
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
+
+
 def run_update_packet(packet, action, *arguments):
     return subprocess.run([sys.executable, '-B', update.__file__, action, '--root', str(packet['root']),
         '--profile', packet['profile'], '--settings', str(packet['settings']), '--backup', str(packet['backup']),
@@ -89,7 +104,7 @@ elif 'stop' in args or 'up' in args:
     archives.create_archives(root, folder, key)
     (folder / 'manifest.txt').write_text('profile=' + ('docker' if profile == 'docker' else 'development') + '\nsource_commit=' + 'a' * 40 + '\n')
     (folder / 'manifest.txt').chmod(0o600)
-    update.seal_update(folder, root, profile, [packet['settings']])
+    seal_with_tools(packet['environment'], folder, root, profile, [packet['settings']])
     for name in COPIED_APP_FILES:
         destination = root / 'app' / name
         destination.parent.mkdir(parents=True, exist_ok=True)
@@ -608,7 +623,9 @@ def test_verifier_prints_only_authenticated_commit_and_keeps_progress_on_stderr(
     manifest.write_text('profile=' + ('docker' if packet['profile'] == 'docker' else 'development')
                         + '\nsource_commit=' + 'c' * commit_length + '\n')
     (packet['backup'] / update.RECORD).unlink()
-    update.seal_update(packet['backup'], packet['root'], packet['profile'], [packet['settings']])
+    seal_with_tools(packet['environment'], packet['backup'], packet['root'], packet['profile'], [packet['settings']])
+    # The seal itself lists the dump catalogue; only the verifier below must stay tool-free.
+    packet['log'].unlink(missing_ok=True)
     before = snapshot(packet['root'])
     result = subprocess.run([str(packet['root'] / 'filterest'), 'verify-update-backup', '--backup',
         str(packet['backup']), '--print-source-commit'], env=packet['environment'], capture_output=True, text=True)

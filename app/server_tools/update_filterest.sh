@@ -456,6 +456,15 @@ _prepare_backup_directory() {
     BACKUP_DIRECTORY_PREPARED=1
 }
 
+# What: prints how long one downtime step took, in whole seconds.
+# Between what: the update's stop, backup, switch and start steps and the operator's log.
+# Why: an update shows the maintenance page while these run; the timings show where that
+# time goes. Only the fixed step name and a number are printed, never a path or setting.
+report_step_duration() {
+    local step="$1" started="$2"
+    filterest_recovery_diagnostic "$INSTALLATION_ROOT" 'Step timing: %s took %s s\n' "$step" "$((SECONDS - started))"
+}
+
 create_backup() {
     filterest_recovery_scan "$INSTALLATION_ROOT" stderr _create_backup "$@"
 }
@@ -465,6 +474,7 @@ _create_backup() {
     umask 077
     local stamp="$BACKUP_STAMP"
     local backup_dir="$BACKUP_DIR"
+    local step_started="$SECONDS"
 
     if [[ "$PROFILE" == "docker" ]]; then
         docker_runner dump-database --output "$backup_dir/database.dump"
@@ -474,6 +484,7 @@ _create_backup() {
             --settings "$EASELECT_DEV_ENV_FILE" --settings "$EASELECT_RUNTIME_ENV_FILE" \
             --output "$backup_dir/database.dump" --dump-options "${FILTEREST_DATABASE_DUMP_OPTIONS[@]}"
     fi
+    report_step_duration "database backup" "$step_started"
 
     local recovery_profile=native
     local recovery_settings=()
@@ -483,17 +494,18 @@ _create_backup() {
         recovery_settings=(--settings "$EASELECT_DEV_ENV_FILE" --settings "$EASELECT_RUNTIME_ENV_FILE")
     fi
     # The same link-free boundary runs before shutdown and while reading files.
+    step_started="$SECONDS"
     filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/database_recovery_update.py" archive \
         --root "$INSTALLATION_ROOT" --profile "$recovery_profile" \
         ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir"
-    # Recheck both archives and settings immediately before marking the whole
-    # update backup complete. This catches failed/truncated exports and settings
-    # edited while the archiver was reading them.
-    filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/database_recovery.py" verify \
-        --root "$INSTALLATION_ROOT" --profile "$recovery_profile" \
-        ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir" \
-        --archive "$backup_dir/installation_settings.tar.gz"
+    report_step_duration "archives" "$step_started"
+    # The seal below rechecks the database packet, its dump catalogue, every archive
+    # and the live settings on one private capture of the whole packet before it
+    # marks the update backup complete. This catches failed/truncated exports and
+    # settings edited while the archiver was reading them. A separate whole-packet
+    # verification here would capture and check the same bytes once more.
     # The manifest is an authenticated artifact; the whole-update seal is written last.
+    step_started="$SECONDS"
     {
         printf 'from_version=%s\nto_version=%s\nrelease_tag=%s\nrelease_commit=%s\ncreated_at=%s\n' \
             "$(filterest_recovery_version "$INSTALLATION_ROOT" "$APP_VERSION_FILE")" "$TARGET_VERSION" \
@@ -506,9 +518,13 @@ _create_backup() {
     } | filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/database_recovery_update.py" manifest \
         --root "$INSTALLATION_ROOT" --profile "$recovery_profile" \
         ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir"
+    report_step_duration "manifest" "$step_started"
+    # The seal prints its own capture, checks, durability and confirmation timings.
+    step_started="$SECONDS"
     filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/database_recovery_update.py" seal \
         --root "$INSTALLATION_ROOT" --profile "$recovery_profile" \
         ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir"
+    report_step_duration "verification and seal" "$step_started"
     umask "$previous_umask"
     BACKUP_DIR="$backup_dir"
     filterest_recovery_diagnostic "$INSTALLATION_ROOT" 'Backup created: %s\n' "$backup_dir"
@@ -680,10 +696,18 @@ main() {
         die "Recovery native source build refused; use an already installed admin runtime"
     fi
     prepare_backup_directory
+    local step_started="$SECONDS"
     stop_runtime
+    report_step_duration "stop" "$step_started"
+    step_started="$SECONDS"
     create_backup
+    report_step_duration "backup" "$step_started"
+    step_started="$SECONDS"
     apply_update
+    report_step_duration "version switch" "$step_started"
+    step_started="$SECONDS"
     start_updated_runtime
+    report_step_duration "start" "$step_started"
     filterest_recovery_diagnostic "$INSTALLATION_ROOT" '\nFilterest update completed: %s\n' "$TARGET_VERSION"
 }
 

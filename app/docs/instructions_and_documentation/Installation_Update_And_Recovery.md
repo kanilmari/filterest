@@ -641,6 +641,18 @@ verification, extraction and sealing. Sealing intentionally publishes a completi
 record; a later sealing failure does not undo an already published record.
 Remove a failed run's retained directory after inspecting the result.
 
+During an update the seal is the one whole-packet check before the new version is
+installed. It captures the packet once, checks the authenticated database packet,
+its dump catalogue, the protected settings and every archive on that capture, and
+flushes every artifact before writing the completion record. It then reads the
+published folder once more: each listed file must still have the sealed digest,
+the record must be the one just written, and the only unlisted files allowed are
+the `database-tool-*.log` diagnostics, which are scanned for key material. Any other
+file, change or flush failure stops the update before the new version is installed.
+The updater prints how long each downtime step took (`Step timing: …`) and the
+packet's artifact sizes. `verify-update-backup`, extraction, rollback and restore
+always run their own full verification and never rely on an earlier seal.
+
 Unauthenticated packets from earlier versions require explicit `--legacy` in
 addition to `--yes`. Old folders without a completion record also require an
 `update_*` name and a private `manifest.txt` naming this installation's exact

@@ -22,6 +22,12 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Updates keep the maintenance page up for a shorter time. The update backup is now
+  captured and checked once during sealing instead of three times. The published packet
+  is then confirmed against the sealed digests, and the media archives use the fastest
+  gzip level. The updater prints each downtime step's duration and the packet's artifact
+  sizes. The gain starts with the update after the one that installs this change, because
+  the installed version takes the backup.
 - Docker application images exclude browser unit tests from their public frontend files. Native installations return HTTP 404 for those files. The tests remain available in the developer source (#1007).
 - Public status checks show less technical detail. Administrators can still see the full version and build information.
 - Payment status is limited to the account that started the payment or an explicitly issued guest receipt that expires after 24 hours.

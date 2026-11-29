@@ -19,6 +19,7 @@ from server_tools.lib import database_recovery as recovery
 from server_tools.lib import database_recovery_update as update
 from server_tools.lib import recovery_archives as archives
 from test_row_actor_support import cluster as disposable_cluster
+from test_database_recovery_update import seal_with_tools
 
 
 @pytest.fixture
@@ -98,7 +99,7 @@ else:
         return subprocess.run([str(captured['pg_bin'] / 'psql'), '-X', '-h', str(captured['socket']),
             '-p', captured['port'], '-U', 'site_reader', '-d', database, '-c', 'SELECT 1'], text=True, capture_output=True)
     return dict(root=root, folder=folder, settings=settings, cluster=cluster, run=run, backup=backup,
-                profile=profile, reader_connection=reader_connection)
+                profile=profile, reader_connection=reader_connection, environment=environment)
 
 
 def restore(site, *arguments):
@@ -331,7 +332,7 @@ def complete_update_packet(site, *, relocated=False):
     archives.create_archives(root, folder, key, site['profile'])
     (folder / 'manifest.txt').write_text('profile=' + ('docker' if site['profile'] == 'docker' else 'development') + '\nsource_commit=' + 'a' * 40 + '\n')
     (folder / 'manifest.txt').chmod(0o600)
-    update.seal_update(folder, root, site['profile'], [site['settings']])
+    seal_with_tools(site['environment'], folder, root, site['profile'], [site['settings']])
 
 
 @pytest.mark.parametrize('site', ['native', 'docker'], indirect=True)

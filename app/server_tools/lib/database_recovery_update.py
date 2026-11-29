@@ -27,20 +27,26 @@ import re
 import shutil
 import sys
 import tarfile
+import time
 
 if __package__:
     from . import database_recovery as recovery
-    from .recovery_key_safety import KeyScanner, reject_key_bytes, reject_key_name
+    from .database_recovery_packet_io import _check_snapshot_metadata
+    from .recovery_key_safety import KeyScanner, KeySafeGzipReader, KeySafeReader, reject_key_bytes, reject_key_name
     from .recovery_archives import (ARCHIVE_ROOTS, create_archives, preflight_archives,
         verify_archive, extract_archive, directory_descriptor, restore_staged_roots, verify_native_home, verify_root_link_policy)
 else:
     import database_recovery as recovery
-    from recovery_key_safety import KeyScanner, reject_key_bytes, reject_key_name
+    from database_recovery_packet_io import _check_snapshot_metadata
+    from recovery_key_safety import KeyScanner, KeySafeGzipReader, KeySafeReader, reject_key_bytes, reject_key_name
     from recovery_archives import (ARCHIVE_ROOTS, create_archives, preflight_archives,
         verify_archive, extract_archive, directory_descriptor, restore_staged_roots, verify_native_home, verify_root_link_policy)
 
 RECORD = "update.backup.json"
 MANIFEST = "manifest.txt"
+# The only unlisted files a sealed packet may hold: the database tool's private logs
+# (database_recovery_tools.run_database_tool names them database-tool-<16 hex>.log).
+SEALED_UNLISTED = re.compile(r"database-tool-[0-9a-f]{16}\.log")
 
 
 def update_mac(record: dict, key: bytes) -> str:
@@ -88,7 +94,11 @@ def verify_update(folder: Path, root: Path, profile: str, paths: list[Path], *, 
 
 def authenticated_update_record(path: Path, profile: str, key) -> dict:
     """Authenticate captured metadata before decoding archives or trusting names."""
-    record = json.loads(path.read_text())
+    return _authenticated_record_text(path.read_text(), profile, key)
+
+
+def _authenticated_record_text(text: str, profile: str, key) -> dict:
+    record = json.loads(text)
     if not isinstance(record, dict):
         raise recovery.RecoveryError("Update completion record must be an object")
     if record.get("format_version") != 1 or record.get("profile") != profile:
@@ -153,19 +163,35 @@ def _verify_update_snapshot(folder: Path, root: Path, profile: str, paths: list[
 def seal_update(folder: Path, root: Path, profile: str, paths: list[Path]) -> None:
     key = recovery.packet_key(root, profile, paths)
     with recovery.private_diagnostics("seal-update", packet=folder, key=key, packet_unchanged=False) as logs:
+        started = time.monotonic()
         snapshot = recovery.snapshot_packet(folder, logs / "update_snapshot", key)
-        _seal_update_snapshot(snapshot, root, profile, paths, folder)
+        report_seal_timing("capture", started)
+        database = recovery.Database(root, profile, paths, logs)
+        _seal_update_snapshot(snapshot, root, profile, paths, folder, list_dump=database.list_dump)
+
+
+def report_seal_timing(step: str, started: float) -> None:
+    """Show where the seal spends the update's downtime: fixed step names and seconds only."""
+    recovery.print_diagnostic(f"Step timing: seal {step} took {time.monotonic() - started:.0f} s")
 
 
 @recovery.recovery_operation
-def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Path], target: Path) -> None:
-    """Write the authenticated completion record last, after every updater artifact."""
+def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Path], target: Path, *, list_dump) -> None:
+    """Write the authenticated completion record last, after every updater artifact.
+
+    This is the updater's one whole-packet check before downtime continues: the
+    authenticated database packet with its live-settings match and dump catalogue,
+    every archive and the settings archive, all on this private capture.
+    """
+    started = time.monotonic()
     recovery.private_folder(folder)
     if present(folder / RECORD):
         raise recovery.RecoveryError("Update packet is already complete")
     database = recovery._verify_packet_snapshot(folder, root, profile, paths)
     if database["format_version"] != 2:
         raise recovery.RecoveryError("New update packets require an authenticated database packet")
+    # The catalogue is read from the captured dump whose digest the record will carry.
+    list_dump(folder / database["dump"])
     verify_manifest(folder, profile)
     key = recovery.packet_key(root, profile, paths)
     for name, roots in ARCHIVE_ROOTS.items():
@@ -185,6 +211,13 @@ def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Pa
         files[name] = recovery.digest(folder / name)
     record = dict(format_version=1, profile=profile, files=files)
     record["mac"] = update_mac(record, key)
+    report_seal_timing("checks", started)
+    # Artifact names are fixed packet names; sizes show what the timings were spent on.
+    recovery.print_diagnostic("Packet sizes: " + ", ".join(
+        f"{name} {(folder / name).stat().st_size} bytes" for name in sorted(files)))
+    started = time.monotonic()
+    # Every artifact reaches the disk before the record that declares the packet complete.
+    _sync_packet_files(target, files)
     partial = target / (RECORD + ".partial")
     owned = False
     try:
@@ -197,7 +230,95 @@ def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Pa
     finally:
         if owned:
             partial.unlink(missing_ok=True)
-    verify_update(target, root, profile, paths)
+    report_seal_timing("durability and record", started)
+    started = time.monotonic()
+    _confirm_sealed_update(target, root, profile, record, key)
+    report_seal_timing("confirmation", started)
+
+
+def _sync_packet_files(target: Path, files: dict[str, str]) -> None:
+    """Flush each listed artifact and the packet folder through no-follow descriptors."""
+    folder = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for name in sorted(files):
+            descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+            try:
+                _check_snapshot_metadata(os.fstat(descriptor), name)
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+
+
+@recovery.recovery_operation
+def _confirm_sealed_update(target: Path, root: Path, profile: str, record: dict, key: bytes) -> None:
+    """Prove the published packet holds exactly the bytes this seal just verified.
+
+    The seal checked every artifact on its private capture and bound their digests
+    into the authenticated record. Capturing and decoding the whole packet again
+    would repeat that work on the same bytes, so the published folder is instead
+    read once through no-follow descriptors: each listed file must have the sealed
+    digest, the published record must be byte-identical to the one written and
+    authenticate, and the only unlisted files allowed are the database tool logs,
+    scanned raw and, when gzip, decoded, as the snapshot reader scans them. Only
+    the packet sealed in this same process takes this path; verify, extract and
+    rollback always run the full verify_update.
+    """
+    verify_root_link_policy(root, profile)
+    recovery.private_folder(target)
+    expected = recovery.canonical(record) + b"\n"
+    files = record["files"]
+    seen = set()
+    folder = os.open(target, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for name in sorted(os.listdir(folder)):
+            reject_key_name(name, key)
+            if name == recovery.KEY:
+                raise recovery.RecoveryError("Packet folders must not contain the recovery authentication key file")
+            if name.endswith(".partial") or name.startswith(".database-backup.partial."):
+                raise recovery.RecoveryError("Update packet is incomplete")
+            descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+            with os.fdopen(descriptor, "rb") as source:
+                _check_snapshot_metadata(os.fstat(source.fileno()), name)
+                if name == RECORD:
+                    content = source.read(len(expected) + 1)
+                    if content != expected:
+                        raise recovery.RecoveryError("Whole-update completion record changed after sealing")
+                    _authenticated_record_text(content.decode(), profile, key)
+                elif name in files:
+                    if recovery.stream_digest(source) != files[name]:
+                        raise recovery.RecoveryError(f"Update packet checksum failed after sealing: {name}")
+                elif SEALED_UNLISTED.fullmatch(name):
+                    gzip_data = source.peek(2)[:2] == b"\x1f\x8b"
+                    reader = KeySafeGzipReader(source, key) if gzip_data else KeySafeReader(source, key, name)
+                    while reader.read(65536):
+                        pass
+                else:
+                    raise recovery.RecoveryError(f"Update packet contains an unauthenticated extra file: {name}")
+                os.fsync(source.fileno())
+            seen.add(name)
+        if not set(files) | {RECORD} <= seen:
+            raise recovery.RecoveryError("Update packet lost an artifact after sealing")
+        os.fsync(folder)
+    finally:
+        os.close(folder)
+    # A new packet folder (and a backups folder created for it) survive a crash too.
+    _sync_parent_folders(target, root)
+    # Rollback must refuse an unsafe/missing root target while the app still runs.
+    preflight_archives(root, key, profile)
+
+
+def _sync_parent_folders(target: Path, root: Path) -> None:
+    for folder in target.parents:
+        descriptor = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+        if folder == root or root not in folder.parents:
+            break
 
 
 @recovery.recovery_operation

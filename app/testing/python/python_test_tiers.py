@@ -26,6 +26,7 @@ HEAVY_INSTALLATION_FILES = {
     "test_database_restore_check_postgres.py": "Disposable restore comparison, cleanup and live-database isolation.",
     "test_database_recovery_role_scope.py": "Recovery role scope, snapshot races and rollback refusals.",
     "test_database_recovery_update.py": "Whole-update rollback, archive authentication and extraction.",
+    "test_database_recovery_update_seal.py": "The updater's single whole-packet seal, its confirmation and durability.",
     "test_development_dependencies.py": "Installation dependency setup and failure receipts.",
     "test_docker_deployment_settings.py": "Docker setup, readiness, identity and network preflight.",
     "test_docker_frontend_build_inputs.py": "Docker image build inputs required for a working installation.",

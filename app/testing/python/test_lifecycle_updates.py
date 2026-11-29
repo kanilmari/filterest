@@ -9,6 +9,7 @@ from __future__ import annotations
 import fcntl
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import time
@@ -51,7 +52,16 @@ def test_docker_updater_backs_up_fast_forwards_and_waits_for_ready(tmp_path: Pat
 
     assert completed.returncode == 0, completed.stderr
     assert "Filterest update completed: 8.51.0" in completed.stdout
+    # Each downtime step reports its whole-second duration and nothing else.
+    for step in ("stop", "database backup", "archives", "manifest", "seal capture", "seal checks",
+                 "seal durability and record", "seal confirmation", "verification and seal", "backup",
+                 "version switch", "start"):
+        assert re.search(rf"^Step timing: {step} took \d+ s$", completed.stdout, re.M), step
+    assert re.search(r"^Packet sizes: .*storage\.tar\.gz \d+ bytes", completed.stdout, re.M)
     calls = logged_calls(fixture)
+    # The dump's catalogue is read twice: once by the database backup and once on the
+    # seal's capture. No separate whole-packet verification runs in between any more.
+    assert len([call for call in calls if call.startswith("docker exec -T db pg_restore --list")]) == 2
     assert_calls_in_order(
         calls,
         [
