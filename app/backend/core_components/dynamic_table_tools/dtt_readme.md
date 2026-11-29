@@ -31,4 +31,4 @@ from IFAV, and IFAV from Article (metadata when Article was absent). An unassign
 runtime Page projection retains the metadata fallback; readable columns still
 bound the delivered fields. No new migration or database version is needed.
 See [article presentation storage](../../../docs/instructions_and_documentation/Article_Section_Defaults.md)
-and [Home buttons](../../../docs/instructions_and_documentation/Frontend_Home_Page.md).
+and [Home buttons](../../../docs/instructions_and_documentation/Frontend_Home_Article_Buttons.md).

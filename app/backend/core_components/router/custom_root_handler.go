@@ -16,7 +16,7 @@ const siteRootPrefix = "/.site_root/"
 
 // Inline styles support operator-authored static mockups without a build step.
 // Scripts must be local files; no inline/eval code or network API calls are allowed.
-// All other directives and their reasons are documented in Frontend_Home_Page.md.
+// All other directives and their reasons are documented in Frontend_Home_Custom_Root_Page.md.
 const siteRootCSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src 'self'; connect-src 'none'; worker-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 func isSiteRootAssetRequest(r *http.Request) bool {

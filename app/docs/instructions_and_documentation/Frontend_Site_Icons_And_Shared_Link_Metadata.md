@@ -1,0 +1,132 @@
+<!-- Frontend_Site_Icons_And_Shared_Link_Metadata.md: explains the site icons and the metadata that link previews and search engines read. -->
+<!-- Connects the favicon resolver, document heads, robots.txt, the sitemap and the plain article pages with Home's texts. -->
+<!-- Exists to keep Home page guidance aligned with the product. -->
+<!-- Part of the Frontend Guide; Frontend_Guide.md lists every focused frontend guide. -->
+
+# Frontend Guide: Site Icons and Shared-Link Metadata
+
+Part of the [Frontend Guide](Frontend_Guide.md); the Home page itself is described in [Home page](Frontend_Home_Page.md).
+
+## Site icons
+
+The five maintained 16 px icons have exact 8× normal and two-colour dark variants.
+Run `go run app/server_tools/site_favicon_variants/main.go` offline from the root;
+refresh `server_tools/licenses/asset_provenance.json`. The pure helper ignores
+zero-alpha RGB and preserves alpha. Two opaque bases must each outnumber any
+mixture and cover ≥75% of opaque pixels; bases within two 8-bit steps are ambiguous.
+Visible mixtures fit `(1−t)A+tB` within one 8-bit step/channel (257 at 16-bit); dark is `tA+(1−t)B`.
+Mixtures touch both opaque bases in their eight-neighbourhood; wider ramps fall back.
+Unclear gradients, third/single colours and ambiguous art are rejected; stale dark
+files are removed. Pixel tests cover generated and shipped files.
+Safe regular siblings supply `data-home-dark-href` on the shell's 128 px icon link
+(Vite too); missing/unsafe dark files fall back to the normal 128/16 px icon.
+Home alone observes body theme classes and swaps its img live even inside the phone bar;
+it falls back once on error and disconnects on teardown. No invert, filter, inline
+handler or OS media selection. Light pixels, dataset identities, 16 px names and social previews stay unchanged.
+Only `*-128-dark-v1.png` static siblings use `image/png`, `public, no-cache` and
+content ETags for GET/HEAD/304; same-date byte replacements return fresh content.
+
+The browser fallback `/favicon.ico` serves the **exact resolved PNG bytes** with
+`image/png`, using the same selection as the shell's 16 px head link. Resolution
+chooses an existing safe configured PNG basename first, then available site-name
+initials (multiple initials before the first letter), then the generated Filterest
+F. Unknown, removed, unsafe and non-regular configured files use that same fallback.
+GET/HEAD stay public during maintenance and required sign-in. Both icon addresses
+share the public frontend rate-limit exemption for repeated loads from one IP.
+`Cache-Control: public, no-cache` and content ETags return 304 for unchanged bytes
+and fresh content for changed selections/replacements even with matching dates.
+The compatibility address `/favicon4S.png` serves the same current site icon.
+Shell, login/OTP and first-run documents keep their existing 16/128 px icon links.
+Maintenance links `/favicon.ico`; standalone registration, recovery and rate-limit
+HTML without icon links use that fallback, as do non-HTML responses (Markdown API
+catalogs, JSON, text, XML, images, PDFs and errors) and custom roots without links.
+Browser tab/cache behavior still needs native browser verification. Social previews
+use the site's normal resolved 128 px icon, as described below.
+
+## Shared-link metadata
+
+The generic application document (Home, administrator pages and sign-in entry shells without an authorized dataset) describes the site using the public Home keys
+in [Home texts](Frontend_Home_Page.md#home-texts): in Default, slogan first, then description, then the site name. Serif story and No text below title (`none`) use the cleaned description, then the site name,
+never the accent. Whole-line emphasis markers are stripped from description metadata in all styles. Both slogans and description fallbacks collapse whitespace to
+one line and limit the excerpt to 200 Unicode characters, including an ellipsis when shortened. It ends at a word boundary when one is available; a single overlong
+word is cut at a safe character boundary. Generic metadata uses the shell's enabled request language negotiation, including its configured default.
+
+`router/seo_meta_builder.go` shares the translation map already read for shell
+recovery. The existing presentation reader adds one settings read on generic
+shells to select the preset; a missing row means Default without an error.
+No Home dataset or row authorization is bypassed. The Open Graph and Twitter image is the absolute URL of
+the same resolved `Favicon128Path` as the document's 128 px icon link, with the
+same configured-file, initials and default fallback. Open Graph includes the
+site name as image alternative text and reports 128×128 only for that variant;
+a missing variant keeps the resolver's original icon without invented dimensions.
+All copy remains plain strings escaped by Go's `html/template`.
+
+Authorized dataset documents retain their own language resolver and description
+order: `search_slogan_<dataset>`, the accepted dataset UID's description, then
+its title (or site name if no title exists). Every document's language comes
+from the site's language registry (`lang.ResolvePageLanguage`: an explicit
+enabled `?lang=`, then the browser's weighted preferences, then the site
+default).
+
+### Row addresses
+
+A row address (`/{dataset}/{id}-{words}`) on a site that allows public browsing
+carries the article's own head (WL175): its title first in the browser tab, a
+plain-text excerpt of its first description field, its first picture as
+`og:image`, `og:type` `article` and a canonical address. All of it is read only
+as the signed-out visitor, through the canonical row reader
+(`system_table_tools.ReadPublicArticle`), never with the requester's own rights
+(the WL140 lesson). The canonical words are the title's in the address language
+(`?lang=`, otherwise the site default); missing or unknown words answer a
+permanent redirect to them, while the words of the title in any other enabled
+language are accepted as they are, because the application writes the reader's
+own language into the address. A row the visitor may not read answers 404 to a
+visitor and the ordinary page with `noindex` to a signed-in person. If the read
+fails or runs out of time, the page keeps the dataset head. Sign-in-only sites
+never read a row for a page.
+
+### Robots and sitemap
+
+`/robots.txt` is generated by `router.robotsHandler`: on an indexable site it
+allows everything except `/admin/` and `/api/`, re-allows exactly the data
+requests a visitor's page needs to draw itself (`robotsRenderingReads`, kept in
+step by `G22_robots_rendering_reads.spec.ts`) and names the sitemap by its
+absolute address. Every `/api/` response carries `X-Robots-Tag: noindex`, and the
+sign-in, registration, first-run and administration pages `noindex, nofollow`
+(`middlewares/search_indexing_header.go`). `/sitemap.xml` lists Home, the
+datasets of the visitor's main menu (picture stores excluded) and every article
+the visitor may read there, at its canonical address; it is not cached and
+answers 503 when the settings or the catalogue cannot be read. When the indexing
+settings themselves cannot be read, robots.txt, the sitemap and every page keep
+search engines out. Standalone `/login` has no preview tags; a custom project's
+page owns its metadata separately.
+
+### Language addresses
+
+Language addresses (D3): every language the site publishes (enabled and offered
+in the public language selector) has its own address, `?lang=xx`, and for an
+article that language's title words. The unqualified address is `x-default`
+and keeps the visitor's negotiated language; a page opened with `?lang=` is
+canonical at its own address. Heads list the versions as `hreflang` alternates
+and `og:locale:alternate`, the sitemap lists each version with `xhtml:link`
+alternates, and an article lists only the languages its title exists in. The
+application follows an explicit `?lang=` for that tab without storing it as the
+visitor's choice (`state_stores/lang_preference_reader.js`), so the head and the
+application agree.
+
+### Readable without the application
+
+Readable without the application (D1): `index.html` prints a plain copy of the
+page outside the application shell (`[data-server-article]`, filled by
+`router/public_articles_page.go` from the same visitor read): an article's
+heading, picture and text, a dataset page's newest articles, and links to the
+dataset and to `/articles`. Without JavaScript it is the page, under a slim
+notice; with JavaScript it stays hidden unless the application cannot start, in
+which case it appears under the slim failure notice
+(`frontend_assets/shell_boot_recovery.css/js`). `/articles` lists each menu
+dataset's newest articles and `/articles/{dataset}?page=N` all of them, 20 per
+page, as ordinary documents with no application script (`public_articles.html`);
+a site that requires signing in has no such pages. The menu links to the index
+under the dataset tabs (`navbar_all_articles_link.js`, D4) when the site can be
+browsed without signing in. A custom static Home (`tryServeCustomRoot`) adds the
+link through its own document.

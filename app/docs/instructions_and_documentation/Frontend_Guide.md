@@ -19,7 +19,11 @@ The guide is divided into focused guides in this folder. Add new frontend text t
 | [Results, cards and articles](Frontend_Results_Cards_And_Articles.md) | How search results reach the card, table and tree views, where each browser tab keeps a dataset's view and open row, and the image and attachment surfaces of the article view and the add-row modal. |
 | [UI configuration](Frontend_UI_Configuration.md) | The administrator Site information panel in the clock bar and the interface flags collected in `ui_config.js`. |
 | [Dataset appearance](Frontend_Dataset_Appearance.md) | The three appearance places, complete setting inventory, inheritance and new tabs, palette scopes/drafts/phone layout, editing rights, storage, revisions and APIs. |
-| [Home page](Frontend_Home_Page.md) | The optional Home page: its navigation and lifecycle, texts, the Home palette and presentation, background media and the Home settings editor. |
+| [Home page](Frontend_Home_Page.md) | The optional Home page: its navigation, availability and lifecycle, boxes, top row and phone layout, texts, the Home settings editor and its browser specs. |
+| [Home presentation](Frontend_Home_Presentation.md) | Home's text styles (Serif story and No text below title), the Home palette, the presentation setting with its schema versions and theme wash, and background uploads. |
+| [Home article buttons](Frontend_Home_Article_Buttons.md) | The article buttons Home shows below its text or in its top row: the stored setting, administrator API, rendering, settings section and browser spec. |
+| [Operator-provided root page](Frontend_Home_Custom_Root_Page.md) | A site's own static `index.html` at the domain root instead of Home (owner decision K378): operator steps, persistence, static-file security and browser policy. |
+| [Site icons and shared-link metadata](Frontend_Site_Icons_And_Shared_Link_Metadata.md) | The site icons and favicon fallback, document heads for link previews, row addresses, robots.txt and the sitemap, language addresses and the plain pages readable without the application. |
 | [Home search](Frontend_Home_Search.md) | Phone Home's magnifier, bounded readable-dataset text search, modal focus and Back handling. |
 | [Coding conventions](Frontend_Coding_Conventions.md) | Accessibility expectations, the `[subject]_[role].js` file naming convention, import validation with `check_js_imports.js`, and translated interface text. |
 | [Document startup and recovery](Frontend_Document_Startup_And_Recovery.md) | The SPA navigation contract, login/register entry and post-login transitions, intentional hard navigation and the open session-end redirect decision; how application and authentication documents reveal their shell, recover from failed loading and keep development diagnostics. |
@@ -40,7 +44,7 @@ Every section of the former single-file guide keeps its anchor in this list, so 
   - <a name="dataset-appearance-definition"></a>[Dataset appearance definition](Frontend_Dataset_Appearance.md#dataset-appearance-definition)
   - <a name="dataset-toolbar-and-appearance-controls"></a>[Dataset toolbar and appearance controls](Frontend_Dataset_Appearance.md#dataset-toolbar-and-appearance-controls)
   - <a name="optional-home-page"></a>[Optional Home page](Frontend_Home_Page.md#optional-home-page)
-    - [Serif story text style](Frontend_Home_Page.md#serif-story-text-style)
+    - [Serif story text style](Frontend_Home_Presentation.md#serif-story-text-style)
 - <a name="3-reusable-components-vanilla-dropdown"></a>[3. Reusable Components: Vanilla Dropdown](Frontend_Category_Panel_And_Dropdowns.md#3-reusable-components-vanilla-dropdown)
 - <a name="4-asset--media-surfaces"></a>[4. Asset / Media Surfaces](Frontend_Results_Cards_And_Articles.md#4-asset--media-surfaces)
   - <a name="current-end-user-surfaces"></a>[Current End-User Surfaces](Frontend_Results_Cards_And_Articles.md#current-end-user-surfaces)

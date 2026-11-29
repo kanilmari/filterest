@@ -5,7 +5,7 @@
 
 # Frontend Guide: Dataset Appearance
 
-Part of the [Frontend Guide](Frontend_Guide.md); this section was formerly part of section 2, UI Configuration. Card rendering and field layout are described in [Card_Style_Presentation.md](Card_Style_Presentation.md). The [Home palette](Frontend_Home_Page.md) edits Home's separate presentation settings.
+Part of the [Frontend Guide](Frontend_Guide.md); this section was formerly part of section 2, UI Configuration. Card rendering and field layout are described in [Card_Style_Presentation.md](Card_Style_Presentation.md). The [Home palette](Frontend_Home_Presentation.md#home-palette-and-presentation-setting) edits Home's separate presentation settings.
 
 ## Dataset appearance definition
 

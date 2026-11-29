@@ -273,7 +273,7 @@ quality order (stable for ties, excluding `q=0`) determines recovery copy, falli
 back to the canonical enabled default before frontend preferences load. Ordinary
 dataset metadata keeps its existing language resolver. Generic site previews
 use that same shell language and already-read Home wording, as described in
-[Home's shared-link metadata](Frontend_Home_Page.md#shared-link-metadata).
+[Home's shared-link metadata](Frontend_Site_Icons_And_Shared_Link_Metadata.md#shared-link-metadata).
 Recovery respects the stored
 light/dark/system theme.
 
