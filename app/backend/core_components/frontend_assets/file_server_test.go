@@ -51,6 +51,32 @@ func TestFileServerMutableAssetsIgnoreOldValidatorsAndKeepRequestIntact(t *testi
 	}
 }
 
+func TestFileServerKeepsBrowserTestsOutOfPublicResponses(t *testing.T) {
+	directory := t.TempDir()
+	for _, name := range []string{"login.js", "login.test.js"} {
+		if err := os.WriteFile(filepath.Join(directory, name), []byte("browser asset"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := FileServer(directory)
+	for _, method := range []string{http.MethodGet, http.MethodHead} {
+		for _, tc := range []struct {
+			path string
+			want int
+		}{
+			{"/login.js?v=1", http.StatusOK},
+			{"/login.test.js?v=1", http.StatusNotFound},
+			{"/login.test.js/.", http.StatusNotFound},
+		} {
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, httptest.NewRequest(method, tc.path, nil))
+			if response.Code != tc.want {
+				t.Errorf("%s %s: got %d, want %d", method, tc.path, response.Code, tc.want)
+			}
+		}
+	}
+}
+
 func TestHomeDarkPNGRevalidatesContentForGETAndHEAD(t *testing.T) {
 	root := t.TempDir()
 	const name = "icons/site_favicons/site-test-128-dark-v1.png"

@@ -6,6 +6,8 @@
 
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import call, patch
 
@@ -259,6 +261,28 @@ def build_input_regression_cases(dockerfile: str, source: str) -> list[tuple]:
 
 
 class DockerFrontendBuildInputTests(unittest.TestCase):
+    def test_assembled_runtime_rejects_public_test_files(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            command = ["sh", str(APP / "docker/verify-runtime-frontend.sh"), directory]
+            self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            for name in ("frontend/index.html", "frontend/dist/main.min.js",
+                         "components/catalog/frontend/card.js", "components/catalog/backend/unit.test.js"):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("asset")
+            clean = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(clean.returncode, 0, clean.stderr)
+            for name in ("frontend/unit.test.js", "frontend/dist/unit.test.js",
+                         "components/catalog/frontend/unit.test.js"):
+                with self.subTest(name=name):
+                    path = root / name
+                    path.write_text("browser test")
+                    rejected = subprocess.run(command, capture_output=True, text=True)
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertIn(name, rejected.stderr)
+                    path.unlink()
+
     def mock_input_bytes(self, path: Path, content: bytes, additional=None):
         """Replace selected inputs in memory; preserve unrelated reads and restore."""
         read_bytes = Path.read_bytes

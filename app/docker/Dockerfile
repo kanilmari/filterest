@@ -154,12 +154,14 @@ COPY server_tools/migrations/ ./server_tools/migrations/
 COPY server_tools/public_bootstrap/source/fixtures/ ./server_tools/public_bootstrap/source/fixtures/
 COPY VERSION_* ./
 COPY docker/docker-entrypoint.sh ./docker/docker-entrypoint.sh
+COPY docker/verify-runtime-frontend.sh ./docker/verify-runtime-frontend.sh
 
 # COPY keeps the modes the files had in the build folder, so a checkout made
 # under a restrictive umask would leave the source and the entrypoint readable
 # only by root. The one lock below makes the tree readable by the runtime user
 # and read-only for everyone, whatever the host's umask was.
-RUN mkdir -p \
+RUN sh ./docker/verify-runtime-frontend.sh . && \
+    mkdir -p \
         /filterest/config \
         /filterest/keys/tls \
         /filterest/keys/filterest_runtime \

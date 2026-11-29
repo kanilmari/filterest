@@ -358,6 +358,30 @@ def test_prebuilt_oci_refuses_platform_identity_and_blob_substitution(unsigned_b
         oci_archive.verify_oci_archive(path, {"os": "linux", "architecture": "amd64", "cpu_features": []}, oci_archive.identity_labels(manifest))
 
 
+@pytest.mark.parametrize(("name", "compressed", "public_test"), [
+    ("./filterest/app/frontend/nested/login.test.js", False, True),
+    ("filterest/app/components/catalog/frontend/card.test.js", True, True),
+    ("filterest/app/components/catalog/backend/example.test.js", False, False),
+])
+def test_prebuilt_oci_checks_public_frontend_test_files(unsigned_bundle, tmp_path, name, compressed, public_test):
+    _, directory, _, _, _, _ = unsigned_bundle
+    manifest = json.loads((directory / bundle_contract.MANIFEST_NAME).read_bytes())
+    layer = tmp_path / "frontend-layer.tar"
+    write_tar(layer, {"filterest/app/frontend/main.js": b"runtime code", name: b"fixture"})
+    path = tmp_path / "image.tar"
+    write_oci(path, manifest, layers=[layer.read_bytes()], compressed=compressed)
+    platform = {"os": "linux", "architecture": "amd64", "cpu_features": []}
+    labels = oci_archive.identity_labels(manifest)
+    descriptors, _ = oci_archive.verify_oci_archive(path, platform, labels)
+    assert descriptors["manifest_digest"].startswith("sha256:")
+    if public_test:
+        with pytest.raises(bundle_contract.BundleError, match=r"public frontend.*[.]test[.]js"):
+            oci_archive.verify_oci_archive(path, platform, labels, check_frontend=True)
+    else:
+        descriptors, _ = oci_archive.verify_oci_archive(path, platform, labels, check_frontend=True)
+        assert descriptors["manifest_digest"].startswith("sha256:")
+
+
 def test_migration_inventory_binds_reviewed_bytes_and_missing_paths(unsigned_bundle):
     root, _, commit, _, _, _ = unsigned_bundle
     with pytest.raises(bundle_contract.BundleError, match="missing Git member"):

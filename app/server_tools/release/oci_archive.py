@@ -8,6 +8,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import posixpath
 from pathlib import PurePosixPath
 import re
 import tarfile
@@ -19,6 +20,7 @@ MANIFEST_TYPE = "application/vnd.oci.image.manifest.v1+json"
 CONFIG_TYPE = "application/vnd.oci.image.config.v1+json"
 LAYER_TYPES = {"application/vnd.oci.image.layer.v1.tar", "application/vnd.oci.image.layer.v1.tar+gzip"}
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
+PUBLIC_FRONTEND_TEST = re.compile(r"/filterest/app/(?:frontend|components/[^/]+/frontend)/.*[.]test[.]js", re.DOTALL)
 
 
 def unique_object(pairs):
@@ -37,10 +39,10 @@ def json_member(archive, member):
         raise BundleError("OCI metadata is not unambiguous JSON") from error
 
 
-def verify_oci_archive(path, platform, labels, *, maximum_expanded=None):
-    """Verify every referenced blob and layer diff ID, plus caller-selected identity labels."""
+def verify_oci_archive(path, platform, labels, *, maximum_expanded=None, check_frontend=False):
+    """Verify image identity and layer contents, with an optional check for new releases."""
     descriptors, expanded, _ = inspect_oci_archive(path, platform, labels,
-        maximum_expanded=maximum_expanded, count_inodes=False)
+        maximum_expanded=maximum_expanded, count_inodes=False, check_frontend=check_frontend)
     return descriptors, expanded
 
 
@@ -59,18 +61,22 @@ class LayerReader:
         return data
 
 
-def layer_inode_floor(stream):
-    """Count every entry (including whiteouts/links) and all of its parent directories.
+def inspect_layer(stream, *, count_inodes, check_frontend):
+    """Check packaged frontend names for release or count conservative installation inodes.
 
-    Repeat the directory allowance for every entry and the root for every layer:
-    neither overlay merging nor hardlink/path deduplication may reduce this floor.
-    No layer member is extracted or executed.
+    Count the root, every entry (including whiteouts/links) and all its parents
+    without deduplication. No layer member is extracted or executed.
     """
-    inodes = 1
+    inodes = 1 if count_inodes else 0
     try:
         with tarfile.open(fileobj=stream, mode="r|") as archive:
             while (member := archive.next()) is not None:
-                inodes += max(1, len(PurePosixPath(member.name).parts))
+                if count_inodes:
+                    inodes += max(1, len(PurePosixPath(member.name).parts))
+                if check_frontend and not member.isdir():
+                    name = posixpath.normpath("/" + member.name.lstrip("/"))
+                    if PUBLIC_FRONTEND_TEST.fullmatch(name) and not posixpath.basename(name).startswith(".wh."):
+                        raise BundleError("OCI public frontend contains a test file: " + name)
                 # Streaming inspection needs no retained member index.
                 archive.members.clear()
     except tarfile.TarError as error:
@@ -78,12 +84,8 @@ def layer_inode_floor(stream):
     return inodes
 
 
-def inspect_oci_archive(path, platform, labels, *, maximum_expanded=None, count_inodes=True):
-    """Reuse OCI authentication with optional layer inode accounting for host preflight.
-
-    The release build/verification wrapper retains its digest-only behavior and
-    two-value result. Installation verification also inspects each layer's tar.
-    """
+def inspect_oci_archive(path, platform, labels, *, maximum_expanded=None, count_inodes=True, check_frontend=False):
+    """Authenticate the image, with release file checks or installation inode accounting."""
     with open_archive(path, "r:") as archive:
         files = archive_members(archive, maximum_bytes=maximum_expanded)
         if not {"oci-layout", "index.json"} <= files.keys():
@@ -147,8 +149,8 @@ def inspect_oci_archive(path, platform, labels, *, maximum_expanded=None, count_
                 remaining = None if maximum_expanded is None else maximum_expanded - stored_bytes - expanded_layers
                 reader = LayerReader(decoded, remaining)
                 try:
-                    if count_inodes:
-                        inodes += layer_inode_floor(reader)
+                    if count_inodes or check_frontend:
+                        inodes += inspect_layer(reader, count_inodes=count_inodes, check_frontend=check_frontend)
                     # Tar stops at its end marker; digest/limit checks include
                     # all remaining padding and the gzip trailer too.
                     for _ in iter(lambda: reader.read(1024 * 1024), b""):

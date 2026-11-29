@@ -68,7 +68,12 @@ func fileServer(filesystem http.FileSystem) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Refuse directories even when they contain an index document. Files retain
 		// normal MIME, range and conditional-response handling.
-		file, err := filesystem.Open(path.Clean("/" + r.URL.Path))
+		name := path.Clean("/" + r.URL.Path)
+		if strings.HasSuffix(name, ".test.js") {
+			http.NotFound(w, r)
+			return
+		}
+		file, err := filesystem.Open(name)
 		if err != nil {
 			http.NotFound(w, r)
 			return

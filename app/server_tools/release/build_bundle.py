@@ -82,7 +82,9 @@ def build_unsigned_bundle(root, directory, commit, specification, oci_inputs):
             raise BundleError("OCI input architecture must be amd64 or arm64")
         regular_path(input_path.parent, input_path.name)
         platform = {"os": "linux", "architecture": architecture, "cpu_features": []}
-        descriptors, expanded = verify_oci_archive(input_path, platform, identity_labels(manifest))
+        descriptors, expanded = verify_oci_archive(
+            input_path, platform, identity_labels(manifest), check_frontend=True,
+        )
         images.append((input_path, platform, descriptors, expanded, sha256(input_path)))
     if manifest["platform"].get("docker") and not images:
         raise BundleError("managed Docker bundle requires a prebuilt OCI archive")

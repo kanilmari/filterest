@@ -44,6 +44,20 @@ them. Each check can also run alone, for example
 The Docker Go builder compiles the repository identity package with its embedded
 `repo_details.json`. The application image receives that identity in the binary.
 
+The Docker build excludes `*.test.js` from the core frontend and each
+`components/<name>/frontend/` directory. The final stage checks the assembled
+directories after copying the Vite output. To repeat the check on a finished
+local application image, supply its tag or image ID in place of `IMAGE`.
+
+```sh
+docker run --pull=never --rm --network none --read-only --entrypoint sh IMAGE \
+  /filterest/app/docker/verify-runtime-frontend.sh /filterest/app
+```
+
+Developer checkouts and source archives retain the browser unit tests. Native
+installations read frontend assets from the extracted application tree and return
+HTTP 404 for requests for `*.test.js`.
+
 To assemble an actual release, first prepare and commit the reviewed source and
 release metadata according to the [publication checklist](../../docs/publication/PUBLICATION_CHECKLIST.md).
 Then run the same command without `--check-only`, with a new or empty output
@@ -184,7 +198,9 @@ Each OCI image config must carry the labels returned by `oci_archive.identity_la
 - `com.filterest.component.<id>.commit` and `.version` for each pinned component.
 
 The layout's manifest/config descriptors, every blob hash/size, platform and
-uncompressed layer diff IDs are checked. Unreferenced blobs and ambiguous members
+uncompressed layer diff IDs are checked. The release verifier rejects a
+`*.test.js` entry in a core or component frontend directory in any image layer,
+including a file hidden by a later layer. Unreferenced blobs and ambiguous members
 are refused. Archives are inspected without extraction/loading. Expanded sizes
 are conservative file-content allocations (OCI includes decoded layer bytes),
 at least the archive size; installation capacity still needs a separate preflight.

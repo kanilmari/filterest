@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Docker application images exclude browser unit tests from their public frontend files. Native installations return HTTP 404 for those files. The tests remain available in the developer source (#1007).
 - Public status checks show less technical detail. Administrators can still see the full version and build information.
 - Payment status is limited to the account that started the payment or an explicitly issued guest receipt that expires after 24 hours.
 - Docker installs PostgreSQL, PostGIS and pgvector from the same package repository and catches incompatible extensions when building the database image.
