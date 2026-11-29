@@ -9,16 +9,30 @@ import { ensureNavbarAdminToolsSection } from '../database_tree/navbar_admin_too
 
 vi.mock('../../user_tools/current_user_profile_fetcher.js', () => ({ fetchCurrentUserProfile: vi.fn(async () => ({ user_id: 42 })) }));
 
-test('creates one hidden favorites section and keeps admin tools after it', () => {
-    document.body.innerHTML = '<div id="navbar"><div class="navtabs_relative"></div></div>';
+test('creates one hidden favorites section and keeps admin tools after it, inside the scrolling region', () => {
+    document.body.innerHTML = '<div id="navbar"><div class="top-button-bar"></div>'
+        + '<div id="navbarScroll"><div class="navtabs_relative"></div></div></div>';
     const navbar = document.getElementById('navbar');
-    const tabs = navbar.firstElementChild;
+    const region = document.getElementById('navbarScroll');
+    const tabs = region.firstElementChild;
     for (let i = 0; i < 2; i++) {
-        const favorites = ensureNavbarFavoritesSection(navbar, tabs);
-        ensureNavbarAdminToolsSection(navbar, favorites);
+        const favorites = ensureNavbarFavoritesSection(region, tabs);
+        ensureNavbarAdminToolsSection(region, favorites);
     }
-    expect([...navbar.children].map((el) => el.id || el.className)).toEqual(['navtabs_relative', 'navbarFavoritesSection', 'navbarAdminToolsSection']);
+    expect([...region.children].map((el) => el.id || el.className)).toEqual(['navtabs_relative', 'navbarFavoritesSection', 'navbarAdminToolsSection']);
+    // The controls row stays the menu's only other part: nothing is inserted beside it.
+    expect([...navbar.children].map((el) => el.id || el.className)).toEqual(['top-button-bar', 'navbarScroll']);
     expect(document.getElementById('navbarFavoritesSection').hidden).toBe(true);
+});
+
+test("both sections join their anchor's own parent even when handed the outer menu", () => {
+    document.body.innerHTML = '<div id="navbar"><div class="top-button-bar"></div>'
+        + '<div id="navbarScroll"><div class="navtabs_relative"></div></div></div>';
+    const navbar = document.getElementById('navbar');
+    const favorites = ensureNavbarFavoritesSection(navbar, document.querySelector('.navtabs_relative'));
+    ensureNavbarAdminToolsSection(navbar, favorites);
+    expect(favorites.parentElement.id).toBe('navbarScroll');
+    expect(document.getElementById('navbarAdminToolsSection').previousElementSibling).toBe(favorites);
 });
 
 test('renewing the shell removes whole star controls including their inner icons', () => {

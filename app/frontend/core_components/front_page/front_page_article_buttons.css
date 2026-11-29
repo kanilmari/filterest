@@ -61,6 +61,11 @@
     -1px 1px var(--bg_color), 0 1px var(--bg_color), 1px 1px var(--bg_color);
   box-shadow: 0 0 0 1px var(--bg_color), inset 0 0 0 1px var(--bg_color);
 }
+/* Desktop Home row only: 8px + 2px border keeps a one-line pill at its 44px minimum, so the
+   row matches the menu's 70px controls row (it was 1px taller). A wrapped label still grows. */
+.front-page > .front-page-top-row > .front-page-article-buttons > .front-page-article-button {
+  padding-block: 8px;
+}
 .front-page-top-row > .front-page-article-buttons > .front-page-article-button:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;

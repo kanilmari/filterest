@@ -33,6 +33,7 @@ describe("navbar_visibility_handler", () => {
                                 <button id="navForwardBtn" disabled>Forward</button>
                             </div>
                         </div>
+                        <div id="navbarScroll"></div>
                     </div>
                     <div id="tabs_container"></div>
                 </div>
@@ -232,11 +233,19 @@ describe("navbar_visibility_handler", () => {
             navbar.dispatchEvent(wheel);
             expect(wheel.defaultPrevented).toBe(width > 700);
             expect(scroller.scrollBy).toHaveBeenCalledTimes(width > 700 ? 1 : 0);
-            // A long drawer always retains native scrolling, including above 700px.
-            Object.defineProperty(navbar, 'scrollHeight', { value: 1000, configurable: true });
-            const nativeWheel = new WheelEvent('wheel', { deltaY: 100, cancelable: true });
-            navbar.dispatchEvent(nativeWheel);
+            // A long drawer always retains native scrolling in its region, including above 700px.
+            const region = document.getElementById('navbarScroll');
+            Object.defineProperty(region, 'scrollHeight', { value: 1000, configurable: true });
+            region.scrollBy = vi.fn();
+            const nativeWheel = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+            region.dispatchEvent(nativeWheel);
             expect(nativeWheel.defaultPrevented).toBe(false);
+            // Over the fixed controls row the wheel moves the region, on both sides of 700px.
+            const rowWheel = new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true });
+            document.getElementById('hideMenuButton').dispatchEvent(rowWheel);
+            expect(rowWheel.defaultPrevented).toBe(true);
+            expect(region.scrollBy).toHaveBeenCalledWith({ top: 100 });
+            expect(scroller.scrollBy).toHaveBeenCalledTimes(width > 700 ? 1 : 0);
             scroller.scrollTop = 999;
             toggleNavbarVisibility();
             expect(scroller.classList.contains('front-page-scroller--drawer-open')).toBe(false);

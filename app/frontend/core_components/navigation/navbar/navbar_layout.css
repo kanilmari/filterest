@@ -16,11 +16,11 @@
     position: fixed;
     width: var(--navbar_width);
     height: 100vh;
+    height: 100dvh; /* The visible height under a phone browser's toolbar. */
+    /* The controls row and the region below it (#navbarScroll) share the height
+       (owner 26.11.2026): nothing scrolls beneath the row, not even under glass. */
     display: grid;
-    grid-template-columns: 1fr;
-    grid-template-areas: "controls" "auth" "front-page" "tabs" "articles" "favorites" "admin";
-    align-content: start;
-    gap: 2px;
+    grid-template: "controls" var(--navbar-controls-height) "sections" minmax(0, 1fr) / minmax(0, 1fr);
     /* Bar surface: bar_surface_frosted.css sets the --bar-menu-* values while the
        frosted-bars experiment is on; otherwise the fallbacks are the solid look. */
     background-color: var(--bar-menu-background, var(--bg_color));
@@ -40,11 +40,7 @@
        cross it, by design. testing/e2e/G_navigation/G24_menu_edge_stays_visible.spec.ts
        hovers every menu control and fails when anything covers the edge. */
     box-shadow: inset -2px 0 0 0 var(--border_color);
-    grid-auto-rows: min-content;
-    /* padding: var(--navbar_padding); */
-    padding-top: unset;
-    overflow: hidden auto;
-    direction: rtl;
+    overflow: hidden;
     z-index: var(--z-navbar);
     transform: translateX(0);
     opacity: 1;
@@ -55,11 +51,21 @@
     direction: ltr;
 }
 
-
-
-.vertical-nav {
-    overflow-y: auto;
-    height: 100vh;
+/* Every section after the controls row scrolls here. RTL puts the scrollbar on the left
+   (two ids outrank the ltr rule above, which still reaches the sections). No background,
+   so the inset edge shows through. 2px top padding: the old gap under the controls row. */
+#navbar > #navbarScroll {
+    grid-area: sections;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas: "auth" "front-page" "tabs" "articles" "favorites" "admin";
+    grid-auto-rows: min-content;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    min-height: 0;
+    padding-top: 2px;
+    overflow: hidden auto;
     direction: rtl;
 }
 
@@ -218,7 +224,7 @@ body.light-mode #nav_tree .tree-current-project-badge {
     cursor: not-allowed;
 }
 
-#navbar > *:not(.top-button-bar, .navtabs_relative) {
+#navbarScroll > *:not(.navtabs_relative) {
     max-width: calc(var(--navbar_width) - 2*var(--navbar_padding) - 1px);
     margin: var(--navbar_padding);
 }
@@ -285,16 +291,14 @@ body.light-mode #nav_tree .tree-current-project-badge {
     display: flex;
     justify-content: flex-end;
     gap: var(--navbar-controls-space, 12px);
-    position: sticky;
-    top: 0;
-    left: 0;
     padding: 12px var(--navbar-controls-space, 12px);
-    /* Masks menu rows scrolling underneath; see bar_surface_frosted.css. */
+    /* The menu's cap (bar_surface_frosted.css); the sections scroll below this row. */
     background-color: var(--bar-menu-cap-background, var(--bg_color));
     backdrop-filter: var(--bar-menu-cap-backdrop, none);
+    /* Keeps the row's focus rings above the scrolling region below it. */
     z-index: calc(var(--z-navbar) + 1);
     border-bottom: 2px solid var(--border_color);
-    /* Keep the sticky row's own edge above dataset tabs that scroll underneath it. */
+    /* The row paints the menu's right edge itself (the edge rule at #navbar). */
     border-right: 2px solid var(--border_color);
     margin-right: 0;
     height: var(--navbar-controls-height);
@@ -317,8 +321,8 @@ body.light-mode #nav_tree .tree-current-project-badge {
     border-radius: var(--navbar-control-radius);
 }
 
-#navbar > .navbar-auth-actions {
-    /* Compensate for #navbar grid gap and the following tab region margin so
+#navbarScroll > .navbar-auth-actions {
+    /* Compensate for the region's top padding and the following tab region margin so
        the visible air around the auth row matches the top button bar. */
     margin: 20px 12px 12px;
 }
@@ -464,12 +468,12 @@ body.light-mode #nav_tree .tree-current-project-badge {
 }
 
 /* WL143 fills the reserved area; an empty track has no intrinsic height. */
-#navbar > #navbarFrontPage {
+#navbarScroll > #navbarFrontPage {
     grid-area: front-page;
 }
 
 /* The plain article index link under the dataset tabs (WL175, navbar_all_articles_link.js). */
-#navbar > #navbarAllArticles {
+#navbarScroll > #navbarAllArticles {
     grid-area: articles;
     /* The menu's right edge is its own inset shadow (see #navbar); a hovered
        link's background must stop short of those 2px instead of painting over it. */
@@ -535,19 +539,13 @@ body.light-mode #nav_tree .tree-current-project-badge {
     z-index: 10;
 }
 
-#navbar > #navContainer,
-#navbar > #nav_tree {
-    max-width: none;
-    margin: 0;
-}
-
 #navContainer,
 .navbar-admin-tools-content {
     display: grid;
     gap: 0;
 }
 
-#navbar > #navbarAdminToolsSection {
+#navbarScroll > #navbarAdminToolsSection {
     grid-area: admin;
     max-width: none;
     margin: 30px 2px 0 0;
@@ -659,12 +657,13 @@ body.light-mode #nav_tree .tree-current-project-badge {
 
 .body_content:has(.content_div:not(.hidden) .dataset-shared-topbar) #navbar:not(.collapsed) {
     max-width: var(--dataset-phone-overlay-limit, none);
-    /* The RTL grid grows out of the left edge if a child sets its track minimum. */
-    grid-template-columns: minmax(0, 1fr);
     /* A 320px viewport leaves a 260px drawer: 240px of controls and border,
        plus five 4px spaces. At 360px and up the original 12px spacing fits. */
     --navbar-controls-space: clamp(4px, calc((100vw - 300px) / 5), 12px);
 }
+
+/* The RTL region grows out of its left edge if a child sets its track minimum. */
+.body_content:has(.content_div:not(.hidden) .dataset-shared-topbar) #navbar:not(.collapsed) > #navbarScroll { grid-template-columns: minmax(0, 1fr); }
 
 #navbar.collapsed {
     transform: translateX(calc(-1 * var(--navbar_width)));

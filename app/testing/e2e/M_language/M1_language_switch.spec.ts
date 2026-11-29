@@ -18,12 +18,14 @@ async function pinBottomMenuBar(page: Page): Promise<BarStyle> {
       name, value: bar.style.getPropertyValue(name), priority: bar.style.getPropertyPriority(name),
     }));
     for (const [name, value] of Object.entries(pinned)) bar.style.setProperty(name, value);
-    // Force a long scrolling bar even if this installation has no Home dataset buttons.
+    // Force a long scrolling region below the controls row even if this installation has no
+    // Home dataset buttons. The outer bar clips and never scrolls; only #navbarScroll does.
+    const region = bar.querySelector<HTMLElement>(':scope > #navbarScroll')!;
     const spacer = document.createElement('div');
     spacer.dataset.languageGeometryFixture = 'true';
     spacer.style.height = '1000px';
-    bar.appendChild(spacer);
-    bar.scrollTop = 0;
+    region.appendChild(spacer);
+    region.scrollTop = 0;
     return saved;
   });
 }
@@ -169,8 +171,10 @@ test.describe('M1 — Language Switch', () => {
           await page.setViewportSize({ width: originalViewport!.width, height: 400 });
           await expect.poll(() => page.locator('#navbar').evaluate(bar => {
             const rect = bar.getBoundingClientRect();
+            const region = bar.querySelector<HTMLElement>(':scope > #navbarScroll')!;
             return Math.abs(rect.bottom - window.innerHeight) < 1 && rect.height === 120
-              && bar.scrollHeight > bar.clientHeight && getComputedStyle(bar).overflowY === 'auto';
+              && getComputedStyle(bar).overflowY === 'hidden'
+              && region.scrollHeight > region.clientHeight && getComputedStyle(region).overflowY === 'auto';
           })).toBe(true);
           const selectorRect = await languageButton.evaluate(button => button.parentElement!.getBoundingClientRect().toJSON());
           expect(selectorRect.top).toBeGreaterThan(270);

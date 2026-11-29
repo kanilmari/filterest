@@ -3,7 +3,7 @@
  * Connects navigation controls to application-theme and interaction variables.
  * Keeps touch targets and focus stable in both explicit application themes.
  */
-#navbar > #navbarFavoritesSection {
+#navbarScroll > #navbarFavoritesSection {
     grid-area: favorites;
     max-width: none;
     margin: 18px 2px 0 0;

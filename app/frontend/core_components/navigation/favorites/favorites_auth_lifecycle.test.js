@@ -82,7 +82,8 @@ beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
     history.replaceState({}, '', '/');
-    document.body.innerHTML = '<div id="navbar"><div class="navtabs_relative"></div></div>';
+    document.body.innerHTML = '<div id="navbar"><div class="top-button-bar"></div>'
+        + '<div id="navbarScroll"><div class="navtabs_relative"></div></div></div>';
 });
 
 async function beginPendingResult(operation) {

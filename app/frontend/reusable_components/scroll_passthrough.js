@@ -6,6 +6,11 @@
 // the panel itself cannot scroll. In that case, wheel events on the panel are
 // forwarded to the main content area so the user doesn't have to move the cursor.
 //
+// A split panel scrolls only one region of itself: the menu keeps its controls row
+// fixed and scrolls #navbarScroll below it. Pass that region as `scrollHost`. Its
+// capacity then decides, and a wheel over the rest of the panel moves the region,
+// as it did when the whole panel scrolled beneath a sticky row.
+//
 // Exception: inner elements with their own limited-height scrollable area
 // (e.g. a filter accordion with overflow-y: auto) are left alone — wheel events
 // on those elements are not forwarded.
@@ -14,6 +19,20 @@
 // (e.g. tablePartsContainer which contains .scrollable_content). Their
 // scrollHeight > clientHeight is always true (handler is a no-op) and the
 // non-passive listener blocks native scroll optimizations.
+
+/**
+ * Converts a wheel event's vertical delta to pixels for `scrollBy`. Browsers may report
+ * lines (deltaMode 1) or pages (deltaMode 2); native scrolling would honour those units.
+ */
+function wheelDeltaInPixels(e, host) {
+    if (e.deltaMode === 2) return e.deltaY * host.clientHeight;
+    if (e.deltaMode === 1) {
+        const style = getComputedStyle(host);
+        const line = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.2;
+        return e.deltaY * line;
+    }
+    return e.deltaY;
+}
 
 /**
  * Attaches a wheel listener to `panelEl` that forwards scroll to the main
@@ -25,14 +44,26 @@
  * @param {() => boolean}         [opts.isActive]      – optional guard; pass-through
  *        is skipped when this returns false (e.g. on narrow screens where the
  *        panel overlays content instead of sitting beside it)
+ * @param {HTMLElement}           [opts.scrollHost]    – the part of the panel that
+ *        scrolls; defaults to the whole panel
  */
-export function setupScrollPassthrough(panelEl, { getScrollTarget, isActive }) {
+export function setupScrollPassthrough(panelEl, { getScrollTarget, isActive, scrollHost = panelEl }) {
     panelEl.addEventListener("wheel", (e) => {
+        const hostCanScroll = scrollHost.scrollHeight > scrollHost.clientHeight;
+
+        // 0. Over the panel's fixed part (the menu's controls row) the wheel moves
+        //    the scrolling region, also where pass-through is off. Ctrl+wheel stays zoom.
+        if (hostCanScroll && scrollHost !== panelEl && !e.ctrlKey && !scrollHost.contains(e.target)) {
+            e.preventDefault();
+            scrollHost.scrollBy({ top: wheelDeltaInPixels(e, scrollHost) });
+            return;
+        }
+
         // Guard: skip when pass-through shouldn't be active
         if (isActive && !isActive()) return;
 
         // 1. Can the panel itself scroll?
-        if (panelEl.scrollHeight > panelEl.clientHeight) {
+        if (hostCanScroll) {
             return; // Panel is scrollable — normal behaviour
         }
 

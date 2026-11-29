@@ -79,7 +79,8 @@ export async function proveContactButton(page: Page, theme: 'light' | 'dark', op
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator('.front-page-phone-topbar')).toHaveCount(0);
     await expect(link).toHaveCSS('min-height', '44px');
-    await expect(link).toHaveCSS('padding', placement === 'top_row' ? '10px 28px' : '10px 16px');
+    // The desktop top-row pill has 8px block padding so a one-line pill keeps Home's row at the menu's 70px (#189).
+    await expect(link).toHaveCSS('padding', placement === 'top_row' ? '8px 28px' : '10px 16px');
     const desktop = await link.boundingBox();
     // The phone choice has no effect on desktop geometry or placement.
     await group.evaluate(element => { element.setAttribute('data-phone-alignment', 'center'); });

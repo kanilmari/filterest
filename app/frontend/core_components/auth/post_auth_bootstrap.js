@@ -26,20 +26,21 @@ import { mountBarSurfaceSwitch } from "../bar_surface/bar_surface_experiment.js"
  * Ensures post-login nav containers exist exactly once before admin nav builders run.
  */
 function ensureNavShellElements() {
-    const navbar = document.getElementById("navbar");
-    const tabsWrap = navbar?.querySelector(".navtabs_relative");
-    if (!navbar || !tabsWrap) {
+    // The sections live in the menu's scrolling region, below its fixed controls row.
+    const navbarScroll = document.getElementById("navbarScroll");
+    const tabsWrap = navbarScroll?.querySelector(":scope > .navtabs_relative");
+    if (!navbarScroll || !tabsWrap) {
         return;
     }
 
     const canShowNavContainer = hasRoutePermission("/ui/nav_container");
     const canShowNavTree = hasRoutePermission("/ui/nav_tree");
     const favoritesSection = canShowNavContainer && hasRoutePermission("/api/favorites")
-        ? ensureNavbarFavoritesSection(navbar, tabsWrap)
+        ? ensureNavbarFavoritesSection(navbarScroll, tabsWrap)
         : null;
     if (!favoritesSection) document.getElementById(NAVBAR_FAVORITES_SECTION_ID)?.remove();
     const adminToolsContent = canShowNavContainer || canShowNavTree
-        ? ensureNavbarAdminToolsSection(navbar, favoritesSection || tabsWrap)
+        ? ensureNavbarAdminToolsSection(navbarScroll, favoritesSection || tabsWrap)
         : null;
 
     let navContainer = document.getElementById("navContainer");

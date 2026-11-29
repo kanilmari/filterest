@@ -39,8 +39,8 @@ function attachNavbarAdminToolsStatePersistence(section) {
 // Ensures the shared admin/development navbar group exists around lower navigation tools.
 // Operates between the post-auth navbar shell, the SVG tab anchor, and disclosure content.
 // Keeps admin-only navbar surfaces grouped without changing the inner tree semantics.
-export function ensureNavbarAdminToolsSection(navbar, anchorElement) {
-    if (!(navbar instanceof HTMLElement) || !(anchorElement instanceof HTMLElement)) {
+export function ensureNavbarAdminToolsSection(host, anchorElement) {
+    if (!(host instanceof HTMLElement) || !(anchorElement instanceof HTMLElement)) {
         return null;
     }
 
@@ -79,10 +79,10 @@ export function ensureNavbarAdminToolsSection(navbar, anchorElement) {
         }
     }
 
-    if (section.parentElement !== navbar) {
-        navbar.insertBefore(section, anchorElement.nextSibling);
-    } else if (anchorElement.nextSibling !== section) {
-        navbar.insertBefore(section, anchorElement.nextSibling);
+    // The section joins its anchor's own parent, the menu's scrolling region (#navbarScroll).
+    const parent = anchorElement.parentElement ?? host;
+    if (section.parentElement !== parent || anchorElement.nextSibling !== section) {
+        parent.insertBefore(section, anchorElement.nextSibling);
     }
 
     return content;

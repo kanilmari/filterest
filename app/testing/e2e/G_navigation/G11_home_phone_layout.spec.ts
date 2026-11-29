@@ -362,13 +362,17 @@ async function provePhoneDrawerControls(page: Page) {
   const controls = navbar.locator(':is(button, a[href], input:not([type="hidden"]), select, [role="button"], [tabindex="0"]):visible');
   expect(await controls.count()).toBeGreaterThan(12);
   for (const control of await controls.all()) {
-    // Real internal scrolling reveals lower controls below the sticky close row.
+    // Real internal scrolling reveals lower controls in the region below the fixed close row.
     await control.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
     await expectPointerInsideViewport(control);
     if (await control.isEnabled()) await control.click({ trial: true });
   }
-  await navbar.evaluate(element => { element.scrollTop = element.scrollHeight; });
-  expect(await navbar.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  // Only the region below the controls row scrolls; the drawer and its row stay still.
+  const region = navbar.locator(':scope > #navbarScroll');
+  await region.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  expect(await region.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await navbar.evaluate(element => element.scrollTop)).toBe(0);
+  expect((await navbar.locator(':scope > .top-button-bar').boundingBox())!.y).toBeCloseTo(0, 0);
   for (const control of await topControls.all()) await expectPointerInsideViewport(control);
   // Batch 150's language panel remains portalled outside the drawer's scroller.
   const language = navbar.getByTestId('language-menu-button');

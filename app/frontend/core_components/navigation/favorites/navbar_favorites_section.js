@@ -15,8 +15,11 @@ export function isFavoritesSectionAccountCurrent(section, account) {
     return Boolean(account) && sectionAccounts.get(section) === account;
 }
 
-/** Start an optional, freshly verified account binding for this shell bootstrap. */
-export function ensureNavbarFavoritesSection(navbar, anchor) {
+/**
+ * Start an optional, freshly verified account binding for this shell bootstrap.
+ * The section joins its anchor's own parent, the menu's scrolling region (#navbarScroll).
+ */
+export function ensureNavbarFavoritesSection(host, anchor) {
     let section = document.getElementById(NAVBAR_FAVORITES_SECTION_ID);
     if (!section) {
         section = document.createElement('section');
@@ -33,7 +36,7 @@ export function ensureNavbarFavoritesSection(navbar, anchor) {
     account.ready = fetchCurrentUserProfile({ forceRefresh: true }).then((profile) => {
         if (Number.isSafeInteger(profile?.user_id) && profile.user_id > 1) account.userId = profile.user_id;
     }).catch(() => {}); // Optional shortcuts stay hidden if the profile cannot be verified.
-    navbar.insertBefore(section, anchor.nextSibling);
+    (anchor.parentElement ?? host).insertBefore(section, anchor.nextSibling);
     return section;
 }
 

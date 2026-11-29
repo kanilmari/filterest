@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- The side menu's controls row and the rest of the menu now share the screen height. The menu's sections scroll below the controls, keeping menu text out of the frosted row. A mouse wheel over the controls still scrolls the menu. On Home, a one-line top-row article button now fits the same 70 px row height as the menu controls.
 - Updates keep the maintenance page up for a shorter time. The update backup is now
   captured and checked once during sealing instead of three times. The published packet
   is then confirmed against the sealed digests, and the media archives use the fastest

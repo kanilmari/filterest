@@ -61,7 +61,10 @@ describe("runPostAuthBootstrap", () => {
         clearPermissionCacheMock.mockReset();
         document.body.innerHTML = `
             <div id="navbar">
-                <div class="navtabs_relative"></div>
+                <div class="top-button-bar"></div>
+                <div id="navbarScroll">
+                    <div class="navtabs_relative"></div>
+                </div>
             </div>
         `;
         window.history.replaceState({}, "", "/");
@@ -96,9 +99,13 @@ describe("runPostAuthBootstrap", () => {
         expect(enableTabDragAndDropMock).toHaveBeenCalledTimes(2);
         expect(document.querySelectorAll("#navContainer")).toHaveLength(1);
         expect(document.querySelectorAll("#nav_tree")).toHaveLength(1);
-        expect(Array.from(document.getElementById("navbar").children).map((el) => (
+        // The sections join the menu's scrolling region; the controls row stays alone above it.
+        expect(Array.from(document.getElementById("navbarScroll").children).map((el) => (
             el.id || el.className
         ))).toEqual(["navtabs_relative", "navbarFavoritesSection", "navbarAdminToolsSection"]);
+        expect(Array.from(document.getElementById("navbar").children).map((el) => (
+            el.id || el.className
+        ))).toEqual(["top-button-bar", "navbarScroll"]);
         expect(Array.from(document.getElementById("navbarAdminToolsContent").children).map((el) => (
             el.id || el.className
         ))).toEqual(["navContainer", "nav_tree"]);

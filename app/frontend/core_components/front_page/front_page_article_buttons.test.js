@@ -163,6 +163,16 @@ test('only top-row buttons become transparent outlined pills with theme contrast
     expect(belowText).not.toMatch(/border:|border-radius:|background:|color:|font-weight:|text-shadow:|box-shadow:/);
 });
 
+// #189: 10px + 2px border made a one-line pill 45px, so Home's desktop row was 71px against the
+// menu's 70px controls row. 8px keeps the pill at its 44px minimum; G27 measures both rows.
+test("only the desktop Home row's pill uses 8px block padding, before any phone rule", () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'front_page_article_buttons.css'), 'utf8');
+    const desktop = css.match(/\n\.front-page > \.front-page-top-row > \.front-page-article-buttons > \.front-page-article-button \{([^}]+)\}/);
+    expect(desktop?.[1].trim()).toBe('padding-block: 8px;');
+    expect(desktop.index).toBeLessThan(css.indexOf('@media (width <= 700px)'));
+    expect(css.match(/\.front-page-article-button \{[^}]*min-height: 44px;/)).not.toBeNull();
+});
+
 
 test.each(['/contact/5', '/contact/5?view=article_view'])('%s stays a native link to the generic row navigation', async href => {
     mocks.openPage.mockClear();

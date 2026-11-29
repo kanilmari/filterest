@@ -10,8 +10,9 @@
  *   - plain layers inside it turn transparent (the 2px lines keep them apart);
  *   - meaningful colours (section headings, striped rows, the active
  *     rectangular tab) stay as tints;
- *   - rows that mask content scrolling beneath them (the menu's controls row,
- *     the panel's clock bar) are denser and blur that content once more;
+ *   - the menu's controls row and the panel's clock bar are denser caps; the
+ *     clock bar blurs content scrolling beneath it once more, while the menu's
+ *     sections scroll in their own region below its row;
  *   - buttons, fields, chips and popovers keep their solid surfaces.
  * Every consumer reads its variable with today's value as the fallback, so
  * without this file or with the switch off the bars are exactly as before.

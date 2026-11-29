@@ -10,7 +10,7 @@ import { requireNodeDependency } from '../../../server_tools/lib/node_dependency
 
 const postcss = requireNodeDependency('postcss');
 const baseline = {
-    'front_page.css': 'e2c311f054ac95faac3ec70b73c264f5fde878550d1ee122f6b9ea18baba1bcb',
+    'front_page.css': '711050a1951d94cebafc9da2872d29a9a93b3dcbf598a5675c8fb16cb327a0b0',
     'top_nav_home_button.css': '370d13d5d63468cd1e8e03d637d3290e4375a7ef0654a41ba43b815ca207566b',
     '../filterbar/shared_topbar.css': '70396888dee095d3869281f5f7a8c7f6d2d8875709d748a132fbf45c87e998a4',
     '../filterbar/morphing_filterbar_content.css': '22f61686967ca56a017ed9d3cf7ea552828e3e33ec6af8770965f98caa9a0b1c',
@@ -62,6 +62,7 @@ function rulesAtWidth(file, selector, width) {
 // WL182 re-pins only the top bar's background and blur: they read the bar-surface variables, today's values as fallbacks.
 // Home's row gap falls back to the 23px default instead of 0.6rem, which stays its floor (G15).
 // The filter bar toggle loses only its raised shadow: buttons are flat at rest (owner, 2026-11-28).
+// #189 re-pins only the menu's Home link selector: it is a child of the menu's scrolling region (#navbarScroll).
 test.each(Object.keys(baseline))('%s keeps every rule outside the phone breakpoint byte-identical to its approved baseline', file => {
     const root = sheets[file].clone();
     root.walkAtRules('media', media => { if (media.params === '(width <= 700px)') media.remove(); });

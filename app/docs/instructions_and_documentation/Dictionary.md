@@ -95,9 +95,10 @@ identifiers remain compatibility names unless a documented migration changes the
 
 ### Menu bar
 The navigation surface at the left of the viewport (`#navbar`). It may be
-shown beside the dataset content or opened over it on narrow screens. Its right
-edge is a 2 px inset shadow that nothing inside it may cover
-([Frontend Coding Conventions §7.2](Frontend_Coding_Conventions.md#72-the-menu-bars-right-edge)).
+shown beside the dataset content or opened over it on narrow screens. Its
+controls row stays put while the other sections scroll in their own region
+below it, and its right edge is a 2 px inset shadow that nothing inside it may
+cover ([Frontend Coding Conventions §7.2](Frontend_Coding_Conventions.md#72-the-menu-bars-structure-and-right-edge)).
 
 ### Dataset content area
 The primary working area inside `.tab_parts_container` containing the active

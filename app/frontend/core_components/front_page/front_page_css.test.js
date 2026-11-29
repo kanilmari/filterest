@@ -360,7 +360,7 @@ test('article-button sizing and logical alignment overrides belong only to the 7
 });
 
 test('Home uses the reserved grid area and a phone-sized single column', () => {
-    expect(navbar).toMatch(/#navbar > #navbarFrontPage\s*\{\s*grid-area: front-page;/);
+    expect(navbar).toMatch(/#navbarScroll > #navbarFrontPage\s*\{\s*grid-area: front-page;/);
     expect(css).toMatch(/@media \(width <= 700px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\)/);
     expect(css).toContain('min-height: 44px;');
     // The shared paragraph rule sets display, which otherwise overrides HTML hidden.
@@ -490,8 +490,10 @@ test('Home inherits the full-height dataset drawer at every width and keeps narr
     expect(navbar).toMatch(/#navbar\s*\{[^}]*height: 100vh;/);
     const shell = readFileSync(resolve(currentDirectory, '../../styles/mobile_friendliness.css'), 'utf8');
     expect(shell).toMatch(/@media screen and \(width <= 1850px\)[\s\S]*#tabs_container\s*\{[^}]*transform: unset !important;[^}]*width: unset !important;/);
-    expect(navbar).toMatch(/#navbar\s*\{[^}]*position: fixed;[^}]*overflow: hidden auto;/);
-    expect(navbar).toMatch(/\.top-button-bar\s*\{[^}]*position: sticky;[^}]*top: 0;/);
+    // The drawer itself stays still; its sections scroll in their own region below the controls row.
+    expect(navbar).toMatch(/#navbar\s*\{[^}]*position: fixed;[^}]*overflow: hidden;/);
+    expect(navbar).toMatch(/#navbar > #navbarScroll\s*\{[^}]*overflow: hidden auto;/);
+    expect(navbar).not.toMatch(/\.top-button-bar\s*\{[^}]*position: sticky;/);
 });
 
 test('the slogan shows the line breaks typed in its multi-line settings fields', () => {

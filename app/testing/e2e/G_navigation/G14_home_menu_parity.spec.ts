@@ -101,7 +101,9 @@ for (const width of [1280, 1800, 390]) for (const theme of ['light', 'dark'] as 
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
     const writes: string[] = [];
-    await installHomePolicy(context, theme, { site_name: 'Fintravel' });
+    // A top-row article pill, as on Fintravel: it made Home's row 1px taller than the menu's (#189).
+    await installHomePolicy(context, theme, { site_name: 'Fintravel', article_buttons_placement: 'top_row',
+      article_buttons: [{ label: 'Yhteystiedot', href: '/contact/1?view=article_view' }] });
     // Fail closed for mutations, while allowing the shell's read-only rights POSTs. Registered AFTER the Home
     // fixtures: Playwright runs the newest matching handler first, so a settings save reaches this recorder
     // instead of the fixture's simulated save, and reads fall back to the fixtures.

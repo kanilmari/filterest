@@ -6,15 +6,24 @@ import { describe, expect, test } from 'vitest';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { requireNodeDependency } from '../../../../server_tools/lib/node_dependency_loader.mjs';
 
 const CURRENT_DIR = dirname(fileURLToPath(import.meta.url));
+const postcss = requireNodeDependency('postcss');
+
+/** Declarations of the top-level rule with exactly this selector, in source order. */
+function declarationsOf(css, selector) {
+    const rule = postcss.parse(css).nodes.find(node => node.type === 'rule' && node.selector === selector);
+    return rule ? rule.nodes.filter(node => node.type === 'decl').map(({ prop, value }) => [prop, value]) : null;
+}
 
 describe('navbar layout CSS', () => {
     test('reserves the shared front-page track before tabs, the article index link and favorites', () => {
         const css = readFileSync(resolve(CURRENT_DIR, 'navbar_layout.css'), 'utf8');
-        expect(css).toContain('grid-template-areas: "controls" "auth" "front-page" "tabs" "articles" "favorites" "admin";');
-        expect(css).toMatch(/#navbar > #navbarAllArticles \{\s*grid-area: articles;/);
-        expect(css).toContain('align-content: start;');
+        expect(declarationsOf(css, '#navbar > #navbarScroll')).toContainEqual(
+            ['grid-template-areas', '"auth" "front-page" "tabs" "articles" "favorites" "admin"']);
+        expect(css).toMatch(/#navbarScroll > #navbarAllArticles \{\s*grid-area: articles;/);
+        expect(declarationsOf(css, '#navbar > #navbarScroll')).toContainEqual(['align-content', 'start']);
         expect(css).not.toMatch(/grid-row:\s*\d/);
     });
 
@@ -22,8 +31,41 @@ describe('navbar layout CSS', () => {
         // The edge is #navbar's own inset shadow; a hovered link's background painted over it.
         const css = readFileSync(resolve(CURRENT_DIR, 'navbar_layout.css'), 'utf8');
         expect(css).toContain('box-shadow: inset -2px 0 0 0 var(--border_color);');
-        const rule = css.match(/#navbar > #navbarAllArticles \{([^}]*)\}/)?.[1] || '';
+        const rule = css.match(/#navbarScroll > #navbarAllArticles \{([^}]*)\}/)?.[1] || '';
         expect(rule).toMatch(/margin:\s*12px 2px 0 0;/);
+    });
+
+    // Owner 26.11.2026: the controls row and the rest of the menu truly share its height, so
+    // nothing scrolls beneath the row (a frosted row showed menu text through it).
+    test('splits the menu into a fixed controls row and a scrolling region below it', () => {
+        const css = readFileSync(resolve(CURRENT_DIR, 'navbar_layout.css'), 'utf8');
+        const navbar = declarationsOf(css, '#navbar');
+        expect(navbar).toEqual(expect.arrayContaining([
+            ['display', 'grid'],
+            ['height', '100vh'], ['height', '100dvh'],
+            ['overflow', 'hidden'],
+        ]));
+        // Row one is the controls row at its fixed height; row two takes the rest and may shrink to zero.
+        const template = navbar.find(([prop]) => prop === 'grid-template')?.[1].replace(/\s+/g, ' ');
+        expect(template).toBe('"controls" var(--navbar-controls-height) "sections" minmax(0, 1fr) / minmax(0, 1fr)');
+        // The outer menu neither scrolls nor flips its own direction any more; only the region does.
+        expect(navbar.filter(([prop]) => ['overflow', 'direction', 'gap', 'row-gap'].includes(prop)))
+            .toEqual([['overflow', 'hidden']]);
+        const region = declarationsOf(css, '#navbar > #navbarScroll');
+        expect(region).toEqual(expect.arrayContaining([
+            ['grid-area', 'sections'], ['min-height', '0'], ['min-width', '0'],
+            ['overflow', 'hidden auto'], ['direction', 'rtl'],
+            // The gap the one-grid menu left between the controls row and the first section.
+            ['padding-top', '2px'], ['gap', '2px'],
+        ]));
+        // The region paints nothing, so the menu's inset edge shows through it (G24).
+        expect(region.filter(([prop]) => prop.startsWith('background'))).toEqual([]);
+        expect(declarationsOf(css, '#navbar *')).toEqual([['direction', 'ltr']]);
+        // The narrow dataset drawer keeps the right-to-left region from growing out of its left edge.
+        expect(declarationsOf(css, '.body_content:has(.content_div:not(.hidden) .dataset-shared-topbar) #navbar:not(.collapsed) > #navbarScroll'))
+            .toEqual([['grid-template-columns', 'minmax(0, 1fr)']]);
+        expect(css).not.toMatch(/#navbar > \*:not\(/);
+        expect(css).not.toContain('.vertical-nav');
     });
 
     test('keeps the opening top row neutral except for its menu button', () => {
@@ -47,13 +89,19 @@ describe('navbar layout CSS', () => {
         expect(css).not.toMatch(/^\.nav-history-btn:disabled\s*\{/m);
     });
 
-    test('keeps a dedicated sticky top-row edge above scrolling dataset tabs', () => {
+    test('keeps the controls row in its own first track with its own right edge', () => {
         const css = readFileSync(resolve(CURRENT_DIR, 'navbar_layout.css'), 'utf8');
-        const topBarRule = css.match(/\.top-button-bar\s*\{([^}]*)\}/)?.[1] || '';
+        const topBar = declarationsOf(css, '.top-button-bar');
 
-        expect(topBarRule).toContain('position: sticky;');
-        expect(topBarRule).toContain('border-right: 2px solid var(--border_color);');
-        expect(topBarRule).toContain('margin-right: 0;');
+        expect(topBar).toEqual(expect.arrayContaining([
+            ['grid-area', 'controls'],
+            ['height', 'var(--navbar-controls-height)'],
+            ['box-sizing', 'border-box'],
+            ['border-right', '2px solid var(--border_color)'],
+            ['margin-right', '0'],
+        ]));
+        // No longer sticky: nothing scrolls beneath it.
+        expect(topBar.filter(([prop]) => ['position', 'top', 'left'].includes(prop))).toEqual([]);
     });
 
     test('keeps the navbar inset edge painted throughout the collapsed state', () => {

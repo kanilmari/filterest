@@ -215,9 +215,20 @@ it only shrinks, and the guard rejects both new deviations and stale entries.
 Migrations prove the old boundary at −1, exactly, and +1 px, plus phone/tablet/desktop in both themes.
 Moving a section also proves cascade order; changing an old 720 px boundary changes the 701–720 px layout.
 
-## 7.2. The menu bar's right edge
+## 7.2. The menu bar's structure and right edge
 
-The menu bar (`#navbar`) draws its visible right edge as its own 2 px inset
+The menu bar (`#navbar`) has two parts that share its full height: the controls
+row (`.top-button-bar`, the menu's 70 px first grid row) and, below it, the
+region where every other section scrolls (`#navbarScroll`). The menu itself
+does not scroll, and nothing scrolls beneath the controls row (owner request
+26.11.2026, after a frosted row showed menu text through it). A section added
+from code joins `#navbarScroll`, after its anchor; the region keeps its
+scrollbar on the left with `direction: rtl`, while the sections inside stay
+left-to-right. A wheel over the controls row scrolls the region
+(`scroll_passthrough.js`). [G27_menu_split_scroll.spec.ts](../../testing/e2e/G_navigation/G27_menu_split_scroll.spec.ts)
+holds this at phone, overlay and docked widths in both themes.
+
+The menu bar draws its visible right edge as its own 2 px inset
 shadow, not as a border. Anything inside the menu that paints a background
 covers that shadow wherever the background reaches the last 2 px — at rest, on
 hover, when active or when focused. So every menu child that can paint a
@@ -225,6 +236,8 @@ background either stops 2 px short of the right edge (`margin-right: 2px`) or
 paints the edge itself with `border-right: 2px solid var(--border_color)`, as
 the top row and the rectangular button tabs do. Only the rounded SVG dataset
 tabs cross the edge, by design; `G4_svg_tab_alignment.spec.ts` holds their shape.
+The scrolling region paints no background and spans the full width, so the
+edge shows through it; its children follow the same rule.
 
 [G24_menu_edge_stays_visible.spec.ts](../../testing/e2e/G_navigation/G24_menu_edge_stays_visible.spec.ts)
 hovers every control of a signed-in administrator's and a signed-out visitor's
@@ -247,9 +260,10 @@ administrator turns on for one browser with the switch in the menu's
 administration tools ([bar_surface_experiment.js](../../frontend/core_components/bar_surface/bar_surface_experiment.js),
 WL182). Each bar then becomes one translucent, blurred pane: its plain inner
 layers turn transparent, meaningful colours (section headings, striped rows,
-the active rectangular tab) become tints, the rows that mask content scrolling
-beneath them (the menu's controls row, the panel's clock bar) are denser and
-blur that content once more, and buttons, fields and popovers stay solid.
+the active rectangular tab) become tints, the menu's controls row and the
+panel's clock bar are denser caps (the clock bar also blurs content scrolling
+beneath it once more; the menu's sections scroll below its row), and buttons,
+fields and popovers stay solid.
 Article and image-first views keep the solid bars, and so do people who ask
 for less transparency, more contrast or forced colours.
 

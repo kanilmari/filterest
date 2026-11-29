@@ -332,7 +332,7 @@ body.dark-mode .front-page {
 /* Fill WL142's reserved grid area, but stop 2px short of the menu's right
    edge: the edge is the menu's own inset shadow, and a hovered Home link's
    background painted over it (see the edge rule at #navbar in navbar_layout.css). */
-#navbar > #navbarFrontPage {
+#navbarScroll > #navbarFrontPage {
   box-sizing: border-box;
   width: auto;
   max-width: none;

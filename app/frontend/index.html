@@ -143,7 +143,6 @@
     <div class="body_wrapper" data-shell-boot-content>
         <!-- Sisältö -->
         <div class="body_content">
-            <!-- <div class="vertical-nav"> -->
             <button
                 id="showMenuButton"
                 type="button"
@@ -171,16 +170,18 @@
                     <button id="themeToggleBtn" class="smallButtons button"></button>
                     <div class="language-selection menu-language-selection"></div>
                 </div>
-                <div id="navbarAuthActions" class="navbar-auth-actions" aria-label="Account actions"></div>
-                <nav id="navbarFrontPage" hidden></nav>
-                <div class="navtabs_relative navbar-tab-region">
-                    <div id="navmenu" class="navtabs"></div>
+                <!-- The controls row above stays put; every other menu section scrolls in this region below it. -->
+                <div id="navbarScroll">
+                    <div id="navbarAuthActions" class="navbar-auth-actions" aria-label="Account actions"></div>
+                    <nav id="navbarFrontPage" hidden></nav>
+                    <div class="navtabs_relative navbar-tab-region">
+                        <div id="navmenu" class="navtabs"></div>
+                    </div>
+                    <nav id="navbarAllArticles" class="navbar-all-articles" hidden></nav>
+                    <!-- <a href="/register_ndYOyXV0INOK3F" data-lang-key="register_a_companion"></a> -->
+                    <!-- <div id="session_debug"></div> -->
                 </div>
-                <nav id="navbarAllArticles" class="navbar-all-articles" hidden></nav>
-                <!-- <a href="/register_ndYOyXV0INOK3F" data-lang-key="register_a_companion"></a> -->
-                <!-- <div id="session_debug"></div> -->
             </div>
-            <!-- </div> -->
 
             <div id="tabs_container" class="navbar_hidden" role="main">
                 <!-- Dynaamisesti generoidut taulukot ja näkymät tulevat tänne -->

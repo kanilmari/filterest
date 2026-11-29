@@ -196,8 +196,8 @@ On phone Home the centre and end tracks remain balanced while that slot is
 hidden. While the phone drawer is open, Home's scroller is locked by
 `.front-page-scroller--drawer-open`, retaining and restoring its scroll position
 on close, breakpoint exit or teardown. Drawer wheel events are not forwarded to
-Home; the drawer scrolls natively and keeps its sticky controls and portalled
-language panel. Above 700 px wheel forwarding keeps its existing behavior.
+Home; the drawer's lower region scrolls natively below its fixed controls row,
+and its language panel stays portalled. Above 700 px wheel forwarding keeps its existing behavior.
 Through 1850 px the drawer overlays content; above it the ordinary sidebar width
 is reserved. Dataset layout, menu ownership and phone tab fitting are unchanged.
 Logo and site-name clicks preserve the open menu. An ordinary outside click closes
@@ -208,8 +208,8 @@ The non-phone CSS hash and desktop DOM test pin the original desktop contract.
 G11's read-only response fixtures pin the catalogue size for destination geometry.
 Its 12-dataset cases cover 320×568, 375×667 and 414×896 in both explicit themes
 over the opposite OS theme. They check each menu control's viewport bounds and
-pointer target after internal scrolling, the sticky close row, the portalled
-language panel, and closing from the drawer. Native Home checks retain menu
+pointer target after internal scrolling, the fixed close row above the scrolling
+region, the portalled language panel, and closing from the drawer. Native Home checks retain menu
 ownership and focus coverage without assuming that its destinations fit onscreen.
 
 Home's fitting controller only measures and hides its own hero buttons; it

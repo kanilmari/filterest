@@ -547,7 +547,7 @@ The frontend translation layer can notice missing `data-lang-key` values during 
 
 ### 1. Fixed Sidebar (`#navbar` — `position: fixed`)
 
-**Problem:** The sidebar is `position: fixed` with `overflow-y: auto`. Playwright's `scrollIntoViewIfNeeded()` and `click()` fail with "element is outside of the viewport" because Playwright tries to scroll the page, not the sidebar container.
+**Problem:** The sidebar is `position: fixed`. Its controls row stays put, and every other section scrolls in `#navbarScroll` below it (`overflow-y: auto`); `#navbar` itself never scrolls, so read and set `scrollTop` on `#navbarScroll`. Playwright's `scrollIntoViewIfNeeded()` and `click()` fail with "element is outside of the viewport" because Playwright tries to scroll the page, not the sidebar container.
 
 **Solution:** Use `page.evaluate()` for ALL sidebar interactions:
 
@@ -556,7 +556,7 @@ The frontend translation layer can notice missing `data-lang-key` values during 
 await page.evaluate(() => {
   const btn = document.querySelector('button.collapsible[data-group="admin_tools"]') as HTMLElement;
   if (btn) {
-    btn.scrollIntoView({ block: 'center' }); // scrolls within #navbar
+    btn.scrollIntoView({ block: 'center' }); // scrolls within #navbarScroll
     if (btn.getAttribute('aria-expanded') !== 'true') {
       btn.click();
     }

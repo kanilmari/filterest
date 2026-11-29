@@ -429,8 +429,10 @@ export function initNavbar() {
   });
 
   // Scroll pass-through: when navbar content fits on screen (no scrollbar),
-  // forward wheel events to the main content area.
+  // forward wheel events to the main content area. Only the region below the
+  // controls row scrolls, and a wheel over that row moves the region.
   setupScrollPassthrough(navbar, {
+      scrollHost: document.getElementById('navbarScroll') || navbar,
       getScrollTarget: () =>
           document.querySelector("#tabs_container .scrollable_content:not([style*='display: none'])"),
       isActive: () => !navbar.classList.contains("collapsed") &&
