@@ -100,6 +100,19 @@ read_seed_db_config() {
     seed_name="${seed_name:-$(project_default_db_name)}"
 }
 
+# Older runtimes placed the startup-grant marker on /health. A bare HTTP 200
+# or status-only response is insufficient for restoring a database.
+instance_startup_grants_ready() {
+    local base="$1" path
+    for path in /system/health /health; do
+        if curl -fks --max-time 2 "${base}${path}" 2>/dev/null |
+            grep -q '"runtime_grants"[[:space:]]*:[[:space:]]*"reconciled"'; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 # ------------------------------------------------------------------------------
 # Helper: Wait for a Docker instance's app to become reachable via HTTP(S)
 # Usage: wait_for_instance_app <instance_name> <port> [timeout_seconds]
@@ -111,10 +124,8 @@ wait_for_instance_app() {
     local timeout="${3:-60}"
 
     for i in $(seq 1 "$timeout"); do
-        if curl -f -s "http://localhost:${port}/health" --max-time 2 2>/dev/null | grep -q '"runtime_grants"[[:space:]]*:[[:space:]]*"reconciled"'; then
-            return 0
-        fi
-        if curl -f -k -s "https://localhost:${port}/health" --max-time 2 2>/dev/null | grep -q '"runtime_grants"[[:space:]]*:[[:space:]]*"reconciled"'; then
+        if instance_startup_grants_ready "http://localhost:${port}" ||
+            instance_startup_grants_ready "https://localhost:${port}"; then
             return 0
         fi
         sleep 1

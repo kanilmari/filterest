@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	buildstamp "easelect/backend/core_components/build_stamp"
+	productidentity "easelect/backend/core_components/product_identity"
 	releaseupdates "easelect/backend/core_components/release_updates"
 )
 
@@ -76,6 +77,7 @@ func TestAdminVersionInfoHandlerReturnsReadinessVersions(t *testing.T) {
 	t.Setenv("FILTEREST_UPDATE_CHECKOUT_BRANCH", "main")
 	restoreProbe := replaceSystemReadinessProbe(func() systemReadyResponse {
 		return systemReadyResponse{
+			identity:             productidentity.Identity{LedgerRecordID: "release-fixture", DatabaseMinVersion: "8.0.54", DatabaseTargetVersion: "8.0.55"},
 			ProductName:          "Filterest",
 			AppVersion:           "8.27.99",
 			ReleaseChannel:       "stable",
@@ -121,6 +123,10 @@ func TestAdminVersionInfoHandlerReturnsReadinessVersions(t *testing.T) {
 	}
 	if response.ProductName != "Filterest" || response.AppVersion != "8.27.99" {
 		t.Fatalf("product/version = %q/%q, want Filterest/8.27.99", response.ProductName, response.AppVersion)
+	}
+	if identity := response.ProductIdentity; identity.LedgerRecordID != "release-fixture" ||
+		identity.DatabaseMinVersion != "8.0.54" || identity.DatabaseTargetVersion != "8.0.55" {
+		t.Fatalf("administrator release details = %+v", identity)
 	}
 	if response.ReleaseChannel != "stable" || response.ArtifactPurpose != "public_release" || !response.PublicDistribution {
 		t.Fatalf("release identity payload = %#v, want stable public release", response)

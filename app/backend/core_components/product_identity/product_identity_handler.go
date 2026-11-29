@@ -9,13 +9,11 @@ import (
 	"net/http"
 )
 
-// Handler returns the detected product identity for the current runtime root.
-// Between HTTP callers and DetectFromWorkingDirectory, it exposes a stable
-// public contract without requiring database access or private imports.
+// Handler exposes the name and version without publishing deployment metadata.
 func Handler(w http.ResponseWriter, r *http.Request) {
-
+	identity := DetectFromWorkingDirectory()
 	w.Header().Set("Content-Type", "application/json")
-	if err := json.NewEncoder(w).Encode(DetectFromWorkingDirectory()); err != nil {
+	if err := json.NewEncoder(w).Encode(map[string]string{"name": identity.Name, "version": identity.Version}); err != nil {
 		http.Error(w, "failed to encode product identity", http.StatusInternalServerError)
 		return
 	}

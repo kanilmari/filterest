@@ -132,7 +132,7 @@ func TestHealthHandlerReturnsOKJSON(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("json.Unmarshal() error = %v", err)
 	}
-	if response["status"] != "ok" {
+	if len(response) != 1 || response["status"] != "ok" {
 		t.Fatalf("healthHandler status payload = %q, want ok", response["status"])
 	}
 }
@@ -153,7 +153,7 @@ func TestSystemHealthHandlerReturnsManagerPayload(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
 		t.Fatalf("json.Unmarshal() error = %v", err)
 	}
-	if response.Status != "ok" {
+	if response.Status != "ok" || response.RuntimeGrants != "reconciled" {
 		t.Fatalf("systemHealthHandler status payload = %q, want ok", response.Status)
 	}
 	if response.InstanceID != "easelect-a" {

@@ -54,6 +54,7 @@
     <meta name="csp-nonce" content="{{ .CSPNonce }}">
     <!-- Ympäristötieto frontille (dev/prod) -->
     <meta name="app-env" content="{{if .IsDev}}dev{{else}}prod{{end}}">
+    {{with .PrivateFrontendExtensionModuleURL}}<link rel="filterest-custom-views" href="{{.}}">{{end}}
     <!-- First Runissa valittu käyttötarkoitus; ei muuta prosessin turvallisuustasoa. -->
     <meta name="installation-environment" content="{{.InstallationEnvironment}}">
 

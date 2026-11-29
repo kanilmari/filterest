@@ -116,10 +116,24 @@ restore_instance proof "$DUMP_FILE"
         self.assertIn("Seed merge is unavailable", result.stderr)
 
     def test_readiness_requires_new_policy_marker(self):
-        for body, expected in (("{\"status\":\"ok\"}", 1), ("{\"status\":\"ok\",\"runtime_grants\":\"reconciled\"}", 0)):
-            script = f'source "{ROOT}/app/server_tools/ctl/lib/instance_helpers.sh"\ncurl() {{ printf "%s" "$HEALTH_BODY"; }}\nsleep() {{ :; }}\nwait_for_instance_app proof 1 1\n'
-            result = subprocess.run(["bash", "-c", script], env=dict(os.environ, HEALTH_BODY=body), capture_output=True, text=True)
-            self.assertEqual(result.returncode, expected, result.stderr)
+        ok = '{"status":"ok"}'
+        reconciled = '{"status":"ok","runtime_grants":"reconciled"}'
+        script = f'''source "{ROOT}/app/server_tools/ctl/lib/instance_helpers.sh"
+curl() {{
+    case "${{!#}}" in
+        */system/health) printf '%s' "$MANAGER_HEALTH" ;;
+        */health) printf '%s' "$PUBLIC_HEALTH" ;;
+        *) return 1 ;;
+    esac
+}}
+sleep() {{ :; }}
+wait_for_instance_app proof 1 1
+'''
+        for manager, public, expected in ((reconciled, ok, 0), (ok, reconciled, 0), (ok, ok, 1)):
+            with self.subTest(manager=manager, public=public):
+                env = dict(os.environ, MANAGER_HEALTH=manager, PUBLIC_HEALTH=public)
+                result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected, result.stderr)
 
 
 if __name__ == "__main__":

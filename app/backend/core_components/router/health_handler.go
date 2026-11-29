@@ -32,12 +32,14 @@ var (
 
 type systemHealthResponse struct {
 	Status               string `json:"status"`
+	RuntimeGrants        string `json:"runtime_grants"`
 	Time                 string `json:"time"`
 	InstanceID           string `json:"instance_id"`
 	ProcessUptimeSeconds int64  `json:"process_uptime_seconds"`
 }
 
 type systemReadyResponse struct {
+	identity                productidentity.Identity
 	Ready                   bool     `json:"ready"`
 	Status                  string   `json:"status"`
 	Reasons                 []string `json:"reasons"`
@@ -126,8 +128,6 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 
 	httpresponse.RespondWithJSON(w, http.StatusOK, map[string]string{
 		"status": "ok",
-		// The listener opens only after the required start-up grant transaction.
-		"runtime_grants": "reconciled",
 	})
 }
 
@@ -140,6 +140,7 @@ func systemHealthHandler(w http.ResponseWriter, r *http.Request) {
 	now := time.Now().UTC()
 	httpresponse.RespondWithJSON(w, http.StatusOK, systemHealthResponse{
 		Status:               "ok",
+		RuntimeGrants:        "reconciled", // The listener opens after the startup grant transaction.
 		Time:                 now.Format(time.RFC3339),
 		InstanceID:           currentSystemInstanceID(),
 		ProcessUptimeSeconds: int64(now.Sub(systemProcessStartedAt).Seconds()),
@@ -241,6 +242,7 @@ func buildSystemReadinessResponse() systemReadyResponse {
 	}
 
 	identity := productidentity.DetectFromWorkingDirectory()
+	response.identity = identity
 	response.ProductName = identity.Name
 	response.AppVersion = identity.Version
 	response.AppVersionFile = identity.AppVersionFile

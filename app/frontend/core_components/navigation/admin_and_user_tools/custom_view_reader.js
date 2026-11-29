@@ -4,7 +4,6 @@
 // Exists to centralise custom view registration so navigation can discover non-table views by name.
 
 import { loadManagementView } from '../../../reusable_components/dom_container_builder.js';
-import { endpoint_router } from '../../endpoints/endpoint_router.js';
 import { getSelectedDataset } from '../../state_stores/dataset_selection_saver.js';
 import { buildDatasetPath } from '../nav_engine/dataset_aliases.js';
 import { renderFrontPage } from '../../front_page/front_page_printer.js';
@@ -326,8 +325,7 @@ export const custom_views = [
 let privateCustomViewsReadyPromise = null;
 
 // ensure_private_custom_views_loaded loads optional private view registrations once.
-// Between product identity and custom_views consumers, it keeps Filterest from
-// importing private modules while Easelect can add private admin tooling at runtime.
+// The private composition advertises its optional module in the application document.
 export function ensure_private_custom_views_loaded() {
     if (!privateCustomViewsReadyPromise) {
         privateCustomViewsReadyPromise = load_private_custom_views();
@@ -338,21 +336,17 @@ export function ensure_private_custom_views_loaded() {
 export const custom_views_ready = ensure_private_custom_views_loaded();
 
 async function load_private_custom_views() {
-    let identity;
-    try {
-        identity = await endpoint_router('productIdentity', { suppressAuthRedirect: true });
-    } catch (error) {
-        console.warn('product identity lookup failed; skipping private custom views', error);
+    const link = globalThis.document?.head?.querySelector('link[rel="filterest-custom-views"]');
+    if (!link) {
         return;
     }
-
-    const moduleUrl = identity?.private_frontend_extension_module_url;
-    if (!identity?.private_upstream || !moduleUrl) {
+    const moduleUrl = new URL(link.href);
+    if (moduleUrl.origin !== window.location.origin || !moduleUrl.pathname.startsWith('/frontend/')) {
         return;
     }
 
     try {
-        const module = await import(/* @vite-ignore */ moduleUrl);
+        const module = await import(/* @vite-ignore */ moduleUrl.href);
         const privateViews = typeof module.getPrivateCustomViews === 'function'
             ? await module.getPrivateCustomViews()
             : module.private_custom_views;

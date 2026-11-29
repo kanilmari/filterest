@@ -35,7 +35,7 @@ test.describe('E9 — Admin version info', () => {
     expect(identityResponse.status()).toBe(200);
     const identity = await identityResponse.json();
     const expectedProductName = String(identity.name || '');
-    const expectedPublicDistribution = Boolean(identity.public_distribution);
+    expect(Object.keys(identity).sort()).toEqual(['name', 'version']);
     expect(expectedProductName).toBe('Filterest');
     await navigateToDefaultDataset(page);
     await openActiveFilterbarIfCollapsed(page);
@@ -62,7 +62,9 @@ test.describe('E9 — Admin version info', () => {
     expect(versionInfo.release_maturity).toMatch(/^(snapshot|candidate|published|unknown)$/);
     expect(versionInfo.identity_verification)
       .toMatch(/^(local_contract_validated|legacy_unverified|unverified)$/);
-    expect(versionInfo.public_distribution).toBe(expectedPublicDistribution);
+    expect(versionInfo.app_version).toBe(identity.version);
+    expect(typeof versionInfo.public_distribution).toBe('boolean');
+    expect(versionInfo.product_identity.public_distribution).toBe(versionInfo.public_distribution);
     expect(versionInfo.update_status).toMatch(/^(available|current|ahead_of_stable|unavailable)$/);
     expect(versionInfo.update_available).toBe(versionInfo.update_status === 'available');
     if (versionInfo.update_status !== 'unavailable') {

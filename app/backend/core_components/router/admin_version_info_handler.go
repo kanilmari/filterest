@@ -11,6 +11,7 @@ import (
 
 	buildstamp "easelect/backend/core_components/build_stamp"
 	"easelect/backend/core_components/httpresponse"
+	productidentity "easelect/backend/core_components/product_identity"
 	releaseupdates "easelect/backend/core_components/release_updates"
 )
 
@@ -20,6 +21,7 @@ const (
 )
 
 type adminVersionInfoResponse struct {
+	ProductIdentity        productidentity.Identity    `json:"product_identity"`
 	ProductName            string                      `json:"product_name"`
 	AppVersion             string                      `json:"app_version"`
 	GitCommitSHA           string                      `json:"git_commit_sha"`
@@ -75,6 +77,7 @@ func adminVersionInfoHandler(w http.ResponseWriter, r *http.Request) {
 		updateStatus = adminLatestStableReleaseCheck(r.Context(), readiness.AppVersion)
 	}
 	httpresponse.RespondWithJSON(w, http.StatusOK, adminVersionInfoResponse{
+		ProductIdentity:        readiness.identity,
 		ProductName:            readiness.ProductName,
 		AppVersion:             readiness.AppVersion,
 		GitCommitSHA:           stamp.GitCommitSHA,

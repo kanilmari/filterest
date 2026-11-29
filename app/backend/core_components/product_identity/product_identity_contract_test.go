@@ -1,34 +1,42 @@
 // product_identity_contract_test.go
-// Pins the public product identity's JSON field names before admin-only additions.
-// Connects the public handler's Identity payload with its reflection-visible tags.
-// Prevents administrator build details from leaking into the public contract.
+// Verifies the guest HTTP response on a build with populated diagnostic fields.
 package productidentity
 
 import (
-	"reflect"
-	"slices"
-	"strings"
+	"encoding/json"
+	"maps"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
 func TestPublicIdentityJSONTagContract(t *testing.T) {
-	want := []string{"kind", "name", "private_upstream", "public_distribution", "app_version_file",
-		"version", "release_channel", "artifact_purpose", "artifact_type", "maturity", "verification",
-		"identity_source", "build_id", "ledger_record_id", "database_min_version", "database_target_version",
-		"private_frontend_extension_module_url"}
-	var got []string
-	typ := reflect.TypeOf(Identity{})
-	for i := 0; i < typ.NumField(); i++ {
-		got = append(got, strings.Split(typ.Field(i).Tag.Get("json"), ",")[0])
+	root := t.TempDir()
+	doc := writeBuildIdentityFixture(t, root, ReleaseChannelStable, ArtifactTypeRuntime, ReleaseMaturityCandidate)
+	t.Chdir(root)
+	rec := httptest.NewRecorder()
+	Handler(rec, httptest.NewRequest(http.MethodGet, "/api/product-identity", nil))
+	var got map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
 	}
-	for _, private := range []string{"git_commit_sha", "source_dirty", "built_at", "source_status"} {
-		if slices.Contains(got, private) {
-			t.Errorf("public identity exposes administrator field %q", private)
-		}
+	if rec.Code != http.StatusOK || !maps.Equal(got, map[string]string{"name": "Filterest", "version": doc.AppVersion}) {
+		t.Fatalf("public identity = %d %v", rec.Code, got)
 	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Fatalf("public JSON tags = %v, want %v", got, want)
+}
+
+func TestHTMLShellExtensionFollowsTheRunningComposition(t *testing.T) {
+	resetPrivateFrontendExtensionsForTest(t)
+	const module = "/frontend/example-private/register.js"
+	RegisterPrivateFrontendExtension(module)
+	for _, tc := range []struct{ marker, want string }{{"VERSION_EASELECT", module}, {"VERSION_APP", ""}} {
+		t.Run(tc.marker, func(t *testing.T) {
+			root := t.TempDir()
+			writeMarker(t, root, tc.marker, "9.6.2")
+			t.Chdir(root)
+			if got := FrontendExtensionModuleURL(); got != tc.want {
+				t.Fatalf("extension = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

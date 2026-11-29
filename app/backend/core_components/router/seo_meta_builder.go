@@ -24,25 +24,27 @@ import (
 	"easelect/backend/core_components/dataset_routes"
 	frontendassets "easelect/backend/core_components/frontend_assets"
 	"easelect/backend/core_components/lang"
+	productidentity "easelect/backend/core_components/product_identity"
 )
 
 // pageMeta holds all SEO-relevant fields that are injected into the
 // index.html Go template alongside the existing indexTemplateData fields.
 type pageMeta struct {
 	frontendassets.SiteFaviconData
-	ShellBoot       frontendassets.ShellBootData
-	PageTitle       string // <title> tag content
-	MetaDescription string // <meta name="description">
-	CanonicalURL    string // <link rel="canonical">
-	OGTitle         string // og:title
-	OGDescription   string // og:description
-	OGType          string // og:type  (website)
-	OGURL           string // og:url
-	OGImage         string // og:image (absolute URL)
-	OGImageSize     int    // known square display variant; zero omits dimensions
-	SiteName        string // og:site_name and title suffix
-	OGLocale        string // og:locale (e.g. fi_FI, en_US)
-	LangCode        string // negotiated language code for <html lang="">
+	ShellBoot                         frontendassets.ShellBootData
+	PrivateFrontendExtensionModuleURL string
+	PageTitle                         string // <title> tag content
+	MetaDescription                   string // <meta name="description">
+	CanonicalURL                      string // <link rel="canonical">
+	OGTitle                           string // og:title
+	OGDescription                     string // og:description
+	OGType                            string // og:type  (website)
+	OGURL                             string // og:url
+	OGImage                           string // og:image (absolute URL)
+	OGImageSize                       int    // known square display variant; zero omits dimensions
+	SiteName                          string // og:site_name and title suffix
+	OGLocale                          string // og:locale (e.g. fi_FI, en_US)
+	LangCode                          string // negotiated language code for <html lang="">
 	// Language versions of this page (WL175, D3): one address per published
 	// language plus x-default, and their Open Graph locales.
 	Alternates         []pageAlternate
@@ -131,19 +133,20 @@ func resolvePageMetaForDataset(r *http.Request, dataset *dataset_routes.DatasetN
 	canonicalPath := r.URL.Path
 
 	meta := pageMeta{
-		SiteFaviconData: favicon,
-		ShellBoot:       shellBoot,
-		PageTitle:       siteName,
-		MetaDescription: siteName,
-		CanonicalURL:    baseURL + canonicalPath,
-		OGTitle:         siteName,
-		OGDescription:   siteName,
-		OGType:          "website",
-		OGURL:           baseURL + canonicalPath,
-		OGImage:         baseURL + favicon.Favicon128Path,
-		SiteName:        siteName,
-		OGLocale:        langToLocale(language),
-		LangCode:        language,
+		SiteFaviconData:                   favicon,
+		ShellBoot:                         shellBoot,
+		PrivateFrontendExtensionModuleURL: productidentity.FrontendExtensionModuleURL(),
+		PageTitle:                         siteName,
+		MetaDescription:                   siteName,
+		CanonicalURL:                      baseURL + canonicalPath,
+		OGTitle:                           siteName,
+		OGDescription:                     siteName,
+		OGType:                            "website",
+		OGURL:                             baseURL + canonicalPath,
+		OGImage:                           baseURL + favicon.Favicon128Path,
+		SiteName:                          siteName,
+		OGLocale:                          langToLocale(language),
+		LangCode:                          language,
 	}
 	// Missing variants retain the resolver's original image; do not claim 128 px
 	// dimensions for a 16 px or administrator-supplied PNG of unknown size.

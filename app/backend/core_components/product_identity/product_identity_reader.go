@@ -51,7 +51,7 @@ const (
 	IdentitySourceUnknown         IdentitySource = "unknown"
 )
 
-// Identity is the JSON-friendly product identity contract exposed to the frontend.
+// Identity describes the runtime build for local tools and administrator diagnostics.
 type Identity struct {
 	Kind                              ProductKind          `json:"kind"`
 	Name                              string               `json:"name"`
@@ -211,6 +211,15 @@ func readMarkerVersion(root string, filename string) (string, bool) {
 		return "", false
 	}
 	return strings.TrimSpace(string(content)), true
+}
+
+// FrontendExtensionModuleURL supplies the private composition's registered module
+// to its HTML shell. Public installations usually register no module at all.
+func FrontendExtensionModuleURL() string {
+	if firstPrivateFrontendModuleURL() == "" {
+		return ""
+	}
+	return DetectFromWorkingDirectory().PrivateFrontendExtensionModuleURL
 }
 
 func firstPrivateFrontendModuleURL() string {

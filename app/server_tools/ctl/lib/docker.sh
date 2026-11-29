@@ -270,7 +270,7 @@ start_docker() {
     # Wait for app startup (Go compilation takes time)
     echo "⏳ Waiting for application (may take ~60s on first run)..."
     for i in {1..120}; do
-        if curl -f -k -s https://localhost:${PORT}/health --max-time 2 2>/dev/null | grep -q '"runtime_grants"[[:space:]]*:[[:space:]]*"reconciled"'; then
+        if instance_startup_grants_ready "https://localhost:${PORT}"; then
             break
         fi
         if (( i % 10 == 0 )); then
@@ -279,7 +279,7 @@ start_docker() {
         sleep 1
     done
     
-    if curl -f -k -s https://localhost:${PORT}/health --max-time 2 2>/dev/null | grep -q '"runtime_grants"[[:space:]]*:[[:space:]]*"reconciled"'; then
+    if instance_startup_grants_ready "https://localhost:${PORT}"; then
         print_success "docker"
     else
         echo -e "${RED}❌ Application failed to start${NC}"
