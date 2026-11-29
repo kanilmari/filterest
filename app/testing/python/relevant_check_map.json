@@ -219,6 +219,9 @@
         "app/frontend/core_components/table_views/grid_interactions/context_menu_payload_builder.js",
         "app/frontend/core_components/table_views/grid_interactions/context_menu_payload_builder.test.js",
         "app/frontend/core_components/table_views/table_component_builder.js",
+        "app/frontend/core_components/table_views/table_component_cell_editing.js",
+        "app/frontend/core_components/table_views/table_component_range_selection.js",
+        "app/frontend/core_components/table_views/table_component_selection_copy.js",
         "app/frontend/core_components/table_views/table_view/table_batch_coordinates.test.js",
         "app/frontend/core_components/table_views/table_component_builder.test.js",
         "app/frontend/core_components/general_tables/gt_1_row_crud/gt_1_3_row_update/cell_editor.js"
