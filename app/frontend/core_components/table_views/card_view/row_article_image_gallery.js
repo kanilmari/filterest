@@ -7,6 +7,7 @@ import { createImageUploadPlaceholder } from "./row_article_image_upload.js";
 import { activateImageFirstView } from "./image_first_view_activation.js";
 import { resolveImagePath } from "./row_article_content_builder_helpers.js";
 import {
+    resolveImageAltText,
     resolveRowArticleImageRows,
     resolveRowArticleMainImageRow,
     resolveRowArticlePictureIdentity,
@@ -500,15 +501,6 @@ function imageRowsMatch(left, right) {
 
 function usesSharedAssetChildDataset(childTableData) {
     return String(childTableData?.relation_kind || "").trim().toLowerCase() === "shared_asset";
-}
-
-function resolveImageAltText(row = {}) {
-    const preferredText = [
-        row?.original_name,
-        row?.title,
-        row?.filename,
-    ].find((value) => typeof value === "string" && value.trim() !== "");
-    return preferredText ? preferredText.trim() : "";
 }
 
 function rowIsPrimary(row) {

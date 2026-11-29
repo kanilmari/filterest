@@ -518,16 +518,6 @@ body.dark-mode .modal {
     }
 }
 
-.image_modal_wrapper {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background: var(--bg_color_image);
-    max-width: 100vw;
-    max-height: 100vh;
-    overflow: hidden;
-}
-
 .modal_body h1, .modal_body h2, .modal_body h3, .modal_body h4, .modal_body h5, .modal_body h6,
 .big_description_value h1, .big_description_value h2, .big_description_value h3, .big_description_value h4, .big_description_value h5, .big_description_value h6
 {

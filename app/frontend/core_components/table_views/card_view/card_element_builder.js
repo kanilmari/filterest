@@ -182,11 +182,6 @@ async function addImageOrAvatar(
             useLargeSize
         );
 
-        // Lisätään silti klikkauskuuntelija, jos halutaan avata avatar isompana (valinnainen)
-        // avatar.addEventListener("click", () => {
-        //     openImageModal(someAvatarSrcIfWanted);
-        // });
-
         elem_div.appendChild(avatar);
     }
 

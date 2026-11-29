@@ -100,7 +100,6 @@ vi.mock("../../route_permission_checker.js", () => ({
 
 vi.mock("./row_article_opener_helpers.js", () => ({
     buildCardUrl: vi.fn((_prefix, tableName, rowId) => `/${tableName}/${rowId}`),
-    buildCreationSeed: vi.fn(() => "seed"),
     buildSlug: vi.fn(() => "row"),
     extractRowId: vi.fn((row) => row.id),
     sortColumnsByRole: vi.fn((columns) => columns),

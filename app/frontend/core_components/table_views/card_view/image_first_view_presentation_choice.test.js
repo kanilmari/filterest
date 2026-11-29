@@ -73,8 +73,7 @@ describe("explicit IFAV choice", () => {
         expect(fetchDatasetData).toHaveBeenCalledWith({ dataset_name: "examples", filters: { id: 3 },
             view_key: "article_view", callerName: "openImageFirstView" });
         expect(buildContentMock).toHaveBeenCalledWith(expect.objectContaining({ id: 3, title: "Fresh title" }),
-            "examples", TYPES, expect.anything(), expect.anything(), expect.anything(), true,
-            expect.anything(), expect.anything());
+            "examples", TYPES, expect.anything(), expect.anything(), expect.anything());
     });
 
     test("a readable row without permitted photos opens as a text-only article and marks its entry", async () => {

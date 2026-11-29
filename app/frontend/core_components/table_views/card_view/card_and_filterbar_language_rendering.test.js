@@ -134,7 +134,7 @@ test.each(['fi', 'en', 'ch', 'yue'])('empty dates reach the shared dash, tooltip
             list: async host => host.append(await createSingleCard(row, ['expiry'], 'demo', metadata, context)),
             tile: host => renderModernCardDetails(host, [{ column: 'expiry', label: 'Expiry', rawValue }], metadata),
             single: host => renderSingleLineCardDetails(host, [{ column: 'expiry', label: 'Expiry', rawValue }], metadata),
-            article: async host => host.append((await buildRowArticleContent(row, 'demo', metadata, ['expiry'], '', '', true)).rowArticleContentElement),
+            article: async host => host.append((await buildRowArticleContent(row, 'demo', metadata, ['expiry'])).rowArticleContentElement),
             generic: host => host.append(createKeyValueElement('Expiry', rawValue, 'expiry', false, 'detail', rawValue, metadata.expiry)),
             link: host => host.append(createRowArticleNavigableElement({ label: 'Expiry', value: rawValue, column: 'expiry', href: '/demo/1' })),
             ...Object.fromEntries(Object.entries(createKvPairBuilders({ translate: key => copy[language][key] })).map(([name, build]) =>
@@ -182,7 +182,7 @@ test.each([
         expect(card.querySelector('[data-lang-key="departure"]')).not.toBeNull();
 
         // The opened article is independent of the result card's empty-row gate.
-        const article = (await buildRowArticleContent(row, 'demo', metadata, ['expiry', 'departure'], '', '', true)).rowArticleContentElement;
+        const article = (await buildRowArticleContent(row, 'demo', metadata, ['expiry', 'departure'])).rowArticleContentElement;
         host.append(article); await translatePage('fi');
         const articleDate = article.querySelector('.two_line_value[data-column="expiry"]');
         expect(articleDate.textContent).toBe('—');

@@ -61,9 +61,11 @@ describe("card image modal", () => {
     });
 
     test("shows controls on pointer movement and fades them after inactivity", async () => {
-        const { openImageModal } = await import("./card_image_modal.js");
+        const { openImageModalContent } = await import("./card_image_modal.js");
+        const picture = document.createElement("img");
+        picture.src = "/storage/104/example.jpg";
 
-        const modalResult = openImageModal("/storage/104/example.jpg");
+        const modalResult = openImageModalContent({ contentElement: picture });
 
         const overlay = document.querySelector("#custom_modal_overlay");
         const modal = document.querySelector("#custom_modal");

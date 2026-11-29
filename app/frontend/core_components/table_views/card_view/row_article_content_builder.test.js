@@ -82,7 +82,7 @@ describe('row_article_content_builder', () => {
         const roles = { title: 'header', description: 'description', image: 'image', note: 'details' };
         const metadata = Object.fromEntries(Object.entries(roles).map(([column, card_element]) => [column, { card_element }]));
         const { rowArticleContentElement: content } = await buildRowArticleContent(
-            row, 'events', metadata, Object.keys(row), 'seed', 'A', true,
+            row, 'events', metadata, Object.keys(row),
         );
         expect(content.querySelector('.big_card_description_container').textContent).toBe('Always visible text');
         expect(content.querySelector('.big_card_image img').getAttribute('src')).toBe('/photo.jpg');
@@ -99,7 +99,7 @@ describe('row_article_content_builder', () => {
         const roles = { title: 'header', description: 'description', image: 'image', note: 'details' };
         const metadata = Object.fromEntries(Object.entries(roles).map(([key, card_element]) => [key, { card_element }]));
         const { rowArticleContentElement: content } = await buildRowArticleContent(
-            row, 'events', metadata, Object.keys(row), 'seed', 'A', true, null, { presentationKey },
+            row, 'events', metadata, Object.keys(row), null, { presentationKey },
         );
         const details = content.querySelector('.row_article_details_section');
         expect(details.querySelector('button').getAttribute('aria-expanded')).toBe('false');
@@ -135,7 +135,7 @@ describe('row_article_content_builder', () => {
         const { rowArticleContentElement: content } = await buildRowArticleContent(
             { description: 'Visible body', note: 'Guest detail' }, 'events',
             { description: { card_element: 'description' }, note: { card_element: 'details' } },
-            ['description', 'note'], 'seed', '', false, 1,
+            ['description', 'note'], 1,
         );
         expect(content.querySelector('.big_card_description_container').textContent).toBe('Visible body');
         expect(content.querySelectorAll('.row_article_details_section')).toHaveLength(state === 'default' ? 1 : 0);
@@ -149,7 +149,7 @@ describe('row_article_content_builder', () => {
         const built = await buildRowArticleContent(
             { location: 'Helsinki' }, 'events',
             { location: { card_element: 'details', show_key_on_card: true } },
-            ['location'], 'seed', '', false, null,
+            ['location'], null,
             { sectionDefaults: { details: startOpen } },
         );
         const section = built.rowArticleContentElement.querySelector('.row_article_details_section');
@@ -175,10 +175,7 @@ describe('row_article_content_builder', () => {
             { keywords: JSON.stringify({ fi: 'risteilyt, matkat', en: 'cruises, travel' }) },
             'travel_deals',
             { keywords: { card_element: 'keywords', is_multilingual: true } },
-            ['keywords'],
-            'seed-1',
-            'R',
-            false
+            ['keywords']
         );
 
         const keywordFields = built.rowArticleContentElement.querySelectorAll(
@@ -208,10 +205,7 @@ describe('row_article_content_builder', () => {
             { keywords_static: rawValue },
             'app_service_catalog',
             { keywords_static: { card_element: 'keywords', is_multilingual: false } },
-            ['keywords_static'],
-            'seed-1',
-            'B',
-            false
+            ['keywords_static']
         );
 
         expect(createRowArticleKeyValueElementMock.mock.calls.map((call) => call[1]))
@@ -234,10 +228,7 @@ describe('row_article_content_builder', () => {
                     show_key_on_card: true,
                 },
             },
-            ['created'],
-            'seed-1',
-            'T',
-            false
+            ['created']
         );
 
         expect(resolveRowArticleTimestampDisplayOptionsMock).toHaveBeenCalledWith('en');
@@ -269,7 +260,7 @@ describe('row_article_content_builder', () => {
                 id: { card_element: 'details', show_key_on_card: true },
                 location: { card_element: 'details', show_key_on_card: true },
             },
-            ['id', 'location'], 'seed-1', 'T', false,
+            ['id', 'location'],
         );
         const content = built.rowArticleContentElement;
         document.body.appendChild(content);
@@ -305,7 +296,7 @@ describe('row_article_content_builder', () => {
         const built = await buildRowArticleContent(
             { related_id: 7 }, 'travel_info',
             { related_id: { card_element: 'details', foreign_table: 'locations' } },
-            ['related_id'], 'seed-1', 'T', false,
+            ['related_id'],
         );
         expect(built.rowArticleContentElement.querySelector('.row_article_details_section')).toBeNull();
         expect(built.rowArticleContentElement.querySelector('[data-lang-key="row_article_section_details"]')).toBeNull();
@@ -328,10 +319,7 @@ describe('row_article_content_builder', () => {
             { title: 'Firefox' },
             'app_service_catalog',
             { title: { card_element: 'header' } },
-            ['title'],
-            'seed-1',
-            'F',
-            false
+            ['title']
         );
 
         const header = built.rowArticleContentElement.querySelector('.big_card_header');
@@ -353,10 +341,7 @@ describe('row_article_content_builder', () => {
             { title: 'Firefox' },
             'app_service_catalog',
             { title: { card_element: 'header' } },
-            ['title'],
-            'seed-1',
-            'F',
-            false
+            ['title']
         );
 
         const header = built.rowArticleContentElement.querySelector('.big_card_header');
@@ -376,10 +361,7 @@ describe('row_article_content_builder', () => {
                 title: { card_element: 'header' },
                 cached_image: { card_element: 'image' },
             },
-            ['cached_image', 'title'],
-            'seed-1',
-            'P',
-            true
+            ['cached_image', 'title']
         );
 
         const children = Array.from(built.rowArticleContentElement.children);
@@ -402,10 +384,7 @@ describe('row_article_content_builder', () => {
                 title: { card_element: 'header' },
                 description: { card_element: 'description' },
             },
-            ['title', 'description'],
-            'seed-1',
-            'L',
-            false
+            ['title', 'description']
         );
 
         const emptyImageRole = await buildRowArticleContent(
@@ -418,10 +397,7 @@ describe('row_article_content_builder', () => {
                 title: { card_element: 'header' },
                 cached_image: { card_element: 'image' },
             },
-            ['title', 'cached_image'],
-            'seed-2',
-            'P',
-            true
+            ['title', 'cached_image']
         );
 
         expect(noImageRole.rowArticleContentElement.querySelector('.big_card_image')).toBeNull();
@@ -442,10 +418,7 @@ describe('row_article_content_builder', () => {
                 summary: { card_element: 'description' },
                 cached_image: { card_element: 'image' },
             },
-            ['title', 'cached_image', 'summary'],
-            'seed-1',
-            'J',
-            true
+            ['title', 'cached_image', 'summary']
         );
 
         const titleCalls = createRowArticleKeyValueElementMock.mock.calls
@@ -472,10 +445,7 @@ describe('row_article_content_builder', () => {
                 title: { card_element: 'header' },
                 cached_image: { card_element: 'image' },
             },
-            ['title', 'cached_image'],
-            'seed-1',
-            'F',
-            true
+            ['title', 'cached_image']
         );
 
         const inlineImage = built.rowArticleContentElement.querySelector('.big_card_image');
@@ -526,10 +496,7 @@ describe('row_article_content_builder', () => {
                 'cached_image_original_name',
                 'cached_image_type_id',
                 'cached_username',
-            ],
-            'seed-1',
-            'B',
-            true
+            ]
         );
 
         const renderedColumns = createRowArticleKeyValueElementMock.mock.calls
@@ -576,10 +543,7 @@ describe('row_article_content_builder', () => {
                 title: {},
                 status: { data_type: 'text' },
             },
-            ['title', 'status'],
-            'seed-1',
-            'A',
-            false
+            ['title', 'status']
         );
 
         expect(createTicketStatusBadgeMock).toHaveBeenCalledWith('in_progress');
@@ -608,10 +572,7 @@ describe('row_article_content_builder', () => {
             { id: 5, service_id: 12 },
             'risks',
             { service_id: { foreign_table: 'services' } },
-            ['service_id'],
-            'seed-1',
-            '',
-            false
+            ['service_id']
         );
 
         expect(resolveRowArticleRelationDetailEntriesMock).toHaveBeenCalledWith(
@@ -626,7 +587,7 @@ describe('row_article_content_builder', () => {
     describe('fields hidden on the article unless the row is the viewer\'s own', () => {
         const renderedColumns = () => createRowArticleKeyValueElementMock.mock.calls.map((call) => call[2]);
         const buildOwnFieldArticle = (rowItem, dataTypes, currentUserId) => buildRowArticleContent(
-            rowItem, 'owner_notes', dataTypes, Object.keys(rowItem), 'seed-1', 'N', false, currentUserId,
+            rowItem, 'owner_notes', dataTypes, Object.keys(rowItem), currentUserId,
         );
         const secretMeta = { hide_on_bg_crd_if_not_own: true };
 
@@ -670,10 +631,7 @@ describe('row_article_content_builder', () => {
             { id: 5, website: 'https://example.test' },
             'orders',
             { website: { card_element: 'details_link' } },
-            ['website'],
-            'seed-1',
-            '',
-            false
+            ['website']
         );
 
         expect(createRowArticleNavigableElementMock).toHaveBeenCalledWith(

@@ -125,7 +125,7 @@ describe("openRowArticleView", () => {
         await openRowArticleView(row, "events");
         await flushRowArticleHydration();
         expect(loadRowArticleSectionDefaults).toHaveBeenCalledExactlyOnceWith("events", "classic");
-        expect(buildRowArticleContent.mock.calls[0][8].sectionDefaults).toBe(defaults);
+        expect(buildRowArticleContent.mock.calls[0][5].sectionDefaults).toBe(defaults);
         const gallery = document.querySelector(".row_article_image_gallery_section");
         const attachments = document.querySelector(".row_article_attachment_list_section");
         expect(gallery.dataset.disclosureState).toBe("collapsed");
@@ -169,15 +169,12 @@ describe("openRowArticleView", () => {
             "events",
             expect.any(Object),
             expect.any(Array),
-            expect.any(String),
-            expect.any(String),
-            false,
             1,
             { selectedCard: resolvedCard, sectionDefaults: {} },
         );
     });
 
-    test("uses the active-language header for the article avatar and URL slug", async () => {
+    test("uses the active-language header for the article URL slug", async () => {
         document.body.innerHTML = `
             <div id="services_article_view_container">
                 <div class="card_view_wrapper">
@@ -207,9 +204,6 @@ describe("openRowArticleView", () => {
             "services",
             selectedCard._data_types,
             expect.any(Array),
-            expect.any(String),
-            "S",
-            false,
             1,
             { selectedCard, sectionDefaults: {} },
         );
@@ -238,7 +232,6 @@ describe("openRowArticleView", () => {
             return result;
         } });
 
-        expect(buildRowArticleContent.mock.calls[0][5]).toBe('S');
         expect(window.location.pathname).toBe('/events/42-second');
         expect(addressChanges).toEqual(['/events/42-second']);
     });
@@ -379,9 +372,6 @@ describe("openRowArticleView", () => {
             "service_catalog",
             cardDataTypes,
             expect.any(Array),
-            expect.any(String),
-            expect.any(String),
-            expect.any(Boolean),
             expect.any(Number),
             { selectedCard, sectionDefaults: {} },
         );
@@ -415,9 +405,6 @@ describe("openRowArticleView", () => {
             "service_catalog",
             canonicalDataTypes,
             expect.any(Array),
-            expect.any(String),
-            expect.any(String),
-            expect.any(Boolean),
             expect.any(Number),
             { selectedCard, sectionDefaults: {} },
         );

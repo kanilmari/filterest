@@ -25,24 +25,6 @@ export function buildSlug(text) {
 }
 
 /**
- * Compute the avatar/colour seed string from a row's id and creation timestamp.
- * Falls back to the id alone when no creation field is present.
- *
- * @param {object} rowItem - Row data object
- * @returns {string} Seed string for deterministic avatar generation
- */
-export function buildCreationSeed(rowItem) {
-    const createdPart =
-        rowItem.created ||
-        rowItem.created_at ||
-        rowItem.luontiaika ||
-        null;
-    const idPart =
-        rowItem.id !== undefined ? String(rowItem.id) : "unknown_id";
-    return createdPart ? `${idPart}_${createdPart}` : idPart;
-}
-
-/**
  * Extract the row ID as a string, or null if not present.
  *
  * @param {object} rowItem - Row data object

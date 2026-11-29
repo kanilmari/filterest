@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 import { clearDatasetAccessRegistry, primeDatasetAccessRegistry } from '../../navigation/nav_engine/dataset_access_registry.js';
 import {
     buildSlug,
-    buildCreationSeed,
     extractRowId,
     sortColumnsByRole,
     buildCardUrl,
@@ -73,48 +72,6 @@ describe('buildSlug', () => {
 
     test('handles Finnish characters', () => {
         expect(buildSlug('Äänestys päätös')).toBe('aanestys-paatos');
-    });
-});
-
-// ---------------------------------------------------------------------------
-// buildCreationSeed
-// ---------------------------------------------------------------------------
-describe('buildCreationSeed', () => {
-    test('combines id and created timestamp', () => {
-        expect(buildCreationSeed({ id: 42, created: '2024-01-01' }))
-            .toBe('42_2024-01-01');
-    });
-
-    test('uses created_at as fallback', () => {
-        expect(buildCreationSeed({ id: 1, created_at: '2024-06-15' }))
-            .toBe('1_2024-06-15');
-    });
-
-    test('uses luontiaika as fallback', () => {
-        expect(buildCreationSeed({ id: 5, luontiaika: '2024-03-10' }))
-            .toBe('5_2024-03-10');
-    });
-
-    test('prefers created over created_at', () => {
-        expect(buildCreationSeed({ id: 1, created: 'A', created_at: 'B' }))
-            .toBe('1_A');
-    });
-
-    test('returns id only when no creation field exists', () => {
-        expect(buildCreationSeed({ id: 99 })).toBe('99');
-    });
-
-    test('returns unknown_id when id is missing', () => {
-        expect(buildCreationSeed({})).toBe('unknown_id');
-    });
-
-    test('returns unknown_id with creation when id is missing', () => {
-        expect(buildCreationSeed({ created: '2024-01-01' }))
-            .toBe('unknown_id_2024-01-01');
-    });
-
-    test('handles id of 0', () => {
-        expect(buildCreationSeed({ id: 0 })).toBe('0');
     });
 });
 

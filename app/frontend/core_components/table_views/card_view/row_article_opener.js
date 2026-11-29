@@ -40,7 +40,6 @@ import {
 } from "../../route_permission_checker.js";
 import {
     buildSlug,
-    buildCreationSeed,
     extractRowId,
     sortColumnsByRole,
     buildCardUrl,
@@ -190,16 +189,13 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
         rowArticleElement._table_name = table_name;
 
         /* -------------------------------------------------- *
-         * 3. AVATAR / KUVA PRE-CALC
+         * 3. KUVA PRE-CALC
          * -------------------------------------------------- */
-        const creation_seed = buildCreationSeed(row_item);
-
         const image_role_columns = sorted_columns.filter((col) =>
             parseRoleString(
                 data_types[col]?.card_element || ""
             ).baseRoles.includes("image")
         );
-        const table_has_image_role = image_role_columns.length > 0;
         const parent_row_image_rows = resolveRowArticleParentImageRows(
             row_item,
             image_role_columns,
@@ -218,7 +214,6 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
 
         const recordTitle = resolveRecordTitle({ rowItem: row_item, columns: sorted_columns,
             tableName: table_name, dataTypes: data_types, surface: 'article', currentUserID: current_user_id });
-        const header_first_letter = recordTitle.initial;
         const row_presentation_label = recordTitle.text;
         if (!canCommit()) return;
         const sectionDefaults = await loadRowArticleSectionDefaults(table_name, "classic");
@@ -228,9 +223,6 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
             table_name,
             data_types,
             sorted_columns,
-            creation_seed,
-            header_first_letter,
-            table_has_image_role,
             current_user_id,
             { selectedCard, sectionDefaults },
         );

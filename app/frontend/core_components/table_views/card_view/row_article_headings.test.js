@@ -39,7 +39,7 @@ async function build(content, title = 'Contact', types = metadata) {
     }
     const row = { title, content };
     const { rowArticleContentElement: article } = await buildRowArticleContent(row, 'e2e_headings', types,
-        Object.keys(types), 'seed', 'C', false);
+        Object.keys(types));
     expect(row).toEqual({ title, content });
     expect(article.querySelectorAll('h1')).toHaveLength(1);
     expect(article.querySelector('h1.big_card_header').textContent).toBe(extractLangValue(title, getLanguageWithBrowserFallback()));
@@ -82,7 +82,7 @@ test('compares the displayed language variant and refuses cross-language fallbac
 });
 test('several configured title fields still produce one primary h1', async () => {
     const { rowArticleContentElement: article } = await buildRowArticleContent({ title: 'Main', subtitle: 'Second' },
-        'e2e_headings', { title: metadata.title, subtitle: metadata.title }, ['title', 'subtitle'], 'seed', 'M', false);
+        'e2e_headings', { title: metadata.title, subtitle: metadata.title }, ['title', 'subtitle']);
     expect(article.querySelectorAll('h1')).toHaveLength(1);
     expect(article.querySelector('h1').textContent).toBe('Main');
     expect(article.querySelectorAll('.big_card_header')).toHaveLength(2);
@@ -109,7 +109,7 @@ test('related-record English fallback cannot remove a Finnish content heading', 
         content: { ...metadata.content, is_multilingual: true },
     };
     const { rowArticleContentElement: article } = await buildRowArticleContent(row, 'e2e_headings', types,
-        Object.keys(types), 'seed', 'C', false);
+        Object.keys(types));
     expect(article.querySelector('.big_card_header_value').textContent).toBe('Contact');
     expect(article.querySelector('.big_description_value h2')?.textContent).toBe('Contact');
     expect(article.querySelector('.big_card_header_value').dataset.articleHeadingLanguage).toBe('en');
@@ -136,7 +136,7 @@ test('related description keeps its heading and uses the alias language for read
     const types = { title: metadata.title, category_id: { card_element: 'description',
         data_type: 'integer', foreign_table: 'categories' } };
     const { rowArticleContentElement: article } = await buildRowArticleContent(row, 'e2e_headings', types,
-        Object.keys(types), 'seed', 'E', false);
+        Object.keys(types));
     const description = article.querySelector('.big_description_value');
     expect(description.querySelector('h2')?.textContent).toBe('Example');
     expect(description.dataset.articleHeadingLanguage).toBe('');

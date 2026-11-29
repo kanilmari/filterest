@@ -746,10 +746,10 @@ describe("openImageFirstView", () => {
             rowItem: { id: 3, title: "Example" }, tableName: "examples",
         });
         expect(loadRowArticleSectionDefaults).toHaveBeenCalledExactlyOnceWith("examples", "image_first");
-        expect(buildContentMock.mock.calls[0][8]).toEqual({ sectionDefaults: { details: false }, presentationKey: 'image_first_view' });
+        expect(buildContentMock.mock.calls[0][5]).toEqual({ sectionDefaults: { details: false }, presentationKey: 'image_first_view' });
     });
 
-    test('image-first label and avatar initial use a localized fallback name without a header', async () => {
+    test('image-first label uses a localized fallback name without a header', async () => {
         localStorage.setItem('chosen_language', 'fi');
         vi.mocked(resolveRowArticleDataTypes).mockReturnValueOnce({
             name: { data_type: 'text', is_multilingual: true, show_value_on_card: true },
@@ -759,7 +759,6 @@ describe("openImageFirstView", () => {
             imageRows: [{ id: 11, asset_kind: 'image', filename: 'hero.png' }],
             rowItem: { id: 3, name: { fi: 'Otsikko', en: 'Title' }, token: 'Private' }, tableName: 'examples' });
         expect(document.querySelector('[data-testid="row-article-image-first-reveal-title"]').textContent).toBe('Otsikko');
-        expect(buildContentMock.mock.calls.at(-1)[5]).toBe('O');
     });
 
     test("opens globally without dataset activation and keeps a one-image stage bounded", async () => {
@@ -919,7 +918,7 @@ test("Forward fetches the row and metadata again and restores the selected image
         view_key: "article_view", callerName: "openImageFirstView" });
     expect(buildContentMock).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Fresh" }), "examples",
         { title: { card_element: "header", is_multilingual: true } }, expect.anything(), expect.anything(),
-        expect.anything(), expect.anything(), expect.anything(), { sectionDefaults: {}, presentationKey: 'image_first_view' });
+        { sectionDefaults: {}, presentationKey: 'image_first_view' });
     expect(document.querySelector('[data-testid="row-article-image-first-media"]').getAttribute("src")).toContain("second.png");
 });
 

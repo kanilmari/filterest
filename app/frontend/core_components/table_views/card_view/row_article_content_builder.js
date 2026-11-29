@@ -75,9 +75,6 @@ export async function buildRowArticleContent(
     table_name,
     data_types,
     sorted_columns,
-    creation_seed,
-    header_first_letter,
-    table_has_image_role,
     current_user_id = null,
     { selectedCard = null, sectionDefaults = {}, chosenLanguage, presentationKey = 'article_view' } = {},
 ) {
@@ -105,7 +102,6 @@ export async function buildRowArticleContent(
     const recordTitle = resolveRecordTitle({ rowItem: row_item, columns: sorted_columns,
         tableName: table_name, dataTypes: data_types, preferredLanguage: chosenLang,
         surface: 'article', rowIsViewersOwn });
-    header_first_letter = recordTitle.initial;
     const preferred_image_alt_label = recordTitle.text;
     rowArticleHeaderText = recordTitle.text;
     for (const heading of recordTitle.headers.length ? recordTitle.headers : [recordTitle]) {

@@ -26,10 +26,7 @@ import {
 import { cardImageFrameFollowsStoredShape } from "./card_image_presentation.js";
 import { buildRowArticleContent } from "./row_article_content_builder.js";
 import { resolveRowArticleDataTypes } from "./row_article_data_types_resolver.js";
-import {
-    buildCreationSeed,
-    sortColumnsByRole,
-} from "./row_article_opener_helpers.js";
+import { sortColumnsByRole } from "./row_article_opener_helpers.js";
 import { resolveImagePath } from "./row_article_content_builder_helpers.js";
 import {
     activateImageFirstStageTransitionMedia,
@@ -38,8 +35,10 @@ import {
 import {
     buildRowArticleRowNavigation,
     placeRowArticleDetails,
+    resolveCardImageSource,
 } from "./row_article_presentation.js";
 import {
+    resolveImageAltText,
     resolveRowArticleImageRows,
     resolveRowArticleMainImageRow,
     resolveRowArticlePictureIdentity,
@@ -57,12 +56,6 @@ import {
     image_first_view_details_position,
 } from "../../../ui_config.js";
 import { resolveRecordTitle } from '../record_title_resolver.js';
-
-function resolveImageAltText(row = {}) {
-    return [row?.original_name, row?.title, row?.filename]
-        .find((value) => typeof value === "string" && value.trim() !== "")
-        ?.trim() || "";
-}
 
 /**
  * Picks the picture the view opens on: one the viewer chose (a clicked thumbnail or
@@ -173,13 +166,6 @@ function resolveShownCardPhoto(sourceMedia) {
         return "";
     }
     return image.currentSrc || image.getAttribute("src") || "";
-}
-
-function resolveTargetCardImage(targetCard) {
-    const image = targetCard?.querySelector?.(
-        ".card_image [data-image-first-src], .card_image img",
-    );
-    return image?.dataset?.imageFirstSrc || image?.getAttribute?.("src") || "";
 }
 
 function lockRowNavigation(navigation) {
@@ -310,8 +296,7 @@ export async function openImageFirstView({
             dataTypes, surface: 'article', currentUserID: currentUserProfile?.user_id });
         const buildContent = async (chosenLanguage) => {
             const { rowArticleContentElement: content } = await buildRowArticleContent(
-                rowItem, tableName, dataTypes, sortedColumns, buildCreationSeed(rowItem),
-                recordTitle.initial, imageRoleColumns.length > 0, currentUserProfile?.user_id ?? null,
+                rowItem, tableName, dataTypes, sortedColumns, currentUserProfile?.user_id ?? null,
                 pageLayout ? { sectionDefaults, chosenLanguage, presentationKey: viewKey }
                     : { sectionDefaults, presentationKey: viewKey },
             );
@@ -385,7 +370,7 @@ export async function openImageFirstView({
                 const restoreNavigation = lockRowNavigation(rowNavigation);
                 void openImageFirstView({
                     // A chosen view reads each record afresh, never the card's last picture.
-                    imageSrc: intent.presentationChoice ? "" : resolveTargetCardImage(targetCard),
+                    imageSrc: intent.presentationChoice ? "" : resolveCardImageSource(targetCard),
                     rowItem: targetRow,
                     tableName,
                     selectedCard: targetCard,

@@ -55,7 +55,11 @@ export function placeRowArticleDetails(contentElement, requestedPosition) {
     }
 }
 
-function resolveRowNavigationPreview(targetCard) {
+/**
+ * The picture a listed card shows, as the address record navigation previews and the
+ * image-first view opens with. Returns "" for a card without a picture.
+ */
+export function resolveCardImageSource(targetCard) {
     const media = targetCard?.querySelector?.(
         ".card_image [data-image-first-src], .card_image img",
     );
@@ -65,7 +69,7 @@ function resolveRowNavigationPreview(targetCard) {
 }
 
 function createRowPreviewSlot(direction, targetCard) {
-    const previewSrc = resolveRowNavigationPreview(targetCard);
+    const previewSrc = resolveCardImageSource(targetCard);
     const previewSlot = document.createElement("span");
     previewSlot.classList.add("row_article_row_navigation_preview_slot");
     previewSlot.dataset.testid = `row-article-${direction}-preview-slot`;

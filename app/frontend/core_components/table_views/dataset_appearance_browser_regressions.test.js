@@ -321,7 +321,7 @@ test.each(['sign-out', 'deletion', 'navigation', 'close'])(
 test('detached real article content retains its dataset owner and full-width disclosure host', async () => {
     datasetAppearanceState.accept('demo', result().dataset_appearance);
     const { rowArticleContentElement: content } = await buildRowArticleContent(
-        result().data[0], 'demo', types, Object.keys(types), 'seed', 'O', false,
+        result().data[0], 'demo', types, Object.keys(types),
     );
     expect(content.dataset.datasetAppearanceUid).toBe('104');
     expect(content.querySelector('.row_article_disclosure_header')).not.toBeNull();

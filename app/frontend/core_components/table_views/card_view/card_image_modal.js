@@ -15,7 +15,6 @@ import {
 import { installImageControlsIdle } from "./image_controls_idle.js";
 import { disposeCardResources } from "./card_resource_lifecycle.js";
 
-const IS_DEV_MODE = document.querySelector('meta[name="app-env"]')?.content === 'dev';
 const IMAGE_MODAL_SCROLL_HINT_HIDE_THRESHOLD_PX = 70;
 const IMAGE_FIRST_VIEW_CLOSE_DURATION_MS = 300;
 const imageModalCloseCallbacks = new WeakMap();
@@ -346,43 +345,4 @@ export function openImageModalContent({
     showModal();
     return { modalOverlay: modal_overlay, modal, close: hideModal,
         whenReady: waitForImageModalEntrance(modal_overlay) };
-}
-
-/**
- * Creates and opens the shared large image modal.
- *
- * @param {string} image_src - image URL to display
- */
-export function openImageModal(image_src) {
-    const bigImage = document.createElement("img");
-    bigImage.src = image_src;
-    bigImage.style.maxWidth = "100vw";
-    bigImage.style.maxHeight = "100vh";
-    bigImage.style.objectFit = "contain";
-
-    const wrapper = document.createElement("div");
-    wrapper.classList.add("image_modal_wrapper");
-    wrapper.appendChild(bigImage);
-
-    bigImage.addEventListener("load", () => {
-        const minSize = 200;
-        const naturalWidth = bigImage.naturalWidth;
-        const naturalHeight = bigImage.naturalHeight;
-        if (naturalWidth < minSize && naturalHeight < minSize) {
-            if (naturalWidth >= naturalHeight) {
-                wrapper.style.minWidth = `${minSize}px`;
-            } else {
-                wrapper.style.minHeight = `${minSize}px`;
-            }
-        } else if (naturalWidth < minSize) {
-            wrapper.style.minWidth = `${minSize}px`;
-        } else if (naturalHeight < minSize) {
-            wrapper.style.minHeight = `${minSize}px`;
-        }
-    });
-
-    const modalResult = openImageModalContent({ contentElement: wrapper });
-
-    if (IS_DEV_MODE) console.log("modal avattu klikatulle kuvalle");
-    return modalResult;
 }

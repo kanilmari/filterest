@@ -30,7 +30,7 @@ import { openChosenRowPresentation } from "./row_presentation_opener.js";
 import { beginRowPresentationRequest } from "./row_presentation_choice.js";
 import { createRowPresentationSplitButton } from "./row_presentation_split_button.js";
 import { openImageFirstView } from "../card_view/image_first_view_opener.js";
-import { openImageModal } from "../card_view/card_image_modal.js";
+import { openImageModalContent } from "../card_view/card_image_modal.js";
 import { createModal, hideModal, showModal } from "../../../reusable_components/modal/modal_builder.js";
 import { setSelectedDataset } from "../../state_stores/dataset_selection_saver.js";
 import { getUnifiedTableState, setUnifiedTableState } from "../../state_stores/table_state_store.js";
@@ -273,8 +273,10 @@ describe("picker dialog ownership", () => {
             expect(document.querySelector('[data-row-presentation-owner]')).toBeNull();
             ordinary.click();
             expect(onClose).toHaveBeenCalledTimes(1);
-            openImageModal("photo.png");
-            overlay.querySelector(".image_modal_wrapper img").click();
+            const photo = document.createElement("img");
+            photo.src = "photo.png";
+            openImageModalContent({ contentElement: photo });
+            overlay.querySelector('#custom_modal img[src="photo.png"]').click();
             expect(onClose).toHaveBeenCalledTimes(2);
         } finally { controller.abort(); }
     });

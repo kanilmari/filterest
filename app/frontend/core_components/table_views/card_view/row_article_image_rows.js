@@ -108,3 +108,13 @@ export function resolveRowArticleMainImageRow(rows = [], cardPicture = "") {
         || imageRows[0]
         || null;
 }
+
+/**
+ * The text that names a picture for screen readers: its original file name, its title
+ * or its stored name, whichever is filled first. Returns "" when none is.
+ */
+export function resolveImageAltText(row = {}) {
+    return [row?.original_name, row?.title, row?.filename]
+        .find((value) => typeof value === "string" && value.trim() !== "")
+        ?.trim() || "";
+}

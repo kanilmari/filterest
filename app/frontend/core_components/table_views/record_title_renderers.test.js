@@ -49,7 +49,7 @@ test.each(['fi', 'en'])('all visible titles and initials agree in %s, including 
     await card._ensureSmallSummaryMedia();
     const product = create_product_card_view('notes', columns, [row], types);
     document.body.append(product);
-    const { rowArticleContentElement } = await buildRowArticleContent(row, 'notes', types, columns, '7', '?', false);
+    const { rowArticleContentElement } = await buildRowArticleContent(row, 'notes', types, columns);
     const experiment = buildExperimentalCardModel({ rowItem: row, columns, tableName: 'notes',
         dataTypes: types, preferredLang: language, tableHasImageRole: false });
     expect(card.querySelector('.header_value').textContent).toBe(expected);
@@ -72,7 +72,7 @@ test('empty/hidden headings fall through consistently and multiple usable headin
     const card = await createSingleCard(row, columns, 'notes', types, context);
     document.body.append(card);
     const product = create_product_card_view('notes', columns, [row], types);
-    const article = await buildRowArticleContent(row, 'notes', types, columns, '2', '?', false);
+    const article = await buildRowArticleContent(row, 'notes', types, columns);
     const experiment = buildExperimentalCardModel({ rowItem: row, columns, tableName: 'notes', dataTypes: types, preferredLang: 'en' });
     for (const [root, selector] of [[card, '.header_value'], [product, '.product-card-view-title'],
         [article.rowArticleContentElement, '.big_card_header_value']]) {
@@ -92,7 +92,7 @@ test('unconfigured system-setting keys and ID-only rows gain the same title ever
         const card = await createSingleCard(row, columns, 'settings', types, context);
         document.body.append(card);
         const product = create_product_card_view('settings', columns, [row], types);
-        const article = await buildRowArticleContent(row, 'settings', types, columns, 'id', '?', false);
+        const article = await buildRowArticleContent(row, 'settings', types, columns);
         expect(card.querySelector('.header_value').textContent).toBe(expected);
         expect(card.querySelector('.small_card_name_text').textContent).toBe(expected);
         expect(product.querySelector('.product-card-view-title').textContent).toBe(expected);
@@ -113,7 +113,7 @@ test('numeric and long configured headers retain every layout member across rend
     document.body.append(card);
     await card._ensureSmallSummaryMedia();
     const product = create_product_card_view('notes', columns, [row], types);
-    const article = await buildRowArticleContent(row, 'notes', types, columns, '2', '?', false);
+    const article = await buildRowArticleContent(row, 'notes', types, columns);
     const experiment = buildExperimentalCardModel({ rowItem: row, columns, tableName: 'notes', dataTypes: types, preferredLang: 'en' });
     for (const [root, selector] of [[card, '.header_value'], [article.rowArticleContentElement, '.big_card_header_value']]) {
         expect([...root.querySelectorAll(selector)].map(element => element.textContent)).toEqual(['42', long, 'Last']);
@@ -145,7 +145,7 @@ test.each([
     const card = await createSingleCard(row, columns, 'notes', types, context, 0, 'fi');
     document.body.append(card);
     const product = create_product_card_view('notes', columns, [row], types);
-    const article = await buildRowArticleContent(row, 'notes', types, columns, '2', '?', false);
+    const article = await buildRowArticleContent(row, 'notes', types, columns);
     const experiment = buildExperimentalCardModel({ rowItem: row, columns, tableName: 'notes', dataTypes: types, preferredLang: 'fi' });
     expect(card.querySelector('.header_value').textContent).toBe(expected);
     expect(card.querySelector('.small_card_name_text').textContent).toBe(expected);
@@ -167,7 +167,7 @@ test.each([
     const card = await createSingleCard(row, columns, 'notes', types, context);
     document.body.append(card);
     const { rowArticleContentElement, rowArticleHeaderText } =
-        await buildRowArticleContent(row, 'notes', types, columns, '42', '?', false);
+        await buildRowArticleContent(row, 'notes', types, columns);
     expect(card.querySelector('.card_header').title).toBe(expected);
     expect(card.querySelector('.small_card_name_text').textContent).toBe(expected);
     expect(rowArticleHeaderText).toBe(expected);
@@ -212,7 +212,7 @@ test.each(['standard', 'modern'])('uses only the inferred value as the %s card a
     const card = await createSingleCard(row, columns, table, types, context);
     document.body.append(card);
     expect(card.dataset.cardStyleVariant).toBe(style);
-    const { rowArticleContentElement: article } = await buildRowArticleContent(row, table, types, columns, '1', 'H', false);
+    const { rowArticleContentElement: article } = await buildRowArticleContent(row, table, types, columns);
     for (const [view, selector] of [[card, '.card_header'], [article, 'h1.big_card_header']]) {
         const headings = view.querySelectorAll(selector);
         expect(headings).toHaveLength(1);
@@ -230,7 +230,7 @@ test.each(['standard', 'modern'])('uses only the inferred value as the %s card a
     const next = { ...row, id: 2, otsikko: { en: 'First dataset' } };
     const nextCard = await createSingleCard(next, columns, table, types, context);
     document.body.append(nextCard);
-    const nextArticle = await buildRowArticleContent(next, table, types, columns, '2', 'F', false);
+    const nextArticle = await buildRowArticleContent(next, table, types, columns);
     for (const [view, selector] of [[nextCard, '.card_header'], [nextArticle.rowArticleContentElement, 'h1.big_card_header']]) {
         expect(view.querySelector(selector + ' [data-lang-key="otsikko"]')).not.toBeNull();
         expect(view.querySelector(selector + ' [data-column="otsikko"]').textContent).toBe('First dataset');
@@ -245,7 +245,7 @@ test('keeps the article caption and author together when their unconfigured comp
     const row = { id: 1, otsikko: 'Hotel', 'palvelu_name (ln)': caption, created_by_name: null,
         'owner_name (ln)': '', cached_username: 'teppo_tekija', comment: '', contact: '' };
     const render = async rowItem => (await buildRowArticleContent(rowItem, 'dokumentaatio', types,
-        Object.keys(rowItem), '1', 'H', false)).rowArticleContentElement;
+        Object.keys(rowItem))).rowArticleContentElement;
     const article = await render(row);
     const generic = root => [...root.querySelectorAll('.big_card_generic_field')]
         .map(value => [value.dataset.column, value.textContent]);
