@@ -9,6 +9,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync } from 'node:fs';
 import { requireNodeDependency } from '../../../../server_tools/lib/node_dependency_loader.mjs';
+import { CARD_LIST_STYLESHEETS, readCardListCss } from './card_list_css_test_helpers.js';
 
 const { parse } = requireNodeDependency('postcss');
 
@@ -27,7 +28,7 @@ describe('metadata owns service logo policy', () => {
             .filter(filename => filename.endsWith('.js') && !filename.includes('test'));
         expect(productionFiles).toContain('card_avatar_builder.js');
         expect(productionFiles).toContain('card_avatar_builder_helpers.js');
-        for (const filename of [...productionFiles, 'cards.css']) {
+        for (const filename of [...productionFiles, ...CARD_LIST_STYLESHEETS]) {
             const source = readFileSync(resolve(CURRENT_DIR, filename), 'utf8');
             expect(source, `Service logo policy in ${filename}`).not.toMatch(SERVICE_LOGO_POLICY_PATTERN);
         }
@@ -92,7 +93,7 @@ const MAIN_PHOTO_FRAME_RULE = `${PHOTO_FRAME_SELECTORS} {
 
 describe('photo frames follow card layout and article device widths (WO47)', () => {
     test('retains the exact main frame rule at the stylesheet root', () => {
-        const css = readSiblingCss('cards.css');
+        const css = readCardListCss();
         expect(css).toContain(MAIN_PHOTO_FRAME_RULE);
         const rules = parse(css).nodes.filter(node => node.type === 'rule'
             && node.selector === PHOTO_FRAME_SELECTORS);
@@ -146,7 +147,7 @@ describe('photo frames follow card layout and article device widths (WO47)', () 
 
 describe('service catalog logo CSS sizing', () => {
     test('keeps the 300px logo frame lock scoped to card view only', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const cardsBigCss = readSiblingCss('cards_big.css');
 
         const cardLogoFrameRule = extractRule(
@@ -200,7 +201,7 @@ describe('service catalog logo CSS sizing', () => {
     });
 
     test('keeps a visible media border while padding only CSS-composed logos', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const sharedFrameRule = extractRule(
             cardsCss,
             [
@@ -221,7 +222,7 @@ describe('service catalog logo CSS sizing', () => {
     });
 
     test('fills ordinary full-image logo frames without changing standalone/CSS marks', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const fullImageRule = extractRule(
             cardsCss,
             [
@@ -242,7 +243,7 @@ describe('service catalog logo CSS sizing', () => {
     });
 
     test('keeps the modern details panel neutral instead of adding a blue left edge', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const infoPanelRule = extractRule(cardsCss, '.card--modern .card_modern_info_panel');
 
         expect(infoPanelRule).toContain('If enabled, this would accent the details panel with a blue left edge.');
@@ -250,7 +251,7 @@ describe('service catalog logo CSS sizing', () => {
     });
 
     test('keeps article-mode chrome out of the row content and small-card titles', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const cardsBigCss = readSiblingCss('cards_big.css');
         const legacyCloseRule = extractRule(
             cardsBigCss,
@@ -270,7 +271,7 @@ describe('service catalog logo CSS sizing', () => {
     });
 
     test('keeps mark-only logos full-size while mark-title logos reserve text room', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const markRule = extractRule(cardsCss, '.service-catalog-css-logo__mark');
         const markOnlyRule = extractRule(
             cardsCss,
@@ -320,7 +321,7 @@ describe('service catalog logo CSS sizing', () => {
     });
 
     test('keeps CSS-assisted logo titles on one unclipped row', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const cssLogoRule = extractRule(cardsCss, '.service-catalog-css-logo');
         const titleRule = extractRule(cardsCss, '.service-catalog-css-logo__title');
 
@@ -343,7 +344,7 @@ describe('service catalog logo CSS sizing', () => {
 
 describe('card detail icon CSS', () => {
     test('does not force stroke-based SVG icons to fill into blobs', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const iconRule = extractRule(cardsCss, '.card_detail_row_icon_svg');
 
         expect(iconRule).toContain('color: currentcolor');
@@ -361,7 +362,7 @@ describe('card text clamp CSS', () => {
                 ':root .card .label-value-layout[data-label-value-layout] > .description_value',
             ].join(',\n')
         );
-        const baseDescriptionRule = extractRule(readSiblingCss('cards.css'), '.description_value');
+        const baseDescriptionRule = extractRule(readCardListCss(), '.description_value');
 
         expect(descriptionRule).toContain('display: -webkit-box');
         expect(descriptionRule).toContain('-webkit-box-orient: vertical');
@@ -376,7 +377,7 @@ describe('card text clamp CSS', () => {
     });
 
     test('limits card detail values to two visible text rows with ellipsis', () => {
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const kvRule = extractRule(
             cardsCss,
             [
@@ -402,7 +403,7 @@ describe('card text clamp CSS', () => {
     test('keeps detail links as inline text inside the clamped value', () => {
         // A link must not become a second clipped box: that box was the only one
         // link values did not share with the plain values that render correctly.
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         for (const selector of [
             '.card--modern .card_detail_tile_value_link',
             '.card_details_single_line .card_detail_row_value_link',
@@ -416,7 +417,7 @@ describe('card text clamp CSS', () => {
     test('keeps vertical padding out of the two-line key-value detail cap', () => {
         // Under border-box sizing, padding inside the capped box shortens it below
         // two lines and cuts the second line of a wrapped value such as a long URL.
-        const cardsCss = readSiblingCss('cards.css');
+        const cardsCss = readCardListCss();
         const spacingRule = extractRule(
             cardsCss,
             '.card_details_kv:not(.card_details_single_line) .kv-value:not(.kv-conditional-value, .label-value-layout__value)'

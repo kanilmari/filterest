@@ -1,0 +1,319 @@
+/*
+ * cards_detail_rows_and_status_badges.css
+ *
+ * Styles single-line detail rows, card footers, key-value pairs, ticket status badges and scrolling content.
+ * Bridges card view markup and shared theme variables; the third of the four card-list stylesheets.
+ * Exists as the part of the former single cards.css that follows it; imports.css loads the four in order.
+ */
+
+.card_details_single_line .card_detail_row_single_line.kv-pair-conditional::after {
+    content: none;
+}
+
+.card_details_single_line .card_detail_row_label {
+    float: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+    max-width: min(16rem, 100%);
+    margin-right: 0;
+    padding: 0;
+    color: color-mix(in srgb, var(--text_color) 88%, transparent);
+    font-weight: 600;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.card_details_single_line .card_detail_row_label_text {
+    margin: 0;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.card_details_single_line .card_detail_row_icon_svg {
+    width: 1.18rem;
+    height: 1.18rem;
+    display: block;
+    flex: 0 0 auto;
+}
+
+.card_detail_row_icon_svg {
+    display: block;
+    width: 1.35rem;
+    height: 1.35rem;
+    color: currentcolor;
+}
+
+.card_details_single_line .card_detail_row_value {
+    box-sizing: border-box;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 0 0 0 var(--card-details-key-value-gap);
+    max-height: calc(1.45em * 2);
+    line-height: 1.45;
+    white-space: normal;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+}
+
+.card_details_kv.card_details_single_line .card_detail_row_value {
+    margin: 0;
+    padding: 0 0 0 var(--card-details-key-value-gap);
+    max-height: calc(1.45em * 2);
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.card_details_single_line .card_detail_row_value--empty {
+    color: var(--empty_field_text_color);
+}
+
+.card_details_single_line .card_detail_row_single_line--value-only > .card_detail_row_value {
+    grid-column: 1 / -1;
+    padding-left: 0;
+}
+
+/* As in modern tiles: the row value clamps; its link is inline text, not a nested clipped box. */
+.card_details_single_line .card_detail_row_value_link {
+    display: inline;
+}
+
+/* Footer-napit */
+.card_footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.5rem;
+}
+
+/* Avain–arvo-parit ja labelit */
+.card_pair {
+    display: grid;
+    grid-template-rows: auto auto;
+    gap: 0.5rem;
+}
+
+.card_pair>*:only-child {
+    grid-column: 1 / -1;
+}
+
+.card_label {
+    font-weight: bold;
+}
+
+.card_value {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: normal;
+    line-height: 1.5em;
+    max-height: calc(1.5em * 2);
+}
+
+.ticket_status_badge {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 0.28rem 0.72rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    text-transform: none;
+    background: color-mix(in srgb, var(--bg_color_2) 88%, var(--bg_color_extreme) 12%);
+    color: var(--text_color);
+}
+
+.ticket_status_badge[data-status-tone="new"] {
+    background: color-mix(in srgb, hsl(207deg 70% 56%) 14%, var(--bg_color_extreme) 86%);
+    border-color: color-mix(in srgb, hsl(207deg 70% 56%) 35%, var(--border_color) 65%);
+    color: color-mix(in srgb, hsl(207deg 70% 56%) 78%, var(--text_color) 22%);
+}
+
+.ticket_status_badge[data-status-tone="backlog"] {
+    background: color-mix(in srgb, hsl(207deg 62% 48%) 12%, var(--bg_color_extreme) 88%);
+    border-color: color-mix(in srgb, hsl(207deg 62% 48%) 34%, var(--border_color) 66%);
+    color: color-mix(in srgb, hsl(207deg 62% 48%) 80%, var(--text_color) 20%);
+}
+
+.ticket_status_badge[data-status-tone="later"] {
+    background: color-mix(in srgb, #13837c 14%, var(--bg_color_extreme) 86%);
+    border-color: color-mix(in srgb, #13837c 36%, var(--border_color) 64%);
+    color: color-mix(in srgb, #13837c 80%, var(--text_color) 20%);
+}
+
+.ticket_status_badge[data-status-tone="nice"] {
+    background: color-mix(in srgb, #8f7a29 14%, var(--bg_color_extreme) 86%);
+    border-color: color-mix(in srgb, #8f7a29 36%, var(--border_color) 64%);
+    color: color-mix(in srgb, #8f7a29 82%, var(--text_color) 18%);
+}
+
+.ticket_status_badge[data-status-tone="progress"] {
+    background: color-mix(in srgb, #1f9d63 15%, var(--bg_color_extreme) 85%);
+    border-color: color-mix(in srgb, #1f9d63 40%, var(--border_color) 60%);
+    color: color-mix(in srgb, #1f9d63 82%, var(--text_color) 18%);
+}
+
+.ticket_status_badge[data-status-tone="hold"] {
+    background: color-mix(in srgb, #9b7b16 16%, var(--bg_color_extreme) 84%);
+    border-color: color-mix(in srgb, #9b7b16 40%, var(--border_color) 60%);
+    color: color-mix(in srgb, #9b7b16 86%, var(--text_color) 14%);
+}
+
+.ticket_status_badge[data-status-tone="awaiting"] {
+    background: color-mix(in srgb, #d17b0f 18%, var(--bg_color_extreme) 82%);
+    border-color: color-mix(in srgb, #d17b0f 42%, var(--border_color) 58%);
+    color: color-mix(in srgb, #d17b0f 88%, var(--text_color) 12%);
+}
+
+.ticket_status_badge[data-status-tone="decision"] {
+    background: color-mix(in srgb, #7a4ad8 16%, var(--bg_color_extreme) 84%);
+    border-color: color-mix(in srgb, #7a4ad8 38%, var(--border_color) 62%);
+    color: color-mix(in srgb, #7a4ad8 82%, var(--text_color) 18%);
+}
+
+.ticket_status_badge[data-status-tone="done"] {
+    background: color-mix(in srgb, #1f9d63 12%, var(--bg_color_extreme) 88%);
+    border-color: color-mix(in srgb, #1f9d63 30%, var(--border_color) 70%);
+    color: color-mix(in srgb, #1f9d63 72%, var(--text_color) 28%);
+}
+
+.ticket_status_badge[data-status-tone="rejected"] {
+    background: color-mix(in srgb, #c43b3b 16%, var(--bg_color_extreme) 84%);
+    border-color: color-mix(in srgb, #c43b3b 36%, var(--border_color) 64%);
+    color: color-mix(in srgb, #c43b3b 84%, var(--text_color) 16%);
+}
+
+.ticket_status_badge[data-status-tone="aborted"] {
+    background: color-mix(in srgb, #775f8f 15%, var(--bg_color_extreme) 85%);
+    border-color: color-mix(in srgb, #775f8f 35%, var(--border_color) 65%);
+    color: color-mix(in srgb, #775f8f 82%, var(--text_color) 18%);
+}
+
+.ticket_status_badge[data-status-tone="archived"] {
+    background: color-mix(in srgb, #6e7785 14%, var(--bg_color_extreme) 86%);
+    border-color: color-mix(in srgb, #6e7785 34%, var(--border_color) 66%);
+    color: color-mix(in srgb, #6e7785 82%, var(--text_color) 18%);
+}
+
+.ticket_status_badge[data-status-tone="delete"] {
+    background: color-mix(in srgb, #9a2f6a 17%, var(--bg_color_extreme) 83%);
+    border-color: color-mix(in srgb, #9a2f6a 38%, var(--border_color) 62%);
+    color: color-mix(in srgb, #9a2f6a 84%, var(--text_color) 16%);
+}
+
+.ticket_status_badge--card {
+    margin: -0.35rem 0 0.35rem;
+}
+
+.todo_status_chip {
+    white-space: nowrap;
+}
+
+.todo_status_chip--card {
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+
+.card--modern .card_header > .todo_status_chip--card {
+    align-self: center;
+}
+
+.ticket_status_badge--small {
+    margin-top: 0.1rem;
+    align-self: flex-start;
+}
+
+.ticket_status_select {
+    min-width: min(100%, 24rem);
+    width: 100%;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_small);
+    background: var(--bg_color_extreme);
+    color: var(--text_color);
+    font: inherit;
+}
+
+/* Key–value-wrapper */
+.key_value_wrapper {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    /* gap: 0.5rem; */
+    align-items: center;
+    height: 30px;
+}
+
+.key_value_wrapper>.kv_label {
+    font-weight: bold;
+    margin-right: 15px;
+}
+
+/* Scrollattava sisältö */
+.scrollable_content {
+    background-color: var(--bg_color_2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    /* overflow-y: scroll;
+    overflow-x: auto; */
+}
+
+.scrollable_content>*,
+.scrollable_content .table {
+    margin: 0 auto;
+}
+
+.scrollable_content:has(.card_view_wrapper.big-card-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    place-content: stretch stretch;
+    align-items: stretch;
+    overflow: hidden;
+    height: 100%;
+    max-height: 100%;
+}
+
+.scrollable_content:has(.card_view_wrapper.big-card-open) > .dataset-results-surface {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	place-content: stretch stretch;
+	align-items: stretch;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
+}
+
+.scrollable_content:has(.card_view_wrapper.big-card-open) > .dataset-results-surface > .card_top_controls {
+    grid-column: 1;
+    grid-row: 1;
+    display: none;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+.scrollable_content:has(.card_view_wrapper.big-card-open) > .dataset-results-surface > .card_top_controls .active_filters_results_count {
+    display: none !important;
+}

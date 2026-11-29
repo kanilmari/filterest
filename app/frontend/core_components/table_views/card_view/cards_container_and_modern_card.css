@@ -1,0 +1,478 @@
+/*
+ * cards_container_and_modern_card.css
+ *
+ * Styles the card-list container, the base card and the modern card with its detail tiles.
+ * Bridges card view markup and shared theme variables; the first of the four card-list stylesheets.
+ * Exists as the part of the former single cards.css that precedes it; imports.css loads the four in order.
+ */
+
+/* Korttikontin ylempi kuori */
+.card_view_wrapper {
+    display: grid;
+    gap: 4rem;
+    justify-content: center;
+    justify-items: center;
+    grid-template-columns: 1fr;
+    container-type: inline-size;
+    container-name: card-view;
+}
+
+/* Korttilista */
+.card_container {
+    display: grid;
+    gap: 4rem;
+    padding: 20px;
+    justify-content: center;
+    justify-items: center;
+    /* grid-template-rows: 1fr; */
+    /* min-width: 80%; */
+    width: 100%;
+    container-type: inline-size;
+    container-name: card-list;
+}
+
+.card_top_controls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 15px;
+}
+
+/* Hide padding when topControls has no visible content */
+.card_top_controls:empty,
+.card_top_controls:not(:has(> :not(:empty))) {
+    padding: 0;
+}
+
+.big_card_placeholder {
+    display: none;
+}
+
+.card {
+    --card-base-background: var(--bg_color_text);
+
+    border-top: 1px solid var(--card_border_color);
+    border-bottom: 1px solid var(--card_border_color);
+    border-left: 1px solid var(--card_border_color);
+    border-right: 1px solid var(--card_border_color);
+    border-radius: var(--border_radius);
+    /* padding: 5px; */
+    box-sizing: border-box;
+    position: relative;
+    box-shadow: 3px 3px 15px rgb(0 0 0 / 0.2);
+    width: 100%;
+    max-width: 1450px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background-color: var(--card-base-background);
+}
+
+@keyframes card-entrance-from-sidebar {
+    from {
+        opacity: 0;
+        transform: translate3d(0, 28px, 0) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) scale(1);
+    }
+}
+
+.card--entering {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.985);
+    animation: card-entrance-from-sidebar 420ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+    animation-delay: var(--card-enter-delay, 0ms);
+    will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card--entering {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.card_checkbox {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    margin-bottom: 8px;
+}
+
+.card.selected {
+    background-color: var(--bg_color);
+}
+
+.card.highlighted {
+    outline: 3px solid var(--button_hover_bg_color);
+    background-color: var(--extreme_bg);
+}
+
+.card--modern {
+    --card-heading-glyph-inset: calc((2.35rem - 1.22rem) / 2);
+    --card-modern-accent-color: var(--primary_color, var(--accent_color, hsl(207deg 70% 53%)));
+    --card-modern-icon-color: color-mix(in srgb, var(--card-modern-accent-color) 82%, var(--text_color) 18%);
+    --card-modern-icon-bg: color-mix(in srgb, var(--card-modern-accent-color) 5%, transparent);
+    --card-modern-label-color: color-mix(in srgb, var(--text_color) 72%, var(--card-modern-accent-color) 28%);
+    --card-modern-value-color: color-mix(in srgb, var(--text_color) 92%, var(--card-modern-accent-color) 8%);
+    --card-modern-left-border-color: hsl(var(--brand-hue) 42% 72%);
+    --card-modern-surface-border: color-mix(in srgb, var(--border_color) 72%, transparent);
+    --card-modern-separator-color: var(--card-modern-surface-border);
+    border-color: color-mix(in srgb, var(--border_color) 72%, transparent);
+    box-shadow:
+        0 18px 42px rgb(0 0 0 / 16%),
+        0 1px 0 color-mix(in srgb, var(--bg_color_extreme) 58%, transparent) inset;
+    --card-base-background: color-mix(in srgb, var(--bg_color_text) 80%, transparent);
+    backdrop-filter: blur(12px);
+}
+
+@media (prefers-color-scheme: dark) {
+    .card--modern {
+        --card-modern-left-border-color: hsl(var(--brand-hue) 42% 32%);
+    }
+}
+
+body.light-mode .card--modern {
+    --card-modern-left-border-color: hsl(var(--brand-hue) 42% 72%);
+}
+
+body.dark-mode .card--modern {
+    --card-modern-left-border-color: hsl(var(--brand-hue) 42% 32%);
+}
+
+.card--modern .card_header {
+    position: relative;
+}
+
+.card--modern .card_header::before {
+    content: "";
+    display: block;
+    align-self: start;
+    flex: 0 0 2.35rem;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--border_radius);
+    background-color: var(--card-modern-icon-bg);
+}
+
+.card--modern .card_header::after {
+    content: "";
+    position: absolute;
+    left: var(--card-heading-glyph-inset);
+    top: var(--card-heading-glyph-inset);
+    width: 1.22rem;
+    height: 1.22rem;
+    pointer-events: none;
+    background:
+        linear-gradient(var(--card-modern-icon-color), var(--card-modern-icon-color)) 0 0 / 100% 2px no-repeat,
+        linear-gradient(var(--card-modern-icon-color), var(--card-modern-icon-color)) 0 50% / 78% 2px no-repeat,
+        linear-gradient(var(--card-modern-icon-color), var(--card-modern-icon-color)) 0 100% / 58% 2px no-repeat;
+}
+
+.card--modern .card_description_container {
+    display: grid;
+    grid-template-columns: 2.35rem minmax(0, 1fr);
+    /* Keep short text centered next to its icon. The icon itself stays at the top. */
+    align-items: center;
+    gap: 0.85rem;
+    padding: 8px;
+    border: 1px solid var(--card-modern-surface-border);
+    border-left: 3px solid var(--card-modern-left-border-color);
+    border-radius: var(--border_radius);
+}
+
+.card--modern .card_description_container::before {
+    content: "";
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--border_radius);
+    background-color: var(--card-modern-icon-bg);
+}
+
+.card--modern .card_description_container::after {
+    content: "";
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    place-self: start center;
+    margin-block-start: var(--card-heading-glyph-inset);
+    width: 1.22rem;
+    height: 1.22rem;
+    box-sizing: border-box;
+    border: 2px solid var(--card-modern-icon-color);
+    border-radius: 3px;
+    background:
+        linear-gradient(var(--card-modern-icon-color), var(--card-modern-icon-color)) 50% 32% / 55% 2px no-repeat,
+        linear-gradient(var(--card-modern-icon-color), var(--card-modern-icon-color)) 50% 52% / 55% 2px no-repeat,
+        linear-gradient(var(--card-modern-icon-color), var(--card-modern-icon-color)) 42% 72% / 42% 2px no-repeat;
+}
+
+.card--modern .single_description_item {
+    grid-column: 2;
+    min-width: 0;
+    padding: 0;
+}
+
+.card--modern .description_value {
+    color: var(--card-modern-value-color);
+}
+
+.card--modern .card_description_container .key_value_wrapper {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    height: auto;
+}
+
+.card--modern .card_description_container .key_value_wrapper > :only-child {
+    grid-column: 1 / -1;
+}
+
+.card--modern .card_details_kv {
+    width: 100%;
+}
+
+.card--modern .card_keywords_container {
+    display: grid;
+    grid-template-columns: 2.35rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.85rem;
+    border: 1px solid var(--card-modern-surface-border);
+    border-left: 3px solid var(--card-modern-left-border-color);
+    border-radius: var(--border_radius);
+    padding: 8px;
+}
+
+.card--modern .card_keywords_container::before {
+    content: "";
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--border_radius);
+    background-color: var(--card-modern-icon-bg);
+}
+
+.card--modern .card_keywords_container::after {
+    content: "";
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    place-self: center center;
+    width: 1.22rem;
+    height: 1.22rem;
+    box-sizing: border-box;
+    border: 2px solid var(--card-modern-icon-color);
+    border-radius: 4px 4px 4px 0;
+    transform: rotate(-12deg);
+    background:
+        radial-gradient(circle at 28% 28%, var(--card-modern-icon-color) 0 2px, transparent 2.2px);
+}
+
+.card--modern .card_keywords_tags {
+    display: flex;
+    grid-column: 2;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.card--modern .keyword_tag {
+    padding: 0.15rem 0.55rem;
+    margin: 0;
+    border: 0;
+    border-radius: var(--border_radius);
+    background: var(--keyword_label_bg_color);
+}
+
+.card--modern .card_modern_info_panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--card-modern-surface-border);
+    /* If enabled, this would accent the details panel with a blue left edge. */
+    /* border-left: 3px solid var(--card-modern-left-border-color); */
+    border-radius: var(--border_radius);
+}
+
+.card--modern .card_modern_info_panel > :not(:first-child) {
+    border-top: 1px solid var(--card-modern-separator-color);
+}
+
+.card--modern .card_modern_info_panel > .card_description_container,
+.card--modern .card_modern_info_panel > .card_keywords_container {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.card--modern .card_modern_info_panel > .card_keywords_container {
+    border-top: 1px solid var(--card-modern-separator-color);
+    border-bottom: 1px solid var(--card-modern-separator-color);
+}
+
+.card--modern .card_modern_info_panel > .card_keywords_container + * {
+    border-top: 0;
+}
+
+.card--modern .card_details_modern_tiles {
+    --card-detail-tile-gap: 0.72rem;
+
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(var(--card-details-modern-rows, 1), auto);
+    gap: 0;
+    padding: 0;
+    border: 1px solid var(--card-modern-surface-border);
+    border-left: 3px solid var(--card-modern-left-border-color);
+    border-radius: var(--border_radius);
+}
+
+.card--modern .card_modern_info_panel .card_details_modern_tiles {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+.card--modern .card_detail_tile {
+    display: grid;
+    grid-template-columns: 2.35rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--card-detail-tile-gap);
+    min-width: 0;
+    padding: 8px;
+    border: 0;
+    background: transparent;
+}
+
+.card--modern .card_detail_tile--row-separated {
+    border-top: 1px solid var(--card-modern-separator-color);
+}
+
+.card--modern .card_detail_tile--column-separated {
+    border-left: 1px solid var(--card-modern-separator-color);
+}
+
+.card--modern .card_detail_tile--placeholder {
+    min-height: calc(2.35rem + 16px);
+}
+
+.card--modern .card_detail_tile_icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.35rem;
+    height: 2.35rem;
+    border-radius: var(--border_radius);
+    color: var(--card-modern-icon-color);
+    background: var(--card-modern-icon-bg);
+    box-shadow: none;
+}
+
+.card--modern .card_detail_tile_icon svg {
+    width: 1.22rem;
+    height: 1.22rem;
+    display: block;
+    overflow: visible;
+}
+
+.card--modern .card_detail_tile_icon--empty {
+    color: var(--text_color_secondary, var(--empty_field_text_color));
+    background: color-mix(in srgb, var(--bg_color_2) 70%, transparent);
+    font-weight: 700;
+}
+
+.card--modern .card_detail_tile_text {
+    display: grid;
+    gap: 0.16rem;
+    min-width: 0;
+}
+
+.card--modern .card_detail_tile_label {
+    min-width: 0;
+    color: var(--card-modern-label-color);
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.card--modern .card_detail_tile_value {
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: var(--card-modern-value-color);
+    text-overflow: ellipsis;
+    white-space: normal;
+}
+
+.card--modern .card_detail_tile_value--empty {
+    color: var(--empty_field_text_color);
+}
+
+/* The value box above already clamps to two lines. A link stays ordinary inline text
+   inside it, exactly like a plain value, instead of a second clipped box of its own. */
+.card--modern .card_detail_tile_value_link {
+    display: inline;
+}
+
+/* Keywords already provide this boundary; description-only cards need the same single divider. */
+.card[data-card-presentation-view] .card_modern_info_panel > .card_description_container + .card_details_modern_tiles {
+    border-top: 1px solid var(--card-modern-separator-color);
+}
+
+/* The auto-sized parent track would otherwise keep its old intrinsic width below the new cap. */
+.card_container:is([data-card-detail-columns="3"], [data-card-detail-columns="4"]):has(> .card[data-card-presentation-view]) {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* Larger requested grids can use available card width; the default two-column cap stays intact. */
+.card[data-card-presentation-view][data-card-detail-columns="3"] {
+    --card_text_max_width: calc(3 * 240px + 2px);
+    max-width: 1450px;
+}
+
+.card[data-card-presentation-view][data-card-detail-columns="4"] {
+    --card_text_max_width: calc(4 * 240px + 2px);
+    max-width: 1450px;
+}
+
+/* Inline containment must retain the existing text width in the parent auto-sized track. */
+.card[data-card-presentation-view]:not(.card--modern) .card_text_content {
+    container-name: card-details;
+    container-type: inline-size;
+    contain-intrinsic-inline-size: var(--card_text_max_width);
+}
+
+/* Width bands select precomputed column-first layouts; resizing keeps field/link nodes. */
+.card[data-card-presentation-view] .card_modern_info_panel {
+    container-name: card-details;
+    container-type: inline-size;
+    contain-intrinsic-inline-size: var(--card_text_max_width);
+}
+
+.card--modern .card_details_modern_tiles--responsive {
+    grid-template-columns: repeat(var(--card-details-columns-4, 2), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--card-details-rows-4, 1), auto);
+}
+
+.card--modern .card_details_modern_tiles--responsive > .card_detail_tile {
+    display: var(--card-detail-display-4, grid);
+    border-top: var(--card-detail-top-4, 0) solid var(--card-modern-separator-color);
+    border-left: var(--card-detail-left-4, 0) solid var(--card-modern-separator-color);
+}

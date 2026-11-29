@@ -72,7 +72,10 @@ def test_article_access_styles_use_the_shared_native_and_bundle_entry():
     entry = '@import url("../core_components/table_views/card_view/article_view_access.css");'
     assert imports.count(entry) == 1
     # Permission overrides follow the views whose hover/cursor rules they replace.
-    for view in ("card_view/cards.css", "product_card_view/product_card_view.css",
+    for view in ("card_view/cards_container_and_modern_card.css", "card_view/cards.css",
+                 "card_view/cards_detail_rows_and_status_badges.css",
+                 "card_view/cards_reading_pane_and_small_cards.css",
+                 "product_card_view/product_card_view.css",
                  "calendar_view/calendar_view.css"):
         assert imports.index(entry) > imports.index(view)
 

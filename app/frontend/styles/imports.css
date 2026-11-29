@@ -41,7 +41,10 @@
 @import url("../core_components/table_views/card_view/big_card_thumbnail_gallery.css");
 @import url("../core_components/table_views/card_view/row_article_image_controls.css");
 @import url("../core_components/table_views/card_view/big_card_attachment_list.css");
+@import url("../core_components/table_views/card_view/cards_container_and_modern_card.css");
 @import url("../core_components/table_views/card_view/cards.css");
+@import url("../core_components/table_views/card_view/cards_detail_rows_and_status_badges.css");
+@import url("../core_components/table_views/card_view/cards_reading_pane_and_small_cards.css");
 @import url("../core_components/table_views/card_view/card_image_presentation.css");
 @import url("../core_components/table_views/card_view/card_description_lines.css");
 @import url("../core_components/table_views/experimental_free_layout_card/experimental_free_layout_card.css");

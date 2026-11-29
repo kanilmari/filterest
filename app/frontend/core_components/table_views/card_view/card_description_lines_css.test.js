@@ -27,7 +27,7 @@ describe('card description line count CSS', () => {
         const variables = readFileSync(VARIABLES_PATH, 'utf8');
 
         expect(imports.indexOf('card_description_lines.css'))
-            .toBeGreaterThan(imports.indexOf('card_view/cards.css'));
+            .toBeGreaterThan(imports.indexOf('card_view/cards_reading_pane_and_small_cards.css'));
         expect(variables).toContain('--card-description-lines: 2');
     });
 });

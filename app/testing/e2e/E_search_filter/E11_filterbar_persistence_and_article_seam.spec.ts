@@ -215,7 +215,7 @@ test.describe('E11 — Filterbar persistence and article seam', () => {
       };
     });
 
-    // cards.css deliberately overlaps the top bar's divider by one pixel
+    // cards_detail_rows_and_status_badges.css deliberately overlaps the top bar's divider by one pixel
     // (margin-block-start: -1px); both panes must share that same seam.
     expect(Math.abs(geometry.sidebarGap + 1)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(geometry.articleGap + 1)).toBeLessThanOrEqual(0.5);

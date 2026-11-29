@@ -8,6 +8,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { expectPhoneRule, withoutPhone } from "./row_article_phone_css_test_helpers.js";
+import { readCardListCss } from "./card_list_css_test_helpers.js";
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url));
 
@@ -17,7 +18,7 @@ function readCss(fileName) {
 
 describe("article view top seam", () => {
     test("removes the empty top-controls grid row from article mode", () => {
-        const css = readCss("cards.css");
+        const css = readCardListCss();
         const controlsRule = css.match(
             /\.scrollable_content:has\(\.card_view_wrapper\.big-card-open\) > \.dataset-results-surface > \.card_top_controls\s*\{([^}]*)\}/
         )?.[1] || "";
@@ -36,7 +37,7 @@ describe("article view top seam", () => {
     });
 
     test("removes the selector rail's own top border", () => {
-        const css = readCss("cards.css");
+        const css = readCardListCss();
         const rule = css.match(
             /\.card_view_wrapper\.big-card-open \.card_sidebar_panel\s*\{([^}]*)\}/
         )?.[1] || "";
@@ -94,6 +95,6 @@ describe("article view top seam", () => {
             "margin-top": "10px", "padding-inline": "10px",
         });
         expect(withoutPhone(css)).toMatch(/\.big_card_container\s*\{[^}]*border-inline: 1px solid var\(--border_color\);[^}]*border-radius: 10px;/s);
-        expect(withoutPhone(readCss("cards.css"))).toMatch(/@media \(width <= 1200px\)\s*\{[^}]*padding: 0;/s);
+        expect(withoutPhone(readCardListCss())).toMatch(/@media \(width <= 1200px\)\s*\{[^}]*padding: 0;/s);
     });
 });

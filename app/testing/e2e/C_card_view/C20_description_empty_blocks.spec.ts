@@ -33,7 +33,10 @@ async function openOfflineFixture(page: Page, theme: string) {
       <!-- Match imports.css: base.css resets paragraph margins before card styles.
            Browser default margins otherwise push short text outside a one-line clamp. -->
       <link rel="stylesheet" href="/frontend/styles/base.css">
+      <link rel="stylesheet" href="${cardRoot}cards_container_and_modern_card.css">
       <link rel="stylesheet" href="${cardRoot}cards.css">
+      <link rel="stylesheet" href="${cardRoot}cards_detail_rows_and_status_badges.css">
+      <link rel="stylesheet" href="${cardRoot}cards_reading_pane_and_small_cards.css">
       <link rel="stylesheet" href="${cardRoot}card_description_lines.css">
       <link rel="stylesheet" href="/frontend/reusable_components/key_value_container/kv_container.css">
       <link rel="stylesheet" href="${cardRoot}card_field_label_placement.css">

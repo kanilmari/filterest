@@ -34,7 +34,6 @@ KNOWN_LEGACY=(
     "frontend/core_components/filterbar/filterbar.css"
     "frontend/core_components/general_tables/gt_1_row_crud/gt_1_1_row_create/row_relation_builder.js"
     "frontend/core_components/lang/translation_handler.js"
-    "frontend/core_components/table_views/card_view/cards.css"
     "frontend/reusable_components/vanilla_checkbox_table/vanilla_checkbox_table.js"
     "server_tools/agent_tools/db_report.py"
     "server_tools/agent_tools/db_task.py"

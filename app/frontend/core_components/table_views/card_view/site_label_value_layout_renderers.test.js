@@ -47,7 +47,10 @@ function appendFieldPairStyles() {
     // The KV import is expanded explicitly to exercise the real application order.
     style.textContent = [
         './cards_big.css',
+        './cards_container_and_modern_card.css',
         './cards.css',
+        './cards_detail_rows_and_status_badges.css',
+        './cards_reading_pane_and_small_cards.css',
         '../../../reusable_components/key_value_container/label_value_layout.css',
         '../../../reusable_components/key_value_container/kv_container.css',
         './card_field_label_placement.css',

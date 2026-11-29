@@ -8,9 +8,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
+import { readCardListCss } from './card_list_css_test_helpers.js';
 
 const CURRENT_DIR = dirname(fileURLToPath(import.meta.url));
-const CARDS_CSS = readFileSync(resolve(CURRENT_DIR, 'cards.css'), 'utf8');
+const CARDS_CSS = readCardListCss();
 const VARIABLES_CSS = readFileSync(resolve(CURRENT_DIR, '../../../styles/variables.css'), 'utf8');
 
 // Returns the declarations of the rule whose selector starts a line exactly as given.

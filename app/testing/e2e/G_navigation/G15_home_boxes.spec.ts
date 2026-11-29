@@ -37,7 +37,7 @@ test('Home rows are 23px apart by default, at least 0.6rem up to 30px, and follo
   expect(await gaps()).toEqual([23, 23]);
 });
 
-// The article rail is hidden at 390px and compact at 1920px (cards.css).
+// The article rail is hidden at 390px and compact at 1920px (cards_reading_pane_and_small_cards.css).
 // Close restores the same full-size card_content at both widths, synchronously
 // before popstate restores Home. Compare only that shared summary, without DOM/CSS changes.
 function sampleSummary(card: Element, onClose: boolean) {

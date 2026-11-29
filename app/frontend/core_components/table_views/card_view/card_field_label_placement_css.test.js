@@ -9,6 +9,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { requireNodeDependency } from '../../../../server_tools/lib/node_dependency_loader.mjs';
+import { CARD_LIST_STYLESHEETS, readCardListCss } from './card_list_css_test_helpers.js';
 
 const postcss = requireNodeDependency('postcss');
 
@@ -53,7 +54,7 @@ describe('card field label placement CSS', () => {
     });
 
     test('stacking preserves the existing modern and expanded-card row separators', () => {
-        const cards = postcss.parse(readFileSync(resolve(CURRENT_DIR, 'cards.css'), 'utf8'));
+        const cards = postcss.parse(readCardListCss());
         const big = postcss.parse(readFileSync(resolve(CURRENT_DIR, 'cards_big.css'), 'utf8'));
         for (const [css, selector, property, value] of [
             [cards, '.card--modern .card_modern_info_panel > :not(:first-child)', 'border-top', '1px solid var(--card-modern-separator-color)'],
@@ -82,7 +83,7 @@ describe('card field label placement CSS', () => {
     test('adds no colon to labels in any card style or detail variant', () => {
         const stylesheets = [
             CSS_PATH,
-            resolve(CURRENT_DIR, 'cards.css'),
+            ...CARD_LIST_STYLESHEETS.map(fileName => resolve(CURRENT_DIR, fileName)),
             resolve(CURRENT_DIR, '../experimental_free_layout_card/experimental_free_layout_card.css'),
             resolve(CURRENT_DIR, '../../../reusable_components/key_value_container/kv_container.css'),
             resolve(CURRENT_DIR, '../../../reusable_components/key_value_container/label_value_layout.css'),
@@ -108,7 +109,7 @@ describe('card field label placement CSS', () => {
         // Load the shared reset last too: the cap must win by specificity,
         // rather than depend on which imported stylesheet was inserted last.
         style.textContent = [
-            readFileSync(resolve(CURRENT_DIR, 'cards.css'), 'utf8'),
+            readCardListCss(),
             readFileSync(CSS_PATH, 'utf8'),
             readFileSync(resolve(libraryDir, 'label_value_layout.css'), 'utf8'),
             readFileSync(resolve(libraryDir, 'kv_container.css'), 'utf8').replace(/@import[^;]+;/g, ''),
@@ -140,14 +141,14 @@ describe('card field label placement CSS', () => {
         const imports = readFileSync(IMPORTS_PATH, 'utf8');
         const placement = imports.indexOf('card_field_label_placement.css');
 
-        expect(placement).toBeGreaterThan(imports.indexOf('card_view/cards.css'));
+        expect(placement).toBeGreaterThan(imports.indexOf('card_view/cards_reading_pane_and_small_cards.css'));
         expect(readFileSync(CSS_PATH, 'utf8')).not.toMatch(/flex-flow|grid-template-columns/);
         expect(placement).toBeGreaterThan(imports.indexOf('key_value_container/kv_container.css'));
     });
 
     test('keeps mobile and legacy measurement rules from overriding shared pairs', () => {
         const mobile = readFileSync(resolve(CURRENT_DIR, '../../../styles/mobile_friendliness.css'), 'utf8');
-        const cards = readFileSync(resolve(CURRENT_DIR, 'cards.css'), 'utf8');
+        const cards = readCardListCss();
         const library = readFileSync(resolve(CURRENT_DIR, '../../../reusable_components/key_value_container/kv_container.css'), 'utf8');
         expect(mobile).not.toMatch(/\.kv-pair-inline\s*\{/);
         expect(mobile).toContain('.kv-pair-inline:not(.label-value-layout)');
