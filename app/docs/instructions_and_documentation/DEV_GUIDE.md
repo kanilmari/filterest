@@ -68,7 +68,7 @@ Paths and commands below start at the Filterest installation root.
 See the [runtime contract](runtime_contract.md) for current resources, lifecycle and local-only status.
 
 - `app/` owns maintained backend, frontend, tests, docs, tools, Docker source
-  and version contracts. Commit product changes in this repository.
+  and version contracts. Commit product changes in this repository. Tools of varying maturity for developing Filterest live in [server_tools/development/](../../server_tools/development/README.md), outside the runnable product.
 - Root commands are thin launchers. Never regenerate or replace an authoritative
   checkout from a parent repository, release copy or another working folder.
   The root holds only the files in

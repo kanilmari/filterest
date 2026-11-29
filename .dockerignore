@@ -17,6 +17,9 @@
 /app/testing/e2e/.auth/
 /app/testing/test-results/
 /app/testing/playwright-report/
+
+# Development tools are source, never part of an image.
+/app/server_tools/development/
 *.crt
 *.pem
 *.key

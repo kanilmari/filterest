@@ -24,6 +24,8 @@
 /testing/e2e/.auth
 /testing/test-results
 /testing/playwright-report
+# Development tools are source, never part of an image.
+/server_tools/development/
 **/.pytest_cache/
 **/__pycache__/
 **/*.py[cod]

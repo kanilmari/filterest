@@ -53,7 +53,8 @@ export default {
     ],
     // Outer Easelect keeps ignored generated Filterest candidates under
     // dist-public/. They are release artifacts, not additional test roots.
-    exclude: ['**/frontend/dist/**', '**/dist-public/**'],
+    // Development tools run their own tests by path, outside the default run.
+    exclude: ['**/frontend/dist/**', '**/dist-public/**', '**/server_tools/development/**'],
     maxWorkers: resolveVitestMaxWorkers(),
   },
 };
