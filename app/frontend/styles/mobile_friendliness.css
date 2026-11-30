@@ -34,9 +34,11 @@
         pointer-events: none !important;
     }
 
+    /* 100%, not auto: auto cannot slide, so with the menu open the width would snap
+       while the offset slides when the window crosses this band (G25). */
     #tabs_container {
         transform: unset !important;
-        width: unset !important;
+        width: 100% !important;
     }
 }
 

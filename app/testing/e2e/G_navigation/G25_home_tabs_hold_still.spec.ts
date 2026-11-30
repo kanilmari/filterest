@@ -1,8 +1,11 @@
 // G25_home_tabs_hold_still.spec.ts
-// Proves Home's top-row dataset buttons never jump sideways for a frame while the side menu opens or closes.
+// Proves Home's top-row dataset buttons never jump sideways for a frame while the side menu opens or closes, and that
+// the content area keeps its right edge in every frame while the window crosses the menu's 1850px breakpoint.
 // Connects the menu slot Home shows in one frame (front_page_top_row_builder.js) with the centring offset that
-// navigation_fit_controller.js must refit before the browser paints, at the narrowest, a drawer and a docked width.
-// Exists because the buttons flicked about 27px and back on every menu toggle while dataset pages did not (owner, 21.11.2026).
+// navigation_fit_controller.js must refit before the browser paints, at the narrowest, a drawer and a docked width,
+// and the shell's narrow-band width in styles/mobile_friendliness.css with the docked one in styles/base.css.
+// Exists because the buttons flicked about 27px and back on every menu toggle while dataset pages did not (owner, 21.11.2026),
+// and because crossing the breakpoint with the menu open made every view's right edge jump 300px and slide back (29.11.2026).
 import { expect, test, type Page } from '@playwright/test';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { LAYOUT_BREAKPOINTS } from '../../../frontend/ui_config.js';
@@ -18,7 +21,7 @@ const JUMP_PX = 2;
 // A frame without a visible destination has no group centre.
 type Sample = { fromCentre: number | null };
 
-async function openHome(page: Page, width: number, { topBarHome = true } = {}) {
+async function openHome(page: Page, width: number, { topBarHome = true, menuOpen = false } = {}) {
   const policy = await installHomePolicy(page.context(), 'dark', { site_name: 'Fintravel', show_blocks: false });
   policy.topBarHome = topBarHome;
   await page.route(url => url.pathname === '/api/datasets', async route => {
@@ -45,17 +48,19 @@ async function openHome(page: Page, width: number, { topBarHome = true } = {}) {
   });
   await page.routeWebSocket('**/*', () => {});
   await page.setViewportSize({ width, height: 900 });
-  await page.addInitScript(() => {
+  await page.addInitScript(menuOpen => {
     localStorage.setItem('theme', 'dark'); localStorage.setItem('chosen_language', 'fi');
     // The menu starts where each width puts it by default: docked open on wide screens, closed below.
     localStorage.removeItem('navVisibleWide'); localStorage.removeItem('navVisibleNarrow');
+    // Or it stays open on both sides of the breakpoint, as when someone opened it in each.
+    if (menuOpen) { localStorage.setItem('navVisibleWide', 'true'); localStorage.setItem('navVisibleNarrow', 'true'); }
     // A refit that starts observing an element inside its own resize callback reports a loop error.
     const errors: string[] = [];
     Object.assign(window, { __resizeLoopErrors: errors });
     window.addEventListener('error', event => {
       if (String(event.message).includes('ResizeObserver')) errors.push(String(event.message));
     });
-  });
+  }, menuOpen);
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#front_page_container')).toHaveAttribute('aria-busy', 'false');
   const buttons = page.locator('.front-page > .front-page-top-row .hero-dataset-tabs__button');
@@ -182,4 +187,61 @@ test('G25 1440px without the top-row Home link: the only destination comes and g
     expect(jumps(samples), `${direction} the menu`).toEqual([]);
   }
   expect(await page.evaluate(() => (window as unknown as { __resizeLoopErrors: string[] }).__resizeLoopErrors)).toEqual([]);
+});
+
+// The menu breakpoint (owner, 29.11.2026): above 1850px the open menu docks and the content area moves beside it.
+// Its offset always slid with the menu, but below the breakpoint its width was `auto`, which cannot slide, so
+// crossing with the menu open snapped the width: the content's right edge started 300px short of the window (or
+// 300px past it) and slid back over 0.7s, in every view. The width now slides with the offset.
+type Edges = { left: number; right: number; shellLeft: number; shellRight: number; menuRight: number; menuOpen: boolean };
+
+/** Resizes across the menu breakpoint and records the content area's edges in every frame until they settle. */
+async function crossAndRecord(page: Page, width: number): Promise<Edges[]> {
+  await page.evaluate(() => {
+    const samples: Edges[] = [];
+    let recording = true;
+    const sample = () => {
+      const content = document.getElementById('tabs_container')!.getBoundingClientRect();
+      const shell = document.querySelector('.body_content')!.getBoundingClientRect();
+      const menu = document.getElementById('navbar')!;
+      samples.push({ left: content.left, right: content.right, shellLeft: shell.left, shellRight: shell.right,
+        menuRight: menu.getBoundingClientRect().right, menuOpen: !menu.classList.contains('collapsed') });
+      if (recording) requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+    Object.assign(window, { __edgeSamples: samples, __stopEdges: () => { recording = false; } });
+  });
+  await page.setViewportSize({ width, height: 900 });
+  // The width check runs 150ms after the resize and the slide lasts 0.7s; wait until the edges have rested a while.
+  await page.waitForTimeout(900);
+  await expect.poll(() => page.evaluate(async () => {
+    const before = document.getElementById('tabs_container')!.getBoundingClientRect().left;
+    await new Promise(resolve => setTimeout(resolve, 250));
+    return Math.abs(document.getElementById('tabs_container')!.getBoundingClientRect().left - before);
+  })).toBeLessThan(0.5);
+  return page.evaluate(() => {
+    const state = window as unknown as { __edgeSamples: Edges[]; __stopEdges: () => void };
+    state.__stopEdges();
+    return state.__edgeSamples;
+  });
+}
+
+test('G25 crossing the menu breakpoint with the menu open: the content keeps its right edge in every frame', async ({ page }) => {
+  const narrow = LAYOUT_BREAKPOINTS.navbarCollapsed - 50;
+  const wide = LAYOUT_BREAKPOINTS.navbarCollapsed + 50;
+  await openHome(page, narrow, { menuOpen: true });
+  for (const width of [wide, narrow]) {
+    const samples = await crossAndRecord(page, width);
+    const docked = width > LAYOUT_BREAKPOINTS.navbarCollapsed;
+    // Settled frames alone would hide a jump: the slide itself must be among the recorded frames.
+    const sliding = samples.filter(({ left, shellLeft, menuRight }) => left > shellLeft + 5 && left < menuRight - 5);
+    expect(sliding.length, `crossing to ${width}px, frames recorded during the slide`).toBeGreaterThan(2);
+    expect(samples.every(sample => sample.menuOpen), `the menu stays open while crossing to ${width}px`).toBe(true);
+    const off = samples.filter(sample => Math.abs(sample.right - sample.shellRight) > 2)
+      .map(sample => `${(sample.right - sample.shellRight).toFixed(1)}px`);
+    expect(off, `crossing to ${width}px, frames whose right edge left the window's`).toEqual([]);
+    const last = samples.at(-1)!;
+    // Docked, the content starts at the menu's edge; as an overlay, the menu covers it from the window's edge.
+    expect(Math.abs(last.left - (docked ? last.menuRight : last.shellLeft)), `left edge at ${width}px`).toBeLessThan(1);
+  }
 });

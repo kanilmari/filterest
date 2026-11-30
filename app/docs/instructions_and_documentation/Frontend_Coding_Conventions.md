@@ -202,6 +202,10 @@ The guard runs in every whole-Vitest run (the batch jobs and the nightly); selec
 Other viewport widths use the named layout bands there: 1060, 1100, 1200, 1550 and 1850 px.
 `tablet` (1200 px) separates phone + tablet (`@media (width <= 1200px)`) from desktop (`@media (width > 1200px)`).
 Write the upper side of any band as `width > N`, never `width >= N + 1`, so the two sides meet without a gap.
+When a band changes a property that transitions, give both sides values that can slide into each other. The menu
+band's narrow side sets the content area (`#tabs_container`) to `width: 100%`, not `auto`, because `auto` cannot
+slide. With the menu open, the content then moves beside or under the menu as one piece when the window crosses
+1850 px, as it does when the menu opens; G25 holds its right edge still.
 Container queries size components intrinsically; they never replace the viewport phone gate.
 Keep one phone section at the end of each stylesheet, introduced by `/* Phone (≤ 700px, K444) */`.
 The phone query is outermost; hover, pointer, any-pointer, reduced-motion and color-scheme

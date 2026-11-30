@@ -489,7 +489,8 @@ test('Home inherits the full-height dataset drawer at every width and keeps narr
     expect(css).not.toMatch(/#navbar\s*\{[^}]*\b(?:top|height):/);
     expect(navbar).toMatch(/#navbar\s*\{[^}]*height: 100vh;/);
     const shell = readFileSync(resolve(currentDirectory, '../../styles/mobile_friendliness.css'), 'utf8');
-    expect(shell).toMatch(/@media screen and \(width <= 1850px\)[\s\S]*#tabs_container\s*\{[^}]*transform: unset !important;[^}]*width: unset !important;/);
+    // 100%, not auto: the width slides with the offset when the window crosses 1850px (G25).
+    expect(shell).toMatch(/@media screen and \(width <= 1850px\)[\s\S]*#tabs_container\s*\{[^}]*transform: unset !important;[^}]*width: 100% !important;/);
     // The drawer itself stays still; its sections scroll in their own region below the controls row.
     expect(navbar).toMatch(/#navbar\s*\{[^}]*position: fixed;[^}]*overflow: hidden;/);
     expect(navbar).toMatch(/#navbar > #navbarScroll\s*\{[^}]*overflow: hidden auto;/);
