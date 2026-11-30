@@ -50,7 +50,9 @@ func buildDatasetOwnedSourceWhereClause(datasetName string) (string, []interface
 			highMatchers = append(highMatchers, fmt.Sprintf("source_high = %s", addArg(datasetName)))
 		}
 		for _, legacyPrefix := range rule.legacyHighPrefixes {
-			highMatchers = append(highMatchers, fmt.Sprintf("source_high LIKE %s", addArg(datasetName+legacyPrefix+"%")))
+			// An exact prefix comparison, not LIKE: "_" or "%" in a dataset name must not match another dataset.
+			prefix := addArg(datasetName + legacyPrefix)
+			highMatchers = append(highMatchers, fmt.Sprintf("LEFT(source_high, CHAR_LENGTH(%s)) = %s", prefix, prefix))
 		}
 		if len(highMatchers) == 0 {
 			continue
@@ -345,22 +347,32 @@ func UpdateLangKeySourcesForColumnRename(q dbutils.Querier, tableName, oldColNam
 		log.Printf("[UpdateLangKeySourcesForColumnRename] warning: column_value source_high update: %v", err)
 	}
 
-	// 3. Update usage_explanation on source records that reference the old column name.
+	// 3. Update usage_explanation only on the column's own sources, which steps 1-2 already moved
+	//    to the new name. Another dataset's, column's or code's text stays even when it reads the same.
 	oldExpl := fmt.Sprintf("Column '%s' in table '%s'", oldColName, tableName)
 	newExpl := fmt.Sprintf("Column '%s' in table '%s'", newColName, tableName)
 	if _, err := q.Exec(`
 		UPDATE system_lang_key_sources
 		SET usage_explanation = $2
 		WHERE usage_explanation = $1
-	`, oldExpl, newExpl); err != nil {
+		  AND source_type = 'column'
+		  AND source_high = $3
+		  AND source_low = $4
+	`, oldExpl, newExpl, tableName, newColName); err != nil {
 		log.Printf("[UpdateLangKeySourcesForColumnRename] warning: usage_explanation update: %v", err)
 	}
 
+	// The scanner ends a value source's text with the quoted column, so only that exact ending is
+	// replaced: "t.a" must not change "t.ab", "art.a" or a value that contains the same words.
+	oldValueSuffix := fmt.Sprintf("in column '%s' (hasLangKey)", oldColumnValueHigh)
+	newValueSuffix := fmt.Sprintf("in column '%s' (hasLangKey)", newColumnValueHigh)
 	if _, err := q.Exec(`
 		UPDATE system_lang_key_sources
-		SET usage_explanation = REPLACE(usage_explanation, $1, $2)
-		WHERE usage_explanation LIKE '%' || $1 || '%'
-	`, oldColumnValueHigh, newColumnValueHigh); err != nil {
+		SET usage_explanation = LEFT(usage_explanation, CHAR_LENGTH(usage_explanation) - CHAR_LENGTH($1)) || $2
+		WHERE RIGHT(usage_explanation, CHAR_LENGTH($1)) = $1
+		  AND source_type = 'column_value'
+		  AND source_high = $3
+	`, oldValueSuffix, newValueSuffix, newColumnValueHigh); err != nil {
 		log.Printf("[UpdateLangKeySourcesForColumnRename] warning: usage_explanation update (column_value): %v", err)
 	}
 

@@ -217,8 +217,8 @@ func TestCleanupLangKeySourcesForTableRemovesSourcesAndKeepsKeys(t *testing.T) {
 	if !strings.Contains(firstQuery, "source_type = 'column_value'") {
 		t.Fatalf("column_value cleanup missing from affected-id query:\n%s", firstQuery)
 	}
-	if !strings.Contains(firstQuery, "source_high LIKE") {
-		t.Fatalf("legacy/prefix ownership matching missing from affected-id query:\n%s", firstQuery)
+	if strings.Contains(firstQuery, "LIKE") || !strings.Contains(firstQuery, "LEFT(source_high, CHAR_LENGTH($4)) = $4") {
+		t.Fatalf("legacy/prefix ownership must be an exact prefix, never LIKE, in the affected-id query:\n%s", firstQuery)
 	}
 	if !strings.Contains(firstQuery, "lang_key_id IN (SELECT id FROM system_lang_keys") {
 		t.Fatalf("dynamic dataset key cleanup missing from affected-id query:\n%s", firstQuery)

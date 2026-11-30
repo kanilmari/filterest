@@ -408,7 +408,7 @@ after `MoveRenamedItemLabel` has moved the dataset's own label source (§2.4)
 
 1. `UPDATE source_low` for `source_type = 'column'` where `source_high = tableName` AND `source_low = oldCol` → `newCol`
 2. `UPDATE source_high` for `source_type = 'column_value'` where `source_high = '<table>.<oldCol>'` → `'<table>.<newCol>'`
-2. Update descriptions: `"Column 'old' in table 'T'"` → `"Column 'new' in table 'T'"`
+3. Update descriptions only on the column's own sources: `"Column 'old' in table 'T'"` → `"Column 'new' in table 'T'"` on the moved `column` row, and `in column 'T.old' (hasLangKey)` → `in column 'T.new' (hasLangKey)` at the end of the moved `column_value` rows. Other datasets' and columns' descriptions stay, even when their text reads the same
 
 ### Folder Rename
 
@@ -454,8 +454,9 @@ There is no separate surviving-key description-clearing step.
 
 - exact `table` / `column` rows where `source_high = tableName`
 - canonical `dataset_header` rows where `source_high = tableName`
-- legacy `dataset_header` rows where `source_high LIKE '<table>:%'`
-- `column_value` rows where `source_high LIKE '<table>.%'`
+- legacy `dataset_header` rows whose `source_high` begins with exactly `<table>:`
+- `column_value` rows whose `source_high` begins with exactly `<table>.`
+  (an exact prefix comparison, not `LIKE`: `_` in `a_b` must not match `axb`, nor `%` any other name)
 - known dataset-specific dynamic keys by exact lang-key name as a compatibility cleanup path:
   - `add_row_<table>`
   - `search_for_<table>`

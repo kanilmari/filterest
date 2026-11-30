@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Deleting a dataset now preserves other datasets' language-key sources when their names differ at an underscore. Renaming a column updates only that column's usage descriptions.
 - The side menu's controls row and the rest of the menu now share the screen height. The menu's sections scroll below the controls, keeping menu text out of the frosted row. A mouse wheel over the controls still scrolls the menu. On Home, a one-line top-row article button now fits the same 70 px row height as the menu controls.
 - Updates keep the maintenance page up for a shorter time. The update backup is now
   captured and checked once during sealing instead of three times. The published packet
