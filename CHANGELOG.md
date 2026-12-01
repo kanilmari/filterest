@@ -24,6 +24,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 - Start-up and permission changes again remove database write privileges that the current permissions no longer require, and the read-only privilege audit works again. Since 9.6.9 an unrenewed review fingerprint had kept such privileges in place.
 - A complete backup can again be restored into an empty database with the instance restore command. It was refused because the backup does not carry function privileges.
+- Ordinary users can again save their own choice of the fields an article shows. Their database role may now update the order and the visibility of field-set members, and no other column.
 - Resizing the window across 1850 px with the menu open no longer makes the content's right edge jump and slide back.
 - Deleting a dataset now preserves other datasets' language-key sources when their names differ at an underscore. Renaming a column updates only that column's usage descriptions.
 - The side menu's controls row and the rest of the menu now share the screen height. The menu's sections scroll below the controls, keeping menu text out of the frosted row. A mouse wheel over the controls still scrolls the menu. On Home, a one-line top-row article button now fits the same 70 px row height as the menu controls.

@@ -297,6 +297,18 @@ func evaluateRuntimeGrants(snapshot GrantSnapshot, diagnostics *[]Finding) (Gran
 					return nil, err
 				}
 			}
+			// Saving a personal article selection reorders members and changes their
+			// visibility in place. Identity and width columns stay unwritable.
+			if object.Name == "system_column_field_set_members" {
+				for _, column := range []string{"presentation_values", "sort_order"} {
+					if !object.hasColumn(column) {
+						continue
+					}
+					if err := add("basic", oid, column, "UPDATE", "operational contract"); err != nil {
+						return nil, err
+					}
+				}
+			}
 			for _, label := range operationalReadRoles[object.Name] {
 				if err := add(label, oid, "", "SELECT", "operational read contract"); err != nil {
 					return nil, err
