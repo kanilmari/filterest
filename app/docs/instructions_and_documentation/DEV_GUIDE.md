@@ -531,6 +531,25 @@ during unattended runs. Test changed multilingual components with non-English
 copy and with both explicit application themes, including forced light over
 an OS dark preference.
 
+### How much to test, and how tests stay green
+
+The amount follows what a mistake would cost (owner decision, 1 December 2026).
+The figures are test lines for 1,000 new lines of code and only a guide: what
+counts is whether a test notices the defect.
+
+| What changes | Guide | How |
+| --- | --- | --- |
+| Rights, security, money, loss of data, migrations | 1,000–1,500 | Every condition has a test, and the test is shown to fail by breaking the code on purpose. |
+| Ordinary functions | 300–600 | The main path and the most important failures. |
+| Layout, texts, styles | 0–100 | A picture before and after, and the checks that build the page. |
+| One-off scripts | none kept | A trial run on made-up data. |
+
+- A failing test is corrected or removed in the same change. Nothing is left red.
+- When a way of working changes, the test that expects the old way is removed in the same batch.
+- The tests of a change run before it is pushed, the tests of its migrations before a release, and every test once a week, with a notice when one fails.
+- A test checks what a person sees or may do, not how the code is built inside.
+- An unstable test is made stable or removed within 14 days.
+
 ### A rule that must exist in both the frontend and the server
 
 Some rules have to be stated twice, because the server composes the first page a
