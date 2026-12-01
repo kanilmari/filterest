@@ -18,6 +18,17 @@ type queryer interface {
 
 var excludedUDTNames = []string{"geometry", "geography", "point", "vector"}
 
+// QueryableColumn applies GetQueryableColumns' ordinary exclusions to one column
+// the caller already read from the catalogue. Both must exclude the same columns.
+func QueryableColumn(columnName, udtName string) bool {
+	for _, excluded := range excludedUDTNames {
+		if udtName == excluded {
+			return false
+		}
+	}
+	return udtName != "tsvector" && columnName != "embedding_vector" && columnName != "position"
+}
+
 // GetQueryableColumns returns column names for the given table.
 // If textOnly is true, only text and varchar columns are returned.
 // Otherwise geometry/vector/position columns are excluded.

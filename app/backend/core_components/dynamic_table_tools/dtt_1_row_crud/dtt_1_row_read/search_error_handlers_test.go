@@ -97,6 +97,13 @@ func TestSearchErrorsThroughHandlersRespectSearchTermSetting(t *testing.T) {
 					if strings.Contains(q, "SELECT boolean_value FROM system_config") {
 						return queryfixture.Rows([]string{"boolean_value"}, []driver.Value{enabled}), nil
 					}
+					grants, attributes := deliveredColumnDoubles("cached_image_title")
+					if strings.Contains(q, "FROM information_schema.column_privileges") {
+						return queryfixture.Rows([]string{"column_name"}, grants...), nil
+					}
+					if strings.Contains(q, "FROM pg_catalog.pg_attribute AS attribute") {
+						return queryfixture.Rows([]string{"column_name", "typname", "text", "deliverable"}, attributes...), nil
+					}
 					if strings.Contains(q, "FROM information_schema.columns") && strings.Contains(q, "SELECT 1") {
 						if len(args) == 2 && args[1].Value == "search_vector_simple" || strings.HasSuffix(failure, "provider") && strings.Contains(q, "column_name = 'embedding_vector'") {
 							return queryfixture.Rows([]string{"exists"}, []driver.Value{int64(1)}), nil

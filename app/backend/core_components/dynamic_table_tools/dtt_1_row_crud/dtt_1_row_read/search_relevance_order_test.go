@@ -83,7 +83,7 @@ func relevanceDB(t *testing.T) *sql.DB {
 func searchedIDs(t *testing.T, db *sql.DB, search string) ([]int, string) {
 	t.Helper()
 	where, args, searchCondition, err := appendDatasetTextSearchToWhereClause(
-		db, url.Values{"search": {search}}, "tasks", "", nil,
+		db, url.Values{"search": {search}}, "tasks", administratorSearch(t), "", nil,
 	)
 	if err != nil {
 		t.Fatalf("free-text condition for %q: %v", search, err)
@@ -155,7 +155,7 @@ func TestARankingAddsNoArgumentsOfItsOwnPostgres(t *testing.T) {
 	db := relevanceDB(t)
 
 	_, args, search, err := appendDatasetTextSearchToWhereClause(
-		db, url.Values{"search": {"report"}}, "tasks", "", nil,
+		db, url.Values{"search": {"report"}}, "tasks", administratorSearch(t), "", nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestARankingAddsNoArgumentsOfItsOwnPostgres(t *testing.T) {
 
 func TestAListingWithoutASearchIsLeftAlone(t *testing.T) {
 	where, args, search, err := appendDatasetTextSearchToWhereClause(
-		nil, url.Values{}, "tasks", ` WHERE "tasks"."status" = $1`, []interface{}{"open"},
+		nil, url.Values{}, "tasks", searchReader{}, ` WHERE "tasks"."status" = $1`, []interface{}{"open"},
 	)
 	if err != nil {
 		t.Fatalf("no search should not be an error: %v", err)

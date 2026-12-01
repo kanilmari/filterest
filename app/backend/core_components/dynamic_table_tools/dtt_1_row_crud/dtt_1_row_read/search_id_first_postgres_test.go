@@ -217,13 +217,13 @@ func TestIDSearchUnderActiveSortCountAndPagingPostgres(t *testing.T) {
 	ctx.ColumnDataTypes["created"] = "timestamp with time zone"
 	sorts := []struct {
 		name, column, direction string
-		want, textOnly          []int
+		want, textOnly, words   []int
 	}{
-		{"relevance", "", "", []int{843, 10, 9, 845, 11}, []int{10, 9, 845, 11}},
-		{"created_desc", "created", "DESC", []int{843, 10, 845, 11, 9}, []int{10, 845, 11, 9}},
-		{"id_desc", "id", "DESC", []int{843, 845, 11, 10, 9}, []int{845, 11, 10, 9}},
-		{"id_asc", "id", "ASC", []int{843, 9, 10, 11, 845}, []int{9, 10, 11, 845}},
-		{"default_newest", semanticNewestSortColumn, "DESC", []int{843, 10, 845, 11, 9}, []int{10, 845, 11, 9}},
+		{"relevance", "", "", []int{843, 10, 9, 845, 11}, []int{10, 9, 845, 11}, []int{10, 9, 845, 843, 11}},
+		{"created_desc", "created", "DESC", []int{843, 10, 845, 11, 9}, []int{10, 845, 11, 9}, []int{10, 845, 11, 9, 843}},
+		{"id_desc", "id", "DESC", []int{843, 845, 11, 10, 9}, []int{845, 11, 10, 9}, []int{845, 843, 11, 10, 9}},
+		{"id_asc", "id", "ASC", []int{843, 9, 10, 11, 845}, []int{9, 10, 11, 845}, []int{9, 10, 11, 843, 845}},
+		{"default_newest", semanticNewestSortColumn, "DESC", []int{843, 10, 845, 11, 9}, []int{10, 845, 11, 9}, []int{10, 845, 11, 9, 843}},
 	}
 	for _, tc := range sorts {
 		t.Run(tc.name, func(t *testing.T) {
@@ -232,9 +232,9 @@ func TestIDSearchUnderActiveSortCountAndPagingPostgres(t *testing.T) {
 				ctx.QueryParams.Set("search", term)
 				assertIDSearchSortedPages(t, ctx, tc.want)
 			}
-			// A multiword term is text only: no ID inclusion or priority.
+			// A multiword term is text only: no ID priority. The row's own id is one of its words.
 			ctx.QueryParams.Set("search", "843 843")
-			assertIDSearchSortedPages(t, ctx, tc.textOnly)
+			assertIDSearchSortedPages(t, ctx, tc.words)
 			ctx.QueryParams.Set("search", "843")
 			ctx.QueryParams.Set("status", "closed")
 			assertIDSearchSortedPages(t, ctx, []int{11})
@@ -301,7 +301,7 @@ func TestIDSearchRequiresAnIntegerPrimaryKeyPostgres(t *testing.T) {
 			t.Fatalf("%s ID capability=%+v err=%v", table, id, err)
 		}
 		where, args, search, err := appendDatasetTextSearchToWhereClause(db,
-			url.Values{"search": {"843"}}, table, "", nil)
+			url.Values{"search": {"843"}}, table, administratorSearch(t), "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -313,7 +313,7 @@ func TestIDSearchRequiresAnIntegerPrimaryKeyPostgres(t *testing.T) {
 	}
 	// A valid bigint outside a smallint key's range remains a text search.
 	where, args, search, err := appendDatasetTextSearchToWhereClause(db,
-		url.Values{"search": {"9223372036854775807"}}, "small_ids", "", nil)
+		url.Values{"search": {"9223372036854775807"}}, "small_ids", administratorSearch(t), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

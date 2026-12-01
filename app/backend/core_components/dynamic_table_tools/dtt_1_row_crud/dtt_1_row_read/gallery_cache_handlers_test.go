@@ -131,6 +131,9 @@ func (c *galleryHandlerConn) QueryContext(ctx context.Context, q string, args []
 			return rows([]string{"exists"}), nil
 		}
 		return rows([]string{"column_name"}, []driver.Value{"id"}, []driver.Value{"cached_image"}, []driver.Value{"cached_image_title"}), nil
+	case strings.Contains(q, "FROM pg_catalog.pg_attribute AS attribute"):
+		_, attributes := deliveredColumnDoubles("cached_image", "cached_image_title")
+		return rows([]string{"column_name", "typname", "text", "deliverable"}, attributes...), nil
 	case strings.Contains(q, "FROM system_column_details") && strings.Contains(q, "scd.") && !strings.Contains(q, "must_be_true_unless_own"):
 		return rows([]string{"empty"}), nil
 	}

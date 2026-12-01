@@ -23,7 +23,7 @@ func TestIDSearchListingAndAssistedCompilers(t *testing.T) {
 				})
 				t.Cleanup(func() { _ = db.Close() })
 				where, args, search, err := appendDatasetTextSearchToWhereClause(db,
-					url.Values{"search": {raw}}, "items", ` WHERE "items".status = $1`, []interface{}{"open"})
+					url.Values{"search": {raw}}, "items", searchReader{}, ` WHERE "items".status = $1`, []interface{}{"open"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -56,7 +56,7 @@ func TestIDSearchLeavesNonIntegerKeysAsText(t *testing.T) {
 		})
 		t.Cleanup(func() { _ = db.Close() })
 		_, args, search, err := appendDatasetTextSearchToWhereClause(db,
-			url.Values{"search": {"#843"}}, "items", "", nil)
+			url.Values{"search": {"#843"}}, "items", searchReader{}, "", nil)
 		if err != nil || len(args) != 1 || strings.Contains(search.OrderBy, "bigint") {
 			t.Fatalf("non-integer listing: %s %#v %v", search.OrderBy, args, err)
 		}

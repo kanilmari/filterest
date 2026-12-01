@@ -59,6 +59,10 @@ func (c *rowSupportHandlerConn) QueryContext(ctx context.Context, q string, args
 			return rows([]string{"column"}, []driver.Value{"id"}, []driver.Value{"position"}), nil
 		}
 		return rows([]string{"column"}, []driver.Value{"id"}, []driver.Value{"cached_image"}, []driver.Value{"position"}), nil
+	case strings.Contains(q, "FROM pg_catalog.pg_attribute AS attribute"):
+		// The denied picture is not a text here: a withheld text would end the AI stage this fixture needs.
+		return rows([]string{"column_name", "typname", "text", "deliverable"}, []driver.Value{"id", "int4", false, true},
+			[]driver.Value{"cached_image", "text", !c.denyPicture, true}, []driver.Value{"position", "geometry", false, true}), nil
 	case strings.Contains(q, "udt_name = ANY"):
 		return rows([]string{"column"}, []driver.Value{"position"}, []driver.Value{"private_position"}), nil
 	case strings.Contains(q, "scd.card_element ILIKE"):

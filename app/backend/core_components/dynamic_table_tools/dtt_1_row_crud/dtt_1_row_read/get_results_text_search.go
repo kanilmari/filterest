@@ -25,9 +25,10 @@ const datasetSearchQueryKey = "search"
 // appendDatasetTextSearchToWhereClause adds the free-text condition when the
 // request carries a search. Without one the listing is unchanged.
 //
-// A dataset that has a stored search vector uses it, so the existing index
-// serves the condition. Rows whose vector has not been built yet still match
-// through the same on-the-fly expression the search has always used. The
+// What the search may match depends on the reader (search_document_scope.go): an
+// ordinary reader's search reads the values it could also send that reader, from the
+// row itself; an administrator's reads the stored search vector, and for rows whose
+// vector has not been built yet the same on-the-fly expression. The
 // condition and its relevance order come from the one search every list shares
 // (dtt_search_vectors.TextSearchCondition): word beginnings, any of the words,
 // and an integer term that also matches that row's identifier and comes first.
@@ -38,6 +39,7 @@ func appendDatasetTextSearchToWhereClause(
 	db dbutils.Querier,
 	queryParams url.Values,
 	tableName string,
+	reader searchReader,
 	whereClause string,
 	queryArgs []interface{},
 ) (string, []interface{}, dtt_search_vectors.TextSearch, error) {
@@ -46,7 +48,7 @@ func appendDatasetTextSearchToWhereClause(
 		return whereClause, queryArgs, dtt_search_vectors.TextSearch{}, nil
 	}
 
-	searchVectorExpr, hasID, err := datasetSearchVectorExpression(db, tableName)
+	searchVectorExpr, hasID, err := datasetSearchVectorExpression(db, tableName, reader)
 	if err != nil {
 		return "", nil, dtt_search_vectors.TextSearch{}, err
 	}
@@ -56,7 +58,10 @@ func appendDatasetTextSearchToWhereClause(
 	}
 
 	idExpr := ""
-	if hasID {
+	if !hasID {
+		// An identifier the search may not read is neither matched nor ordered by.
+		idSearch = dtt_search_vectors.IDSearch{}
+	} else {
 		idExpr = pq.QuoteIdentifier(tableName) + "." + pq.QuoteIdentifier("id")
 	}
 	search, _ := dtt_search_vectors.TextSearchCondition(rawSearch, searchVectorExpr, idExpr, len(queryArgs)+1, idSearch)
@@ -83,6 +88,7 @@ func appendDatasetTextSearchToWhereClause(
 func rowsOutsideDatasetTextSearch(
 	db dbutils.Querier,
 	tableName string,
+	reader searchReader,
 	search string,
 	rowIDs []int,
 ) ([]int, error) {
@@ -101,6 +107,7 @@ func rowsOutsideDatasetTextSearch(
 		db,
 		url.Values{datasetSearchQueryKey: {search}},
 		tableName,
+		reader,
 		fmt.Sprintf(" WHERE %s.%s = ANY($1)", quotedTable, quotedID),
 		[]interface{}{candidates},
 	)
@@ -138,37 +145,36 @@ func rowsOutsideDatasetTextSearch(
 	return outside, nil
 }
 
-// datasetSearchVectorExpression prefers the dataset's stored search vector and
-// falls back to building one from the row, so a dataset whose vectors are not
+// datasetSearchVectorExpression builds the search document from the row for an
+// ordinary reader. For an administrator it prefers the dataset's stored search vector
+// and falls back to building one from the row, so a dataset whose vectors are not
 // built yet is still searchable. The boolean reports whether id is available
 // as an ordering tie-break; datasets without that column must not reference it.
-func datasetSearchVectorExpression(db dbutils.Querier, tableName string) (string, bool, error) {
+func datasetSearchVectorExpression(db dbutils.Querier, tableName string, reader searchReader) (string, bool, error) {
 	quotedTable := pq.QuoteIdentifier(tableName)
 
-	columns, err := dbutils.GetQueryableColumns(tableName, db, false)
+	document, err := resolveSearchDocument(db, tableName, reader)
 	if err != nil {
 		return "", false, err
 	}
-	hasID := false
-	for _, column := range columns {
-		if column == "id" {
-			hasID = true
-			break
+	rowExpr := buildSimpleSearchVectorExpression(tableName, document.columns)
+	if !document.usesStoredVector {
+		if rowExpr == "" {
+			rowExpr = emptySearchVector
 		}
+		return rowExpr, document.hasID, nil
 	}
-	fallbackExpr := buildSimpleSearchVectorExpression(tableName, columns)
-
-	hasVector, err := tableHasColumn(db, tableName, "search_vector_simple")
+	hasVector, err := tableHasColumn(db, tableName, storedSearchVectorColumn)
 	if err != nil {
 		return "", false, err
 	}
 	switch {
-	case hasVector && fallbackExpr != "":
-		return fmt.Sprintf("COALESCE(%s.search_vector_simple, %s)", quotedTable, fallbackExpr), hasID, nil
+	case hasVector && rowExpr != "":
+		return fmt.Sprintf("COALESCE(%s.search_vector_simple, %s)", quotedTable, rowExpr), document.hasID, nil
 	case hasVector:
-		return fmt.Sprintf("%s.search_vector_simple", quotedTable), hasID, nil
-	case fallbackExpr != "":
-		return fallbackExpr, hasID, nil
+		return fmt.Sprintf("%s.search_vector_simple", quotedTable), document.hasID, nil
+	case rowExpr != "":
+		return rowExpr, document.hasID, nil
 	default:
 		return "", false, fmt.Errorf("dataset %q has no searchable columns", tableName)
 	}

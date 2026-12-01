@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	backend "easelect/backend/core_components"
 	read "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read"
 )
 
@@ -121,12 +122,13 @@ func TestRowSupportDeniedParentPictureHandlersPostgres(t *testing.T) {
 				if response.Code != http.StatusOK || strings.Contains(response.Body.String(), rowSupportSecuritySecret) {
 					t.Fatal("denied support broke or leaked through response", response.Code, response.Body.String())
 				}
-				if mode != "listing" && transport.calls != callsBefore+1 {
-					t.Fatal("semantic stage did not run", transport.calls, callsBefore)
+				// The reader may not select a text field, and the rows' embeddings may contain it.
+				if transport.calls != callsBefore {
+					t.Fatal("semantic stage ran for a reader without the text field", transport.calls, callsBefore)
 				}
 				stages := []string{""}
 				if mode == "stream" {
-					stages = []string{"text", "ai"}
+					stages = []string{"text"}
 				}
 				decoder := json.NewDecoder(response.Body)
 				for _, stage := range stages {
@@ -142,10 +144,8 @@ func TestRowSupportDeniedParentPictureHandlersPostgres(t *testing.T) {
 						t.Fatal("stage or presented columns changed", packet)
 					}
 					wantIDs := []int{1, 2}
-					if stage == "text" {
+					if mode != "listing" {
 						wantIDs = []int{1}
-					} else if stage == "ai" {
-						wantIDs = []int{2}
 					}
 					assertRowSupportSecurityRows(t, packet.Data, wantIDs)
 				}
@@ -154,6 +154,43 @@ func TestRowSupportDeniedParentPictureHandlersPostgres(t *testing.T) {
 					t.Fatal("unexpected packet or trailing 500", extra, err)
 				}
 			})
+		}
+	}
+}
+
+// With the text field granted the semantic stage runs, and the denied geometry stays denied.
+func TestRowSupportDeniedGeometryInTheSemanticStagePostgres(t *testing.T) {
+	transport := rowSupportSecurityPostgres(t)
+	frontPageExec(t, backend.Db, `GRANT SELECT(private_picture) ON wl162_support_rows TO front_page_runtime`)
+	read.InvalidatePermissionsCache(rowSupportSecurityDataset)
+	for _, params := range []string{"view_key=card", "view_key=article_view", "view_key=product_card", "view_key=map", "view_key=map&include_card_support=1", "view_key=card&include_map_support=1"} {
+		for _, stream := range []bool{false, true} {
+			target := "/api/get-intelligent-results?dataset=" + rowSupportSecurityDataset + "&query=1&row_count=0&" + params
+			if stream {
+				target += "&stream=1"
+			}
+			callsBefore, response := transport.calls, httptest.NewRecorder()
+			read.GetIntelligentResultsHandlerWrapper(response, frontPageSessionRequest(t, 42, "basic", "GET", target))
+			if response.Code != http.StatusOK || strings.Contains(response.Body.String(), "private_position") {
+				t.Fatal("denied geometry broke or leaked through response", target, response.Code, response.Body)
+			}
+			if transport.calls != callsBefore+1 {
+				t.Fatal("semantic stage did not run", target, transport.calls, callsBefore)
+			}
+			var ids []int
+			for decoder := json.NewDecoder(response.Body); decoder.More(); {
+				var packet struct{ Data []struct{ ID int } }
+				if err := decoder.Decode(&packet); err != nil {
+					t.Fatal(err)
+				}
+				for _, row := range packet.Data {
+					ids = append(ids, row.ID)
+				}
+			}
+			sort.Ints(ids)
+			if !reflect.DeepEqual(ids, []int{1, 2}) {
+				t.Fatal("authorized rows changed", target, ids)
+			}
 		}
 	}
 }

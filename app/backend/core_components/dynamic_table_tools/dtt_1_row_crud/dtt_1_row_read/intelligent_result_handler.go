@@ -166,7 +166,7 @@ func queryIntelligentResultsStream(w http.ResponseWriter, r *http.Request) error
 	//------------------------------------------------
 	// Every stored embedding is searched, in every language. The reader's
 	// language (lang) only ranks a match in that language slightly ahead.
-	sources, sourcesErr := resolveSemanticSources(readQuerier, tableName)
+	sources, sourcesErr := resolveReaderSemanticSources(readQuerier, tableName, authorization.searchReader())
 	if sourcesErr != nil {
 		fmt.Printf("\033[31membedding sources error: %s\033[0m\n", middlewares.AppLogSearchError(sourcesErr, "queryIntelligentResultsStream", tableName))
 		sources = semanticSources{}
@@ -190,7 +190,7 @@ func queryIntelligentResultsStream(w http.ResponseWriter, r *http.Request) error
 				// left out, not only the first text hits sent above. The
 				// candidates were read beyond the final limit so that leaving
 				// those rows out still leaves the AI group something to show.
-				aiOrder, oErr := rowsOutsideDatasetTextSearch(readQuerier, tableName, userQuery, nearOrder)
+				aiOrder, oErr := rowsOutsideDatasetTextSearch(readQuerier, tableName, authorization.searchReader(), userQuery, nearOrder)
 				if oErr != nil {
 					fmt.Printf("\033[31mrowsOutsideDatasetTextSearch(ai): %s\033[0m\n", middlewares.AppLogSearchError(oErr, "queryIntelligentResultsStream", tableName))
 					aiOrder = nil
@@ -325,7 +325,7 @@ func queryIntelligentResults(w http.ResponseWriter, r *http.Request) error {
 	//------------------------------------------------
 	// 2. Which embeddings the dataset stores
 	//------------------------------------------------
-	sources, sourcesErr := resolveSemanticSources(readQuerier, tableName)
+	sources, sourcesErr := resolveReaderSemanticSources(readQuerier, tableName, authorization.searchReader())
 	if sourcesErr != nil {
 		fmt.Printf("\033[31merror: %s\033[0m\n", middlewares.AppLogSearchError(sourcesErr, "queryIntelligentResults", tableName))
 		sources = semanticSources{}

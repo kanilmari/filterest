@@ -556,7 +556,7 @@ renderer-visible columns but must remain available inside returned row objects
 for navigation and row actions, and it may not be marked `server_only`.
 Embeddings and search vectors should normally be `server_only`: backend search
 may use them, while ordinary result rows, metadata, cards, exports, and field
-selectors must not serialize them by accident. Map support and `geom_columns` also exclude hidden/server-only geometry, even with table-wide SELECT; committed visibility saves evict its schema cache and all referencing label caches.
+selectors must not serialize them by accident. Map support and `geom_columns` also exclude hidden/server-only geometry, even with table-wide SELECT; committed visibility saves evict its schema cache and all referencing label caches. Search follows delivery too: an ordinary reader's text search, with its counts, order, category counts and AI suggestions, uses only the registered fields that may be sent to that reader and that their database role may select. It reads them from the row itself, decides anew in every search, and never reads the stored search vector; only a current administrator's search does. AI matches are left out for an ordinary reader where the dataset has a text field the reader does not receive.
 
 ## 4. Enforcement Contract
 

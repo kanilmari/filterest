@@ -569,6 +569,7 @@ func BuildSelectQuery(ctx QueryBuilderContext) (string, []interface{}, int, []Ro
 		ctx.DB,
 		ctx.QueryParams,
 		ctx.TableName,
+		searchReader{userRole: ctx.UserRole, userID: ctx.UserID},
 		where_clause,
 		query_args,
 	)

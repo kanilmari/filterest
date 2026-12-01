@@ -85,6 +85,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO wl58_reader;
 	if _, err := owner.Exec(fixture); err != nil {
 		t.Fatal(err)
 	}
+	// A search reads the fields its reader receives, so the searched datasets register theirs.
+	registerDeliveredColumns(t, owner, "wl103_rows", rlsPilotTableName)
 	// Join metadata is immaterial to these fixtures; the real builder still constructs all SQL.
 	setCachedJoinMetadata("wl103_rows", joinMetadataCacheEntry{tableUID: "103"})
 	setCachedJoinMetadata(rlsPilotTableName, joinMetadataCacheEntry{tableUID: "3"})

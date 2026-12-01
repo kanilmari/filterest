@@ -57,7 +57,7 @@ func TestFetchFullTextRowsUsesComputedFallbackWhenStoredVectorIsMissingPerRow(t 
 	})
 	defer db.Close()
 
-	results, err := fetchFullTextRows(db, "app_service_catalog", "Firefox", intelligentSearchAuthorization{})
+	results, err := fetchFullTextRows(db, "app_service_catalog", "Firefox", intelligentSearchAuthorization{userRole: administratorSearch(t).userRole})
 	if err != nil {
 		t.Fatalf("fetchFullTextRows returned error: %v", err)
 	}
@@ -73,7 +73,7 @@ func TestFetchFullTextRowsUsesComputedFallbackWhenStoredVectorIsMissingPerRow(t 
 	if !strings.Contains(state.finalQuery, "to_tsvector('simple'") {
 		t.Fatalf("final query = %q, want on-the-fly simple tsvector fallback", state.finalQuery)
 	}
-	if len(state.finalArgs) != 3 || state.finalArgs[0].Value != "firefox:*" || state.finalArgs[1].Value != "app_service_catalog" || fmt.Sprint(state.finalArgs[2].Value) != "1" {
+	if len(state.finalArgs) != 1 || state.finalArgs[0].Value != "firefox:*" {
 		t.Fatalf("final args = %#v, want tsquery firefox:*", state.finalArgs)
 	}
 }
@@ -168,7 +168,7 @@ func TestFetchFullTextRowsSearchesIDWhenNumericQueryHasNoQueryableColumns(t *tes
 	})
 	defer db.Close()
 
-	results, err := fetchFullTextRows(db, "app_service_catalog", "161", intelligentSearchAuthorization{})
+	results, err := fetchFullTextRows(db, "app_service_catalog", "161", intelligentSearchAuthorization{userRole: administratorSearch(t).userRole})
 	if err != nil {
 		t.Fatalf("fetchFullTextRows returned error: %v", err)
 	}
@@ -181,7 +181,7 @@ func TestFetchFullTextRowsSearchesIDWhenNumericQueryHasNoQueryableColumns(t *tes
 	if !strings.Contains(state.finalQuery, `"app_service_catalog"."id" = $1`) {
 		t.Fatalf("final query = %q, want exact id predicate", state.finalQuery)
 	}
-	if len(state.finalArgs) != 3 || fmt.Sprint(state.finalArgs[0].Value) != "161" || state.finalArgs[1].Value != "app_service_catalog" || fmt.Sprint(state.finalArgs[2].Value) != "1" {
+	if len(state.finalArgs) != 1 || fmt.Sprint(state.finalArgs[0].Value) != "161" {
 		t.Fatalf("final args = %#v, want one used numeric-id placeholder", state.finalArgs)
 	}
 }
@@ -329,6 +329,12 @@ func (c *intelligentFetcherTestConn) QueryContext(_ context.Context, query strin
 	switch {
 	case strings.Contains(query, "FROM pg_catalog.pg_index AS key"):
 		return newIntelligentFetcherRows([]string{"exists"}, [][]driver.Value{{!c.state.nonIntegerID}}), nil
+	case strings.Contains(query, "FROM information_schema.column_privileges"):
+		grants, _ := deliveredColumnDoubles(c.state.queryableColumns...)
+		return newIntelligentFetcherRows([]string{"column_name"}, grants), nil
+	case strings.Contains(query, "FROM pg_catalog.pg_attribute AS attribute"):
+		_, attributes := deliveredColumnDoubles(c.state.queryableColumns...)
+		return newIntelligentFetcherRows([]string{"column_name", "typname", "text", "deliverable"}, attributes), nil
 	case strings.Contains(query, "FROM information_schema.columns") && strings.Contains(query, "column_name = $2"):
 		columnName, _ := args[1].Value.(string)
 		switch columnName {

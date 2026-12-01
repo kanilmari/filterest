@@ -109,8 +109,8 @@ func TestRowGroupModesTextSemanticAndActualHydrationPostgres(t *testing.T) {
 	if _, err := owner.Exec(`CREATE EXTENSION IF NOT EXISTS vector;
         ALTER TABLE wl103_rows ADD COLUMN header text GENERATED ALWAYS AS (title) STORED;
         ALTER TABLE wl103_rows ADD COLUMN embedding_vector vector(3) DEFAULT '[1,0,0]';
-        ALTER TABLE system_column_details ADD COLUMN hide_everywhere boolean;
-        ALTER TABLE system_column_details ADD COLUMN client_delivery_mode text;
+        ALTER TABLE system_column_details ADD COLUMN IF NOT EXISTS hide_everywhere boolean;
+        ALTER TABLE system_column_details ADD COLUMN IF NOT EXISTS client_delivery_mode text;
         GRANT SELECT ON ALL TABLES IN SCHEMA public TO wl58_reader;`); err != nil {
 		t.Fatal(err)
 	}

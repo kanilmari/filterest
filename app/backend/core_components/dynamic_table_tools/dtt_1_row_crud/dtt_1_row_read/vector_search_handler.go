@@ -232,7 +232,7 @@ func GetResultsVector(response_writer http.ResponseWriter, request *http.Request
 	vector_query := request.URL.Query().Get("vector_query")
 	langCode := request.URL.Query().Get("lang")
 	if vector_query != "" {
-		sources, sourcesErr := resolveSemanticSources(readQuerier, table_name)
+		sources, sourcesErr := resolveReaderSemanticSources(readQuerier, table_name, searchReader{userRole: userRole, userID: userID})
 		if sourcesErr != nil || !sources.any() {
 			if sourcesErr != nil {
 				log.Printf("\033[31merror resolving embedding sources: %s\033[0m\n", middlewares.AppLogSearchError(sourcesErr, "GetResultsVector", table_name))

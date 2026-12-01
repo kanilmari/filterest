@@ -212,7 +212,8 @@ func quoteDerivedTableName(baseTable string, suffix string) string {
 
 // fetchFullTextRows hakee 10 parasta täyden tekstin osumaa
 // käyttäen SIMPLE-konfiguraatiota. Jos search_vector_simple puuttuu,
-// vektori lasketaan lennossa ilman taulumuutoksia.
+// vektori lasketaan lennossa ilman taulumuutoksia. Muu kuin ylläpitäjä hakee aina
+// riviltä vain kentistä, jotka hänelle voidaan lähettää (search_document_scope.go).
 func fetchFullTextRows(db dbutils.Querier, mainTable, searchString string, authorization intelligentSearchAuthorization) ([]rowTextRank, error) {
 	const limitResults = 10
 
@@ -225,6 +226,14 @@ func fetchFullTextRows(db dbutils.Querier, mainTable, searchString string, autho
 	if err != nil {
 		return nil, err
 	}
+	document, err := resolveSearchDocument(db, mainTable, authorization.searchReader())
+	if err != nil {
+		return nil, err
+	}
+	if !document.usesStoredVector && !document.hasID {
+		// Each word hit is identified by its id, so a reader without it has none.
+		return nil, nil
+	}
 	trimmed = idSearch.TextTerm(trimmed)
 
 	rowName := "header"
@@ -234,14 +243,12 @@ func fetchFullTextRows(db dbutils.Querier, mainTable, searchString string, autho
 		rowName = "id"
 	}
 
-	hasVector, err := tableHasColumn(db, mainTable, "search_vector_simple")
+	// The form of the match stays the reader's own; what it reads is the reader's document.
+	hasVector, err := tableHasColumn(db, mainTable, storedSearchVectorColumn)
 	if err != nil {
 		return nil, err
 	}
-	cols, err := dbutils.GetQueryableColumns(mainTable, db, false)
-	if err != nil {
-		return nil, err
-	}
+	cols := document.columns
 
 	alias := mainTable
 	from := pq.QuoteIdentifier(mainTable)
@@ -250,9 +257,11 @@ func fetchFullTextRows(db dbutils.Querier, mainTable, searchString string, autho
 	search := dtt_search_vectors.TextSearch{}
 	if hasVector {
 		alias = "src"
-		searchVectorExpr := `"src".search_vector_simple`
-		if fallbackExpr := buildSimpleSearchVectorExpression(alias, cols); fallbackExpr != "" {
-			searchVectorExpr = fmt.Sprintf("COALESCE(%s, %s)", searchVectorExpr, fallbackExpr)
+		searchVectorExpr := buildSimpleSearchVectorExpression(alias, cols)
+		if document.usesStoredVector && searchVectorExpr != "" {
+			searchVectorExpr = fmt.Sprintf(`COALESCE("src".search_vector_simple, %s)`, searchVectorExpr)
+		} else if document.usesStoredVector {
+			searchVectorExpr = `"src".search_vector_simple`
 		}
 		prefix = "WITH q AS (SELECT to_tsquery('simple', $1) AS query) "
 		from += fmt.Sprintf(` AS "src" CROSS JOIN q CROSS JOIN LATERAL (SELECT %s AS search_vector) AS search_doc`, searchVectorExpr)
