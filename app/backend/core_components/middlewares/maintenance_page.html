@@ -1,7 +1,11 @@
 <!-- maintenance_page.html
-     Self-contained maintenance mode page served by the Go middleware.
+     Self-contained maintenance mode page, rendered by the Go middleware as an html/template.
      Bridges the maintenance middleware and the end user's browser.
-     Exists to display a branded "under maintenance" message with auto-refresh. -->
+     Exists to display a branded "under maintenance" message with auto-refresh.
+     The site's name is written only as HTML text, never into the script. While this page is
+     shown the application, its language keys and the visitor's saved choices are unreachable,
+     so the page carries its own English and Finnish text, follows the browser's language and
+     the operating system's light or dark theme, and falls back to English. -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,9 +13,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <meta http-equiv="refresh" content="60">
-    <title>{{SITE_NAME}} — Maintenance</title>
+    <title>{{.SiteName}} — Maintenance</title>
     <link rel="icon" href="/favicon.ico" type="image/png">
-    <style>
+    <style nonce="{{.Nonce}}">
         :root {
             --brand-hue: 210;
             --brand-sat: 80%;
@@ -132,7 +136,7 @@
                          3.004 0 0 1-2.25-2.25l3.276-3.276a4.5 4.5 0 0 0-6.336 4.486c.049
                          .58.024 1.194-.14 1.743" />
             </svg>
-            <h1 id="heading">{{SITE_NAME}} is under maintenance</h1>
+            <h1><span id="site-name">{{.SiteName}}</span> <span id="heading">is under maintenance</span></h1>
         </div>
         <div class="card-body">
             <p id="message">
@@ -143,22 +147,23 @@
             <p class="retry-note" id="retry">Auto-refresh every 60 seconds</p>
         </div>
     </div>
-    <script>
+    <script nonce="{{.Nonce}}">
         (function () {
             var t = {
                 en: {
-                    heading: "{{SITE_NAME}} is under maintenance",
+                    heading: "is under maintenance",
                     message: "We are performing system maintenance. This page refreshes automatically. No need to reload manually.",
                     retry: "Auto-refresh every 60 seconds"
                 },
                 fi: {
-                    heading: "{{SITE_NAME}} on huoltotilassa",
+                    heading: "on huoltotilassa",
                     message: "Suoritamme j\u00e4rjestelm\u00e4huoltoa. Sivu p\u00e4ivittyy automaattisesti. Sinun ei tarvitse ladata sivua uudelleen.",
                     retry: "Automaattinen p\u00e4ivitys 60 sekunnin v\u00e4lein"
                 }
             };
             var lang = (navigator.language || "en").slice(0, 2);
-            var s = t[lang] || t.en;
+            if (lang !== "fi") lang = "en";
+            var s = t[lang];
             document.documentElement.lang = lang;
             document.getElementById("heading").textContent = s.heading;
             document.getElementById("message").textContent = s.message;

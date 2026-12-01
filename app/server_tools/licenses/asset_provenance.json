@@ -72,7 +72,7 @@
       "component": "Heroicons / Tailwind Labs",
       "kind": "embedded-icon-source",
       "path": "app/backend/core_components/middlewares/maintenance_page.html",
-      "sha256": "2ae18db4aed5559a08c892a86b24882954fccf1ac923a410cc614f84e702a790",
+      "sha256": "b78a3fbc4ec6f9fcd8cb9238235ea2f1c584382fce5a21a4e83c3c9c7374b131",
       "source_detail": "Heroicons 24px outline wrench-screwdriver",
       "upstream": "https://github.com/tailwindlabs/heroicons/blob/master/optimized/24/outline/wrench-screwdriver.svg"
     },

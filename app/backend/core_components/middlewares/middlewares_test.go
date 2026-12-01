@@ -277,8 +277,9 @@ func TestInitMaintenanceModePrefersAdministratorOwnedIdentity(t *testing.T) {
 
 	InitMaintenanceMode()
 
-	if !strings.Contains(maintenanceRendered, "Customer Workspace") {
-		t.Fatalf("maintenance page did not use saved site identity: %q", maintenanceRendered)
+	page, _, err := renderMaintenancePage()
+	if err != nil || !strings.Contains(string(page), "Customer Workspace") {
+		t.Fatalf("maintenance page did not use saved site identity: %v %q", err, page)
 	}
 }
 

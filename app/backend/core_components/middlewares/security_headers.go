@@ -9,11 +9,17 @@ import "net/http"
 // WithSecurityHeaders adds common security headers to each HTTP response.
 func WithSecurityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Referrer-Policy", "no-referrer")
-		setSearchIndexingHeader(w, r)
+		setSecurityHeaders(w, r)
 		next.ServeHTTP(w, r)
 	})
+}
+
+// setSecurityHeaders writes the headers every response carries, also the maintenance
+// page, which is answered before WithSecurityHeaders is reached.
+func setSecurityHeaders(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	setSearchIndexingHeader(w, r)
 }

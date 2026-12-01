@@ -26,20 +26,22 @@ func GetCSPNonce(r *http.Request) string {
 	return ""
 }
 
+// newCSPNonce returns a fresh 128-bit nonce for one response. crypto/rand.Read never
+// returns an error (Go 1.24): a system without randomness stops the program instead, so
+// no response is ever sent without its policy.
+func newCSPNonce() string {
+	randomByteSlice := make([]byte, 16)
+	_, _ = rand.Read(randomByteSlice)
+	return base64.StdEncoding.EncodeToString(randomByteSlice)
+}
+
 // ---------- 1) Varsinainen middleware -----------------------------------------
 
 func WithCSP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 
 		/* 1) Luo 128-bittinen (16 tavua) nonce ja base64-enkoodaa se ---------- */
-		randomByteSlice := make([]byte, 16)
-		if _, err := rand.Read(randomByteSlice); err != nil {
-			// Hätätilassa palvellaan ilman noncea ja lokitetaan virhe punaisella
-			fmt.Printf("\033[31merror: %s\033[0m\n", err.Error())
-			next.ServeHTTP(w, r)
-			return
-		}
-		nonceString := base64.StdEncoding.EncodeToString(randomByteSlice)
+		nonceString := newCSPNonce()
 
 		/* 2) Rakenna CSP-header – kaikki yhdessä rivissä ---------------------- */
 		cspHeaderValue := fmt.Sprintf(
