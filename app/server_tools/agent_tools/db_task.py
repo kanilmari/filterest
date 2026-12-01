@@ -32,6 +32,7 @@ try:
     )
     from ..lib.filterest_paths import is_private_easelect_source_checkout
     from ..lib.native_origin import is_local_native_base_url, native_port_for_checkout
+    from .easelect_api_client import load_env_file
 except ImportError:
     from server_tools.lib.easelect_private_paths import (
         resolve_easelect_private_paths,
@@ -42,6 +43,7 @@ except ImportError:
         is_local_native_base_url,
         native_port_for_checkout,
     )
+    from server_tools.agent_tools.easelect_api_client import load_env_file
 
 
 PROJECT_ROOT = str(resolve_embedded_project_root(_CANONICAL_FILTEREST_ROOT))
@@ -706,14 +708,17 @@ def _load_credentials():
     """Load project credentials before structurally permitted process overrides."""
     private_paths = resolve_easelect_private_paths(Path(PROJECT_ROOT))
     creds = {}
-    for path in [
+    # Read through the API client's loader, so the quotes that
+    # `db_report credentials configure` writes never become part of a credential.
+    for path in (
         private_paths.runtime_env_file,
         private_paths.development_env_file,
-        Path(TEST_CREDENTIALS_FILE),
-    ]:
-        if not os.path.exists(path):
-            continue
-        with open(path) as f:
+    ):
+        if os.path.exists(path):
+            creds.update(load_env_file(path))
+    # The browser tests write and read this file literally, quotes included.
+    if os.path.exists(TEST_CREDENTIALS_FILE):
+        with open(TEST_CREDENTIALS_FILE) as f:
             for line in f:
                 line = line.strip()
                 if line.startswith("#") or "=" not in line:

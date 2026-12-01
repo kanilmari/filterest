@@ -13,12 +13,13 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 try:
-    from filterest.app.server_tools.agent_tools import db_task
+    from filterest.app.server_tools.agent_tools import db_task, dev_agent_credentials
 except ModuleNotFoundError:
-    from server_tools.agent_tools import db_task
+    from server_tools.agent_tools import db_task, dev_agent_credentials
 
 
 def api_curl_response(status, payload):
@@ -153,6 +154,82 @@ class DBTaskHTTPHelpersTest(unittest.TestCase):
         self.assertFalse(credentials[db_task._DEV_USERNAME_EXPLICIT_KEY])
         self.assertFalse(credentials[db_task._DEV_PASSWORD_EXPLICIT_KEY])
         self.assertFalse(credentials[db_task._OTP_EXPLICIT_KEY])
+
+    def test_load_credentials_returns_exactly_what_credentials_configure_stored(self):
+        # `db_report credentials configure` stores quoted values. Reading the quotes
+        # as part of them fails the login and silently falls back to the test admin.
+        # The browser tests' own file stays literal, because its writer adds no quotes.
+        username = "agent.admin-1"
+        password = 'pa ss$HOME #1 "quoted"'
+        with tempfile.TemporaryDirectory() as temp_dir:
+            protected_root = Path(temp_dir)
+            runtime_env = protected_root / "runtime_environment.env"
+            development_env = protected_root / "development_environment.env"
+            test_credentials = protected_root / "dev_env_test_creds.txt"
+            runtime_env.write_text("DB_NAME=filterest\n", encoding="utf-8")
+            development_env.write_text("LOGIN_OTP_CODE=123456\n", encoding="utf-8")
+            test_credentials.write_text(
+                "TEST_ADMIN_USER=test_admin\nTEST_ADMIN_PASS='test-password\"\n",
+                encoding="utf-8",
+            )
+            dev_agent_credentials.persist_agent_credentials(
+                development_env, username=username, password=password, pin="246810"
+            )
+            self.assertIn("DEV_USERNAME='", development_env.read_text(encoding="utf-8"))
+
+            with (
+                patch.object(
+                    db_task,
+                    "resolve_easelect_private_paths",
+                    return_value=SimpleNamespace(
+                        runtime_env_file=runtime_env,
+                        development_env_file=development_env,
+                    ),
+                ),
+                patch.object(db_task, "TEST_CREDENTIALS_FILE", str(test_credentials)),
+                patch.dict(os.environ, {}, clear=True),
+            ):
+                credentials = db_task._load_credentials()
+
+        self.assertEqual(credentials["DEV_LOGIN_VERIFICATION_CODE"], "246810")
+        self.assertEqual(credentials["LOGIN_OTP_CODE"], "123456")
+        self.assertEqual(credentials["DB_NAME"], "filterest")
+        for native_port in NATIVE_DEVELOPMENT_PORTS:
+            with (
+                self.subTest(native_port=native_port),
+                patch.object(db_task, "LOCAL_NATIVE_PORT", native_port),
+            ):
+                self.assertEqual(
+                    db_task._credential_attempts(
+                        credentials,
+                        base_url=f"https://localhost:{native_port}",
+                        environment={},
+                    ),
+                    [(username, password), ("test_admin", "'test-password\"")],
+                )
+
+    def test_load_credentials_skips_files_it_may_not_reach(self):
+        # A sandboxed caller may not enter the protected folder. The ticket tool then
+        # continues with its process credentials instead of failing on the files.
+        with (
+            patch.object(db_task.os.path, "exists", return_value=False),
+            patch.object(
+                db_task, "load_env_file", side_effect=PermissionError("denied")
+            ) as loader,
+            patch.object(db_task, "_IS_EMBEDDED_EASELECT_CHECKOUT", False),
+            patch.dict(
+                os.environ,
+                {
+                    "FILTEREST_API_USERNAME": "filterest_user",
+                    "FILTEREST_API_PASSWORD": "filterest-password",
+                },
+                clear=True,
+            ),
+        ):
+            credentials = db_task._load_credentials()
+
+        loader.assert_not_called()
+        self.assertEqual(credentials["DEV_USERNAME"], "filterest_user")
 
     def test_standalone_load_credentials_accepts_filterest_process_values(self):
         with (
