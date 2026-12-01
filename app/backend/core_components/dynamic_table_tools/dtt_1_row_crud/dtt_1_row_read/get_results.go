@@ -213,7 +213,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 		allowedColumnsMap[ac] = true
 	}
 
-	// 4. Haetaan skeemametadata (cached, 5 min TTL, invalidated on DDL).
+	// 4. Haetaan skeemametadata (cached per metadata pool, 5 min TTL, invalidated on DDL).
 	var column_data_types map[string]interface{}
 	var columnsMap map[int]dtt_models.ColumnInfo
 	var tableMeta dtt_models.TableReadMeta
@@ -221,7 +221,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 	var geomCols []string
 	var geomSrcs []string
 
-	if cached := getCachedSchemaMetadata(table_name); cached != nil {
+	if cached := getCachedSchemaMetadata(currentDb, table_name); cached != nil {
 		column_data_types = cached.columnDataTypes
 		columnsMap = cached.columnsMap
 		tableMeta = cached.tableMeta
@@ -283,7 +283,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 			return
 		}
 
-		setCachedSchemaMetadataAtGeneration(table_name, &schemaCacheEntry{
+		setCachedSchemaMetadataAtGeneration(currentDb, table_name, &schemaCacheEntry{
 			columnDataTypes: column_data_types,
 			columnsMap:      columnsMap,
 			tableMeta:       tableMeta,
@@ -430,7 +430,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 	response_data := map[string]interface{}{
 		"columns":              result_columns,
 		"data":                 query_results,
-		"types":                recordTitleAliasSources(table_name, column_data_types),
+		"types":                resultsRecordTitleAliasSources(readQuerier, table_name, column_data_types),
 		"table_meta":           authorizedRecordTitleMeta(tableMeta, visibleColumnNames, column_data_types),
 		"effective_sort":       effectiveNewestSort(ctx.QueryParams, filterReadableColumnMetadata(ctx.ColumnsMap, allowedColumnsMap)),
 		"resultsPerLoad":       results_per_load,

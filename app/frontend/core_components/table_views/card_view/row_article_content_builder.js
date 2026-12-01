@@ -204,8 +204,12 @@ export async function buildRowArticleContent(
                 });
                 continue;
             }
-            // A joined result may supply a display value without defining a field.
-            if (!Object.hasOwn(data_types, column) && isEmptyValue(val)) continue;
+            // A joined result may supply a display value without defining a field, and a
+            // viewer whose database role does not see what a link column links to gets only
+            // its mark (foreign_display_column). Neither prints a row for an empty value.
+            const isJoinedOrLink = !Object.hasOwn(data_types, column)
+                || Object.hasOwn(data_types[column] ?? {}, 'foreign_display_column');
+            if (isJoinedOrLink && isEmptyValue(val)) continue;
             rowArticleContentElement.appendChild(
                 createRowArticleKeyValueElement(
                     column_label,

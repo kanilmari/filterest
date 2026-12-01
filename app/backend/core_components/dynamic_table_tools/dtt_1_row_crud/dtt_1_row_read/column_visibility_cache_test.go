@@ -5,6 +5,7 @@
 package dtt_1_row_read
 
 import (
+	"database/sql"
 	"testing"
 	"time"
 )
@@ -14,18 +15,41 @@ func TestSchemaCacheRejectsFillStartedBeforeInvalidation(t *testing.T) {
 	defer InvalidateSchemaCache(dataset)
 	entry := &schemaCacheEntry{cachedAt: time.Now()}
 	generation := schemaCacheGeneration(dataset) // Before the metadata read starts.
-	setCachedSchemaMetadataAtGeneration(dataset, entry, generation)
-	if getCachedSchemaMetadata(dataset) != entry {
+	setCachedSchemaMetadataAtGeneration(nil, dataset, entry, generation)
+	if getCachedSchemaMetadata(nil, dataset) != entry {
 		t.Fatal("current-generation schema fill was not cached")
 	}
 	InvalidateSchemaCache(dataset)
-	setCachedSchemaMetadataAtGeneration(dataset, entry, generation) // Old read completes late.
-	if getCachedSchemaMetadata(dataset) != nil {
+	setCachedSchemaMetadataAtGeneration(nil, dataset, entry, generation) // Old read completes late.
+	if getCachedSchemaMetadata(nil, dataset) != nil {
 		t.Fatal("pre-invalidation schema fill restored stale delivery metadata")
 	}
-	setCachedSchemaMetadataAtGeneration(dataset, entry, schemaCacheGeneration(dataset))
-	if getCachedSchemaMetadata(dataset) != entry {
+	setCachedSchemaMetadataAtGeneration(nil, dataset, entry, schemaCacheGeneration(dataset))
+	if getCachedSchemaMetadata(nil, dataset) != entry {
 		t.Fatal("fresh schema fill was rejected")
+	}
+}
+
+// Each metadata pool keeps its own entry; one invalidation ends them all, also for a read
+// that started before it and finishes late.
+func TestSchemaCacheKeepsEachPoolsOwnEntry(t *testing.T) {
+	const dataset = "visibility_pool_schema"
+	defer InvalidateSchemaCache(dataset)
+	admin, guest := &sql.DB{}, &sql.DB{}
+	adminEntry, guestEntry := &schemaCacheEntry{cachedAt: time.Now()}, &schemaCacheEntry{cachedAt: time.Now()}
+	generation := schemaCacheGeneration(dataset)
+	setCachedSchemaMetadataAtGeneration(admin, dataset, adminEntry, generation)
+	if getCachedSchemaMetadata(guest, dataset) != nil || getCachedSchemaMetadata(nil, dataset) != nil {
+		t.Fatal("one pool's metadata answered another")
+	}
+	setCachedSchemaMetadataAtGeneration(guest, dataset, guestEntry, generation)
+	if getCachedSchemaMetadata(admin, dataset) != adminEntry || getCachedSchemaMetadata(guest, dataset) != guestEntry {
+		t.Fatal("a pool lost its own metadata")
+	}
+	InvalidateSchemaCache(dataset)
+	setCachedSchemaMetadataAtGeneration(admin, dataset, adminEntry, generation)
+	if getCachedSchemaMetadata(admin, dataset) != nil || getCachedSchemaMetadata(guest, dataset) != nil {
+		t.Fatal("an invalidated entry survived or returned")
 	}
 }
 
@@ -75,9 +99,9 @@ func TestColumnVisibilityInvalidationScopesAllUsersAndViews(t *testing.T) {
 	schemaGeneration := schemaCacheGeneration(changed)
 	joinGeneration := joinMetadataGeneration()
 	invalidateColumnVisibilityCaches(changed)
-	setCachedSchemaMetadataAtGeneration(changed, &schemaCacheEntry{cachedAt: time.Now()}, schemaGeneration)
+	setCachedSchemaMetadataAtGeneration(nil, changed, &schemaCacheEntry{cachedAt: time.Now()}, schemaGeneration)
 	setCachedJoinMetadataAtGeneration(other, joinMetadataCacheEntry{tableUID: "1"}, joinGeneration)
-	if getCachedSchemaMetadata(changed) != nil || getCachedSchemaMetadata(other) == nil {
+	if getCachedSchemaMetadata(nil, changed) != nil || getCachedSchemaMetadata(nil, other) == nil {
 		t.Fatal("visibility invalidation restored old schema or evicted another dataset")
 	}
 	if _, found := getCachedJoinMetadata(other); found {

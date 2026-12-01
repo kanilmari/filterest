@@ -2,11 +2,13 @@
 // In-memory TTL cache for GetResults metadata queries (schema, permissions, settings, config).
 // Bridges the metadata database and the get-results handler to cut round-trips from ~12 to 1.
 // Exists to avoid repeated metadata queries on infinite-scroll batches using RWMutex + TTL tiers.
+// The catalogue shows each database role only what it may see, so schema metadata is kept per pool it was read on.
 // TTL tiers: schema/config/existence use 5 min, permissions 30 s, user settings 2 min.
 // Schema and dataset-existence caches are explicitly invalidated on DDL-sensitive changes.
 package dtt_1_row_read
 
 import (
+	"database/sql"
 	"fmt"
 	"strings"
 	"sync"
@@ -58,7 +60,7 @@ type existsCacheEntry struct {
 // Generations outlive TTL entries: recycling one while a read is in flight
 // would allow that old read to repopulate an explicitly invalidated cache.
 var (
-	schemaCache       = make(map[string]*schemaCacheEntry)
+	schemaCache       = make(map[string]map[*sql.DB]*schemaCacheEntry)
 	schemaCacheMu     sync.RWMutex
 	schemaGenerations = make(map[string]uint64)
 	schemaTTL         = dataset_kinds.SchemaMetadataTTL
@@ -82,10 +84,13 @@ var (
 // Schema cache
 // =============================================================
 
-func getCachedSchemaMetadata(tableName string) *schemaCacheEntry {
-	key := "schema|" + tableName
+// getCachedSchemaMetadata returns what a read on this metadata pool found. Another pool's
+// entry never answers: information_schema hides foreign keys and columns from a role that
+// may not see them, and the response gives this metadata as it is, so a shared entry would
+// hand an administrator's view to a visitor and a visitor's view to an administrator.
+func getCachedSchemaMetadata(pool *sql.DB, tableName string) *schemaCacheEntry {
 	schemaCacheMu.RLock()
-	entry, ok := schemaCache[key]
+	entry, ok := schemaCache[tableName][pool]
 	schemaCacheMu.RUnlock()
 	if !ok || time.Since(entry.cachedAt) >= schemaTTL {
 		return nil
@@ -93,32 +98,35 @@ func getCachedSchemaMetadata(tableName string) *schemaCacheEntry {
 	return entry
 }
 
+// One generation per dataset covers every pool: a change of the dataset makes the reads of
+// all of them stale.
 func schemaCacheGeneration(tableName string) uint64 {
 	schemaCacheMu.RLock()
 	defer schemaCacheMu.RUnlock()
 	return schemaGenerations[tableName]
 }
 
-func setCachedSchemaMetadataAtGeneration(tableName string, entry *schemaCacheEntry, generation uint64) {
-	key := "schema|" + tableName
+func setCachedSchemaMetadataAtGeneration(pool *sql.DB, tableName string, entry *schemaCacheEntry, generation uint64) {
 	schemaCacheMu.Lock()
 	// Compare and publish under the invalidator's lock; no stale late fill wins.
 	if schemaGenerations[tableName] == generation {
-		schemaCache[key] = entry
+		if schemaCache[tableName] == nil {
+			schemaCache[tableName] = make(map[*sql.DB]*schemaCacheEntry)
+		}
+		schemaCache[tableName][pool] = entry
 	}
 	schemaCacheMu.Unlock()
 }
 
-// InvalidateSchemaCache removes a table's column metadata, all scoped kind
+// InvalidateSchemaCache removes a table's column metadata of every pool, all scoped kind
 // evidence and join metadata, including other datasets' cached title-target facts.
 // Mutation callers invoke this after successful commit, never during rollback.
 func InvalidateSchemaCache(tableName string) {
 	invalidateJoinMetadataCache()
 	dataset_kinds.InvalidateAll()
-	key := "schema|" + tableName
 	schemaCacheMu.Lock()
 	schemaGenerations[tableName]++
-	delete(schemaCache, key)
+	delete(schemaCache, tableName)
 	schemaCacheMu.Unlock()
 }
 
@@ -273,9 +281,14 @@ func cleanupResultsCaches() {
 		now := time.Now()
 
 		schemaCacheMu.Lock()
-		for k, v := range schemaCache {
-			if now.Sub(v.cachedAt) >= schemaTTL {
-				delete(schemaCache, k)
+		for table, pools := range schemaCache {
+			for pool, v := range pools {
+				if now.Sub(v.cachedAt) >= schemaTTL {
+					delete(pools, pool)
+				}
+			}
+			if len(pools) == 0 {
+				delete(schemaCache, table)
 			}
 		}
 		schemaCacheMu.Unlock()

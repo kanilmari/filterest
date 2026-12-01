@@ -256,3 +256,28 @@ test('keeps the article caption and author together when their unconfigured comp
     expect(generic(populated)).toEqual([['palvelu_name (ln)', caption], ['created_by_name', 'Ada'],
         ['owner_name (ln)', '—'], ['comment', '—'], ['contact', '—']]);
 });
+
+test('an empty link column leaves no row for a viewer who may not know what it links to', async () => {
+    // What each viewer's own read gives (schema_cache_viewer_postgres_test.go): everybody gets the mark that the
+    // column is a link, only a role that may see the foreign key gets the dataset's name.
+    const mark = { data_type: 'integer', foreign_display_column: 'username' };
+    const viewers = { visitor: mark, administrator: { ...mark, foreign_table: 'system_users', foreign_column: 'id' } };
+    const render = async (ownerType, rowItem) => {
+        const types = { id: { data_type: 'integer', card_element: 'hidden' }, otsikko: field({ card_element: 'header' }),
+            owner_id: ownerType, seats: { data_type: 'integer' }, comment: field({ show_key_on_card: true }) };
+        const article = (await buildRowArticleContent(rowItem, 'dokumentaatio', types, Object.keys(rowItem)))
+            .rowArticleContentElement;
+        return [...article.querySelectorAll('.big_card_generic_field')].map(value => [value.dataset.column, value.textContent]);
+    };
+    for (const empty of [null, '', undefined]) {
+        const row = { id: 1, otsikko: 'Hotel', owner_id: empty, 'owner_name (ln)': null, seats: null, comment: '' };
+        // Any other empty field keeps its dash.
+        expect(await render(viewers.visitor, row)).toEqual([['seats', '—'], ['comment', '—']]);
+        expect(await render(viewers.administrator, row)).toEqual([['seats', '—'], ['comment', '—']]);
+    }
+    // A value is shown to the visitor as it was, zero included.
+    const row = { id: 1, otsikko: 'Hotel', owner_id: 7, seats: 4, comment: 'Note' };
+    expect(await render(viewers.visitor, row)).toEqual([['owner_id', '7'], ['seats', '4'], ['comment', 'Note']]);
+    expect(await render(viewers.visitor, { ...row, owner_id: 0 }))
+        .toEqual([['owner_id', '0'], ['seats', '4'], ['comment', 'Note']]);
+});

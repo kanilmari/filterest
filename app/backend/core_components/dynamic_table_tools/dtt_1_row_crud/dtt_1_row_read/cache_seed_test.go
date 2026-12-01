@@ -4,8 +4,17 @@
 // Production fills must capture their generation before reading the database.
 package dtt_1_row_read
 
+import (
+	"database/sql"
+
+	backend "easelect/backend/core_components"
+)
+
+// setCachedSchemaMetadata seeds the entry for every pool the fixture has configured.
 func setCachedSchemaMetadata(table string, entry *schemaCacheEntry) {
-	setCachedSchemaMetadataAtGeneration(table, entry, schemaCacheGeneration(table))
+	for _, pool := range []*sql.DB{nil, backend.Db, backend.DbAdmin, backend.DbBasic, backend.DbGuest} {
+		setCachedSchemaMetadataAtGeneration(pool, table, entry, schemaCacheGeneration(table))
+	}
 }
 
 func setCachedUserColumnSettings(user int, table, view string, entry *ucsCacheEntry) {

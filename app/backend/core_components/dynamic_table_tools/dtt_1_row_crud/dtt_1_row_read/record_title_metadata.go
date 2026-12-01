@@ -13,6 +13,7 @@ import (
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_models"
 	dtt_utils "easelect/backend/core_components/dynamic_table_tools/dtt_utils"
+	"easelect/backend/core_components/middlewares"
 
 	"github.com/lib/pq"
 )
@@ -109,6 +110,21 @@ func recordTitleAliasSources(tableName string, types map[string]interface{}) map
 	metadata, found := getCachedJoinMetadata(tableName)
 	if !found {
 		return types
+	}
+	return withRecordTitleAliasTargets(types, metadata.foreignKeys, metadata.titleTargets)
+}
+
+// resultsRecordTitleAliasSources is recordTitleAliasSources for the listing, whose article
+// reads the link marks: a change of any dataset, or the cache's age, can evict the facts
+// between this request's query and its response, and they are then read again.
+func resultsRecordTitleAliasSources(db dbutils.Querier, tableName string, types map[string]interface{}) map[string]interface{} {
+	metadata, found := getCachedJoinMetadata(tableName)
+	if !found {
+		var err error
+		if metadata, err = loadJoinMetadata(db, tableName); err != nil {
+			log.Printf("\033[31merror: reading relation title metadata: %v\033[0m", middlewares.AppLogSearchError(err, "GetResults", tableName))
+			return types
+		}
 	}
 	return withRecordTitleAliasTargets(types, metadata.foreignKeys, metadata.titleTargets)
 }

@@ -98,8 +98,13 @@ alias never triggers a privileged value lookup or exposes its numeric foreign
 key as a name. On a cache miss the query builder reads all actual alias targets'
 schema facts in one lookup, never per row. Each response copies their column
 names (`foreign_display_column`) and type, multilingual and delivery metadata
-(`foreign_display_metadata`) without changing the shared schema cache or caching
-request authorization. A target must have metadata, be delivered to clients,
+(`foreign_display_metadata`) without changing the schema cache or caching
+request authorization. That cache keeps one entry per database pool, because the
+catalogue shows a role only the columns and links it may see: a viewer's column
+metadata never depends on who read the dataset before. A visitor therefore gets
+`foreign_display_column`, the mark of a link column, but not the linked dataset's
+name (`foreign_table`), and the article prints no row for such a link when it is
+empty and has no card role. A target must have metadata, be delivered to clients,
 not hidden everywhere, have a safe text type or declared multilingual data, and
 not have a secret-like name. Missing target metadata fails closed for titles.
 The relation field's ordinary display elsewhere keeps its existing behavior.

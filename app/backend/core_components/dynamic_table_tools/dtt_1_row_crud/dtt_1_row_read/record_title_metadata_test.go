@@ -65,7 +65,7 @@ func TestRecordTitleAliasTargetFactsAreCopiedPerResponse(t *testing.T) {
 				foreignKeys:  map[string]dtt_utils.ForeignKey{"customer_id": {ReferencedTable: "customers", NameColumn: "name"}},
 				titleTargets: map[string]recordTitleTargetMetadata{"customer_id": target},
 			})
-			annotated := recordTitleAliasSources("notes", getCachedSchemaMetadata("notes").columnDataTypes)
+			annotated := recordTitleAliasSources("notes", getCachedSchemaMetadata(nil, "notes").columnDataTypes)
 			column := annotated["customer_id"].(map[string]interface{})
 			facts := column["foreign_display_metadata"].(map[string]interface{})
 			want := map[string]interface{}{"data_type": target.DataType, "is_multilingual": target.IsMultilingual,
