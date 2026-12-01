@@ -21,6 +21,7 @@
     <link rel="canonical" href="{{.CanonicalURL}}">
     {{range .Alternates}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.URL}}">
     {{end}}
+    {{if and .FeedURL (not .RobotsNoIndex)}}<link rel="alternate" type="application/rss+xml" title="{{.SiteName}}" href="{{.FeedURL}}">{{end}}
     {{if .RobotsNoIndex}}<meta name="robots" content="noindex, nofollow">{{end}}
 
     <!-- Open Graph / Facebook -->

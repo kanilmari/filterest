@@ -204,6 +204,7 @@ func absoluteSiteURL(baseURL, path string) string {
 // exists in; an article whose title has a single language gets no alternates.
 func applyLanguageAddresses(meta *pageMeta, r *http.Request, document articleDocument, languages lang.PageLanguages, baseURL string) {
 	addressLanguage := explicitAddressLanguage(r, languages)
+	meta.FeedURL = publicFeedAddressFor("", meta.LangCode, languages)
 	path := strings.SplitN(meta.CanonicalURL, "?", 2)[0]
 	if document.outcome != articleDocumentFound {
 		if addressLanguage != "" {

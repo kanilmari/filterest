@@ -69,6 +69,8 @@ type rootHandlerMockConfig struct {
 	translations       map[string]map[string]string
 	metadataQueries    *[]string
 	enabledLanguages   []string
+	indexingOff        bool
+	indexingUnreadable bool
 }
 
 type rootHandlerMockDriver struct {
@@ -162,7 +164,10 @@ func (c *rootHandlerMockConn) QueryContext(_ context.Context, query string, args
 			vals: []driver.Value{role},
 		}, nil
 	case strings.Contains(query, "allow_search_indexing"):
-		return &rootHandlerMockRows{cols: []string{"boolean_value"}, empty: true}, nil
+		if c.config.indexingUnreadable {
+			return nil, fmt.Errorf("the indexing setting cannot be read")
+		}
+		return &rootHandlerMockRows{cols: []string{"boolean_value"}, vals: []driver.Value{false}, empty: !c.config.indexingOff}, nil
 	case strings.Contains(query, "login_to_browse"):
 		return &rootHandlerMockRows{
 			cols: []string{"boolean_value"},
@@ -227,6 +232,8 @@ func (c *rootHandlerMockConn) QueryContext(_ context.Context, query string, args
 			}
 		}
 		return &rootHandlerMockRows{cols: []string{"en"}, empty: true}, nil
+	case strings.Contains(query, "SELECT display_name FROM system_db_tables WHERE table_uid = $1"):
+		return &rootHandlerMockRows{cols: []string{"display_name"}, empty: true}, nil
 	case strings.Contains(query, "SELECT description FROM system_db_tables WHERE table_uid = $1"):
 		return &rootHandlerMockRows{
 			cols:  []string{"description"},

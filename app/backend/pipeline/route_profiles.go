@@ -135,6 +135,7 @@ var RouteProfiles = map[string]RouteProfile{
 	"router.systemUpdateNoticeHandler":      PublicProfile,
 	"instance_info.Handler":                 PublicProfile, // registered only on a mirror or preview (K523)
 	"router.sitemapHandler":                 PublicProfile,
+	"router.publicFeedHandler":              PublicProfile,
 	"router.rootHandler":                    PublicProfile,
 	"router.handleFrontend":                 PublicProfile,
 	"router.handleComponents":               PublicProfile,

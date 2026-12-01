@@ -101,6 +101,32 @@ settings themselves cannot be read, robots.txt, the sitemap and every page keep
 search engines out. Standalone `/login` has no preview tags; a custom project's
 page owns its metadata separately.
 
+### RSS feed
+
+`/rss.xml` (`router/public_feed.go`) is an RSS 2.0 feed of the 40 newest
+articles in the visitor's menu, read as the signed-out visitor like the sitemap.
+`?dataset=` names one dataset and `?lang=` a published language; without it the
+feed is in the site's default language, and neither cookies nor the browser's
+language change it. An item carries the title, the article's canonical address,
+a plain-text summary of at most 500 characters and the publication date. The
+date is the row's creation instant: a `created` or `created_at` column of type
+`timestamptz` that the visitor sees on the article and that the dataset's
+newest-first order uses. A dataset without it has no feed, and no date is
+guessed; hiding that field from articles therefore also takes the dataset out of
+the feed. Rows without the date, dated in the future or without a title in the
+feed's language are left out, and a dataset's 200 newest rows are looked through
+at most. An item's identity (`guid`) does not depend on its title or on the
+dataset's name, so renaming repeats nothing.
+
+The feed exists exactly where search engines are let in; elsewhere it answers
+404, and 503 when the settings, languages, catalogue or any dataset cannot be
+read. Nothing is stored: every request reads with today's rights, an unchanged
+feed is answered with 304 by its `ETag`, and four feeds are read at a time. A
+withdrawn article is gone from the next answer, but a feed reader keeps what it
+has already fetched. Page heads name the feed in the page's language
+(`rel="alternate"`), and the plain article pages link to it at the bottom, to
+the dataset's own feed when its rows are dated.
+
 ### Language addresses
 
 Language addresses (D3): every language the site publishes (enabled and offered

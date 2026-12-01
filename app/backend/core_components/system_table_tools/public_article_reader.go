@@ -74,6 +74,20 @@ type PublicArticle struct {
 	Paragraphs     []string          // the description as plain-text paragraphs
 	ImagePath      string            // site path or absolute URL of the first image; "" for none
 	Updated        time.Time         // the row's own modification time when the visitor may read it
+	Created        time.Time         // the row's creation instant, on a list whose order is that column (PublicArticlesPage.DateColumn)
+
+	UntranslatedTitleKey bool `json:"-"` // the displayed title fell back to the stored language key
+}
+
+// PublicArticlesPage is one page of a published dataset's rows, newest first.
+type PublicArticlesPage struct {
+	Articles []PublicArticle
+	More     bool // whether another page follows
+	Rows     int  // rows the page covered; the next page starts this much further on
+	// DateColumn is the creation-time column the visitor sees and the page is
+	// ordered by, or "" when there is none. Only then do the articles carry Created,
+	// so a reader that sorts by Created sorts exactly as the page does.
+	DateColumn string
 }
 
 // PublicArticleDatasets answers which datasets a site publishes as articles:
@@ -219,6 +233,13 @@ func ReadPublicArticle(ctx context.Context, dataset PublicArticleDataset, rowID 
 // article page announces. pageSize 1–20 sets the page length; 0 keeps the
 // site's own results_load_amount. more reports whether another page follows.
 func ListPublicArticles(ctx context.Context, dataset PublicArticleDataset, offset int, pageSize int, language string) (articles []PublicArticle, more bool, err error) {
+	page, err := ListPublicArticlesPage(ctx, dataset, offset, pageSize, language)
+	return page.Articles, page.More, err
+}
+
+// ListPublicArticlesPage is ListPublicArticles with what a reader needs to merge
+// several datasets by date: how far the page reached and the date it is ordered by.
+func ListPublicArticlesPage(ctx context.Context, dataset PublicArticleDataset, offset int, pageSize int, language string) (PublicArticlesPage, error) {
 	if offset < 0 {
 		offset = 0
 	}
@@ -231,13 +252,13 @@ func ListPublicArticles(ctx context.Context, dataset PublicArticleDataset, offse
 	projection, status := publicArticleProjection(operation, dataset.Name)
 	switch status {
 	case PublicArticleNotFound:
-		return nil, false, nil
+		return PublicArticlesPage{}, nil
 	case PublicArticleUnavailable:
-		return nil, false, errors.New("public article permissions unavailable")
+		return PublicArticlesPage{}, errors.New("public article permissions unavailable")
 	}
 	request, finishVisitor, err := newPublicVisitorRequest(operation, language)
 	if err != nil {
-		return nil, false, err
+		return PublicArticlesPage{}, err
 	}
 	defer finishVisitor()
 	result, code := delegatePublicArticleRead(request, url.Values{
@@ -245,31 +266,38 @@ func ListPublicArticles(ctx context.Context, dataset PublicArticleDataset, offse
 		"sort_column": {"__newest"}, "sort_order": {"DESC"}, "offset": {strconv.Itoa(offset)},
 	})
 	if budget.Err() != nil {
-		return nil, false, context.DeadlineExceeded
+		return PublicArticlesPage{}, context.DeadlineExceeded
 	}
 	switch {
 	case code == http.StatusForbidden && projection == "image_first_page_view":
 		// As in ReadPublicArticle: after a passed Page check, a 403 is a failed query.
-		return nil, false, errors.New("public article list unavailable: repeated Page check failed")
+		return PublicArticlesPage{}, errors.New("public article list unavailable: repeated Page check failed")
 	case code == http.StatusForbidden || code == http.StatusNotFound:
-		return nil, false, nil
+		return PublicArticlesPage{}, nil
 	case code != http.StatusOK:
-		return nil, false, errors.New("public article list unavailable: status " + strconv.Itoa(code))
+		return PublicArticlesPage{}, errors.New("public article list unavailable: status " + strconv.Itoa(code))
 	}
 	languages := publicArticleLanguagesReader(budget)
 	translations := newBoundedArticleTranslations(budget)
-	articles = make([]PublicArticle, 0, len(result.Data))
+	dateColumn := publicArticleDateColumn(result.frontPageArticleResult, result.EffectiveSort.Column)
+	articles := make([]PublicArticle, 0, len(result.Data))
 	for _, row := range result.Data {
 		single := result.frontPageArticleResult
 		single.Data = []map[string]json.RawMessage{row}
 		if article := projectPublicArticle(single, language, languages, translations.translate); article.ID != "" {
+			if dateColumn != "" {
+				article.Created = publicArticleInstant(row[dateColumn])
+			}
 			articles = append(articles, article)
 		}
 	}
 	if translations.err != nil {
-		return nil, false, translations.err
+		return PublicArticlesPage{}, translations.err
 	}
-	return articles, result.ResultsPerLoad > 0 && len(result.Data) >= result.ResultsPerLoad, nil
+	return PublicArticlesPage{
+		Articles: articles, Rows: len(result.Data), DateColumn: dateColumn,
+		More: result.ResultsPerLoad > 0 && len(result.Data) >= result.ResultsPerLoad,
+	}, nil
 }
 
 // detachedReadBudget starts a deadline that carries no value of the caller's
@@ -420,6 +448,9 @@ func newPublicVisitorRequest(operation context.Context, language string) (*http.
 type publicArticleReadResult struct {
 	frontPageArticleResult
 	ResultsPerLoad int `json:"resultsPerLoad"`
+	EffectiveSort  struct {
+		Column string `json:"column"`
+	} `json:"effective_sort"`
 }
 
 var publicArticleResultsHandler http.HandlerFunc = read.GetResultsHandlerWrapper

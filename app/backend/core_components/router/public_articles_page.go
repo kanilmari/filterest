@@ -107,6 +107,8 @@ type publicArticlesPageData struct {
 	NextURL         string
 	NextLabel       string
 	Links           []publicNavigationLink
+	FeedURL         string // the RSS feed of what the page lists; "" where there is none
+	FeedTitle       string
 }
 
 // The reads the sitemap and the plain pages make, named so tests can answer them without a database.
@@ -266,6 +268,22 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 			data.NextLabel = publicArticlesText(language, "public_articles_next_page")
 		}
 		data.Links = []publicNavigationLink{{URL: withAddressLanguage("/articles", addressLanguage, nil), Label: allLabel}}
+		// The dataset's own feed exists when its rows carry the date a feed needs.
+		for _, article := range articles {
+			if !article.Created.IsZero() {
+				data.FeedURL, data.FeedTitle = publicFeedAddressFor(dataset.PreferredName, language, languages), data.PageTitle
+				break
+			}
+		}
+	}
+	if data.FeedURL == "" {
+		data.FeedURL, data.FeedTitle = publicFeedAddressFor("", language, languages), siteName
+	}
+	if data.RobotsNoIndex {
+		data.FeedURL = ""
+	} else {
+		data.Links = append(data.Links, publicNavigationLink{
+			URL: data.FeedURL, Label: publicArticlesText(language, "public_articles_newest") + " (RSS)"})
 	}
 	empty := true
 	for _, section := range data.Sections {

@@ -10,6 +10,7 @@
     <title>{{.PageTitle}}</title>
     <meta name="description" content="{{.MetaDescription}}">
     <link rel="canonical" href="{{.CanonicalURL}}">
+    {{if .FeedURL}}<link rel="alternate" type="application/rss+xml" title="{{.FeedTitle}}" href="{{.FeedURL}}">{{end}}
     {{if .RobotsNoIndex}}<meta name="robots" content="noindex, nofollow">{{end}}
     <link rel="icon" href="{{.FaviconPath}}">
     <script nonce="{{.CSPNonce}}">

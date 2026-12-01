@@ -316,6 +316,7 @@ var lowSignalSuccessfulAuditHandlers = map[string]struct{}{
 	"router.handleFrontend":               {},
 	"router.robotsHandler":                {},
 	"router.publicArticlesHandler":        {},
+	"router.publicFeedHandler":            {},
 	"router.rootHandler":                  {},
 	"router.ServeStorage":                 {},
 	"router.sitemapHandler":               {},

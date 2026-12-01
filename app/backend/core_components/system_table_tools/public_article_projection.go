@@ -97,8 +97,12 @@ func projectPublicArticle(result frontPageArticleResult, language string, langua
 	// address with older words, such as "h1…h1" from a heading stored with its
 	// markup, is redirected to these (public_article_document.go).
 	_, titleField := publicArticleTitle(fields, language, translate, false)
-	if shown, _ := publicArticleTitle(fields, language, translate, true); shown != "" {
+	if shown, field := publicArticleTitle(fields, language, translate, true); shown != "" {
 		article.Title = publicArticleHeadingText(shown)
+		if header, key := articleHeaderRole(field.meta.CardElement); header && key {
+			stored := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+			article.UntranslatedTitleKey = strings.TrimSpace(translate(language, stored)) == ""
+		}
 	}
 	if titleField != nil {
 		article.TitleLanguages = articleValueLanguages(titleField.raw, titleField.meta.IsMultilingual)
@@ -138,16 +142,44 @@ func projectPublicArticle(result frontPageArticleResult, language string, langua
 	}
 	for _, field := range fields {
 		if field.column == "updated" || field.column == "updated_at" {
-			var stamp string
-			if json.Unmarshal(field.raw, &stamp) == nil {
-				if parsed, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
-					article.Updated = parsed
-				}
-			}
+			article.Updated = publicArticleInstant(field.raw)
 			break
 		}
 	}
 	return article
+}
+
+// publicArticleInstant reads a stored point in time. A wall-clock time or a date
+// names no instant and answers the zero time, so no date is ever guessed.
+func publicArticleInstant(raw json.RawMessage) time.Time {
+	var stamp string
+	if json.Unmarshal(raw, &stamp) == nil {
+		if parsed, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
+			return parsed
+		}
+	}
+	return time.Time{}
+}
+
+// publicArticleDateColumn answers the column a newest-first list is ordered by
+// when it is also the rows' creation instant and the visitor sees it on an
+// article; otherwise "". It is decided from the response's columns, so a dataset
+// without rows answers the same as one with rows.
+func publicArticleDateColumn(result frontPageArticleResult, orderColumn string) string {
+	if orderColumn != "created" && orderColumn != "created_at" {
+		return ""
+	}
+	for _, column := range result.Columns {
+		if column != orderColumn {
+			continue
+		}
+		_, facts, visible := publicArticleColumnVisibility(result.Types[column])
+		if visible && (facts.dataType == "timestamp with time zone" || facts.dataType == "timestamptz") {
+			return column
+		}
+		break
+	}
+	return ""
 }
 
 // publicArticleVisibleFields keeps the columns the app would show a visitor on an
@@ -159,25 +191,36 @@ func publicArticleVisibleFields(result frontPageArticleResult) []publicArticleFi
 	fields := make([]publicArticleField, 0, len(result.Columns))
 	for _, column := range result.Columns {
 		raw, present := row[column]
-		var meta frontPageArticleColumn
-		if !present || json.Unmarshal(result.Types[column], &meta) != nil {
+		if !present {
 			continue
 		}
-		facts := readPublicArticleColumnFacts(result.Types[column])
-		if meta.HideEverywhere || meta.HideUnlessOwn || facts.isHidden || facts.restricted ||
-			facts.notAuthorized || facts.notSelectable || facts.notShownOnCard ||
-			(meta.ClientDeliveryMode != "" && meta.ClientDeliveryMode != "include") {
-			continue
-		}
-		hidden := false
-		for _, role := range articleBaseRoles(meta.CardElement) {
-			hidden = hidden || hiddenArticleRole.MatchString(role)
-		}
-		if !hidden {
+		if meta, facts, visible := publicArticleColumnVisibility(result.Types[column]); visible && !facts.notShownOnCard {
 			fields = append(fields, publicArticleField{column: column, raw: articleStoredValue(raw), meta: meta, facts: facts})
 		}
 	}
 	return fields
+}
+
+// publicArticleColumnVisibility reports whether the app may show a visitor this
+// column on an article. The card's own value switch (show_value_on_card) is the
+// caller's: it decides titles, while the article's details print the value anyway.
+func publicArticleColumnVisibility(description json.RawMessage) (frontPageArticleColumn, publicArticleColumnFacts, bool) {
+	var meta frontPageArticleColumn
+	if json.Unmarshal(description, &meta) != nil {
+		return meta, publicArticleColumnFacts{}, false
+	}
+	facts := readPublicArticleColumnFacts(description)
+	if meta.HideEverywhere || meta.HideUnlessOwn || facts.isHidden || facts.restricted ||
+		facts.notAuthorized || facts.notSelectable ||
+		(meta.ClientDeliveryMode != "" && meta.ClientDeliveryMode != "include") {
+		return meta, facts, false
+	}
+	for _, role := range articleBaseRoles(meta.CardElement) {
+		if hiddenArticleRole.MatchString(role) {
+			return meta, facts, false
+		}
+	}
+	return meta, facts, true
 }
 
 // articleStoredValue is a stored text as the app starts to read it. The app's

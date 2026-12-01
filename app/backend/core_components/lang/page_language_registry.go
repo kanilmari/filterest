@@ -51,14 +51,29 @@ func (languages PageLanguages) Has(code string) bool {
 // ResolvePageLanguage negotiates against. When it cannot be read, the emergency
 // vocabulary's English and Finnish stand in, English first, as there.
 func ReadPageLanguages(ctx context.Context) PageLanguages {
-	settings := []uiLanguageSetting{{LanguageCode: "en", IsEnabled: true, IsDefault: true, PublicSelectorReady: true},
-		{LanguageCode: "fi", IsEnabled: true, PublicSelectorReady: true}}
-	if backend.Db != nil {
-		if configured, err := readUILanguageSettings(ctx, backend.Db); err == nil && len(configured) > 0 {
-			settings = configured
-		}
+	if languages, err := ReadConfiguredPageLanguages(ctx); err == nil {
+		return languages
 	}
-	return pageLanguagesFromSettings(settings)
+	return pageLanguagesFromSettings([]uiLanguageSetting{
+		{LanguageCode: "en", IsEnabled: true, IsDefault: true, PublicSelectorReady: true},
+		{LanguageCode: "fi", IsEnabled: true, PublicSelectorReady: true}})
+}
+
+// ReadConfiguredPageLanguages is ReadPageLanguages without the emergency
+// vocabulary: it reports a registry that cannot be read or is empty, for a
+// document that must not appear in other languages meanwhile.
+func ReadConfiguredPageLanguages(ctx context.Context) (PageLanguages, error) {
+	if backend.Db == nil {
+		return PageLanguages{}, errors.New("database unavailable")
+	}
+	configured, err := readUILanguageSettings(ctx, backend.Db)
+	if err != nil {
+		return PageLanguages{}, err
+	}
+	if len(configured) == 0 {
+		return PageLanguages{}, errors.New("no interface languages are configured")
+	}
+	return pageLanguagesFromSettings(configured), nil
 }
 
 func pageLanguagesFromSettings(settings []uiLanguageSetting) PageLanguages {

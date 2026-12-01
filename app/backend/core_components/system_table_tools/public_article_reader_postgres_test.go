@@ -222,3 +222,89 @@ func TestPublicArticleReaderPostgresBlockedQueryEndsWithinItsBudget(t *testing.T
 		t.Fatalf("blocked read took %v, budget %v", elapsed, PublicArticleReadBudget)
 	}
 }
+
+func TestPublicArticlesPagePostgresDatesRowsOnlyByWhatTheVisitorSees(t *testing.T) {
+	db, uid := articleButtonsPostgresFixture(t)
+	ctx := administratorContext(t)
+	dataset := publicArticleFixtureDataset(uid)
+	read := func() PublicArticlesPage {
+		t.Helper()
+		articleButtonsInvalidateFixtureCaches()
+		page, err := ListPublicArticlesPage(ctx, dataset, 0, 20, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+	if page := read(); page.DateColumn != "" || page.Rows != 1 || !page.Articles[0].Created.IsZero() {
+		t.Fatalf("a dataset without a creation time: %+v", page)
+	}
+
+	frontPageExec(t, db, `ALTER TABLE wl128_article ADD COLUMN created timestamptz;
+		UPDATE wl128_article SET created='2026-11-30T23:55:00.5+02:00';
+		INSERT INTO system_column_details(table_uid,column_name,data_type,co_number,card_element)
+			SELECT table_uid,'created','timestamp with time zone',5,'details' FROM system_db_tables WHERE table_name='wl128_article';
+		GRANT SELECT ON wl128_article TO front_page_runtime`)
+	page := read()
+	if page.DateColumn != "created" || !page.Articles[0].Created.Equal(time.Date(2026, 11, 30, 21, 55, 0, 500000000, time.UTC)) {
+		t.Fatalf("dated: %+v", page)
+	}
+
+	// Rows come in the order of that date, and a row without one is last.
+	frontPageExec(t, db, `INSERT INTO wl128_article(id,headline,published,user_id,created) VALUES
+		(5,'{"en":"Newer"}',true,73,'2026-12-01T09:00:00Z'),(9,'{"en":"Older"}',true,73,'2026-01-01T09:00:00Z'),(7,'{"en":"Undated"}',true,73,NULL)`)
+	var order []string
+	for _, article := range read().Articles {
+		order = append(order, article.ID)
+	}
+	if strings.Join(order, ",") != "5,"+articleButtonsFixtureRow+",9,7" {
+		t.Fatalf("order = %v", order)
+	}
+	if last := read().Articles[3]; !last.Created.IsZero() {
+		t.Fatalf("a row without a date was dated: %+v", last)
+	}
+
+	// The other creation column works the same.
+	frontPageExec(t, db, `ALTER TABLE wl128_article RENAME COLUMN created TO created_at;
+		UPDATE system_column_details SET column_name='created_at' WHERE column_name='created' AND table_uid=(SELECT table_uid FROM system_db_tables WHERE table_name='wl128_article')`)
+	if page := read(); page.DateColumn != "created_at" || page.Articles[0].ID != "5" || page.Articles[0].Created.IsZero() {
+		t.Fatalf("created_at: %+v", page)
+	}
+	frontPageExec(t, db, `ALTER TABLE wl128_article RENAME COLUMN created_at TO created;
+		UPDATE system_column_details SET column_name='created' WHERE column_name='created_at' AND table_uid=(SELECT table_uid FROM system_db_tables WHERE table_name='wl128_article')`)
+
+	// The date is the visitor's own: without the right to read the column the list
+	// falls back to another order and nothing is dated.
+	frontPageExec(t, db, `REVOKE SELECT ON wl128_article FROM front_page_runtime; GRANT SELECT(id,headline,published,user_id) ON wl128_article TO front_page_runtime`)
+	if page := read(); page.DateColumn != "" || len(page.Articles) != 4 || !page.Articles[0].Created.IsZero() {
+		t.Fatalf("column right withdrawn: %+v", page)
+	}
+	frontPageExec(t, db, `GRANT SELECT ON wl128_article TO front_page_runtime`)
+	if page := read(); page.DateColumn != "created" {
+		t.Fatalf("column right restored: %+v", page)
+	}
+
+	// A withdrawn row, and then a withdrawn dataset, are gone from the next read.
+	frontPageExec(t, db, `UPDATE wl128_article SET published=false WHERE id=5`)
+	if page := read(); page.Rows != 3 || page.Articles[0].ID != articleButtonsFixtureRow {
+		t.Fatalf("withdrawn row: %+v", page)
+	}
+	// The date a dataset is ordered by is known also when it has no rows to show.
+	frontPageExec(t, db, `UPDATE wl128_article SET published=false`)
+	if page := read(); page.DateColumn != "created" || page.Rows != 0 || page.More {
+		t.Fatalf("a dated dataset without rows: %+v", page)
+	}
+	frontPageExec(t, db, `UPDATE system_db_tables SET ui_hidden=true WHERE table_name='wl128_article'`)
+	if page := read(); page.DateColumn != "" || page.Rows != 0 || len(page.Articles) != 0 {
+		t.Fatalf("withdrawn dataset: %+v", page)
+	}
+
+	// Hidden from everyone, the date is neither the list's order nor on its rows.
+	frontPageExec(t, db, `UPDATE system_db_tables SET ui_hidden=false WHERE table_name='wl128_article';
+		UPDATE wl128_article SET published=true;
+		UPDATE system_column_details SET hide_everywhere=true WHERE column_name='created' AND table_uid=(SELECT table_uid FROM system_db_tables WHERE table_name='wl128_article')`)
+	page = read()
+	if page.DateColumn != "" || len(page.Articles) != 4 || !page.Articles[0].Created.IsZero() {
+		t.Fatalf("hidden date: %+v", page)
+	}
+}

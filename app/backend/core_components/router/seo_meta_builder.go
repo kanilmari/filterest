@@ -49,6 +49,9 @@ type pageMeta struct {
 	// language plus x-default, and their Open Graph locales.
 	Alternates         []pageAlternate
 	OGLocaleAlternates []string
+	// FeedURL is the site's RSS feed in the page's language (public_feed.go); the
+	// template names it only on a page search engines may list, as the feed exists then.
+	FeedURL string
 }
 
 // pageAlternate is one <link rel="alternate" hreflang> of a page.
@@ -248,13 +251,20 @@ const browserTabTitleSeparator = " — "
 // resolveTabTitleForBrowserTab in
 // app/frontend/core_components/navigation/nav_engine/browser_tab_title_writer.js.
 func resolveDatasetTabTitle(datasetName string, tableUID int, lang string) string {
-	if title := datasetTitleTranslationReader(mainTabLangKey(datasetName), lang); title != "" {
+	return datasetTabTitleFrom(datasetName, tableUID, lang, datasetTitleTranslationReader, datasetDisplayNameReader)
+}
+
+// datasetTabTitleFrom is resolveDatasetTabTitle with the reads its caller chooses,
+// for a document whose reads share one deadline (public_feed.go).
+func datasetTabTitleFrom(datasetName string, tableUID int, lang string,
+	translation func(langKey, language string) string, displayName func(tableUID int) string) string {
+	if title := translation(mainTabLangKey(datasetName), lang); title != "" {
 		return title
 	}
-	if title := datasetTitleTranslationReader(datasetName+"_front_page", lang); title != "" {
+	if title := translation(datasetName+"_front_page", lang); title != "" {
 		return title
 	}
-	if title := datasetDisplayNameReader(tableUID); title != "" {
+	if title := displayName(tableUID); title != "" {
 		return title
 	}
 	return humanizeDatasetNameForTitle(datasetName)

@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func projectionResult(columns []string, types map[string]string, row map[string]string) frontPageArticleResult {
@@ -166,6 +167,44 @@ func TestProjectPublicArticleTranslatesALanguageKeyHeader(t *testing.T) {
 	}
 }
 
+// A page may infer a plain title from a conventional column name. RSS must
+// distinguish a key that reached that fallback from a real title with identical text.
+func TestArticleFeedDistinguishesUntranslatedTitleKeys(t *testing.T) {
+	const stored = "sample_article_label"
+	for _, column := range publicArticleTitleNames {
+		for _, tc := range []struct {
+			name, role, translation, wantTitle string
+			wantUntranslated                   bool
+		}{
+			{"missing", "header + lang_key", "", stored, true},
+			{"blank", "header+lang-key", "  ", stored, true},
+			{"translated", "header + lang_key", "Otsikko", "Otsikko", false},
+			{"equal to key", "header+lang-key", stored, stored, false},
+			{"ordinary", "header", "", stored, false},
+			{"unmarked fallback", "details+lang_key", "", stored, false},
+		} {
+			t.Run(column+"/"+tc.name, func(t *testing.T) {
+				meta, err := json.Marshal(map[string]string{"data_type": "text", "card_element": tc.role})
+				if err != nil {
+					t.Fatal(err)
+				}
+				result := projectionResult([]string{"id", column}, map[string]string{"id": "{}", column: string(meta)},
+					map[string]string{"id": "5", column: `"sample_article_label"`})
+				translate := func(language, key string) string {
+					if language == "fi" && key == stored {
+						return tc.translation
+					}
+					return ""
+				}
+				article := projectPublicArticle(result, "fi", []string{"en", "fi"}, translate)
+				if article.Title != tc.wantTitle || article.UntranslatedTitleKey != tc.wantUntranslated {
+					t.Fatalf("title %q, untranslated key %t", article.Title, article.UntranslatedTitleKey)
+				}
+			})
+		}
+	}
+}
+
 // A heading stored with markup, as fintravel.fi's "<h1>...</h1>" blog title, reads
 // as its words in page heads and lists, and its address words are those words,
 // never "h1…h1" from the markup. How markup reads is pinned by the examples in
@@ -278,5 +317,69 @@ func TestProjectPublicArticlePassesOverAListOrObjectHeader(t *testing.T) {
 			t.Errorf("first header %s: title = %q, address words = %q; want %q, %q",
 				c.kicker, article.Title, article.Slugs["en"], c.wantTitle, c.wantWords)
 		}
+	}
+}
+
+func TestPublicArticleInstantReadsOnlyPointsInTime(t *testing.T) {
+	for raw, want := range map[string]string{
+		`"2026-11-30T21:55:00Z"`:             "2026-11-30T21:55:00Z",
+		`"2026-11-30T23:55:00.123456+02:00"`: "2026-11-30T21:55:00.123456Z",
+		`"2026-11-30"`:                       "", // a date
+		`"2026-06-14 09:30:45.123"`:          "", // a wall-clock time
+		`1764539700`:                         "",
+		`null`:                               "",
+		``:                                   "",
+	} {
+		got := publicArticleInstant(json.RawMessage(raw))
+		if want == "" && !got.IsZero() || want != "" && got.UTC().Format(time.RFC3339Nano) != want {
+			t.Errorf("%s = %v, want %q", raw, got, want)
+		}
+	}
+}
+
+func TestPublicArticleDateColumnIsTheVisibleOrderInstant(t *testing.T) {
+	const instant = `"data_type":"timestamp with time zone"`
+	cases := []struct {
+		name, order, column, description, want string
+	}{
+		{"created", "created", "created", `{` + instant + `,"card_element":"details"}`, "created"},
+		{"created_at", "created_at", "created_at", `{"data_type":"TIMESTAMPTZ"}`, "created_at"},
+		{"ordered by another column", "id", "created", `{` + instant + `}`, ""},
+		{"ordered by a column that is not a creation time", "applied_at", "applied_at", `{` + instant + `}`, ""},
+		{"not delivered", "created", "title", `{` + instant + `}`, ""},
+		{"a date", "created", "created", `{"data_type":"date"}`, ""},
+		{"a wall-clock time", "created", "created", `{"data_type":"timestamp without time zone"}`, ""},
+		{"text that looks like a time", "created", "created", `{"data_type":"text"}`, ""},
+		{"hidden everywhere", "created", "created", `{` + instant + `,"hide_everywhere":true}`, ""},
+		{"hidden role", "created", "created", `{` + instant + `,"card_element":"hidden2"}`, ""},
+		{"value not on the card, yet in the article", "created", "created", `{` + instant + `,"show_value_on_card":false}`, "created"},
+		{"owner only", "created", "created", `{` + instant + `,"hide_on_bg_crd_if_not_own":true}`, ""},
+		{"kept on the server", "created", "created", `{` + instant + `,"client_delivery_mode":"server_only"}`, ""},
+		{"not authorized", "created", "created", `{` + instant + `,"authorized":false}`, ""},
+		{"undescribed", "created", "created", ``, ""},
+	}
+	for _, c := range cases {
+		result := frontPageArticleResult{Columns: []string{"id", c.column}, Types: map[string]json.RawMessage{c.column: json.RawMessage(c.description)}}
+		if got := publicArticleDateColumn(result, c.order); got != c.want {
+			t.Errorf("%s: date column = %q, want %q", c.name, got, c.want)
+		}
+	}
+	// Only the column the list is ordered by counts, wherever it stands.
+	both := frontPageArticleResult{Columns: []string{"created_at", "created"}, Types: map[string]json.RawMessage{
+		"created_at": json.RawMessage(`{"data_type":"date"}`), "created": json.RawMessage(`{` + instant + `}`)}}
+	if got := publicArticleDateColumn(both, "created"); got != "created" {
+		t.Errorf("two creation columns: date column = %q", got)
+	}
+	if got := publicArticleDateColumn(both, "created_at"); got != "" {
+		t.Errorf("ordered by a date: date column = %q", got)
+	}
+}
+
+func TestProjectPublicArticleLeavesOutValuesTheCardDoesNotShow(t *testing.T) {
+	result := projectionResult([]string{"id", "title", "name"},
+		map[string]string{"id": `{}`, "title": `{"card_element":"header","show_value_on_card":false}`, "name": `{"data_type":"text"}`},
+		map[string]string{"id": `"5"`, "title": `"Not on the card"`, "name": `"Shown"`})
+	if article := projectPublicArticle(result, "en", []string{"en"}, noTranslations); article.Title != "Shown" {
+		t.Fatalf("title = %q", article.Title)
 	}
 }

@@ -24,6 +24,25 @@
       ]
     },
     {
+      "area": "RSS feed and the pages that lead to it",
+      "paths": [
+        "app/backend/core_components/router/public_feed.go",
+        "app/backend/core_components/router/public_articles_page.go",
+        "app/backend/core_components/router/public_article_document.go",
+        "app/backend/core_components/system_table_tools/public_article_reader.go",
+        "app/backend/core_components/system_table_tools/public_article_projection.go",
+        "app/backend/core_components/lang/page_language_registry.go",
+        "app/frontend/public_articles.html",
+        "app/testing/e2e/G_navigation/G28_rss_feed.spec.ts"
+      ],
+      "specs": [
+        "app/testing/e2e/G_navigation/G28_rss_feed.spec.ts"
+      ],
+      "projects": [
+        "desktop-card"
+      ]
+    },
+    {
       "area": "Readable article fallback, plain article index and its menu link",
       "paths": [
         "app/backend/core_components/router/public_articles_page.go",

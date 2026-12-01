@@ -16,6 +16,7 @@ import (
 // search engine, and their links lead nowhere public. The registration page's
 // address is configurable, so its handler (auth.RegisterHandler) marks itself;
 // a prefix here would also catch a dataset whose name starts the same way.
+// The RSS feed: feed readers follow it, and a search engine lists the articles themselves.
 // A handler may still set a stricter value of its own.
 func setSearchIndexingHeader(w http.ResponseWriter, r *http.Request) {
 	if r == nil || r.URL == nil {
@@ -23,7 +24,7 @@ func setSearchIndexingHeader(w http.ResponseWriter, r *http.Request) {
 	}
 	path := r.URL.Path
 	switch {
-	case strings.HasPrefix(path, "/api/"):
+	case strings.HasPrefix(path, "/api/") || path == "/rss.xml":
 		w.Header().Set("X-Robots-Tag", "noindex")
 	case path == "/login" || path == "/first-run" || strings.HasPrefix(path, "/admin/") || path == "/admin":
 		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
