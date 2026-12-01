@@ -95,7 +95,7 @@ func ValidateDatabase(ctx context.Context, db *sql.DB) error {
 func Allowed(method, path string) bool {
 	if method == http.MethodPost {
 		switch path {
-		case "/api/check-table-rights", "/api/check-table-rights-multi", "/api/fetch-dynamic-children", "/api/comment-counts":
+		case "/api/check-fingerprint", "/api/check-table-rights", "/api/check-table-rights-multi", "/api/fetch-dynamic-children", "/api/comment-counts":
 			return true
 		}
 		return false

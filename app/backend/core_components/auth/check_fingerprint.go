@@ -5,6 +5,7 @@
 package auth
 
 import (
+	"easelect/backend/core_components/browsing_mode"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/session_expiry"
 	e_sessions "easelect/backend/core_components/sessions"
@@ -50,6 +51,21 @@ func CheckFingerprintHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sessFingerprint, _ := session.Values["fingerprint_hash"].(string)
+
+	// An already-open older client may finish its startup check after traffic
+	// switches to the reader. Validate its existing proof without enrollment,
+	// renewal or sign-out writes. Protected reads retain their ordinary expiry,
+	// revocation and authorization checks independently of this response.
+	if browsing_mode.Enabled() {
+		w.Header().Set("Content-Type", "application/json")
+		if !e_sessions.RequestCarriesSessionBinding(r, session) || !VerifyFingerprintHMAC(req.Fingerprint, sessFingerprint) {
+			w.WriteHeader(http.StatusForbidden)
+			w.Write([]byte(`{"error":"browser identity not valid","auth_failure":true}`))
+			return
+		}
+		w.Write([]byte(`{"ok":true}`))
+		return
+	}
 
 	// No fingerprint in a signed-in session yet.
 	// Accept the submitted fingerprint by computing its HMAC and storing it.
