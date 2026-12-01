@@ -23,18 +23,14 @@ func setupArticleSite(t *testing.T, loginToBrowse bool) {
 	setupRootHandlerMockDB(t, loginToBrowse)
 	setupRootHandlerSessionStore(t)
 	setupRootHandlerFrontend(t)
-	stubPublicArticleReads(t, map[string]system_table_tools.PublicArticle{
-		"app_service_catalog/125": {
-			ID: "125", Title: articleTestTitle, TitleLanguage: "en", TitleLanguages: []string{"en", "fi"},
+	stubPublicArticleReads(t, map[string]stubArticle{
+		"app_service_catalog/125": {PublicArticle: system_table_tools.PublicArticle{
+			ID:          "125",
 			Description: "Opens every morning. " + strings.Repeat("A long sentence about the service. ", 20),
 			ImagePath:   "/storage/7/125/original/7_125_3.jpg",
-			Slugs:       map[string]string{"en": "the-newest-service", "fi": "uusin-palvelu"},
-		},
+		}, titles: map[string]string{"en": articleTestTitle, "fi": "Uusin palvelu"}},
 		// A title with no Latin letters has empty address words in every language.
-		"app_service_catalog/126": {
-			ID: "126", Title: "全部文章", TitleLanguage: "yue", TitleLanguages: []string{"yue"},
-			Slugs: map[string]string{"en": "", "fi": "", "yue": ""},
-		},
+		"app_service_catalog/126": {PublicArticle: system_table_tools.PublicArticle{ID: "126"}, titles: map[string]string{"yue": "全部文章"}},
 	})
 }
 
@@ -54,7 +50,8 @@ func TestArticleAddressCarriesTheArticlesOwnHead(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<title>" + articleTestTitle + " — ",
-		`<link rel="canonical" href="` + sitemapTestBaseURL + `/service_catalog/125-the-newest-service">`,
+		`<link rel="canonical" href="` + sitemapTestBaseURL + `/service_catalog/125-the-newest-service?lang=en">`,
+		`<meta property="og:url" content="` + sitemapTestBaseURL + `/service_catalog/125-the-newest-service">`,
 		`<meta property="og:title" content="` + articleTestTitle + `">`,
 		`<meta name="description" content="Opens every morning. A long sentence`,
 	} {
@@ -80,7 +77,10 @@ func TestArticleHeadNamesPictureTypeAndAbsoluteAddresses(t *testing.T) {
 	if meta.OGType != "article" || meta.OGImage != sitemapTestBaseURL+"/storage/7/125/original/7_125_3.jpg" || meta.OGImageSize != 0 {
 		t.Fatalf("article preview: type %q image %q size %d", meta.OGType, meta.OGImage, meta.OGImageSize)
 	}
-	if meta.CanonicalURL != sitemapTestBaseURL+"/service_catalog/125-the-newest-service" || meta.OGURL != meta.CanonicalURL {
+	// A shared link keeps the address it was opened at; only the canonical names a language.
+	applyLanguageAddresses(&meta, request, document, document.pageLanguagesOf(request), sitemapTestBaseURL)
+	if meta.CanonicalURL != sitemapTestBaseURL+"/service_catalog/125-the-newest-service?lang=en" ||
+		meta.OGURL != sitemapTestBaseURL+"/service_catalog/125-the-newest-service" {
 		t.Fatalf("canonical %q og:url %q", meta.CanonicalURL, meta.OGURL)
 	}
 }
@@ -106,14 +106,14 @@ func TestArticleAddressInAnotherLanguagesWordsIsNotRedirected(t *testing.T) {
 	setupArticleSite(t, false)
 	for _, c := range []struct{ target, canonical string }{
 		// The application writes the reader's own language into the address.
-		{"/service_catalog/125-uusin-palvelu", "/service_catalog/125-the-newest-service"},
+		{"/service_catalog/125-uusin-palvelu", "/service_catalog/125-the-newest-service?lang=en"},
 		{"/service_catalog/125-the-newest-service?lang=fi", "/service_catalog/125-uusin-palvelu?lang=fi"},
 		{"/service_catalog/125-uusin-palvelu?lang=fi", "/service_catalog/125-uusin-palvelu?lang=fi"},
 		// An alias with the right words keeps working; its canonical names the preferred address.
-		{"/app_service_catalog/125-the-newest-service", "/service_catalog/125-the-newest-service"},
+		{"/app_service_catalog/125-the-newest-service", "/service_catalog/125-the-newest-service?lang=en"},
 	} {
 		response := openAsVisitor(t, c.target)
-		want := `<link rel="canonical" href="` + sitemapTestBaseURL + strings.ReplaceAll(c.canonical, "?", "?") + `">`
+		want := `<link rel="canonical" href="` + sitemapTestBaseURL + c.canonical + `">`
 		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), want) {
 			t.Errorf("%s: status %d, want 200 with %s:\n%s", c.target, response.Code, want, response.Body.String())
 		}
@@ -148,7 +148,7 @@ func TestUnreadableArticleKeepsTheDatasetHead(t *testing.T) {
 	stubPublicArticleReads(t, nil) // every read is "unavailable"
 	response := openAsVisitor(t, "/service_catalog/125-the-newest-service")
 	if response.Code != http.StatusOK || strings.Contains(response.Body.String(), articleTestTitle) ||
-		!strings.Contains(response.Body.String(), `/service_catalog/125-the-newest-service">`) {
+		!strings.Contains(response.Body.String(), `<link rel="canonical" href="`+sitemapTestBaseURL+`/service_catalog/125-the-newest-service?lang=en">`) {
 		t.Fatalf("status %d: %s", response.Code, response.Body.String())
 	}
 }

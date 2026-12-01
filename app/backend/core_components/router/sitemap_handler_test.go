@@ -89,8 +89,9 @@ func TestSitemapListsPublishedDatasetsAndEveryVisitorReadableArticle(t *testing.
 			{ID: "12", Slugs: map[string]string{}},
 		}},
 		"travel_deals": {
-			{{ID: "287", Slugs: map[string]string{"en": "helsinki-to-vienna", "fi": "helsingista-wieniin"}, TitleLanguages: []string{"fi", "en", "sv"}}},
+			{{ID: "287", Slugs: map[string]string{"en": "helsinki-to-vienna", "fi": "helsingista-wieniin"}, TitleVersions: []string{"en", "fi", "sv"}}},
 			{{ID: "286", Slugs: map[string]string{"en": "spa-weekend", "fi": "kylpylaviikonloppu"}}},
+			{{ID: "285", Slugs: map[string]string{"en": "vain-suomeksi", "fi": "vain-suomeksi"}, TitleVersions: []string{"fi"}}},
 		},
 	}
 	var offsets []int
@@ -125,7 +126,8 @@ func TestSitemapListsPublishedDatasetsAndEveryVisitorReadableArticle(t *testing.
 		listed = append(listed, entry.Loc)
 	}
 	// Home and dataset pages have a version per published language (en, fi); an
-	// article has one per language its title exists in, otherwise one address.
+	// article has one per published language its title exists in, and its
+	// unqualified address when its title is in none of them.
 	want := []string{
 		sitemapTestBaseURL + "/?lang=en",
 		sitemapTestBaseURL + "/?lang=fi",
@@ -138,12 +140,13 @@ func TestSitemapListsPublishedDatasetsAndEveryVisitorReadableArticle(t *testing.
 		sitemapTestBaseURL + "/travel_deals/287-helsinki-to-vienna?lang=en",
 		sitemapTestBaseURL + "/travel_deals/287-helsingista-wieniin?lang=fi",
 		sitemapTestBaseURL + "/travel_deals/286-spa-weekend",
+		sitemapTestBaseURL + "/travel_deals/285-vain-suomeksi?lang=fi",
 	}
 	if strings.Join(listed, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("sitemap lists\n  %s\nwant\n  %s", strings.Join(listed, "\n  "), strings.Join(want, "\n  "))
 	}
-	if len(offsets) != 2 || offsets[0] != 0 || offsets[1] != 1 {
-		t.Fatalf("travel_deals pages read at offsets %v, want 0 then 1", offsets)
+	if len(offsets) != 3 || offsets[0] != 0 || offsets[1] != 1 || offsets[2] != 2 {
+		t.Fatalf("travel_deals pages read at offsets %v, want 0, 1 and 2", offsets)
 	}
 	// Read back the language links by their namespace, as a search engine does.
 	var withLanguages struct {
@@ -159,6 +162,9 @@ func TestSitemapListsPublishedDatasetsAndEveryVisitorReadableArticle(t *testing.
 		t.Fatal(err)
 	}
 	for _, entry := range withLanguages.URLs {
+		if strings.Contains(entry.Loc, "/travel_deals/28") && !strings.Contains(entry.Loc, "/travel_deals/287-") && len(entry.Alternates) > 0 {
+			t.Errorf("%s has fewer than two versions, yet names alternates %v", entry.Loc, entry.Alternates)
+		}
 		if !strings.Contains(entry.Loc, "/travel_deals/287-") {
 			continue
 		}
@@ -168,7 +174,7 @@ func TestSitemapListsPublishedDatasetsAndEveryVisitorReadableArticle(t *testing.
 		}
 		wantAlternates := "en=" + sitemapTestBaseURL + "/travel_deals/287-helsinki-to-vienna?lang=en " +
 			"fi=" + sitemapTestBaseURL + "/travel_deals/287-helsingista-wieniin?lang=fi " +
-			"x-default=" + sitemapTestBaseURL + "/travel_deals/287-helsinki-to-vienna"
+			"x-default=" + sitemapTestBaseURL + "/travel_deals/287-helsinki-to-vienna?lang=en"
 		if strings.Join(alternates, " ") != wantAlternates {
 			t.Errorf("%s alternates\n  %s\nwant\n  %s", entry.Loc, strings.Join(alternates, " "), wantAlternates)
 		}

@@ -162,7 +162,7 @@ func TestProjectPublicArticleTranslatesALanguageKeyHeader(t *testing.T) {
 	}
 	article := projectPublicArticle(result, "fi", []string{"en", "fi"}, translate)
 	if article.Title != "Ota yhteyttä" || article.Slugs["en"] != "contact" || article.Slugs["fi"] != "ota-yhteytta" ||
-		strings.Join(article.TitleLanguages, ",") != "en,fi" || article.TitleLanguage != "fi" {
+		strings.Join(article.TitleVersions, ",") != "en,fi" || article.TitleLanguage != "fi" {
 		t.Fatalf("language-key title: %+v", article)
 	}
 }
@@ -287,8 +287,8 @@ func TestProjectPublicArticleReadsATitleBehindAByteOrderMark(t *testing.T) {
 			t.Errorf("stored %q in %s: title = %q, address words = %q; want %q, %q",
 				c.stored, c.language, article.Title, article.Slugs[c.language], c.wantTitle, c.wantWords)
 		}
-		if strings.Contains(c.stored, "Helsingfors") && !reflect.DeepEqual(article.TitleLanguages, []string{"en", "fi"}) {
-			t.Errorf("stored %q: title languages = %v, want the map's two languages", c.stored, article.TitleLanguages)
+		if strings.Contains(c.stored, "Helsingfors") && !reflect.DeepEqual(article.TitleVersions, []string{"en", "fi"}) {
+			t.Errorf("stored %q: title versions = %v, want the map's two languages", c.stored, article.TitleVersions)
 		}
 	}
 }
@@ -381,5 +381,97 @@ func TestProjectPublicArticleLeavesOutValuesTheCardDoesNotShow(t *testing.T) {
 		map[string]string{"id": `"5"`, "title": `"Not on the card"`, "name": `"Shown"`})
 	if article := projectPublicArticle(result, "en", []string{"en"}, noTranslations); article.Title != "Shown" {
 		t.Fatalf("title = %q", article.Title)
+	}
+}
+
+// The sitemap reads a row in the site's default language and a page in the
+// reader's own. Both must name the same language versions, so a version is the
+// language whose page really shows a title in it, never a language whose page
+// falls back to another one's words, whichever language the row is read in.
+func TestProjectPublicArticleVersionsDoNotDependOnTheLanguageRead(t *testing.T) {
+	languages := []string{"en", "fi", "sv", "zh-CN"}
+	translate := func(language, key string) string {
+		return map[string]string{"en/label": "Contact", "fi/label": "Ota yhteyttä", "sv/other": "Annan"}[language+"/"+key]
+	}
+	header, headerKey := `{"card_element":"header","data_type":"text"}`, `{"card_element":"header+lang_key","data_type":"text"}`
+	for _, c := range []struct {
+		name, title, kicker, kickerRole string
+		want                            []string
+	}{
+		{"two languages", `{"en":"Helsinki","fi":"Helsinki"}`, "", header, []string{"en", "fi"}},
+		{"one language", `{"fi":"Otsikko"}`, "", header, []string{"fi"}},
+		{"an empty text is no version and passes the title over", `{"en":"","fi":"Otsikko"}`, "", header, []string{"fi"}},
+		{"a plain text is in no language", `Plain title`, "", header, nil},
+		{"a map marked as plain text", `{"en":"Helsinki"}`, "", `{"card_element":"header","data_type":"text","is_multilingual":false}`, nil},
+		{"a key in lower case", `{"en":"Weather","zh-cn":"天气"}`, "", header, []string{"en", "zh-CN"}},
+		{"a key written as the site's code", `{"en":"Weather","zh-CN":"天气"}`, "", header, []string{"en", "zh-CN"}},
+		{"a key with an underscore", `{"en":"Weather","zh_CN":"天气"}`, "", header, []string{"en", "zh-CN"}},
+		{"a key in capitals", `{"fi":"Otsikko","EN":"Title"}`, "", header, []string{"en", "fi"}},
+		{"the base language's key is another language", `{"en":"Weather","zh":"天气"}`, "", header, []string{"en"}},
+		{"the only text is shown everywhere and named by its key", `{"zh-CN":"天气"}`, "", header, []string{"zh-CN"}},
+		{"a heading without words in one language", `{"en":"<h1> </h1>","fi":"Otsikko"}`, "", header, []string{"fi"}},
+		{"another header shown where the first has nothing", `{"fi":"Toinen"}`, `{"en":"First","fi":""}`, header, []string{"en", "fi"}},
+		{"a plain header shown first", `{"en":"Second","fi":"Toinen"}`, `First`, header, nil},
+		{"a language key", `{"sv":"Andra"}`, `label`, headerKey, []string{"en", "fi", "sv"}},
+		{"an untranslated language key", ``, `missing`, headerKey, nil},
+	} {
+		fields := map[string]string{"id": `{}`, "kicker": c.kickerRole, "title": header}
+		if c.kicker == "" {
+			fields["title"], fields["kicker"] = c.kickerRole, `{"card_element":"details","data_type":"text"}`
+		}
+		title, _ := json.Marshal(c.title)
+		kicker, _ := json.Marshal(c.kicker)
+		result := projectionResult([]string{"id", "kicker", "title"}, fields, map[string]string{"id": `"8"`, "kicker": string(kicker), "title": string(title)})
+		for _, language := range append(languages, "de") {
+			article := projectPublicArticle(result, language, languages, translate)
+			if !reflect.DeepEqual(article.TitleVersions, c.want) {
+				t.Errorf("%s, read in %s: versions %v, want %v", c.name, language, article.TitleVersions, c.want)
+			}
+			for _, version := range article.TitleVersions {
+				if _, addressed := article.Slugs[version]; !addressed {
+					t.Errorf("%s: version %s has no address words of its own: %v", c.name, version, article.Slugs)
+				}
+			}
+		}
+	}
+}
+
+// A heading with no words to show is passed over, so the title's language is that
+// of the heading the page shows instead: it decides the canonical language of a
+// page whose own language has no version, and which feed the article stands in.
+func TestProjectPublicArticleTitleLanguageIsTheShownHeadings(t *testing.T) {
+	types := map[string]string{"id": `{}`, "kicker": `{"card_element":"header"}`, "title": `{"card_element":"header"}`}
+	for _, c := range []struct{ kicker, title, language, wantTitle, wantLanguage string }{
+		{`{"sv":"<h1> </h1>"}`, `{"en":"News","fi":"Uutiset"}`, "sv", "News", "en"},
+		{`{"sv":"<h1> </h1>"}`, `{"en":"News","fi":"Uutiset"}`, "fi", "Uutiset", "fi"},
+		{`{"sv":"<h1> </h1>"}`, `News`, "sv", "News", ""},
+		{`<h1> </h1>`, `{"en":"News"}`, "sv", "News", "en"},
+		{`{"sv":"Nyheter"}`, `{"en":"News"}`, "sv", "Nyheter", "sv"},
+		{`<h1> </h1>`, `<br>`, "sv", "", ""},
+	} {
+		kicker, _ := json.Marshal(c.kicker)
+		title, _ := json.Marshal(c.title)
+		result := projectionResult([]string{"id", "kicker", "title"}, types,
+			map[string]string{"id": `"8"`, "kicker": string(kicker), "title": string(title)})
+		article := projectPublicArticle(result, c.language, []string{"en", "fi", "sv"}, noTranslations)
+		if article.Title != c.wantTitle || article.TitleLanguage != c.wantLanguage {
+			t.Errorf("%s, %s read in %s: title %q in %q, want %q in %q", c.kicker, c.title, c.language,
+				article.Title, article.TitleLanguage, c.wantTitle, c.wantLanguage)
+		}
+	}
+}
+
+// A conventional title column that merely carries a language-key header whose key
+// has no copy prints the stored key, which is in no language.
+func TestProjectPublicArticleVersionsLeaveOutAnUntranslatedKey(t *testing.T) {
+	result := projectionResult([]string{"id", "title"},
+		map[string]string{"id": `{}`, "title": `{"card_element":"header+lang_key","data_type":"text"}`},
+		map[string]string{"id": `"8"`, "title": `"sample_article_label"`})
+	translate := func(language, key string) string {
+		return map[string]string{"fi/sample_article_label": "Otsikko"}[language+"/"+key]
+	}
+	article := projectPublicArticle(result, "en", []string{"en", "fi"}, translate)
+	if article.Title != "sample_article_label" || !reflect.DeepEqual(article.TitleVersions, []string{"fi"}) {
+		t.Fatalf("title %q versions %v", article.Title, article.TitleVersions)
 	}
 }

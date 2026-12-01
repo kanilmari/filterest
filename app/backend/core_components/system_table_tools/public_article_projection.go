@@ -96,29 +96,21 @@ func projectPublicArticle(result frontPageArticleResult, language string, langua
 	// app/frontend/core_components/table_views/record_title_resolver.js. An
 	// address with older words, such as "h1…h1" from a heading stored with its
 	// markup, is redirected to these (public_article_document.go).
-	_, titleField := publicArticleTitle(fields, language, translate, false)
-	if shown, field := publicArticleTitle(fields, language, translate, true); shown != "" {
+	if shown, field := publicArticleTitle(fields, language, translate); shown != "" {
 		article.Title = publicArticleHeadingText(shown)
-		if header, key := articleHeaderRole(field.meta.CardElement); header && key {
-			stored := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
-			article.UntranslatedTitleKey = strings.TrimSpace(translate(language, stored)) == ""
-		}
-	}
-	if titleField != nil {
-		article.TitleLanguages = articleValueLanguages(titleField.raw, titleField.meta.IsMultilingual)
-		if _, languageKey := articleHeaderRole(titleField.meta.CardElement); languageKey {
+		available := articleValueLanguages(field.raw, field.meta.IsMultilingual)
+		if header, languageKey := articleHeaderRole(field.meta.CardElement); languageKey {
 			// A language-key title exists in every language its key is translated into.
-			key := articleDisplayValue(titleField.raw, titleField.meta.IsMultilingual, language)
-			article.TitleLanguages = nil
+			key := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+			available = nil
 			for _, code := range languages {
 				if strings.TrimSpace(translate(code, key)) != "" {
-					article.TitleLanguages = append(article.TitleLanguages, code)
+					available = append(available, code)
 				}
 			}
+			article.UntranslatedTitleKey = header && strings.TrimSpace(translate(language, key)) == ""
 		}
-		if len(article.TitleLanguages) > 0 {
-			article.TitleLanguage = articleChosenLanguage(article.TitleLanguages, language)
-		}
+		article.TitleLanguage = articleChosenLanguage(available, language)
 	}
 	article.Slugs = make(map[string]string, len(languages)+1)
 	if article.Title != "" {
@@ -127,8 +119,11 @@ func projectPublicArticle(result frontPageArticleResult, language string, langua
 	// Each language's words stand on their own: a title with no words in this
 	// page's language must not take the words of the other languages away.
 	for _, code := range languages {
-		if translated, _ := publicArticleTitle(fields, code, translate, true); translated != "" {
+		if translated, field := publicArticleTitle(fields, code, translate); translated != "" {
 			article.Slugs[code] = dataset_routes.ArticleSlug(publicArticleHeadingText(translated))
+			if articleTitleIsInLanguage(field, code, translate) {
+				article.TitleVersions = append(article.TitleVersions, code)
+			}
 		}
 	}
 
@@ -246,9 +241,9 @@ func articleStoredValue(raw json.RawMessage) json.RawMessage {
 // plain single-line text column named as the app's title inference names
 // them. Rarer inferences of the app (relation labels, other columns) give no
 // title here; a page then keeps the dataset's own title and no address words.
-// With mustShow, a title the app would not show as a heading is passed over
-// for the next one (visibleHeading in record_title_resolver.js).
-func publicArticleTitle(fields []publicArticleField, language string, translate articleTranslator, mustShow bool) (string, *publicArticleField) {
+// A title the app would not show as a heading is passed over for the next one
+// (visibleHeading in record_title_resolver.js).
+func publicArticleTitle(fields []publicArticleField, language string, translate articleTranslator) (string, *publicArticleField) {
 	for index := range fields {
 		field := &fields[index]
 		header, languageKey := articleHeaderRole(field.meta.CardElement)
@@ -262,7 +257,7 @@ func publicArticleTitle(fields []publicArticleField, language string, translate 
 		if languageKey && value != "" {
 			value = strings.TrimSpace(translate(language, value))
 		}
-		if value != "" && (!mustShow || articleHeadingIsShown(value, field)) {
+		if value != "" && articleHeadingIsShown(value, field) {
 			return value, field
 		}
 	}
@@ -291,7 +286,7 @@ func publicArticleTitle(fields []publicArticleField, language string, translate 
 			if field.meta.HideFalseNull && (value == "false" || value == "null") {
 				continue
 			}
-			if mustShow && !articleHeadingIsShown(value, field) {
+			if !articleHeadingIsShown(value, field) {
 				continue
 			}
 			return value, field
@@ -315,6 +310,31 @@ func articleValueIsNoTitle(field *publicArticleField) bool {
 func articleHeadingIsShown(stored string, field *publicArticleField) bool {
 	readable := strings.ToLower(publicArticleHeadingText(stored))
 	return readable != "" && !(field.meta.HideFalseNull && (readable == "false" || readable == "null"))
+}
+
+// articleTitleIsInLanguage reports whether the title a page in language shows
+// from this field is written in that language, rather than in one it fell back
+// to: the language map has a text under that language's key, or the header's
+// language key has copy in it. A plain text is in no language. Keys are compared
+// as the app reads them (resolveLangValue in
+// app/frontend/reusable_components/lang_value_reader.js): "zh-cn", "zh_CN" and
+// "zh-CN" are one language, although articleDisplayValue finds only the first.
+func articleTitleIsInLanguage(field *publicArticleField, language string, translate articleTranslator) bool {
+	if header, languageKey := articleHeaderRole(field.meta.CardElement); header && languageKey {
+		key := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+		return key != "" && strings.TrimSpace(translate(language, key)) != ""
+	}
+	for _, stored := range articleValueLanguages(field.raw, field.meta.IsMultilingual) {
+		if normalizedArticleLanguage(stored) == normalizedArticleLanguage(language) {
+			return true
+		}
+	}
+	return false
+}
+
+// normalizedArticleLanguage is a language code or a language map's key as the app compares them.
+func normalizedArticleLanguage(code string) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(code), "_", "-"))
 }
 
 func roleExcludedFromInferredTitle(roles string) bool {
@@ -439,7 +459,7 @@ func articleValueLanguages(raw json.RawMessage, multilingual *bool) []string {
 // picks from the value's languages: the requested one, its base language,
 // English, then the value's first.
 func articleChosenLanguage(languages []string, requested string) string {
-	requested = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(requested), "_", "-"))
+	requested = normalizedArticleLanguage(requested)
 	if requested == "" {
 		requested = "en"
 	}

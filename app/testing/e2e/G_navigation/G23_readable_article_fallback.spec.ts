@@ -1,7 +1,7 @@
 // G23_readable_article_fallback.spec.ts
 // Proves an article can be read without the application: with JavaScript off, when the application cannot start,
-// and through the plain index the menu links to (WL175, owner decisions D1 and D4).
-// Connects index.html's server fallback, shell_boot_recovery.css/js and router/public_articles_page.go.
+// and through the plain index the menu links to, in the reader's own language (WL175, owner decisions D1, D4 and K44).
+// Connects index.html's server fallback, shell_boot_recovery.css/js, router/public_articles_page.go and the menu link.
 // Uses only what a signed-out visitor may read; skips on an installation that requires signing in.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { waitForAppReady } from '../helpers/navigation';
@@ -22,6 +22,17 @@ async function firstPublishedArticle(page: Page): Promise<{ list: string; articl
     if (await articleLink.count() === 0) return null;
     return { list: (await listLink.getAttribute('href'))!, article: (await articleLink.getAttribute('href'))! };
 }
+
+// The languages whose pages have an address of their own: the published ones, when there are at least two.
+async function addressLanguages(page: Page): Promise<string[]> {
+    const response = await page.request.get('/api/ui-languages');
+    expect(response.ok(), await response.text()).toBe(true);
+    const { languages } = await response.json() as { languages: Array<{ language_code: string; is_enabled: boolean; public_selector_ready: boolean }> };
+    const published = languages.filter(language => language.is_enabled && language.public_selector_ready).map(language => language.language_code);
+    return published.length > 1 ? published : [];
+}
+
+const languageOf = (address: string) => new URL(address, 'https://site.invalid').searchParams.get('lang');
 
 async function fallbackState(page: Page) {
     return page.evaluate(() => {
@@ -73,7 +84,10 @@ test('an article is readable without JavaScript, after a failed start, and from 
     await page.waitForLoadState('networkidle');
     expect((await fallbackState(page)).shown).toBe(false);
     const menuLink = page.locator('[data-testid="navbar-all-articles"]');
-    await expect(menuLink).toHaveAttribute('href', '/articles');
+    // The index lists its articles in the language it is shown in, and the menu leads back to it in the same one.
+    const language = languageOf(article);
+    expect(language === null).toBe((await addressLanguages(page)).length === 0);
+    await expect(menuLink).toHaveAttribute('href', language ? `/articles?lang=${language}` : '/articles');
 
     // When the application's code cannot load, the same article appears under a slim notice.
     const failing = await browser.newContext({ ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
@@ -90,5 +104,38 @@ test('an article is readable without JavaScript, after a failed start, and from 
         await expect(broken.locator('#shell-boot-reload')).toBeVisible();
     } finally {
         await failing.close();
+    }
+});
+
+test('the menu leads to the plain lists in the language the reader has chosen, not the browser\'s', async ({ browser, page }) => {
+    const published = await firstPublishedArticle(page);
+    const languages = await addressLanguages(page);
+    const chosen = languages.includes('en') ? languages.find(code => code !== 'en') : undefined;
+    test.skip(!published || !chosen, 'this installation publishes no article, or not English and another language');
+    const context = await browser.newContext({ locale: 'en-US', ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] } });
+    try {
+        const reader = await context.newPage();
+        await reader.setViewportSize(test.info().project.use.viewport!);
+        await reader.addInitScript(code => localStorage.setItem('chosen_language', code), chosen!);
+        await reader.goto('/');
+        await waitForAppReady(reader);
+        const menuLink = reader.locator('[data-testid="navbar-all-articles"]');
+        await expect(menuLink).toHaveAttribute('href', `/articles?lang=${chosen}`);
+
+        // The address alone decides the list's language: the browser still asks for English.
+        await reader.goto((await menuLink.getAttribute('href'))!);
+        await expect(reader.locator('html')).toHaveAttribute('lang', chosen!);
+        expect(languageOf((await reader.locator('link[rel="canonical"]').getAttribute('href'))!)).toBe(chosen);
+        for (const address of await reader.locator('main a').evaluateAll(links => links.map(link => link.getAttribute('href')!))) {
+            expect(languageOf(address), address).toBe(chosen);
+        }
+
+        // Without a language in its address the same list speaks the browser's, and says so to search engines.
+        await reader.goto('/articles');
+        const negotiated = await reader.locator('html').getAttribute('lang');
+        expect(negotiated).not.toBe(chosen);
+        expect(languageOf((await reader.locator('link[rel="canonical"]').getAttribute('href'))!)).toBe(negotiated);
+    } finally {
+        await context.close();
     }
 });

@@ -1,0 +1,16 @@
+{
+    "purpose": "One set of examples for the two implementations of which language a link to a page of the site carries (?lang=), so the plain pages the server prints and the menu's link to them name the same addresses (owner decisions D3 and K44).",
+    "implementations": {
+        "frontend": "app/frontend/core_components/navigation/navbar/navbar_all_articles_link.js (articleIndexAddress)",
+        "backend": "app/backend/core_components/router/public_articles_page.go (pageLinkLanguage), over PageLanguages.AddressLanguages in app/backend/core_components/lang/page_language_registry.go"
+    },
+    "pageLinkLanguage": [
+        { "why": "The default language has an address of its own too.", "published": ["en", "fi"], "shown": "en", "expected": "en" },
+        { "why": "Another published language.", "published": ["en", "fi"], "shown": "fi", "expected": "fi" },
+        { "why": "A language the site does not publish has no address.", "published": ["en", "fi"], "shown": "sv", "expected": "" },
+        { "why": "A region is part of the language's code.", "published": ["en", "zh-TW"], "shown": "zh-TW", "expected": "zh-TW" },
+        { "why": "A site with one published language has one address per page.", "published": ["fi"], "shown": "fi", "expected": "" },
+        { "why": "The language shown may be none of the published ones.", "published": ["fi"], "shown": "en", "expected": "" },
+        { "why": "No published language, no language address.", "published": [], "shown": "en", "expected": "" }
+    ]
+}

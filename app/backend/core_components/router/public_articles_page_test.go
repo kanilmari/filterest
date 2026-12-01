@@ -60,9 +60,9 @@ func TestPlainIndexListsNewestArticlesWithOrdinaryLinks(t *testing.T) {
 	}
 	for _, want := range []string{
 		`<h1>All articles</h1>`,
-		`<a href="/service_catalog/1000-article-0">Article &lt;0&gt;</a>`,
-		`<a href="/articles/service_catalog">More articles</a>`,
-		`<link rel="canonical" href="` + sitemapTestBaseURL + `/articles">`,
+		`<a href="/service_catalog/1000-article-0?lang=en">Article &lt;0&gt;</a>`,
+		`<a href="/articles/service_catalog?lang=en">More articles</a>`,
+		`<link rel="canonical" href="` + sitemapTestBaseURL + `/articles?lang=en">`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("index lacks %q", want)
@@ -76,14 +76,14 @@ func TestPlainIndexListsNewestArticlesWithOrdinaryLinks(t *testing.T) {
 func TestPlainDatasetListPagesThroughEveryArticle(t *testing.T) {
 	setupPlainArticlePages(t, false, 25)
 	first := openPlainPage(t, "/articles/service_catalog").Body.String()
-	if strings.Count(first, `<li>`) != publicArticlesPageSize || !strings.Contains(first, `href="/articles/service_catalog?page=2" rel="next"`) ||
+	if strings.Count(first, `<li>`) != publicArticlesPageSize || !strings.Contains(first, `href="/articles/service_catalog?lang=en&amp;page=2" rel="next"`) ||
 		strings.Contains(first, `rel="prev"`) {
 		t.Fatalf("first page:\n%s", first)
 	}
 	second := openPlainPage(t, "/articles/service_catalog?page=2")
 	body := second.Body.String()
-	if second.Code != http.StatusOK || strings.Count(body, `<li>`) != 5 || !strings.Contains(body, `href="/articles/service_catalog" rel="prev"`) ||
-		strings.Contains(body, `rel="next"`) || !strings.Contains(body, `/articles/service_catalog?page=2">`) {
+	if second.Code != http.StatusOK || strings.Count(body, `<li>`) != 5 || !strings.Contains(body, `href="/articles/service_catalog?lang=en" rel="prev"`) ||
+		strings.Contains(body, `rel="next"`) || !strings.Contains(body, `<link rel="canonical" href="`+sitemapTestBaseURL+`/articles/service_catalog?lang=en&amp;page=2">`) {
 		t.Fatalf("second page %d:\n%s", second.Code, body)
 	}
 	finnish := openPlainPage(t, "/articles/service_catalog?lang=fi").Body.String()
@@ -113,48 +113,49 @@ func TestPlainPagesDoNotExistOnASignInOnlySite(t *testing.T) {
 
 func TestPageHeadsNameEveryLanguageVersion(t *testing.T) {
 	languages := lang.PageLanguages{Enabled: []string{"en", "fi", "sv"}, Published: []string{"en", "fi"}, Default: "en"}
-	article := system_table_tools.PublicArticle{ID: "125", TitleLanguages: []string{"fi", "en", "sv"},
+	article := system_table_tools.PublicArticle{ID: "125", TitleLanguage: "en", TitleVersions: []string{"en", "fi", "sv"},
 		Slugs: map[string]string{"en": "the-newest-service", "fi": "uusin-palvelu", "sv": "den-nyaste"}}
-	document := articleDocument{outcome: articleDocumentFound, article: article, canonicalPath: "/service_catalog/125-the-newest-service"}
-	meta := pageMeta{CanonicalURL: sitemapTestBaseURL + "/service_catalog/125-the-newest-service", OGLocale: "en_US"}
+	document := articleDocument{outcome: articleDocumentFound, article: article, openedPath: "/service_catalog/125-the-newest-service"}
+	meta := pageMeta{CanonicalURL: sitemapTestBaseURL + "/service_catalog/125-the-newest-service", OGLocale: "en_US", LangCode: "en"}
 	applyLanguageAddresses(&meta, httptest.NewRequest(http.MethodGet, "/service_catalog/125-the-newest-service", nil), document, languages, sitemapTestBaseURL)
 	var got []string
 	for _, alternate := range meta.Alternates {
 		got = append(got, alternate.Lang+"="+strings.TrimPrefix(alternate.URL, sitemapTestBaseURL))
 	}
-	want := "en=/service_catalog/125-the-newest-service?lang=en fi=/service_catalog/125-uusin-palvelu?lang=fi x-default=/service_catalog/125-the-newest-service"
-	if strings.Join(got, " ") != want || strings.Join(meta.OGLocaleAlternates, ",") != "fi_FI" {
-		t.Fatalf("article alternates %q locales %v", strings.Join(got, " "), meta.OGLocaleAlternates)
+	want := "en=/service_catalog/125-the-newest-service?lang=en fi=/service_catalog/125-uusin-palvelu?lang=fi x-default=/service_catalog/125-the-newest-service?lang=en"
+	if strings.Join(got, " ") != want || strings.Join(meta.OGLocaleAlternates, ",") != "fi_FI" ||
+		meta.CanonicalURL != sitemapTestBaseURL+"/service_catalog/125-the-newest-service?lang=en" {
+		t.Fatalf("article alternates %q locales %v canonical %q", strings.Join(got, " "), meta.OGLocaleAlternates, meta.CanonicalURL)
 	}
 
 	single := document
-	single.article.TitleLanguages = nil
+	single.article.TitleVersions = []string{"fi"}
 	meta = pageMeta{CanonicalURL: sitemapTestBaseURL + "/service_catalog/125-the-newest-service"}
 	applyLanguageAddresses(&meta, httptest.NewRequest(http.MethodGet, "/service_catalog/125", nil), single, languages, sitemapTestBaseURL)
-	if len(meta.Alternates) != 0 {
-		t.Fatalf("a single-language article got alternates: %v", meta.Alternates)
+	if len(meta.Alternates) != 0 || meta.CanonicalURL != sitemapTestBaseURL+"/service_catalog/125-uusin-palvelu?lang=fi" {
+		t.Fatalf("a single-language article got alternates %v or canonical %q", meta.Alternates, meta.CanonicalURL)
 	}
 
-	meta = pageMeta{CanonicalURL: sitemapTestBaseURL + "/service_catalog", OGURL: sitemapTestBaseURL + "/service_catalog", OGLocale: "fi_FI"}
+	meta = pageMeta{CanonicalURL: sitemapTestBaseURL + "/service_catalog", OGURL: sitemapTestBaseURL + "/service_catalog", OGLocale: "fi_FI", LangCode: "fi"}
 	applyLanguageAddresses(&meta, httptest.NewRequest(http.MethodGet, "/service_catalog?lang=fi", nil), articleDocument{}, languages, sitemapTestBaseURL)
 	if meta.CanonicalURL != sitemapTestBaseURL+"/service_catalog?lang=fi" || meta.OGURL != meta.CanonicalURL || len(meta.Alternates) != 3 ||
-		meta.Alternates[2].URL != sitemapTestBaseURL+"/service_catalog" {
+		meta.Alternates[2].URL != sitemapTestBaseURL+"/service_catalog?lang=en" {
 		t.Fatalf("dataset page: %+v", meta)
 	}
 }
 
 func TestReadableFallbackCarriesTheArticleOutsideTheShell(t *testing.T) {
 	setupArticleSite(t, false)
-	stubPublicArticleReads(t, map[string]system_table_tools.PublicArticle{"app_service_catalog/125": {
+	stubPublicArticleReads(t, map[string]stubArticle{"app_service_catalog/125": {PublicArticle: system_table_tools.PublicArticle{
 		ID: "125", Title: "Open <every> morning", Paragraphs: []string{"First & second.", "<script>alert(1)</script>"},
 		ImagePath: "/storage/7/125/original/7_125_3.jpg", Slugs: map[string]string{"en": "open-every-morning"},
-	}})
+	}}})
 	request := httptest.NewRequest(http.MethodGet, "/service_catalog/125-open-every-morning", nil)
 	dataset := dataset_routes.DatasetNamePool{DatasetName: "app_service_catalog", PreferredName: "service_catalog", SchemaName: "public", TableUID: 7}
 	document := resolveArticleDocument(request, &dataset, false, "en")
 	fallback := buildServerFallback(request.Context(), request, &dataset, "Service catalog", document, false, "en", "All articles")
 	if fallback == nil || fallback.Article == nil || fallback.Article.Title != "Open <every> morning" || len(fallback.Links) != 2 ||
-		fallback.Links[0].URL != "/service_catalog" || fallback.Links[1].URL != "/articles" {
+		fallback.Links[0].URL != "/service_catalog?lang=en" || fallback.Links[1].URL != "/articles?lang=en" {
 		t.Fatalf("fallback = %+v", fallback)
 	}
 	if buildServerFallback(request.Context(), request, &dataset, "Service catalog", document, true, "en", "All articles") != nil {

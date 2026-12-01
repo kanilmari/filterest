@@ -37,6 +37,19 @@ func (languages PageLanguages) Publishes(code string) bool {
 	return false
 }
 
+// AddressLanguages are the languages a page of the site has an address of its
+// own in (?lang=): the published ones when there are at least two. With one
+// published language a page has one address, the unqualified one, and the answer
+// is nil. The menu's "All articles" link applies the same rule
+// (app/frontend/core_components/navigation/navbar/navbar_all_articles_link.js);
+// both answer app/testing/shared_contracts/page_link_language_examples.json.
+func (languages PageLanguages) AddressLanguages() []string {
+	if len(languages.Published) < 2 {
+		return nil
+	}
+	return languages.Published
+}
+
 // Has reports whether code is one of the site's enabled languages.
 func (languages PageLanguages) Has(code string) bool {
 	for _, enabled := range languages.Enabled {

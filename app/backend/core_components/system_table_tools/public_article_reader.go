@@ -65,16 +65,16 @@ const (
 // Article presentation. Every value comes from the canonical reader's response,
 // so it is already limited to the visitor's columns, rows and media.
 type PublicArticle struct {
-	ID             string
-	Title          string            // in the requested language where the row has it
-	TitleLanguage  string            // the language Title is in; "" when the value is not multilingual
-	TitleLanguages []string          // the languages the title exists in; empty when not multilingual
-	Slugs          map[string]string // the title's address words in each enabled language
-	Description    string            // plain text of the first description field
-	Paragraphs     []string          // the description as plain-text paragraphs
-	ImagePath      string            // site path or absolute URL of the first image; "" for none
-	Updated        time.Time         // the row's own modification time when the visitor may read it
-	Created        time.Time         // the row's creation instant, on a list whose order is that column (PublicArticlesPage.DateColumn)
+	ID            string
+	Title         string            // in the requested language where the row has it
+	TitleLanguage string            // the language Title is in; "" when the value is not multilingual
+	TitleVersions []string          // the enabled languages whose page shows a title really in that language, whichever language the row was read in
+	Slugs         map[string]string // the title's address words in each enabled language
+	Description   string            // plain text of the first description field
+	Paragraphs    []string          // the description as plain-text paragraphs
+	ImagePath     string            // site path or absolute URL of the first image; "" for none
+	Updated       time.Time         // the row's own modification time when the visitor may read it
+	Created       time.Time         // the row's creation instant, on a list whose order is that column (PublicArticlesPage.DateColumn)
 
 	UntranslatedTitleKey bool `json:"-"` // the displayed title fell back to the stored language key
 }

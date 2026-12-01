@@ -8,15 +8,18 @@
 package router
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -24,6 +27,7 @@ import (
 
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/auth_generation"
+	"easelect/backend/core_components/dataset_routes"
 	"easelect/backend/core_components/lang"
 	e_sessions "easelect/backend/core_components/sessions"
 	"easelect/backend/core_components/system_table_tools"
@@ -69,6 +73,7 @@ type rootHandlerMockConfig struct {
 	translations       map[string]map[string]string
 	metadataQueries    *[]string
 	enabledLanguages   []string
+	defaultLanguage    string // "" is English
 	indexingOff        bool
 	indexingUnreadable bool
 }
@@ -201,7 +206,7 @@ func (c *rootHandlerMockConn) QueryContext(_ context.Context, query string, args
 		}}
 		for index, code := range c.config.enabledLanguages {
 			rows.vals = append(rows.vals, []driver.Value{
-				code, code, code, "", nil, true, code == "en", nil, "complete", "approved", true, int64(index),
+				code, code, code, "", nil, true, code == cmp.Or(c.config.defaultLanguage, "en"), nil, "complete", "approved", true, int64(index),
 			})
 		}
 		return rows, nil
@@ -443,21 +448,70 @@ func assertAuthShellNoStoreHeaders(t *testing.T, rr *httptest.ResponseRecorder) 
 	}
 }
 
+// stubArticle is an article of a root-page fixture: what the reader answers in
+// every language, and the title's text under each stored language. Without titles
+// the article's title is plain text, the same whichever language is asked for.
+type stubArticle struct {
+	system_table_tools.PublicArticle
+	titles map[string]string
+}
+
+// in answers the article as the reader does when it is asked in one language:
+// the title and its language follow the request, the address words and the
+// versions the site's languages. The real projection's own rules are proven in
+// system_table_tools (public_article_projection_test.go).
+func (stub stubArticle) in(language string, enabled []string) system_table_tools.PublicArticle {
+	article := stub.PublicArticle
+	if stub.titles == nil {
+		return article
+	}
+	titleIn := func(language string) (title, storedLanguage string) {
+		language = strings.ToLower(language)
+		base, _, _ := strings.Cut(language, "-")
+		for _, key := range []string{language, base, "en"} {
+			if title, found := stub.titles[key]; found {
+				return title, key
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(stub.titles)) {
+			return stub.titles[key], key
+		}
+		return "", ""
+	}
+	if article.Title, article.TitleLanguage = titleIn(language); article.Title == "" {
+		article.TitleLanguage = ""
+	}
+	article.Slugs, article.TitleVersions = map[string]string{}, nil
+	for _, code := range enabled {
+		title, _ := titleIn(code)
+		if title == "" {
+			continue
+		}
+		article.Slugs[code] = dataset_routes.ArticleSlug(title)
+		for key, text := range stub.titles {
+			if text != "" && strings.EqualFold(key, code) {
+				article.TitleVersions = append(article.TitleVersions, code)
+			}
+		}
+	}
+	return article
+}
+
 // stubPublicArticleReads answers the visitor's article reads without a database.
 // An article address reads its row through system_table_tools, whose rights and
 // row rules the PostgreSQL proofs there cover; these root-page fixtures only
 // decide what the reader answers. With no articles, every read is "unavailable",
 // so an address keeps the dataset's own head exactly as before WL175.
-func stubPublicArticleReads(t *testing.T, articles map[string]system_table_tools.PublicArticle) {
+func stubPublicArticleReads(t *testing.T, articles map[string]stubArticle) {
 	t.Helper()
 	originalReader, originalLanguages := publicArticleReader, pageLanguagesReader
 	originalDatasets, originalList := publicArticlesDatasetsReader, publicArticlesListReader
-	publicArticleReader = func(_ context.Context, dataset system_table_tools.PublicArticleDataset, rowID string, _ string) (system_table_tools.PublicArticle, system_table_tools.PublicArticleStatus) {
+	publicArticleReader = func(ctx context.Context, dataset system_table_tools.PublicArticleDataset, rowID string, language string) (system_table_tools.PublicArticle, system_table_tools.PublicArticleStatus) {
 		if articles == nil {
 			return system_table_tools.PublicArticle{}, system_table_tools.PublicArticleUnavailable
 		}
 		if article, found := articles[dataset.Name+"/"+rowID]; found {
-			return article, system_table_tools.PublicArticleFound
+			return article.in(language, pageLanguagesReader(ctx).Enabled), system_table_tools.PublicArticleFound
 		}
 		return system_table_tools.PublicArticle{}, system_table_tools.PublicArticleNotFound
 	}

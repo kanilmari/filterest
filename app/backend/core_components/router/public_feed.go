@@ -16,6 +16,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -466,7 +467,7 @@ func buildPublicFeed(r *http.Request, only *system_table_tools.PublicArticleData
 		// The link opens the article in the feed's language when the site gives that
 		// language an address of its own and the article has it.
 		linkLanguage := ""
-		if languages.Publishes(feedLanguage) && titleIsInFeedLanguage(article, feedLanguage) {
+		if slices.Contains(languages.AddressLanguages(), feedLanguage) && titleIsInFeedLanguage(article, feedLanguage) {
 			linkLanguage = feedLanguage
 		}
 		identity := fmt.Sprintf("tag:%s,2026:%d/%s", host, entry.dataset.TableUID, article.ID)

@@ -75,9 +75,9 @@ func setupPublicFeed(t *testing.T) *publicFeedTestSite {
 		articles := slices.Clone(list[start:end])
 		for index, article := range articles {
 			// The reader says which language the title it answers is in; a test may say otherwise.
-			if article.TitleLanguage == "" && len(article.TitleLanguages) > 0 {
-				articles[index].TitleLanguage = article.TitleLanguages[0]
-				if slices.Contains(article.TitleLanguages, language) {
+			if article.TitleLanguage == "" && len(article.TitleVersions) > 0 {
+				articles[index].TitleLanguage = article.TitleVersions[0]
+				if slices.Contains(article.TitleVersions, language) {
 					articles[index].TitleLanguage = language
 				}
 			}
@@ -93,7 +93,7 @@ func setupPublicFeed(t *testing.T) *publicFeedTestSite {
 
 // feedArticle is a dated article with a title in English and Finnish.
 func feedArticle(id int, created time.Time) system_table_tools.PublicArticle {
-	return system_table_tools.PublicArticle{ID: strconv.Itoa(id), Title: "Title " + strconv.Itoa(id), TitleLanguages: []string{"en", "fi"},
+	return system_table_tools.PublicArticle{ID: strconv.Itoa(id), Title: "Title " + strconv.Itoa(id), TitleVersions: []string{"en", "fi"},
 		Slugs:       map[string]string{"en": "title-" + strconv.Itoa(id), "fi": "otsikko-" + strconv.Itoa(id)},
 		Description: "About " + strconv.Itoa(id) + ".", Created: created}
 }
@@ -253,7 +253,7 @@ func TestPublicFeedLooksThroughABoundedShareOfADataset(t *testing.T) {
 	for index := range 400 {
 		article := feedArticle(1000-index, minutesAgo(index))
 		if index != 199 && index != 200 {
-			article.TitleLanguages = []string{"en"}
+			article.TitleVersions = []string{"en"}
 		}
 		site.articles["app_travel_info"] = append(site.articles["app_travel_info"], article)
 	}
@@ -270,9 +270,9 @@ func TestPublicFeedPrintsNoTitleInAnotherLanguage(t *testing.T) {
 	}
 	// The row has Chinese under a code the title reader does not recognise, so the title fell back to English.
 	fellBack := feedArticle(4, minutesAgo(1))
-	fellBack.TitleLanguages, fellBack.TitleLanguage = []string{"en", "zh_cn"}, "en"
+	fellBack.TitleVersions, fellBack.TitleLanguage = []string{"en", "zh_cn"}, "en"
 	chinese := feedArticle(3, minutesAgo(2))
-	chinese.TitleLanguages, chinese.TitleLanguage, chinese.Slugs = []string{"en", "zh-cn"}, "zh-cn", map[string]string{"zh-CN": "biaoti"}
+	chinese.TitleVersions, chinese.TitleLanguage, chinese.Slugs = []string{"en", "zh-cn"}, "zh-cn", map[string]string{"zh-CN": "biaoti"}
 	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{fellBack, chinese}
 	feed := parseFeed(t, openFeed(t, "/rss.xml?lang=zh-CN"))
 	if len(feed.Channel.Items) != 1 || feed.Channel.Items[0].Link != sitemapTestBaseURL+"/travel_info/3-biaoti?lang=zh-CN" {
@@ -309,11 +309,11 @@ func TestPublicFeedLeavesOutWhatItCannotDateOrName(t *testing.T) {
 	untitled.Title = ""
 	exact := feedArticle(5, publicFeedTestNow)
 	swedish := feedArticle(6, minutesAgo(1))
-	swedish.TitleLanguages = []string{"sv"}
+	swedish.TitleVersions = []string{"sv"}
 	plain := feedArticle(1, minutesAgo(4))
-	plain.TitleLanguages, plain.Slugs = nil, map[string]string{"en": "plain", "fi": "plain"}
+	plain.TitleVersions, plain.Slugs = nil, map[string]string{"en": "plain", "fi": "plain"}
 	missingTranslation := feedArticle(7, minutesAgo(1))
-	missingTranslation.Title, missingTranslation.TitleLanguage, missingTranslation.TitleLanguages = "sample_article_label", "", nil
+	missingTranslation.Title, missingTranslation.TitleLanguage, missingTranslation.TitleVersions = "sample_article_label", "", nil
 	missingTranslation.UntranslatedTitleKey = true
 	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{future, exact, swedish, untitled, missingTranslation, plain, undated}
 	feed := parseFeed(t, openFeed(t, "/rss.xml"))
@@ -329,7 +329,7 @@ func TestPublicFeedLeavesOutWhatItCannotDateOrName(t *testing.T) {
 func TestPublicFeedLanguageComesFromTheAddressOnly(t *testing.T) {
 	site := setupPublicFeed(t)
 	onlyEnglish := feedArticle(2, minutesAgo(2))
-	onlyEnglish.TitleLanguages = []string{"en"}
+	onlyEnglish.TitleVersions = []string{"en"}
 	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{feedArticle(3, minutesAgo(1)), onlyEnglish}
 	feed := parseFeed(t, openFeed(t, "/rss.xml?lang=fi"))
 	if feed.Channel.Language != "fi" || site.language != "fi" || len(feed.Channel.Items) != 1 {
@@ -356,7 +356,7 @@ func TestPublicFeedLanguageComesFromTheAddressOnly(t *testing.T) {
 		return lang.PageLanguages{Enabled: []string{"fi", "en", "sv"}, Published: []string{"en", "fi"}, Default: "sv"}, nil
 	}
 	swedish := feedArticle(4, minutesAgo(1))
-	swedish.TitleLanguages, swedish.Slugs = []string{"sv"}, map[string]string{"sv": "rubrik"}
+	swedish.TitleVersions, swedish.Slugs = []string{"sv"}, map[string]string{"sv": "rubrik"}
 	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{swedish}
 	if item := parseFeed(t, openFeed(t, "/rss.xml")).Channel.Items[0]; item.Link != sitemapTestBaseURL+"/travel_info/4-rubrik" {
 		t.Fatalf("Swedish link = %q", item.Link)

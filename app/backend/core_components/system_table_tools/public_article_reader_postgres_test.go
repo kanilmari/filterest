@@ -7,7 +7,6 @@ package system_table_tools
 import (
 	"context"
 	"database/sql"
-	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -42,11 +41,6 @@ func TestPublicArticleReaderPostgresReadsTitleAndWordsAsTheVisitor(t *testing.T)
 	if article.Slugs["fi"] != "ota-yhteytta" || article.Slugs["en"] != "contact" {
 		t.Fatalf("address words = %v", article.Slugs)
 	}
-	languages := append([]string(nil), article.TitleLanguages...)
-	sort.Strings(languages)
-	if strings.Join(languages, ",") != "ch,en,fi,yue" {
-		t.Fatalf("title languages = %v", article.TitleLanguages)
-	}
 	english, _ := ReadPublicArticle(ctx, dataset, articleButtonsFixtureRow, "en")
 	if english.Title != "Contact" || english.TitleLanguage != "en" {
 		t.Fatalf("English read: %+v", english)
@@ -56,6 +50,13 @@ func TestPublicArticleReaderPostgresReadsTitleAndWordsAsTheVisitor(t *testing.T)
 	articles, more, err := ListPublicArticles(ctx, dataset, 0, 0, "fi")
 	if err != nil || more || len(articles) != 1 || articles[0].Slugs["fi"] != article.Slugs["fi"] || articles[0].Title != article.Title {
 		t.Fatalf("list: %v more=%v err=%v", articles, more, err)
+	}
+	// The page heads, the sitemap and the lists must name the same language versions,
+	// whichever language each of them read the row in.
+	for _, versions := range [][]string{article.TitleVersions, english.TitleVersions, articles[0].TitleVersions} {
+		if strings.Join(versions, ",") != "en,fi" {
+			t.Fatalf("title versions = %v, want the enabled languages the title has (en, fi), in the site's order", versions)
+		}
 	}
 
 	for _, id := range []string{"1", "87654322", "87654321-x", "abc", ""} {

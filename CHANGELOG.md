@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Each page of a public site now names one address per published language to search engines. A page opened without a language works as before, in the language the browser prefers, but declares the address of the language it shows as its canonical one (for example `/travel_info/391-…?lang=en`). The address for languages the site does not have (`x-default`) is the default language's. Page heads, the sitemap, the plain article lists, the RSS feed and the page's readable copy name the same addresses; an article titled in one language has one address, and a site with one published language keeps its addresses without a language. The menu's All articles link and the articles opened from it stay in the language the reader has chosen. No address stops working or redirects elsewhere, and the address shown in link previews (`og:url`) does not change.
+
 ## [9.6.18] - 2026-12-01
 
 - A public site has an RSS feed at `/rss.xml`: the 40 newest articles of the datasets a signed-out visitor sees in the menu, with title, link, date and a short summary. `?dataset=` narrows it to one dataset and `?lang=` chooses a published language. Pages announce it, and the plain article list links to it. It carries only what a signed-out visitor may read, and does not exist on a site that requires signing in or keeps search engines out.

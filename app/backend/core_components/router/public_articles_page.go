@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -118,7 +119,18 @@ var (
 	publicArticlesLoginToBrowse  = middlewares.CheckLoginToBrowse
 )
 
-// withAddressLanguage keeps an explicit page language on a link to another plain page.
+// pageLinkLanguage is the language a plain page or the readable fallback writes
+// into its links: an explicit page language as it is, otherwise the language the
+// page is shown in when that language has addresses of its own. The reader's next
+// page then stays in the same language, at the address it declares canonical.
+func pageLinkLanguage(addressLanguage, shownLanguage string, languages lang.PageLanguages) string {
+	if addressLanguage == "" && slices.Contains(languages.AddressLanguages(), shownLanguage) {
+		return shownLanguage
+	}
+	return addressLanguage
+}
+
+// withAddressLanguage writes a language into an address; "" leaves it without one.
 func withAddressLanguage(path, addressLanguage string, extra url.Values) string {
 	query := url.Values{}
 	for key, values := range extra {
@@ -162,6 +174,8 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-cache")
+	// An address without a language is answered in the one the browser prefers.
+	w.Header().Add("Vary", "Accept-Language")
 	loginToBrowse, err := publicArticlesLoginToBrowse()
 	if err != nil || loginToBrowse {
 		http.NotFound(w, r)
@@ -180,7 +194,8 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	languages := pageLanguagesReader(r.Context())
 	language := lang.ResolvePageLanguage(r)
-	addressLanguage := explicitAddressLanguage(r, languages)
+	linkLanguage := pageLinkLanguage(explicitAddressLanguage(r, languages), language, languages)
+	canonicalLanguage := canonicalAddressLanguage(languages.AddressLanguages(), language, languages.Default)
 	baseURL := resolveBaseURL(r)
 	siteName := resolvePageSiteName(r)
 	allLabel := publicArticlesText(language, "public_articles_all")
@@ -193,7 +208,7 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 	if rest == "" {
 		data.Heading = allLabel
 		data.PageTitle = composeBrowserTabTitle("", allLabel, siteName)
-		data.CanonicalURL = baseURL + withAddressLanguage("/articles", addressLanguage, nil)
+		data.CanonicalURL = baseURL + withAddressLanguage("/articles", canonicalLanguage, nil)
 		for _, dataset := range datasets {
 			articles, more, err := publicArticlesListReader(r.Context(), dataset, 0, publicArticlesIndexPerDataset, language)
 			if err != nil {
@@ -201,8 +216,8 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
 				return
 			}
-			section := publicArticlesSectionFor(dataset, language, addressLanguage)
-			section.Articles = publicArticleLinks(dataset, articles, addressLanguage, languages.Default)
+			section := publicArticlesSectionFor(dataset, language, linkLanguage)
+			section.Articles = publicArticleLinks(dataset, articles, linkLanguage, languages.Default)
 			if more {
 				section.MoreURL, section.MoreLabel = section.URL, publicArticlesText(language, "public_articles_more")
 			}
@@ -239,8 +254,8 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		section := publicArticlesSectionFor(dataset, language, addressLanguage)
-		section.Articles = publicArticleLinks(dataset, articles, addressLanguage, languages.Default)
+		section := publicArticlesSectionFor(dataset, language, linkLanguage)
+		section.Articles = publicArticleLinks(dataset, articles, linkLanguage, languages.Default)
 		data.Heading = section.Title
 		data.MetaDescription = section.Description
 		if data.MetaDescription == "" {
@@ -251,23 +266,23 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 		data.PageTitle = composeBrowserTabTitle("", data.Heading, siteName)
 		pagePath := "/articles/" + url.PathEscape(dataset.PreferredName)
 		if page > 1 {
-			data.CanonicalURL = baseURL + withAddressLanguage(pagePath, addressLanguage, url.Values{"page": {strconv.Itoa(page)}})
+			data.CanonicalURL = baseURL + withAddressLanguage(pagePath, canonicalLanguage, url.Values{"page": {strconv.Itoa(page)}})
 			data.PageLabel = strings.ReplaceAll(publicArticlesText(language, "public_articles_page_number"), "{page}", strconv.Itoa(page))
 			data.PageTitle = composeBrowserTabTitle(data.PageLabel, data.Heading, siteName)
 			previous := url.Values{}
 			if page > 2 {
 				previous.Set("page", strconv.Itoa(page-1))
 			}
-			data.PreviousURL = withAddressLanguage(pagePath, addressLanguage, previous)
+			data.PreviousURL = withAddressLanguage(pagePath, linkLanguage, previous)
 			data.PreviousLabel = publicArticlesText(language, "public_articles_previous_page")
 		} else {
-			data.CanonicalURL = baseURL + withAddressLanguage(pagePath, addressLanguage, nil)
+			data.CanonicalURL = baseURL + withAddressLanguage(pagePath, canonicalLanguage, nil)
 		}
 		if more {
-			data.NextURL = withAddressLanguage(pagePath, addressLanguage, url.Values{"page": {strconv.Itoa(page + 1)}})
+			data.NextURL = withAddressLanguage(pagePath, linkLanguage, url.Values{"page": {strconv.Itoa(page + 1)}})
 			data.NextLabel = publicArticlesText(language, "public_articles_next_page")
 		}
-		data.Links = []publicNavigationLink{{URL: withAddressLanguage("/articles", addressLanguage, nil), Label: allLabel}}
+		data.Links = []publicNavigationLink{{URL: withAddressLanguage("/articles", linkLanguage, nil), Label: allLabel}}
 		// The dataset's own feed exists when its rows carry the date a feed needs.
 		for _, article := range articles {
 			if !article.Created.IsZero() {
@@ -292,7 +307,7 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 	if empty {
 		data.EmptyText = publicArticlesText(language, "public_articles_none")
 	}
-	data.Links = append(data.Links, publicNavigationLink{URL: withAddressLanguage("/", addressLanguage, nil), Label: siteName})
+	data.Links = append(data.Links, publicNavigationLink{URL: withAddressLanguage("/", linkLanguage, nil), Label: siteName})
 
 	tpl, err := template.ParseFiles(filepath.Join(localFrontendDir, "public_articles.html"))
 	if err != nil {
@@ -357,7 +372,7 @@ func buildServerFallback(ctx context.Context, r *http.Request, dataset *dataset_
 		return nil
 	}
 	languages := pageLanguagesReader(ctx)
-	addressLanguage := explicitAddressLanguage(r, languages)
+	linkLanguage := pageLinkLanguage(explicitAddressLanguage(r, languages), language, languages)
 	fallback := &serverFallback{}
 	if dataset != nil {
 		published := system_table_tools.PublicArticleDataset{TableUID: dataset.TableUID, Name: dataset.DatasetName, PreferredName: dataset.PreferredName}
@@ -366,21 +381,21 @@ func buildServerFallback(ctx context.Context, r *http.Request, dataset *dataset_
 			article := document.article
 			fallback.Article = &serverFallbackArticle{Title: article.Title, ImageURL: article.ImagePath, Paragraphs: article.Paragraphs}
 			fallback.Links = append(fallback.Links, publicNavigationLink{
-				URL: withAddressLanguage("/"+url.PathEscape(dataset.PreferredName), addressLanguage, nil), Label: datasetTitle})
+				URL: withAddressLanguage("/"+url.PathEscape(dataset.PreferredName), linkLanguage, nil), Label: datasetTitle})
 		case articleDocumentNone:
 			if !strings.Contains(strings.Trim(r.URL.Path, "/"), "/") {
 				articles, _, err := publicArticlesListReader(ctx, published, 0, publicArticlesPageSize, language)
 				if err == nil && len(articles) > 0 {
 					fallback.List = &publicArticlesSection{
 						Title:    datasetTitle,
-						URL:      withAddressLanguage("/articles/"+url.PathEscape(dataset.PreferredName), addressLanguage, nil),
-						Articles: publicArticleLinks(published, articles, addressLanguage, languages.Default),
+						URL:      withAddressLanguage("/articles/"+url.PathEscape(dataset.PreferredName), linkLanguage, nil),
+						Articles: publicArticleLinks(published, articles, linkLanguage, languages.Default),
 					}
 				}
 			}
 		}
 	}
 	fallback.Links = append(fallback.Links, publicNavigationLink{
-		URL: withAddressLanguage("/articles", addressLanguage, nil), Label: allArticlesLabel})
+		URL: withAddressLanguage("/articles", linkLanguage, nil), Label: allArticlesLabel})
 	return fallback
 }

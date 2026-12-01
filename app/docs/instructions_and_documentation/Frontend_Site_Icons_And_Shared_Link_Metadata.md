@@ -73,12 +73,14 @@ default).
 A row address (`/{dataset}/{id}-{words}`) on a site that allows public browsing
 carries the article's own head (WL175): its title first in the browser tab, a
 plain-text excerpt of its first description field, its first picture as
-`og:image`, `og:type` `article` and a canonical address. All of it is read only
+`og:image`, `og:type` `article` and a canonical address
+([Language addresses](#language-addresses)). All of it is read only
 as the signed-out visitor, through the canonical row reader
 (`system_table_tools.ReadPublicArticle`), never with the requester's own rights
-(the WL140 lesson). The canonical words are the title's in the address language
-(`?lang=`, otherwise the site default); missing or unknown words answer a
-permanent redirect to them, while the words of the title in any other enabled
+(the WL140 lesson). The words an address is expected to carry are the title's in
+the address language (`?lang=`, otherwise the site default); missing or unknown
+words answer a permanent redirect to them, whatever the browser's language, while
+the words of the title in any other enabled
 language are accepted as they are, because the application writes the reader's
 own language into the address. A row the visitor may not read answers 404 to a
 visitor and the ordinary page with `noindex` to a signed-in person. If the read
@@ -95,7 +97,8 @@ absolute address. Every `/api/` response carries `X-Robots-Tag: noindex`, and th
 sign-in, registration, first-run and administration pages `noindex, nofollow`
 (`middlewares/search_indexing_header.go`). `/sitemap.xml` lists Home, the
 datasets of the visitor's main menu (picture stores excluded) and every article
-the visitor may read there, at its canonical address; it is not cached and
+the visitor may read there (`router/public_sitemap.go`), at the addresses their
+pages declare canonical ([Language addresses](#language-addresses)); it is not cached and
 answers 503 when the settings or the catalogue cannot be read. When the indexing
 settings themselves cannot be read, robots.txt, the sitemap and every page keep
 search engines out. Standalone `/login` has no preview tags; a custom project's
@@ -129,16 +132,43 @@ the dataset's own feed when its rows are dated.
 
 ### Language addresses
 
-Language addresses (D3): every language the site publishes (enabled and offered
-in the public language selector) has its own address, `?lang=xx`, and for an
-article that language's title words. The unqualified address is `x-default`
-and keeps the visitor's negotiated language; a page opened with `?lang=` is
-canonical at its own address. Heads list the versions as `hreflang` alternates
-and `og:locale:alternate`, the sitemap lists each version with `xhtml:link`
-alternates, and an article lists only the languages its title exists in. The
-application follows an explicit `?lang=` for that tab without storing it as the
+Language addresses (D3, K44): every language the site publishes (enabled and
+offered in the public language selector) has its own address, `?lang=xx`, and for
+an article that language's title words, when the site publishes at least two. A
+site with one published language has one address per page, the unqualified one.
+
+A page is canonical at the version it shows. The unqualified address keeps the
+visitor's negotiated language and works as before, but its `rel="canonical"` names
+the version of the language it just showed; a language without a version falls back
+to the site default's, an article without one first to the language its title fell
+back to. `x-default` is the default language's version. Heads list the versions as
+`hreflang` alternates and `og:locale:alternate`, the sitemap lists each version with
+`xhtml:link` alternates, and the RSS feed and the plain article lists link to the
+same addresses, so search engines receive one kind of hint. `og:url` stays the
+address in the language the opener asked for.
+
+An article's versions are the published languages whose page shows a title really
+written in them (`PublicArticle.TitleVersions`), whichever language the row was read
+in: the title's language map has a text under that language's key (however the key's
+letters and separator are written, as the application reads it), or a language-key
+title has copy in it. Address words are no evidence, because
+they also exist for a title shown in another language. One version gives one
+address without alternates; a title in no published language, such as a plain text,
+is canonical at its unqualified address.
+
+`router/public_address_contract_test.go` holds the pages the sitemap covers to this:
+every listed address answers 200 and is canonical at itself, every other address of
+the page is canonical at a listed one, and head and sitemap name the same versions.
+Outside it by design are the plain lists and readable datasets outside the visitor's
+menu (same rule, not listed), an article that could not be read just now (the
+dataset page's rule on its own address), an article with no title in the default
+language and no version (its words follow the reader), and a custom Home document,
+which owns its own head.
+
+The application follows an explicit `?lang=` for that tab without storing it as the
 visitor's choice (`state_stores/lang_preference_reader.js`), so the head and the
-application agree.
+application agree. The links the application writes, the address bar and the stored
+choice do not depend on any of this.
 
 ### Readable without the application
 
@@ -152,7 +182,9 @@ which case it appears under the slim failure notice
 (`frontend_assets/shell_boot_recovery.css/js`). `/articles` lists each menu
 dataset's newest articles and `/articles/{dataset}?page=N` all of them, 20 per
 page, as ordinary documents with no application script (`public_articles.html`);
-a site that requires signing in has no such pages. The menu links to the index
-under the dataset tabs (`navbar_all_articles_link.js`, D4) when the site can be
-browsed without signing in. A custom static Home (`tryServeCustomRoot`) adds the
+a site that requires signing in has no such pages. The plain copy and the lists link
+in the language they are shown in, when it has addresses of its own, and the lists
+answer `Vary: Accept-Language`. The menu links to the index
+under the dataset tabs (`navbar_all_articles_link.js`, D4) in the application's
+active language, when the site can be browsed without signing in. A custom static Home (`tryServeCustomRoot`) adds the
 link through its own document.

@@ -51,7 +51,7 @@ func TestDatasetAddressCollisionResolutionCanonicalAndSitemap(t *testing.T) {
 			}
 			response := httptest.NewRecorder()
 			rootHandler(response, httptest.NewRequest("GET", path, nil))
-			if response.Code != 200 || !strings.Contains(response.Body.String(), `<link rel="canonical" href="`+sitemapTestBaseURL+path+`">`) {
+			if response.Code != 200 || !strings.Contains(response.Body.String(), `<link rel="canonical" href="`+sitemapTestBaseURL+path+`?lang=en">`) {
 				t.Fatalf("page publishes the wrong canonical link: %d %s", response.Code, response.Body.String())
 			}
 		}

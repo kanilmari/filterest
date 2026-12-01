@@ -5,6 +5,7 @@
       "area": "Search engine documents: robots.txt, sitemap and public article heads",
       "paths": [
         "app/backend/core_components/router/public_article_document.go",
+        "app/backend/core_components/router/public_sitemap.go",
         "app/backend/core_components/router/seo_meta_builder.go",
         "app/backend/core_components/middlewares/search_indexing_header.go",
         "app/backend/core_components/system_table_tools/public_article_reader.go",
@@ -46,6 +47,9 @@
       "area": "Readable article fallback, plain article index and its menu link",
       "paths": [
         "app/backend/core_components/router/public_articles_page.go",
+        "app/backend/core_components/router/public_article_document.go",
+        "app/backend/core_components/lang/page_language_registry.go",
+        "app/testing/shared_contracts/page_link_language_examples.json",
         "app/frontend/public_articles.html",
         "app/backend/core_components/frontend_assets/shell_boot_recovery.css",
         "app/backend/core_components/frontend_assets/shell_boot_recovery.js",
@@ -911,6 +915,7 @@
     {"paths": ["app/backend/core_components/lang/translation_scope_reader.go", "app/docs/instructions_and_documentation/Permission_Model.md", "app/docs/instructions_and_documentation/lang_key_lifecycle.md"], "package": "app/backend/core_components/system_table_tools", "anchor": "app/backend/core_components/system_table_tools/lang_key_ui_scan_postgres_test.go"},
     {"paths": ["app/backend/core_components/system_table_tools/lang_key_code_inventory.go", "app/backend/core_components/system_table_tools/lang_key_ui_evidence.go", "app/backend/core_components/system_table_tools/lang_key_ui_scan_trust.go", "app/backend/core_components/system_table_tools/lang_key_source_population.go"], "package": "app/backend/core_components/runtime_grants", "anchor": "app/backend/core_components/runtime_grants/ui_literal_evidence_test.go"},
     {"paths": ["app/frontend/reusable_components/media_library_picker/media_library_picker.js", "app/frontend/core_components/admin_tools/dataset_alias_management_copy.js", "app/frontend/core_components/admin_tools/row_group_assignment_editor.js"], "package": "app/backend/core_components/system_table_tools", "anchor": "app/backend/core_components/system_table_tools/lang_key_declared_evidence_test.go"},
+    {"paths": ["app/testing/shared_contracts/page_link_language_examples.json"], "package": "app/backend/core_components/router", "anchor": "app/backend/core_components/router/public_address_contract_test.go"},
     {"paths": ["app/backend/core_components/system_config_checks/front_page_article_buttons.go", "app/testing/shared_contracts/home_article_label_examples.json"], "package": "app/backend/core_components/system_table_tools", "anchor": "app/backend/core_components/system_table_tools/front_page_article_buttons_security_postgres_test.go"},
     {"paths": ["app/backend", "app/components", "app/testing/fixtures/component_canary.json", "app/testing/componentfixture"], "package": "app/backend/core_components/sessions", "anchor": "app/backend/core_components/sessions/session_store_access_guard_test.go", "coverage_paths": []},
     {"paths": ["app/frontend/shared/article_presentations"], "package": "app/backend/core_components/system_table_tools", "anchor": "app/backend/core_components/system_table_tools/article_presentation_contract_test.go"},

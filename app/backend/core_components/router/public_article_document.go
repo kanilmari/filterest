@@ -7,6 +7,7 @@ package router
 import (
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -35,11 +36,11 @@ const (
 
 // articleDocument is the decision for one article address.
 type articleDocument struct {
-	outcome       articleDocumentOutcome
-	article       system_table_tools.PublicArticle
-	canonicalPath string              // path (and ?lang=) of the article's canonical address
-	location      string              // redirect target, with the request's own query kept
-	languages     *lang.PageLanguages // the site's languages, when the lookup read them
+	outcome    articleDocumentOutcome
+	article    system_table_tools.PublicArticle
+	openedPath string              // the article's path (and ?lang=) in the language the opener asked for
+	location   string              // redirect target, with the request's own query kept
+	languages  *lang.PageLanguages // the site's languages, when the lookup read them
 }
 
 // pageLanguagesOf answers the site's languages, reusing the article lookup's read.
@@ -62,11 +63,12 @@ var (
 // The page shows public content only, so the requester's own rights never widen
 // it (WL140); a signed-in person sees the rest in the application itself.
 //
-// The canonical words are the title's in the address language: an explicit
+// The expected words are the title's in the address language: an explicit
 // enabled ?lang= value, otherwise the site's default language. Words built from
 // the title in any enabled language are accepted without a redirect, because
 // the application writes the reader's own language into the address; anything
-// else, or no words, is redirected permanently to the canonical address.
+// else, or no words, is redirected permanently to the expected words. Which
+// address the page then declares canonical is applyLanguageAddresses' answer.
 func resolveArticleDocument(r *http.Request, dataset *dataset_routes.DatasetNamePool, loginToBrowse bool, pageLanguage string) articleDocument {
 	if dataset == nil || loginToBrowse || r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return articleDocument{}
@@ -96,26 +98,26 @@ func resolveArticleDocument(r *http.Request, dataset *dataset_routes.DatasetName
 		return articleDocument{}
 	}
 
-	canonicalWords, titled := article.Slugs[slugLanguage]
+	expectedWords, titled := article.Slugs[slugLanguage]
 	if !titled {
-		canonicalWords = article.Slugs[pageLanguage]
+		expectedWords = article.Slugs[pageLanguage]
 	}
-	canonicalPath := "/" + url.PathEscape(dataset.PreferredName) + "/" + rowID
-	if canonicalWords != "" {
-		canonicalPath += "-" + canonicalWords
+	openedPath := "/" + url.PathEscape(dataset.PreferredName) + "/" + rowID
+	if expectedWords != "" {
+		openedPath += "-" + expectedWords
 	}
 	if addressLanguage != "" {
-		canonicalPath += "?lang=" + url.QueryEscape(addressLanguage)
+		openedPath += "?lang=" + url.QueryEscape(addressLanguage)
 	}
-	document := articleDocument{outcome: articleDocumentFound, article: article, canonicalPath: canonicalPath, languages: &languages}
+	document := articleDocument{outcome: articleDocumentFound, article: article, openedPath: openedPath, languages: &languages}
 
 	if len(article.Slugs) == 0 {
 		// No title the server can read: the words cannot be judged, so none is
 		// redirected and the canonical address is the bare row id.
 		return document
 	}
-	// Equal words, including no words for a title with no Latin letters, are the canonical address.
-	if incomingWords == canonicalWords {
+	// Equal words, including no words for a title with no Latin letters, need no redirect.
+	if incomingWords == expectedWords {
 		return document
 	}
 	if incomingWords != "" {
@@ -128,8 +130,8 @@ func resolveArticleDocument(r *http.Request, dataset *dataset_routes.DatasetName
 	// The redirect names the dataset by its preferred name too, so an alias with
 	// stale words reaches the canonical address in one step.
 	location := "/" + url.PathEscape(dataset.PreferredName) + "/" + rowID
-	if canonicalWords != "" {
-		location += "-" + canonicalWords
+	if expectedWords != "" {
+		location += "-" + expectedWords
 	}
 	if r.URL.RawQuery != "" {
 		location += "?" + r.URL.RawQuery
@@ -196,53 +198,81 @@ func absoluteSiteURL(baseURL, path string) string {
 	}
 }
 
-// applyLanguageAddresses gives a page its language addresses (owner decision D3):
-// every published language has its own address (?lang=xx, and for an article
-// that language's words), the unqualified address is x-default and keeps the
-// visitor's negotiated language, and a page opened in an explicit language is
-// canonical at its own address. An article lists only the languages its title
-// exists in; an article whose title has a single language gets no alternates.
-func applyLanguageAddresses(meta *pageMeta, r *http.Request, document articleDocument, languages lang.PageLanguages, baseURL string) {
-	addressLanguage := explicitAddressLanguage(r, languages)
-	meta.FeedURL = publicFeedAddressFor("", meta.LangCode, languages)
-	path := strings.SplitN(meta.CanonicalURL, "?", 2)[0]
-	if document.outcome != articleDocumentFound {
-		if addressLanguage != "" {
-			meta.CanonicalURL = path + "?lang=" + url.QueryEscape(addressLanguage)
-			meta.OGURL = meta.CanonicalURL
-		}
-		if len(languages.Published) < 2 {
-			return
-		}
-		for _, code := range languages.Published {
-			meta.Alternates = append(meta.Alternates, pageAlternate{Lang: code, URL: path + "?lang=" + url.QueryEscape(code)})
-		}
-		meta.Alternates = append(meta.Alternates, pageAlternate{Lang: "x-default", URL: path})
-		applyLocaleAlternates(meta, languages.Published)
-		return
-	}
-	article := document.article
-	var versions []string
-	for _, code := range languages.Published {
-		for _, available := range article.TitleLanguages {
-			if available == code {
-				versions = append(versions, code)
+// canonicalAddressLanguage chooses which of a page's language versions is its
+// canonical address: the first preference that is a version, otherwise the first
+// version in the site's order. "" means the page has no language versions and
+// its unqualified address is canonical. The preferences are the language the
+// page is shown in, for an article the language its title fell back to, and the
+// site's default; the default alone names the x-default version.
+func canonicalAddressLanguage(versions []string, preferences ...string) string {
+	for _, preference := range preferences {
+		for _, version := range versions {
+			if strings.EqualFold(version, preference) {
+				return version
 			}
 		}
 	}
+	if len(versions) > 0 {
+		return versions[0]
+	}
+	return ""
+}
+
+// articleVersions are the languages an article has an address of its own in, in
+// the site's order: the address languages whose page shows a title written in them.
+func articleVersions(article system_table_tools.PublicArticle, languages lang.PageLanguages) []string {
+	var versions []string
+	for _, code := range languages.AddressLanguages() {
+		if slices.Contains(article.TitleVersions, code) {
+			versions = append(versions, code)
+		}
+	}
+	return versions
+}
+
+// applyLanguageAddresses gives a page its language addresses (owner decisions D3
+// and K44): every published language has its own address (?lang=xx, and for an
+// article that language's words) when there are at least two, and a page is
+// canonical at the version it shows, also when the address it was opened at
+// names no language and keeps the visitor's negotiated one. x-default is the
+// default language's version, so every hint names the same addresses. An article
+// has only the versions its title exists in; a page with fewer than two versions
+// gets no alternates. og:url stays the address in the language the opener asked for.
+func applyLanguageAddresses(meta *pageMeta, r *http.Request, document articleDocument, languages lang.PageLanguages, baseURL string) {
+	meta.FeedURL = publicFeedAddressFor("", meta.LangCode, languages)
+	path := strings.SplitN(meta.CanonicalURL, "?", 2)[0]
+	versions := languages.AddressLanguages()
+	preferences := []string{meta.LangCode, languages.Default}
+	addressIn := func(code string) string { return withAddressLanguage(path, code, nil) }
+	if document.outcome == articleDocumentFound {
+		openedPath := strings.SplitN(document.openedPath, "/", 3)
+		if len(openedPath) < 3 {
+			return
+		}
+		article := document.article
+		versions = articleVersions(article, languages)
+		preferences = []string{meta.LangCode, article.TitleLanguage, languages.Default}
+		// Without versions the unqualified address carries the words
+		// resolveArticleDocument expects there, so it answers without a redirect.
+		wordsLanguage := languages.Default
+		if _, titled := article.Slugs[wordsLanguage]; !titled {
+			wordsLanguage = meta.LangCode
+		}
+		addressIn = func(code string) string {
+			return baseURL + articleAddressFor(openedPath[1], article, code, wordsLanguage)
+		}
+	} else if addressLanguage := explicitAddressLanguage(r, languages); addressLanguage != "" {
+		meta.OGURL = addressIn(addressLanguage)
+	}
+	meta.CanonicalURL = addressIn(canonicalAddressLanguage(versions, preferences...))
 	if len(versions) < 2 {
 		return
 	}
-	articleBase := strings.SplitN(document.canonicalPath, "/", 3)
-	if len(articleBase) < 3 {
-		return
-	}
 	for _, code := range versions {
-		meta.Alternates = append(meta.Alternates, pageAlternate{Lang: code,
-			URL: baseURL + articleAddressFor(articleBase[1], article, code, languages.Default)})
+		meta.Alternates = append(meta.Alternates, pageAlternate{Lang: code, URL: addressIn(code)})
 	}
 	meta.Alternates = append(meta.Alternates, pageAlternate{Lang: "x-default",
-		URL: baseURL + articleAddressFor(articleBase[1], article, "", languages.Default)})
+		URL: addressIn(canonicalAddressLanguage(versions, languages.Default))})
 	applyLocaleAlternates(meta, versions)
 }
 
