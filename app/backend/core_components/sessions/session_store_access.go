@@ -67,6 +67,10 @@ func Save(w http.ResponseWriter, r *http.Request, session *sessions.Session) err
 // Decode the browser's original cookie separately from the mutable request
 // session. An invalid or expired sign-in must never be replaced by a guest.
 func incomingGuestSession(r *http.Request) bool {
+	r = browsing_mode.OriginalCookieRequest(r)
+	if r == nil {
+		return false
+	}
 	cookies := r.CookiesNamed(SessionName)
 	if len(cookies) == 0 {
 		return true

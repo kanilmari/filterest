@@ -146,3 +146,50 @@ func TestBrowsingAllowsGuestCSRFButNeverAuthenticatedSave(t *testing.T) {
 		}
 	}
 }
+
+func TestBrowsingStorageFallbackRetainsOriginalSignIn(t *testing.T) {
+	initSessionTestStore(t)
+	writer := newRequestWithSessionCookie(t, func(_ *http.Request, s *sessions.Session) {
+		s.Values["user_id"] = 42
+		s.Values["device_id"] = "bound-device"
+		s.Values["fingerprint_hash"] = "bound-fingerprint"
+	})
+	t.Setenv("FILTEREST_BROWSING_EXPIRES_AT", time.Now().Add(5*time.Minute).UTC().Format(time.RFC3339))
+	if err := browsing_mode.Configure(browsing_mode.Mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { browsing_mode.Configure("") })
+	for _, fingerprint := range []string{"", "different"} {
+		req := httptest.NewRequest(http.MethodGet, "https://example.com/storage/test", nil)
+		for _, cookie := range writer.Cookies() {
+			req.AddCookie(cookie)
+		}
+		withBindingCookies(req, "bound-device", fingerprint)
+		handler := browsing_mode.Guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			s, err := Load(r)
+			if err != nil || RequestCarriesSessionBinding(r, s) {
+				t.Fatal("expected original sign-in with a missing or wrong binding", err)
+			}
+			guest := AnonymizeUnboundSession(r, s)
+			s.Values["user_id"] = 1
+			if err := Save(w, guest, s); err != nil {
+				t.Fatal(err)
+			}
+		}), func(context.Context) error { return nil })
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != http.StatusOK || len(w.Result().Cookies()) != 0 {
+			t.Fatal("storage fallback replaced the original sign-in")
+		}
+	}
+	browsing_mode.Configure("")
+	resumed := httptest.NewRequest(http.MethodGet, "https://example.com/api/user-profile", nil)
+	for _, cookie := range writer.Cookies() {
+		resumed.AddCookie(cookie)
+	}
+	withBindingCookies(resumed, "bound-device", "bound-fingerprint")
+	s, err := Load(resumed)
+	if err != nil || s.Values["user_id"] != 42 || !RequestCarriesSessionBinding(resumed, s) {
+		t.Fatal("writer could not reuse the original correctly-bound sign-in", err)
+	}
+}
