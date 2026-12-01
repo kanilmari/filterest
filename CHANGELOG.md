@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+## [9.6.18] - 2026-12-01
+
 - A public site has an RSS feed at `/rss.xml`: the 40 newest articles of the datasets a signed-out visitor sees in the menu, with title, link, date and a short summary. `?dataset=` narrows it to one dataset and `?lang=` chooses a published language. Pages announce it, and the plain article list links to it. It carries only what a signed-out visitor may read, and does not exist on a site that requires signing in or keeps search engines out.
 - Start-up and permission changes again remove database write privileges that the current permissions no longer require, and the read-only privilege audit works again. Since 9.6.9 an unrenewed review fingerprint had kept such privileges in place.
 - A complete backup can again be restored into an empty database with the instance restore command. It was refused because the backup does not carry function privileges.
