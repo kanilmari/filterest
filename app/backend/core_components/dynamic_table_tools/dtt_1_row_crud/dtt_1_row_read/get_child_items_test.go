@@ -596,36 +596,6 @@ func TestShouldEagerLoadRelatedRows(t *testing.T) {
 	}
 }
 
-func TestAppendRelatedAuditColumnsAddsExistingAuditColumnsOnce(t *testing.T) {
-	got := appendRelatedAuditColumns(
-		[]string{"id", "title", "created"},
-		map[string]bool{
-			"created": true,
-			"updated": true,
-		},
-	)
-
-	want := []string{"id", "title", "created", "updated"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("appendRelatedAuditColumns = %#v, want %#v", got, want)
-	}
-}
-
-func TestAppendRelatedAuditColumnsSkipsMissingAuditColumns(t *testing.T) {
-	got := appendRelatedAuditColumns(
-		[]string{"id", "title"},
-		map[string]bool{
-			"created": true,
-			"updated": false,
-		},
-	)
-
-	want := []string{"id", "title", "created"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("appendRelatedAuditColumns = %#v, want %#v", got, want)
-	}
-}
-
 func TestNormalizeRelatedIntegerIDAcceptsCommonSQLValues(t *testing.T) {
 	tests := []struct {
 		name  string

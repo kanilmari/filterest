@@ -73,39 +73,6 @@ func shouldEagerLoadRelatedRows(childTableFilter string, relationKind string, re
 	return regularRelatedTableCount == 1
 }
 
-func appendExistingRelatedAuditColumns(
-	db dbutils.Querier,
-	tableName string,
-	columns []string,
-) ([]string, error) {
-	existingColumns := make(map[string]bool, len(relatedRecordSummaryAuditColumns))
-	for _, columnName := range relatedRecordSummaryAuditColumns {
-		exists, err := columnExistsInTable(db, tableName, columnName)
-		if err != nil {
-			return columns, err
-		}
-		existingColumns[columnName] = exists
-	}
-	return appendRelatedAuditColumns(columns, existingColumns), nil
-}
-
-func appendRelatedAuditColumns(columns []string, existingColumns map[string]bool) []string {
-	seenColumns := make(map[string]bool, len(columns)+len(relatedRecordSummaryAuditColumns))
-	for _, columnName := range columns {
-		seenColumns[columnName] = true
-	}
-
-	nextColumns := append([]string(nil), columns...)
-	for _, columnName := range relatedRecordSummaryAuditColumns {
-		if seenColumns[columnName] || !existingColumns[columnName] {
-			continue
-		}
-		nextColumns = append(nextColumns, columnName)
-		seenColumns[columnName] = true
-	}
-	return nextColumns
-}
-
 // countRelatedRows counts reverse-FK rows visible to the current principal.
 // It exists between related-tab summaries and row-policy SQL so hidden child rows cannot leak through counts.
 func countRelatedRows(

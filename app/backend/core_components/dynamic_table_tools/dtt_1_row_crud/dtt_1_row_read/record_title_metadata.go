@@ -46,7 +46,8 @@ func fetchRecordTitleAliasTargets(db dbutils.Querier, keys map[string]dtt_utils.
 		SELECT title_sources.source_column,
 		       CASE WHEN physical.data_type = 'USER-DEFINED' THEN physical.udt_name ELSE physical.data_type END,
 		       COALESCE(details.is_multilingual, false), COALESCE(details.hide_everywhere, false),
-		       COALESCE(details.client_delivery_mode, 'include')
+		       CASE WHEN `+dbutils.NotEmbeddingHelperColumn("title_sources.target_column", "datasets.table_uid")+`
+		            THEN COALESCE(details.client_delivery_mode, 'include') ELSE 'server_only' END
 		FROM unnest($1::text[], $2::text[], $3::text[])
 		     AS title_sources(source_column, target_table, target_column)
 		JOIN public.system_db_tables AS datasets ON datasets.table_name = title_sources.target_table

@@ -85,10 +85,6 @@ func readIncomingRelatedTable(q dbutils.Querier, meta incomingRelatedMetadata, p
 		log.Printf("\033[31merror: fetching visible columns from table %s: %s\033[0m", fk.Referencing_table, err)
 		return nil, nil
 	}
-	columns, err = appendExistingRelatedAuditColumns(q, fk.Referencing_table, columns)
-	if err != nil {
-		log.Printf("\033[33mwarning: related items audit column lookup failed for %s: %s\033[0m", fk.Referencing_table, err)
-	}
 	actors, err := row_mutation_policy.ReadRowActorColumns(q, fk.Referencing_table)
 	if err != nil {
 		return nil, errors.New("error reading related actor columns")

@@ -31,8 +31,6 @@ const (
 	relatedReferenceDirectionOutgoing = "outgoing"
 )
 
-var relatedRecordSummaryAuditColumns = []string{"created", "updated"}
-
 type FKInfo struct {
 	Constraint_name    string
 	Referencing_table  string
@@ -250,6 +248,8 @@ func GetDynamicRelatedItemsHandler(response_writer http.ResponseWriter, request 
 		}
 		return
 	}
+	reader := searchReader{userRole: userRole, userID: userID}
+	fk_infos = deliverableIncomingRelations(currentDb, fk_infos, body_data.Parent_table, gallery, reader)
 	regularRelatedTableCount := countRegularRelatedTableEntries(
 		fk_infos,
 		relationKindByChildTable,

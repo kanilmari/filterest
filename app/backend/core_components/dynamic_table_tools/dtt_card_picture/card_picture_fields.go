@@ -84,6 +84,7 @@ func ReadOwnPictureFields(querier dbutils.Querier, table string) (OwnPictureFiel
 		   AND c.table_name = $1
 		   AND c.data_type IN ('text', 'character varying')
 		   AND COALESCE(d.client_delivery_mode, 'include') = 'include'
+		   AND `+dbutils.NotEmbeddingHelperColumn("c.column_name", "d.table_uid")+`
 		 ORDER BY c.ordinal_position`,
 		table,
 	)

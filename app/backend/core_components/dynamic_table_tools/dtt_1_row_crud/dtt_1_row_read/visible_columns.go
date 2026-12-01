@@ -17,7 +17,8 @@ import (
 // Row identity survives presentation hiding; server-only delivery never does.
 const clientVisibleColumnPredicate = `
           (COALESCE(scd.hide_everywhere, false) = false OR c.column_name = 'id')
-          AND COALESCE(scd.client_delivery_mode, 'include') = 'include'`
+          AND COALESCE(scd.client_delivery_mode, 'include') = 'include'
+          AND NOT (c.column_name IN ` + dbutils.EmbeddingHelperColumns + ` AND ` + dbutils.EmbeddingHelperDataset + `scd.table_uid))`
 
 // getVisibleColumnNames returns column names for the given table
 // excluding presentation-hidden and server-only columns in system_column_details.
@@ -34,6 +35,7 @@ func getVisibleColumnNames(db dbutils.Querier, tableName string) ([]string, erro
           AND c.table_name = $1
           AND ` + clientVisibleColumnPredicate + `
           AND c.column_name NOT IN ('embedding_vector', 'search_vector_simple')
+          AND NOT (c.column_name IN ` + dbutils.EmbeddingHelperColumns + ` AND ` + dbutils.EmbeddingHelperDataset + `(SELECT named.table_uid FROM system_db_tables named WHERE named.table_name = $1)))
         ORDER BY c.ordinal_position`
 	rows, err := db.Query(query, tableName)
 	if err != nil {

@@ -48,6 +48,7 @@ func appearanceHandlerRules(mode string) []scriptedRule {
 		scriptedRule{fragment: "SELECT COUNT(*)", columns: []string{"count"}, rows: [][]driver.Value{{int64(1)}}},
 		scriptedRule{fragment: "public.app_row_actor_column", columns: []string{"column_name", "actor_role"}},
 		scriptedRule{fragment: `FROM "parent_rows_notes"`, columns: []string{"id"}, rows: [][]driver.Value{{int64(9)}}},
+		scriptedRule{fragment: "ORDER BY c.ordinal_position", columns: []string{"column_name"}, rows: [][]driver.Value{{"id"}, {"parent_rows_id"}}},
 		// Type metadata is optional; empty metadata is enough to prove appearance ownership.
 		scriptedRule{fragment: "SELECT c.column_name", columns: []string{"column_name"}},
 	)

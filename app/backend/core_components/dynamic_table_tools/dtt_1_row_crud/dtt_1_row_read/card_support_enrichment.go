@@ -243,6 +243,7 @@ func fetchCardSupportColumnsFromMetadata(tableName string, visibleColumns []stri
 		  WHERE sdt.table_name = $1
 		    AND COALESCE(scd.hide_everywhere, false) = false
 		    AND COALESCE(scd.client_delivery_mode, 'include') = 'include'
+		    AND `+dbutils.NotEmbeddingHelperColumn("scd.column_name", "scd.table_uid")+`
 		    AND COALESCE(scd.show_value_on_card, false) = true
 		    AND scd.card_element ILIKE '%image%'
 		  ORDER BY scd.co_number, scd.column_name`,

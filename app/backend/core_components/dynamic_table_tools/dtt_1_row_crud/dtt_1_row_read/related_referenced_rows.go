@@ -113,6 +113,9 @@ func fetchOutgoingReferencedTableResults(
 	}
 
 	parentForeignKeys, err = filterAuthorizedOutgoingForeignKeys(parentForeignKeys, childTableFilter, canReadDataset)
+	if err == nil {
+		parentForeignKeys, err = deliverableOutgoingRelations(currentDb, parentForeignKeys, parentTable, searchReader{userRole: userRole, userID: userID})
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -168,10 +171,6 @@ func fetchOutgoingReferencedTableResults(
 		if err != nil {
 			log.Printf("\033[31merror: fetching visible columns from referenced table %s: %s\033[0m\n", fk.ReferencedTable, err.Error())
 			continue
-		}
-		visibleCols, err = appendExistingRelatedAuditColumns(currentDb, fk.ReferencedTable, visibleCols)
-		if err != nil {
-			log.Printf("\033[33mwarning: outgoing related items audit column lookup failed for %s: %s\033[0m\n", fk.ReferencedTable, err.Error())
 		}
 
 		targetForeignKeys, err := dtt_utils.GetForeignKeysForTable(fk.ReferencedTable)

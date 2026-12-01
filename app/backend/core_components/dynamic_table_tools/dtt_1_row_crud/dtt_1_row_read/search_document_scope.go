@@ -20,6 +20,11 @@ const storedSearchVectorColumn = "search_vector_simple"
 // it holds no word, while the search's own placeholder stays in use.
 const emptySearchVector = "''::tsvector"
 
+// derivedPictureColumn holds the row's card picture, copied from its gallery. Every row
+// response decides after reading it whether the reader may see that picture, so a search
+// must not find a row by the picture's name.
+const derivedPictureColumn = "cached_image"
+
 // resolveCurrentUserRole reads the role the account has now, not when it signed in.
 var resolveCurrentUserRole = backend.ResolveUserRole
 
@@ -121,7 +126,7 @@ func resolveDeliveredSearchDocument(db dbutils.Querier, tableName string) (searc
 		if isText && !received {
 			document.withheldText = true
 		}
-		if received && dbutils.QueryableColumn(column, udtName) {
+		if received && column != derivedPictureColumn && dbutils.QueryableColumn(column, udtName) {
 			document.columns = append(document.columns, column)
 			document.hasID = document.hasID || column == "id"
 		}

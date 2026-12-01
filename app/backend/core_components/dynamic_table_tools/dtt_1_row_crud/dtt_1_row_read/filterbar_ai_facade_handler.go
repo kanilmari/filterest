@@ -19,7 +19,6 @@ import (
 
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
-	"easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/permissions"
 )
@@ -92,7 +91,7 @@ func (err *filterbarAIDelegateResponseError) Error() string {
 	return strings.TrimSpace(err.Recorder.Body.String())
 }
 
-var filterbarAIColumnsReader = dtt_2_column_crud.GetTableColumnsWithTypesAndIDs
+var filterbarAIColumnsReader = readFilterbarAIDeliveredColumns
 var filterbarAIFilterableColumnsReader = readFilterbarAIFilterableColumnNames
 var filterbarAIEmbeddingsReader = readFilterbarAIEmbeddingsCapability
 var filterbarAIQueryDelegates = map[string]http.HandlerFunc{
@@ -763,8 +762,10 @@ func readFilterbarAIWorkspaceCapabilities(ctx context.Context, currentDataset st
 		  ON c.table_schema = 'public'
 		 AND c.table_name = t.table_name
 		 AND c.column_name = cd.column_name
+		 AND (COALESCE(cd.hide_everywhere, false) = false OR c.column_name = 'id')
 		 AND COALESCE(cd.client_delivery_mode, 'include') = 'include'
 		 AND c.column_name NOT IN ('embedding_vector', 'search_vector_simple')
+		 AND `+dbutils.NotEmbeddingHelperColumn("c.column_name", "cd.table_uid")+`
 		WHERE COALESCE(t.table_name, '') <> ''
 		GROUP BY t.table_name, t.multi_lang_embeddings
 		ORDER BY CASE WHEN t.table_name = $1 THEN 0 ELSE 1 END, t.table_name
@@ -850,8 +851,10 @@ func readFilterbarAIFilterableColumnNames(dataset string) ([]string, error) {
 		 AND details.column_name = columns.column_name
 		WHERE columns.table_schema = 'public'
 		  AND columns.table_name = $1
+		  AND (COALESCE(details.hide_everywhere, false) = false OR columns.column_name = 'id')
 		  AND COALESCE(details.client_delivery_mode, 'include') = 'include'
 		  AND columns.column_name NOT IN ('embedding_vector', 'search_vector_simple')
+		  AND `+dbutils.NotEmbeddingHelperColumn("columns.column_name", "tables.table_uid")+`
 		ORDER BY columns.ordinal_position
 	`, dataset)
 	if err != nil {

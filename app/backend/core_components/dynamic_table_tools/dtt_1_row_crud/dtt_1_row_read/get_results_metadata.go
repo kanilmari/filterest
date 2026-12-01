@@ -390,6 +390,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 		  AND COALESCE(scd.hide_everywhere, false) = false
 		  AND COALESCE(scd.client_delivery_mode, 'include') = 'include'
 		  AND c.column_name NOT IN ('embedding_vector', 'search_vector_simple')
+		  AND `+dbutils.NotEmbeddingHelperColumn("c.column_name", "(SELECT named.table_uid FROM system_db_tables named WHERE named.table_name = $1)")+`
     `, fkCTE, cardDetailIconExpr, cardDetailIconKeyExpr, cardDetailCapitalizationExpr, cardDetailLabelModeExpr, fkSource)
 	rows, err := db.Query(query, tableName)
 	if err != nil {

@@ -90,6 +90,7 @@ func GetColumnsMapForTableWithQuerier(datasetName string, q dbutils.Querier) (ma
 	     )
 	     AND COALESCE(cd.client_delivery_mode, 'include') = 'include'
          AND cd.column_name NOT IN ('embedding_vector', 'search_vector_simple')
+         AND ` + dbutils.NotEmbeddingHelperColumn("cd.column_name", "cd.table_uid") + `
        ORDER BY cd.co_number
    `
 	rows, err := q.Query(query, datasetName, tableUID)
