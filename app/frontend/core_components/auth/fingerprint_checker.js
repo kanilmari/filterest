@@ -1,7 +1,7 @@
 // fingerprint_checker.js
 // Validates the browser fingerprint against the stored session on page load.
 // Bridges browser-identity checks and session auth by running after setAuthModes() to avoid a CookieStore race.
-// Exists to detect session hijacking early; silently skips on 429 rate-limit responses.
+// Exists to detect session hijacking early; skips rate limits, network failures and server errors, which prove nothing about the browser.
 import { gather_browser_fingerprint_hash } from "../../reusable_components/browser_identity_builder.js";
 import { endpoint_router } from "../endpoints/endpoint_router.js";
 import { clearClientAuthArtifacts } from "./logout_shell_reset.js";
@@ -101,6 +101,16 @@ export async function checkFingerprint(bootButtonState) {
         // loop on mobile devices where the startup request path is less stable.
         if (isNetworkLikeFingerprintError(err)) {
             console.error("[FingerprintCheck] network-like startup failure; skipping session reset", details);
+            return;
+        }
+
+        // A server error means the check could not be completed, for example because
+        // the identity could not be saved (check_fingerprint.go). A wrong browser is
+        // answered as an authentication failure, never as a 5xx, so nothing is reset
+        // here: the server goes on deciding about the sign-in, and the next check tries
+        // again.
+        if (details.status >= 500) {
+            console.error("[FingerprintCheck] server error; skipping session reset, the next check tries again", details);
             return;
         }
 

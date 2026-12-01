@@ -4,15 +4,20 @@
 package auth
 
 import (
+	"bytes"
 	"encoding/json"
+	"log"
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
 
 	e_sessions "easelect/backend/core_components/sessions"
+
+	"github.com/gorilla/securecookie"
 )
 
 // A browser update changes the identity of every signed-in browser at once.
@@ -164,5 +169,138 @@ func TestCheckFingerprintSignedInEnrollmentAndMatch(t *testing.T) {
 		if !enrolled && len(answer.Result().Cookies()) != 2 {
 			t.Fatal("enrollment did not write session and fingerprint cookies")
 		}
+	}
+}
+
+// fingerprintCheckAnswers is the contract fingerprint_checker.test.js replays in the browser.
+func fingerprintCheckAnswers(t *testing.T) map[string]struct {
+	Status int
+	Body   map[string]interface{}
+} {
+	t.Helper()
+	content, err := os.ReadFile("../../../testing/shared_contracts/fingerprint_check_answers.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(content, &raw); err != nil {
+		t.Fatal(err)
+	}
+	answers := map[string]struct {
+		Status int
+		Body   map[string]interface{}
+	}{}
+	for _, name := range []string{"identity_not_saved", "accepted"} {
+		answer := answers[name]
+		if err := json.Unmarshal(raw[name], &answer); err != nil {
+			t.Fatal(name, err)
+		}
+		answers[name] = answer
+	}
+	return answers
+}
+
+// A session cookie that cannot be written leaves the browser identity unsaved. The answer
+// must say so before any cookie is sent: a fingerprint cookie beside a session that never
+// got the same value reads as another browser. The answer is a server failure and not an
+// authentication failure, so the browser resets nothing (fingerprint_checker.test.js reads
+// the same contract), and the sign-in is left exactly as it was: still without its browser
+// binding, so the protected stages go on refusing it, and still able to get the binding
+// with the same cookies once the session can be written again.
+func TestCheckFingerprintReportsAnEnrollmentThatCouldNotBeSaved(t *testing.T) {
+	store := prepareLoginHandlerSessionStore(t)
+	answers := fingerprintCheckAnswers(t)
+
+	carrier := httptest.NewRequest(http.MethodGet, "/", nil)
+	session, err := store.Get(carrier, e_sessions.SessionName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Values["user_id"] = 5
+	session.Values["device_id"] = "device-of-this-browser"
+	saved := httptest.NewRecorder()
+	if err := session.Save(carrier, saved); err != nil {
+		t.Fatal(err)
+	}
+	// The browser's cookie jar: every answer's cookies replace the ones it holds.
+	jar := map[string]*http.Cookie{e_sessions.DeviceIDCookieName(): {Name: e_sessions.DeviceIDCookieName(), Value: "device-of-this-browser"}}
+	keep := func(answer *httptest.ResponseRecorder) {
+		for _, cookie := range answer.Result().Cookies() {
+			jar[cookie.Name] = cookie
+		}
+	}
+	keep(saved)
+	request := func(method, target, body string) *http.Request {
+		r := httptest.NewRequest(method, target, strings.NewReader(body))
+		for _, cookie := range jar {
+			r.AddCookie(cookie)
+		}
+		return r
+	}
+	bound := func() bool {
+		r := request(http.MethodGet, "/", "")
+		loaded, err := e_sessions.Load(r)
+		if err != nil || loaded.Values["user_id"] != 5 {
+			t.Fatalf("the sign-in changed: %v %v", loaded.Values["user_id"], err)
+		}
+		return e_sessions.RequestCarriesSessionBinding(r, loaded)
+	}
+	expect := func(answer *httptest.ResponseRecorder, name string) {
+		t.Helper()
+		var body map[string]interface{}
+		if err := json.NewDecoder(answer.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if want := answers[name]; answer.Code != want.Status || !reflect.DeepEqual(body, want.Body) {
+			t.Errorf("answer = %d %v, want %s = %d %v", answer.Code, body, name, want.Status, want.Body)
+		}
+	}
+	setCookieLimit := func(length int) {
+		for _, codec := range store.Codecs {
+			codec.(*securecookie.SecureCookie).MaxLength(length)
+		}
+	}
+
+	if bound() {
+		t.Fatal("the fixture's sign-in is bound before its enrollment")
+	}
+	before := maps.Clone(jar)
+
+	// The session can still be read, but nothing more can be written into its cookie.
+	setCookieLimit(len(jar[e_sessions.SessionName].Value))
+	var output bytes.Buffer
+	originalOutput := log.Writer()
+	log.SetOutput(&output)
+	t.Cleanup(func() { log.SetOutput(originalOutput) })
+	failing := request(http.MethodPost, "/api/check-fingerprint", `{"fingerprint":"same-browser"}`)
+	answer := httptest.NewRecorder()
+	CheckFingerprintHandler(answer, failing)
+	log.SetOutput(originalOutput)
+
+	expect(answer, "identity_not_saved")
+	if cookies := answer.Header().Values("Set-Cookie"); len(cookies) != 0 {
+		t.Errorf("a failed enrollment sent %d cookie(s)", len(cookies))
+	}
+	if strings.Contains(output.String(), "saved to session") || !strings.Contains(output.String(), "writing the session failed") {
+		t.Errorf("a failed enrollment was not logged as one: %q", output.String())
+	}
+	// A later stage of the same request could write the session; it must not carry an
+	// identity the browser was never given.
+	if loaded, err := e_sessions.Load(failing); err != nil || loaded.Values["fingerprint_hash"] != nil {
+		t.Errorf("the unsaved identity stayed in the request's session: %v", err)
+	}
+	keep(answer)
+	if !reflect.DeepEqual(before, jar) || bound() {
+		t.Error("the failed enrollment changed the browser's cookies")
+	}
+
+	// The same browser, with the same cookies, once the session can be written again.
+	setCookieLimit(4096)
+	answer = httptest.NewRecorder()
+	CheckFingerprintHandler(answer, request(http.MethodPost, "/api/check-fingerprint", `{"fingerprint":"same-browser"}`))
+	keep(answer)
+	expect(answer, "accepted")
+	if !bound() {
+		t.Error("the retry did not bind the sign-in to its browser")
 	}
 }

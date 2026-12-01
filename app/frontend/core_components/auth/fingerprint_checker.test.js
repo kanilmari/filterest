@@ -5,6 +5,7 @@
 // @vitest-environment jsdom
 
 import { describe, test, expect, beforeEach, vi } from 'vitest';
+import answerContract from '../../../testing/shared_contracts/fingerprint_check_answers.json';
 
 const gatherFingerprintHashMock = vi.fn();
 const endpointRouterMock = vi.fn();
@@ -163,6 +164,70 @@ describe('checkFingerprint', () => {
     await mod.checkFingerprint('logout');
 
     expect(endpointRouterMock).toHaveBeenCalledTimes(1);
+  });
+
+  // The answers are the contract check_fingerprint_test.go proves the handler gives, read here by
+  // the real request pipeline. The server could not finish the check; nothing says this is another
+  // browser, so nothing is reset and the next check binds it.
+  test('resets nothing when the server could not save the identity, and the next check is accepted', async () => {
+    const sent = [];
+    const answer = ({ status, body }) => new Response(JSON.stringify(body), {
+      status, headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
+    const answers = [answerContract.identity_not_saved, answerContract.accepted];
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const path = String(url);
+      if (path.includes('csrf')) {
+        return new Response('{"csrf_token":"token"}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      sent.push(path);
+      return answer(answers.shift());
+    }));
+    gatherFingerprintHashMock.mockResolvedValue('abc123');
+    const mod = await loadModule();
+    const { runApiPipeline } = await import('../pipeline/api_pipeline.js');
+    endpointRouterMock.mockImplementation((routeName, options) => runApiPipeline({
+      routeName, method: options.method, bodyData: options.body_data, urlParams: '', headers: {},
+      returnResponse: options.returnResponse, suppressErrorToast: true,
+    }));
+
+    await mod.checkFingerprint('logout');
+
+    expect(sent).toEqual(['/api/check-fingerprint']);
+    expect(publishAuthLogoutMock).not.toHaveBeenCalled();
+    expect(clearClientAuthArtifactsMock).not.toHaveBeenCalled();
+    expect(navigateToLoginEntryMock).not.toHaveBeenCalled();
+    expect(localStorage.getItem('button_state')).toBe('logout');
+
+    await mod.checkFingerprint('logout');
+
+    expect(sent).toEqual(['/api/check-fingerprint', '/api/check-fingerprint']);
+    expect(endpointRouterMock).toHaveBeenCalledTimes(2);
+    vi.unstubAllGlobals();
+  });
+
+  test.each([500, 502, 503, 504])('a server error (%i) is not a fingerprint mismatch', async (status) => {
+    gatherFingerprintHashMock.mockResolvedValue('abc123');
+    endpointRouterMock.mockRejectedValue(Object.assign(new Error('server error'), { status }));
+    const mod = await loadModule();
+
+    await mod.checkFingerprint('logout');
+
+    expect(endpointRouterMock).toHaveBeenCalledTimes(1);
+    expect(clearClientAuthArtifactsMock).not.toHaveBeenCalled();
+    expect(navigateToLoginEntryMock).not.toHaveBeenCalled();
+  });
+
+  test.each([400, 403, 409])('a refusal (%i) that nothing else handled still resets the session', async (status) => {
+    gatherFingerprintHashMock.mockResolvedValue('abc123');
+    endpointRouterMock
+      .mockRejectedValueOnce(Object.assign(new Error('refused'), { status }))
+      .mockResolvedValueOnce({ ok: true });
+    const mod = await loadModule();
+
+    await mod.checkFingerprint('logout');
+
+    expect(endpointRouterMock).toHaveBeenNthCalledWith(2, 'resetSession', { method: 'POST', returnResponse: true });
   });
 
   test('resets the session and uses SPA navigation on genuine fingerprint failures', async () => {

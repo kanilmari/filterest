@@ -56,8 +56,17 @@ func CheckFingerprintHandler(w http.ResponseWriter, r *http.Request) {
 	if sessFingerprint == "" {
 		hmacVal := HMACFingerprint(req.Fingerprint)
 		session.Values["fingerprint_hash"] = hmacVal
+		// Saved before the cookie is sent: a cookie beside a session that never got the
+		// same value reads as another browser. A failed save is a server failure, not a
+		// mismatch: the sign-in stays as it was, still without its binding, the browser
+		// resets nothing (fingerprint_checker.js) and its next check tries again. Save has
+		// logged the failure.
+		if err := e_sessions.Save(w, r, session); err != nil {
+			delete(session.Values, "fingerprint_hash")
+			httpresponse.RespondWithError(w, http.StatusInternalServerError, "browser identity not saved")
+			return
+		}
 		setFingerprintCookie(w, hmacVal)
-		_ = e_sessions.Save(w, r, session)
 		log.Printf("[CheckFingerprintHandler] new fingerprint saved to session ✅")
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"ok":true}`))

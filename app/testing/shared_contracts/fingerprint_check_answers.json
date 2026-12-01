@@ -1,0 +1,16 @@
+{
+  "_comment": "Read by check_fingerprint_test.go, which proves the handler gives these answers, and by fingerprint_checker.test.js, which proves what the browser does with them.",
+  "identity_not_saved": {
+    "status": 500,
+    "body": {
+      "error": "browser identity not saved",
+      "code": 500
+    }
+  },
+  "accepted": {
+    "status": 200,
+    "body": {
+      "ok": true
+    }
+  }
+}
