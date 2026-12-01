@@ -415,7 +415,7 @@
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
     "path": "app/server_tools/licenses/browser_bundle_provenance.json",
-    "sha256": "1e22ea96074b00bcb2e8ab279ee1ce719469eb5b748b6a2d195403f91473ddb6"
+    "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
   "database_version": "9.13.10",
@@ -845,7 +845,7 @@
         },
         {
           "path": "THIRD_PARTY_LICENSES/npm-build-hyphen-1.14.1-9bed4e7abcdd-2-hyphen-1.14.1-patterns-NOTICE.md",
-          "sha256": "5ad2a205eec74a7eccbb61df15fbdda07605a720cd2f56ee4c89c4a8193be135",
+          "sha256": "88b6cedd86652b1fb923222aee33fa1dde3063c954bc29914808564542c53b6e",
           "source_file": "hyphen-1.14.1-patterns-NOTICE.md"
         }
       ],

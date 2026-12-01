@@ -148,8 +148,8 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
   expect(box!.width).toBeLessThanOrEqual(440);
   expect(box!.height).toBeLessThanOrEqual(viewportHeight * 0.97 + 1);
   await expect(panel.locator('.dataset-cover-test-palette__heading')).toBeVisible();
-  await expect(panel.locator('.dataset-cover-test-palette__group-icon')).toHaveCount(5);
-  await expect(panel.locator('.dataset-cover-test-palette__group-chevron')).toHaveCount(5);
+  await expect(panel.locator('.dataset-cover-test-palette__group-icon')).toHaveCount(6);
+  await expect(panel.locator('.dataset-cover-test-palette__group-chevron')).toHaveCount(6);
 
   const coverVisible = panel.locator(
     '[data-testid="dataset-cover-test-palette-cover-visible"]'

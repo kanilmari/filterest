@@ -519,6 +519,7 @@
         "app/testing/e2e/E_search_filter/E2_vector_search.spec.ts", "app/testing/e2e/E_search_filter/E3_row_filtering.spec.ts", "app/testing/e2e/E_search_filter/E4_filter_bar.spec.ts", "app/testing/e2e/E_search_filter/E5_search_panel.spec.ts",
         "app/testing/e2e/E_search_filter/E6_active_filter_tags.spec.ts", "app/testing/e2e/E_search_filter/E7_remove_filter.spec.ts", "app/testing/e2e/E_search_filter/E8_filterbar_nav_layering.spec.ts", "app/testing/e2e/E_search_filter/E9_admin_version_info.spec.ts",
         "app/testing/e2e/F_sort/F1_sort_dropdown.spec.ts", "app/testing/e2e/F_sort/F2_column_header_sort.spec.ts", "app/testing/e2e/G_navigation/G11_home_phone_layout.spec.ts", "app/testing/e2e/G_navigation/G2_tab_click.spec.ts",
+        "app/testing/e2e/G_navigation/G18_media_tab_shape.spec.ts",
         "app/testing/e2e/G_navigation/G4_svg_tab_alignment.spec.ts", "app/testing/e2e/G_navigation/G5_history_forward.spec.ts", "app/testing/e2e/G_navigation/G6_custom_views.spec.ts", "app/testing/e2e/G_navigation/G7_dataset_scroll_retention.spec.ts",
         "app/testing/e2e/G_navigation/G8_dataset_url_and_initial_count.spec.ts", "app/testing/e2e/G_navigation/G9_dataset_alias_reload.spec.ts", "app/testing/e2e/H_forms/H1_form_fields.spec.ts", "app/testing/e2e/H_forms/H2_fk_dropdown_form.spec.ts",
         "app/testing/e2e/H_forms/H3_many_to_many.spec.ts", "app/testing/e2e/H_forms/H4_textarea_autoresize.spec.ts", "app/testing/e2e/H_forms/H5_form_validation.spec.ts", "app/testing/e2e/H_forms/H6_file_upload.spec.ts",

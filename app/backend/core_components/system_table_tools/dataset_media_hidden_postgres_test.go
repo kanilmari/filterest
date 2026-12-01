@@ -255,42 +255,28 @@ func TestDatasetHeaderSavesHiddenWithoutDeletingAndRestoresPostgres(t *testing.T
 	}
 }
 
-func TestGroupedTablesIgnoresHiddenMediaPostgres(t *testing.T) {
+// The dataset catalogue carries each picture's own visibility and leaves the tab shape to the browser, so each
+// role must follow its own switch. Combinations matter: one hidden picture must never hide the other one.
+// The fixture has no appearance tables, so the reader logs a missing cover strength and still reports the cover.
+func TestPresentationPicturesIgnoreHiddenMediaPostgres(t *testing.T) {
 	db := datasetMediaHiddenPostgres(t)
-	for _, tc := range []struct{ cover, background, want bool }{{false, false, true}, {true, false, true}, {false, true, true}, {true, true, false}} {
+	for _, tc := range []struct{ cover, background bool }{{false, false}, {true, false}, {false, true}, {true, true}} {
 		if _, err := db.Exec(`UPDATE system_dataset_media SET hidden=CASE WHEN media_role='cover' THEN $1::boolean ELSE $2::boolean END`, tc.cover, tc.background); err != nil {
 			t.Fatal(err)
 		}
-		rows, err := db.Query(buildGroupedTablesQuery("NULL::varchar AS icon_key"))
+		pictures, err := readPresentationPictures(db, []int64{104, 105}, false)
 		if err != nil {
 			t.Fatal(err)
 		}
-		seen := false
-		for rows.Next() {
-			var id, uid int
-			var name string
-			var isDefault, filterbar, main, about, current, top, hasMedia bool
-			var folder sql.NullInt64
-			var icon sql.NullString
-			if err := rows.Scan(&id, &uid, &name, &isDefault, &filterbar, &main, &about, &folder, &current, &top, &icon, &hasMedia); err != nil {
-				t.Fatal(err)
-			}
-			if name == "orders" {
-				seen = true
-				if hasMedia != tc.want {
-					t.Fatalf("flags=%+v media=%v", tc, hasMedia)
-				}
-			}
-			if name == "empty" && hasMedia {
-				t.Fatal("empty slot counts as presentation media")
-			}
+		orders, empty := pictures[104], pictures[105]
+		if orders == nil || empty == nil {
+			t.Fatalf("missing datasets: %+v", pictures)
 		}
-		if err := rows.Err(); err != nil {
-			t.Fatal(err)
+		if orders.Cover == tc.cover || orders.Background == tc.background {
+			t.Fatalf("flags=%+v cover=%v background=%v", tc, orders.Cover, orders.Background)
 		}
-		rows.Close()
-		if !seen {
-			t.Fatal("missing orders")
+		if empty.Cover || empty.Background {
+			t.Fatalf("empty slot counts as presentation media: %+v", *empty)
 		}
 	}
 }
