@@ -142,7 +142,7 @@ func TestDisposableTheArticleReportsThePictureTheCardShows(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
-			got, hasFields, err := readRelatedCardPicture(db, actor, testCase.table, testCase.rowID)
+			got, _, hasFields, err := readRelatedCardPicture(db, actor, testCase.table, testCase.rowID)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,7 +178,7 @@ func TestDisposableTheArticleKeepsLibraryPicturesTheViewerMayOpen(t *testing.T) 
 		{table: "about", rowID: 5, want: "media/174668a1-2efa-45a6-aa6c-d8a4ee8ec069/original/image.png?v=1"},
 	}
 	for _, testCase := range cases {
-		got, _, err := readRelatedCardPicture(db, actor, testCase.table, testCase.rowID)
+		got, _, _, err := readRelatedCardPicture(db, actor, testCase.table, testCase.rowID)
 		if err != nil {
 			t.Fatal(err)
 		}

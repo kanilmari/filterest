@@ -22,6 +22,7 @@ import (
 	pgvector "github.com/pgvector/pgvector-go"
 
 	auth "easelect/backend/core_components/auth"
+	"easelect/backend/core_components/dbutils"
 	dtt_openai "easelect/backend/core_components/dynamic_table_tools/ai_features"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud/dtt_2_column_read"
 	dtt_models "easelect/backend/core_components/dynamic_table_tools/dtt_models"
@@ -294,6 +295,18 @@ func GetResultsVector(response_writer http.ResponseWriter, request *http.Request
 		httpresponse.RespondWithError(response_writer, http.StatusInternalServerError, "error processing rows")
 		return
 	}
+
+	// The same authorization as get-results, in its order: first the row's own gallery
+	// decides its cached picture, then the media library its independent one. This
+	// response adds no card support, and its projection has id only where the reader's
+	// role can select it.
+	actor := dbutils.NewRequestActorContext(userID, userRole)
+	if err := guardRowsOfDataset(readQuerier, requestGalleryMetadata(request, currentDb), table_name, query_results, actor); err != nil {
+		log.Printf("\033[31merror authorizing card pictures: %s\033[0m\n", middlewares.AppLogSearchError(err, "GetResultsVector", table_name))
+		httpresponse.RespondWithError(response_writer, http.StatusInternalServerError, "error authorizing card pictures")
+		return
+	}
+	FilterIndependentMediaRows(readQuerier, actor, query_results)
 
 	logVectorSearchResultMetadata(table_name, len(query_results))
 

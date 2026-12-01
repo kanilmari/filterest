@@ -28,15 +28,17 @@ import (
 // picture this viewer may not open, written as a full or a relative address and alone or
 // inside such a map, is reported as no picture, so no language can show it.
 // hasFields is false when the parent has no field that can show a picture; otherwise an
-// empty value means the row shows none.
-func readRelatedCardPicture(querier dbutils.Querier, actor dbutils.RequestActorContext, parentTable string, parentID int) (string, bool, error) {
+// empty value means the row shows none. fromCache says the value comes from cached_image
+// alone, so the gallery still decides it: authorizeRelatedCardPicture, after the caller has
+// released its snapshot. A field an author wrote is shown as written.
+func readRelatedCardPicture(querier dbutils.Querier, actor dbutils.RequestActorContext, parentTable string, parentID int) (picture string, fromCache, hasFields bool, err error) {
 	fields, err := dtt_card_picture.ReadOwnPictureFields(querier, parentTable)
 	if err != nil {
-		return "", false, err
+		return "", false, false, err
 	}
 	columns := fields.Columns()
 	if len(columns) == 0 {
-		return "", false, nil
+		return "", false, false, nil
 	}
 	selected := make([]string, len(columns))
 	scanned := make([]sql.NullString, len(columns))
@@ -50,10 +52,10 @@ func readRelatedCardPicture(querier dbutils.Querier, actor dbutils.RequestActorC
 		parentID,
 	).Scan(targets...)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", true, nil
+		return "", false, true, nil
 	}
 	if err != nil {
-		return "", true, err
+		return "", false, true, err
 	}
 	values := make(map[string]string, len(columns))
 	for index, column := range columns {
@@ -61,8 +63,10 @@ func readRelatedCardPicture(querier dbutils.Querier, actor dbutils.RequestActorC
 	}
 	shown := dtt_card_picture.ChooseShownPicture(fields, values)
 	if shown == "" {
-		return "", true, nil
+		return "", false, true, nil
 	}
+	values["cached_image"] = ""
+	fromCache = dtt_card_picture.ChooseShownPicture(fields, values) != shown
 	guarded := []map[string]interface{}{{"cached_image": shown}}
 	for _, reference := range mediaLibraryReferencesIn(shown) {
 		guarded = append(guarded, map[string]interface{}{"cached_image": reference})
@@ -70,11 +74,23 @@ func readRelatedCardPicture(querier dbutils.Querier, actor dbutils.RequestActorC
 	FilterIndependentMediaRows(querier, actor, guarded)
 	for _, embedded := range guarded[1:] {
 		if embedded["cached_image"] == nil {
-			return "", true, nil
+			return "", false, true, nil
 		}
 	}
 	value, _ := guarded[0]["cached_image"].(string)
-	return value, true, nil
+	return value, fromCache, true, nil
+}
+
+// authorizeRelatedCardPicture returns a cached picture only when its own gallery row is
+// visible to the viewer, as every other row response does. A hidden one gives no picture;
+// another field's picture is never shown in its place.
+func authorizeRelatedCardPicture(q, metadata dbutils.Querier, actor dbutils.RequestActorContext, parentTable string, parentID int, picture string) (string, error) {
+	row := map[string]interface{}{"id": int64(parentID), "cached_image": picture}
+	if err := guardRowsOfDataset(q, metadata, parentTable, []map[string]interface{}{row}, actor); err != nil {
+		return "", err
+	}
+	authorized, _ := row["cached_image"].(string)
+	return authorized, nil
 }
 
 func fetchOutgoingReferencedTableResults(
@@ -209,7 +225,12 @@ func fetchOutgoingReferencedTableResults(
 			continue
 		}
 
-		FilterIndependentMediaRows(readQuerier, dbutils.NewRequestActorContext(userID, userRole), tableRows)
+		actor := dbutils.NewRequestActorContext(userID, userRole)
+		if err := guardRowsOfDataset(readQuerier, requestGalleryMetadata(request, currentDb), fk.ReferencedTable, tableRows, actor); err != nil {
+			log.Printf("\033[31merror: authorizing card pictures of referenced table %s: %s\033[0m\n", fk.ReferencedTable, err.Error())
+			continue
+		}
+		FilterIndependentMediaRows(readQuerier, actor, tableRows)
 		relatedTables = append(relatedTables, RelatedTableResult{
 			Table_name:         fk.ReferencedTable,
 			Column_name:        fk.ReferencedColumn,

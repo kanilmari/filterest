@@ -1,5 +1,5 @@
 // gallery_cache_handlers_test.go
-// Exercises ordinary and intelligent responses with views and legacy support flags.
+// Exercises ordinary, intelligent and vector responses with views and legacy support flags.
 // Shares real sessions, permission/policy builders and offline text/AI packets.
 // Denied pictures disappear; failed kind evidence stays absent from every packet.
 package dtt_1_row_read
@@ -122,6 +122,8 @@ func (c *galleryHandlerConn) QueryContext(ctx context.Context, q string, args []
 			[]driver.Value{int64(1), "id", "integer", int64(1), "NO", "NO", nil, "", false},
 			[]driver.Value{int64(2), "cached_image", "text", int64(2), "YES", "NO", nil, "image", false},
 			[]driver.Value{int64(3), "cached_image_title", "text", int64(3), "YES", "NO", nil, "", false}), nil
+	case strings.Contains(q, "FROM information_schema.column_privileges"):
+		return rows([]string{"column_name"}, []driver.Value{"id"}, []driver.Value{"cached_image"}, []driver.Value{"cached_image_title"}), nil
 	case strings.Contains(q, "FROM information_schema.columns") && strings.Contains(q, "SELECT EXISTS"):
 		return rows([]string{"exists"}, []driver.Value{false}), nil
 	case strings.Contains(q, "FROM information_schema.columns") && len(args) > 0 && args[0].Value == "gallery_handler_parent":
@@ -136,7 +138,7 @@ func (c *galleryHandlerConn) QueryContext(ctx context.Context, q string, args []
 }
 
 func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
-	for _, mode := range []string{"ordinary", "intelligent", "stream"} {
+	for _, mode := range []string{"ordinary", "intelligent", "stream", "vector"} {
 		for _, support := range []struct {
 			params     string
 			include    bool
@@ -159,7 +161,8 @@ func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
 			{"view_key=article_view", true, "row-presentation"},
 			{"view_key=product_card&include_card_support=0", true, "row-presentation"},
 		} {
-			include := support.include
+			// Vector search adds no card support, whatever the request asks for.
+			include := support.include && mode != "vector"
 			for _, tc := range []struct {
 				name, cached                  string
 				allowed, visible, empty, kept bool
@@ -280,9 +283,12 @@ func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
 					}
 					rec := httptest.NewRecorder()
 					state.responseHeaders = rec.Header()
-					if mode == "ordinary" {
+					switch mode {
+					case "ordinary":
 						GetResults(rec, req)
-					} else {
+					case "vector":
+						GetResultsVector(rec, req)
+					default:
 						GetIntelligentResultsHandlerWrapper(rec, req)
 					}
 					if rec.Code != http.StatusOK {

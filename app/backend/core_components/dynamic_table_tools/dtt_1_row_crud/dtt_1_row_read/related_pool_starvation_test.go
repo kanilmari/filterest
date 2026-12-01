@@ -203,6 +203,11 @@ func relatedPoolRules() []scriptedRule {
 		scriptedRule{fragment: "AND column_name = $2", columns: []string{"exists"}, rows: [][]driver.Value{{false}}},
 		scriptedRule{fragment: "SELECT c.column_name", columns: []string{"column_name"}},
 		scriptedRule{fragment: "public.app_row_actor_column", columns: []string{"column_name", "role"}},
+		// The shown picture is the gallery's: it is classified and authorized after the snapshot.
+		scriptedRule{fragment: `SELECT table_uid FROM system_db_tables`, columns: []string{"uid"}, rows: [][]driver.Value{{int64(20)}}},
+		scriptedRule{fragment: `SELECT "parent_rows_id","filename" FROM "parent_rows_assets"`, columns: []string{"parent", "filename"}, rows: [][]driver.Value{{int64(7), "own.png"}}},
+		scriptedRule{fragment: `SELECT "parent_rows_id", "filename", 0 AS "type_id"`, columns: []string{"parent", "filename", "type", "metadata", "title", "original"},
+			rows: [][]driver.Value{{int64(7), "own.png", int64(0), "", "", ""}}},
 		scriptedRule{fragment: `FROM "parent_rows_assets"`, columns: []string{"id", "filename"}, rows: [][]driver.Value{{int64(1), "own.png"}, {int64(2), "file.pdf"}}},
 		scriptedRule{fragment: `FROM "parent_rows_notes"`, columns: []string{"id", "title"}, rows: [][]driver.Value{{int64(9), "note"}}},
 		scriptedRule{fragment: `SELECT "cached_image"::text`, columns: []string{"picture"}, rows: [][]driver.Value{{"own.png"}}},

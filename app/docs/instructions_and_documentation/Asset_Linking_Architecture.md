@@ -374,6 +374,13 @@ written, query included, and a refused one is removed, a `cached_image` together
 derived `cached_image_*` fields. It reads no other field, so a library address in a dataset's
 own image field stays in row responses and only the storage route refuses its file.
 
+A `cached_image` that names a file of the row's own gallery is given only to a viewer who sees
+a gallery row with that file. Ordinary lists, intelligent and vector search, related rows and
+`card_picture` remove the name, and the storage route refuses the file by the same classifier,
+because gallery file names can be guessed. `card_picture` then reports no picture; it never
+moves on to another field. The rule is in
+[Permission Model](Permission_Model.md).
+
 These differences remain:
 - For an empty image-role field that the card does not hide, the card shows a letter avatar,
   and the article shows the row's next picture. The same applies to an empty value for the

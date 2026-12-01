@@ -21,14 +21,29 @@ type cardGalleryRead struct {
 	contentErr     error
 }
 
+// galleryMetadataQuerier is the owning connection relation metadata and file references
+// are read through, within the caller's read budget; without one it is q itself.
+func galleryMetadataQuerier(q dbutils.Querier) dbutils.Querier {
+	if backend.Db == nil {
+		return q
+	}
+	return dbutils.ReadBudgetFallback(q, backend.Db)
+}
+
 func (gallery *cardGalleryRead) discover(q dbutils.Querier, parentTable string) error {
+	return gallery.discoverOn(q, galleryMetadataQuerier(q), parentTable)
+}
+
+// discoverOn is discover for a caller that names the owning connection itself, so a
+// request that already holds one connection never waits here for a second one.
+func (gallery *cardGalleryRead) discoverOn(q, owner dbutils.Querier, parentTable string) error {
 	if gallery.discovered {
 		return gallery.discoveryErr
 	}
 	gallery.discovered = true
 	relation, err := dtt_card_picture.PictureRelationOf(q, parentTable)
-	if (relation == nil || err != nil) && backend.Db != nil && q != backend.Db {
-		fallback, fallbackErr := dtt_card_picture.PictureRelationOf(dbutils.ReadBudgetFallback(q, backend.Db), parentTable)
+	if (relation == nil || err != nil) && q != owner {
+		fallback, fallbackErr := dtt_card_picture.PictureRelationOf(owner, parentTable)
 		if fallbackErr == nil && fallback != nil {
 			relation, err = fallback, nil
 		} else if err == nil {
@@ -39,11 +54,7 @@ func (gallery *cardGalleryRead) discover(q dbutils.Querier, parentTable string) 
 	if err != nil || relation == nil {
 		return err
 	}
-	metadata := q
-	if backend.Db != nil {
-		metadata = dbutils.ReadBudgetFallback(q, backend.Db)
-	}
-	gallery.parentTableUID, gallery.discoveryErr = getTableUID(parentTable, metadata)
+	gallery.parentTableUID, gallery.discoveryErr = getTableUID(parentTable, owner)
 	return gallery.discoveryErr
 }
 

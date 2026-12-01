@@ -81,6 +81,14 @@ func (c *storageAuthorizationTestConn) QueryContext(_ context.Context, query str
 	return &storageAuthorizationTestRows{columns: next.columns, rows: next.rows}, nil
 }
 
+// ExecContext answers only the savepoints that protect the request transaction.
+func (c *storageAuthorizationTestConn) ExecContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Result, error) {
+	if !strings.Contains(query, "SAVEPOINT storage_read_check") {
+		return nil, fmt.Errorf("unexpected storage authorization statement: %s", query)
+	}
+	return driver.ResultNoRows, nil
+}
+
 func (r *storageAuthorizationTestRows) Columns() []string { return r.columns }
 func (*storageAuthorizationTestRows) Close() error        { return nil }
 
@@ -177,6 +185,16 @@ func storageRelations(rows ...[]driver.Value) storageAuthorizationQueuedQuery {
 		contains: "fk.target_insert_specs",
 		columns:  []string{"id", "child_table", "parent_table", "source_column_name", "target_insert_specs"},
 		rows:     rows,
+	}
+}
+
+// storageNoGallery answers the gallery lookup a derived cache needs for a dataset without
+// a gallery: no upload relation, no child relation, no table of the conventional name.
+func storageNoGallery() []storageAuthorizationQueuedQuery {
+	return []storageAuthorizationQueuedQuery{
+		{contains: "fk.target_insert_specs", columns: []string{"child_table", "parent_table", "source_column_name", "target_insert_specs"}},
+		{contains: "SELECT src.table_name, fk.source_column_name", columns: []string{"table_name", "source_column_name"}},
+		{contains: "FROM information_schema.tables", columns: []string{"exists"}, rows: [][]driver.Value{{false}}},
 	}
 }
 
@@ -301,11 +319,12 @@ func TestAuthorizeDatasetMediaStorageReadRequiresExactRegistryEntryAndDatasetRea
 }
 
 func TestAuthorizeStorageReadAllowsVisibleSelectableParentCache(t *testing.T) {
-	permissionDB, permissionState := openStorageAuthorizationTestDB(t, []storageAuthorizationQueuedQuery{
+	permissionDB, permissionState := openStorageAuthorizationTestDB(t, append([]storageAuthorizationQueuedQuery{
 		storageTableLookup("app_docs"),
 		storagePermissionLookup("app_docs"),
 		storageMediaColumns("cached_image"),
-	})
+		storageRelations(),
+	}, storageNoGallery()...))
 	roleDB, roleState := openStorageAuthorizationTestDB(t, []storageAuthorizationQueuedQuery{
 		emptyStorageRowPolicy(),
 		storageRowVisibility(true),
@@ -332,11 +351,12 @@ func TestAuthorizeStorageReadAllowsVisibleSelectableParentCache(t *testing.T) {
 }
 
 func TestAuthorizeStorageReadUsesRequestTransactionForRLSPilot(t *testing.T) {
-	permissionDB, permissionState := openStorageAuthorizationTestDB(t, []storageAuthorizationQueuedQuery{
+	permissionDB, permissionState := openStorageAuthorizationTestDB(t, append([]storageAuthorizationQueuedQuery{
 		storageTableLookup("app_service_catalog"),
 		storagePermissionLookup("app_service_catalog"),
 		storageMediaColumns("cached_image"),
-	})
+		storageRelations(),
+	}, storageNoGallery()...))
 	roleDB, roleState := openStorageAuthorizationTestDB(t, []storageAuthorizationQueuedQuery{
 		ownerFlagColumns(pilotExpectedFlags...),
 		storageRowVisibility(true),
@@ -369,19 +389,20 @@ func TestAuthorizeStorageReadUsesRequestTransactionForRLSPilot(t *testing.T) {
 }
 
 func TestAuthorizeStorageReadReusesSamePoolTransactionForRLSPilot(t *testing.T) {
-	db, state := openStorageAuthorizationTestDB(t, []storageAuthorizationQueuedQuery{
+	db, state := openStorageAuthorizationTestDB(t, append([]storageAuthorizationQueuedQuery{
 		storageTableLookup("app_service_catalog"),
 		storagePermissionLookup("app_service_catalog"),
 		ownerFlagColumns(pilotExpectedFlags...),
 		storageRowVisibility(true),
 		storageSelectableQuery("id", "cached_image"),
 		storageMediaColumns("cached_image"),
+		storageRelations(),
 		{
 			contains: `SELECT "cached_image"::text FROM "app_service_catalog"`,
 			columns:  []string{"cached_image"},
 			rows:     [][]driver.Value{{"104_7_9.png"}},
 		},
-	})
+	}, storageNoGallery()...))
 	ctx := dbutils.SetLazyTx(context.Background(), dbutils.NewLazyTx(db))
 
 	decision, err := AuthorizeStorageRead(

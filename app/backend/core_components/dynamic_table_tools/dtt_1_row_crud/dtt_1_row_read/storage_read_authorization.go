@@ -287,65 +287,108 @@ func authorizeCanonicalStorageRead(
 	if err != nil {
 		return StorageReadNotFound, err
 	}
-	matched, err := storageVisibleParentFieldMatches(
-		parentRead,
-		parentTable,
-		request.ParentRowID,
-		actor,
-		request,
-		request.TableUID,
-		intersectStorageColumns(mediaColumns, selectableColumns),
-	)
-	if err != nil {
-		return StorageReadNotFound, err
+	// The relations say which columns are caches. A list that cannot be read makes every
+	// column count as one, and its error is returned only if nothing else allows the file.
+	relations, relationErr := listStorageFileUploadRelationsStrict(permissionDB, parentTable)
+	if relationErr != nil {
+		relationErr = fmt.Errorf("load storage relations for %s: %w", parentTable, relationErr)
 	}
-	if matched {
-		return StorageReadAllowed, nil
-	}
-
-	relations, err := listStorageFileUploadRelationsStrict(permissionDB, parentTable)
-	if err != nil {
-		return StorageReadNotFound, fmt.Errorf("load storage relations for %s: %w", parentTable, err)
-	}
+	relationsReadable := relationErr == nil
 	relations = activeStorageRelations(relations)
-
 	cacheColumns := activeStorageCacheColumns(relations, parentTable)
-	matched, err = storageVisibleParentFieldMatches(
+	derived := map[string]bool{"cached_image": true}
+	for _, column := range cacheColumns {
+		derived[strings.TrimSpace(column)] = true
+	}
+	matched, err := storageMatchingParentFields(
 		parentRead,
 		parentTable,
 		request.ParentRowID,
 		actor,
 		request,
 		request.TableUID,
-		intersectStorageColumns(cacheColumns, selectableColumns),
+		intersectStorageColumns(append(mediaColumns, cacheColumns...), selectableColumns),
 	)
 	if err != nil {
 		return StorageReadNotFound, err
 	}
-	if matched {
+	cacheMatched := false
+	for _, column := range matched {
+		if !relationsReadable || derived[column] {
+			cacheMatched = true
+			continue
+		}
+		// An author wrote this field, and the row response delivers it as written.
 		return StorageReadAllowed, nil
 	}
 
+	// A visible row of any active upload relation opens the file.
+	checks := make([]func() (bool, error), 0, len(relations)+1)
 	for _, relation := range relations {
-		parentIDs, relationErr := visibleStorageRelationParentIDs(
-			ctx,
-			permissionDB,
-			roleDB,
-			actor,
-			relation,
-			request.TableUID,
-			request,
-			request.ParentRowID,
-		)
-		if relationErr != nil {
-			return StorageReadNotFound, relationErr
-		}
-		if len(parentIDs) > 0 {
+		checks = append(checks, func() (bool, error) {
+			parentIDs, err := visibleStorageRelationParentIDs(
+				ctx,
+				permissionDB,
+				roleDB,
+				actor,
+				relation,
+				request.TableUID,
+				request,
+				request.ParentRowID,
+			)
+			return len(parentIDs) > 0, err
+		})
+	}
+	// A cache only repeats a gallery row's file, so it opens the file exactly when the row
+	// responses would give its name (Permission_Model.md).
+	if cacheMatched {
+		checks = append(checks, func() (bool, error) {
+			return cachedPictureFileVisible(
+				func(galleryTable string) (dbutils.Querier, error) {
+					return storageRowQuerier(ctx, roleDB, galleryTable)
+				},
+				permissionDB,
+				actor,
+				parentTable,
+				request,
+				relationsReadable,
+			)
+		})
+	}
+	// Any one opens the file, and an error in one never closes another. The order changes
+	// only the cost: a visible relation row answers without discovering the gallery.
+	for _, check := range checks {
+		allowed, err := storageCheckInSavepoint(ctx, check)
+		if allowed && err == nil {
 			return StorageReadAllowed, nil
 		}
+		if err != nil {
+			relationErr = err
+		}
 	}
+	return StorageReadNotFound, relationErr
+}
 
-	return StorageReadNotFound, nil
+// storageCheckInSavepoint runs one check so that its failed statement ends only the check.
+// Inside the pilot's request transaction PostgreSQL would otherwise refuse every later
+// statement of the request. Without an open transaction the check runs as it is.
+func storageCheckInSavepoint(ctx context.Context, check func() (bool, error)) (bool, error) {
+	tx, open := dbutils.PeekTx(ctx)
+	if !open {
+		return check()
+	}
+	if _, err := tx.Exec("SAVEPOINT storage_read_check"); err != nil {
+		return false, fmt.Errorf("protect the storage read transaction: %w", err)
+	}
+	allowed, checkErr := check()
+	end := "RELEASE SAVEPOINT storage_read_check"
+	if checkErr != nil {
+		end = "ROLLBACK TO SAVEPOINT storage_read_check"
+	}
+	if _, err := tx.Exec(end); err != nil {
+		return false, fmt.Errorf("restore the storage read transaction: %w", err)
+	}
+	return allowed, checkErr
 }
 
 func authorizeLegacyStorageRead(
@@ -432,8 +475,18 @@ func storageActorCanReadTable(q dbutils.Querier, userID int, tableName string) (
 	)
 }
 
+// storageRowQuerier keeps every row read of one file on the request's own transaction
+// once the RLS pilot has opened it, so a picture never holds one pooled connection while
+// it waits for a second. Without a transaction the caller's role pool is used as before.
+func storageRowQuerier(ctx context.Context, roleDB *sql.DB, tableName string) (dbutils.Querier, error) {
+	if tx, ok := dbutils.PeekTx(ctx); ok {
+		return tx, nil
+	}
+	return getPilotReadQuerier(ctx, tableName, roleDB)
+}
+
 func prepareStorageRowRead(ctx context.Context, roleDB *sql.DB, tableName string) (storageRowReadContext, error) {
-	querier, err := getPilotReadQuerier(ctx, tableName, roleDB)
+	querier, err := storageRowQuerier(ctx, roleDB, tableName)
 	if err != nil {
 		return storageRowReadContext{}, fmt.Errorf("prepare storage row read for %s: %w", tableName, err)
 	}
@@ -533,7 +586,9 @@ func intersectStorageColumns(candidates []string, selectable map[string]bool) []
 	return columns
 }
 
-func storageVisibleParentFieldMatches(
+// storageMatchingParentFields returns the columns of the visible parent row that name the
+// requested file. All candidates are read in one statement.
+func storageMatchingParentFields(
 	read storageRowReadContext,
 	tableName string,
 	rowID int64,
@@ -541,9 +596,9 @@ func storageVisibleParentFieldMatches(
 	request StorageReadRequest,
 	defaultTableUID string,
 	columns []string,
-) (bool, error) {
+) ([]string, error) {
 	if len(columns) == 0 {
-		return false, nil
+		return nil, nil
 	}
 
 	selectExpressions := make([]string, 0, len(columns))
@@ -578,17 +633,18 @@ func storageVisibleParentFieldMatches(
 	}
 	if err := read.querier.QueryRow(query, args...).Scan(destinations...); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil
+			return nil, nil
 		}
-		return false, fmt.Errorf("read storage fields from %s row %d: %w", tableName, rowID, err)
+		return nil, fmt.Errorf("read storage fields from %s row %d: %w", tableName, rowID, err)
 	}
 
-	for _, value := range values {
+	var matched []string
+	for idx, value := range values {
 		if value.Valid && storageReferenceMatches(value.String, defaultTableUID, rowID, request) {
-			return true, nil
+			matched = append(matched, columns[idx])
 		}
 	}
-	return false, nil
+	return matched, nil
 }
 
 func activeStorageRelations(relations []storageFileUploadRelation) []storageFileUploadRelation {

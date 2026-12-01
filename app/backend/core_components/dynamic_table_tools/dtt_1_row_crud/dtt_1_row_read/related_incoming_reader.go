@@ -126,6 +126,7 @@ func readIncomingRelatedTables(request *http.Request, currentDb *sql.DB, metadat
 	actor dbutils.RequestActorContext, gallery *dtt_card_picture.PictureRelation) ([]RelatedTableResult, map[string]interface{}, error) {
 	results := make([]*RelatedTableResult, len(metadata))
 	picture := map[string]interface{}{}
+	shown := relatedPicture{}
 	useSnapshot := gallery != nil && parentTable != rlsPilotTableName && gallery.ChildTable != rlsPilotTableName
 	if useSnapshot {
 		// Only gallery rows and the shown picture need one REPEATABLE READ
@@ -148,7 +149,7 @@ func readIncomingRelatedTables(request *http.Request, currentDb *sql.DB, metadat
 					return err
 				}
 			}
-			readRelatedPictureInto(picture, q, actor, parentTable, parentID)
+			shown = readRelatedPicture(q, actor, parentTable, parentID)
 			return nil
 		}()
 		if err != nil {
@@ -168,6 +169,22 @@ func readIncomingRelatedTables(request *http.Request, currentDb *sql.DB, metadat
 			return nil, nil, err
 		}
 	}
+	// The galleries decide the cached pictures only here: their classification needs the
+	// owning connection, which nothing may wait for while the snapshot holds another one.
+	metadataDB := requestGalleryMetadata(request, currentDb)
+	for i, result := range results {
+		if result == nil || len(result.Rows) == 0 {
+			continue
+		}
+		q, err := getPilotReadQuerier(request.Context(), result.Table_name, currentDb)
+		if err != nil {
+			return nil, nil, errors.New("error initializing related row visibility check")
+		}
+		if err := guardRowsOfDataset(q, metadataDB, result.Table_name, result.Rows, actor); err != nil {
+			log.Printf("\033[31merror: authorizing card pictures of related table %s: %s\033[0m", result.Table_name, err)
+			results[i] = nil
+		}
+	}
 	ordered := []RelatedTableResult{}
 	for _, result := range results {
 		if result != nil {
@@ -175,19 +192,33 @@ func readIncomingRelatedTables(request *http.Request, currentDb *sql.DB, metadat
 		}
 	}
 	// The pilot picture stays after its rows in the request transaction.
-	if !useSnapshot {
-		if q, err := getPilotReadQuerier(request.Context(), parentTable, currentDb); err == nil {
-			readRelatedPictureInto(picture, q, actor, parentTable, parentID)
-		}
+	parentQuerier, err := getPilotReadQuerier(request.Context(), parentTable, currentDb)
+	if !useSnapshot && err == nil {
+		shown = readRelatedPicture(parentQuerier, actor, parentTable, parentID)
+	}
+	if shown.fromCache && err == nil {
+		shown.value, err = authorizeRelatedCardPicture(parentQuerier, metadataDB, actor, parentTable, parentID, shown.value)
+	}
+	if err != nil && shown.hasFields {
+		log.Printf("\033[33mwarning: shown picture of %s row %d not authorized: %s\033[0m", parentTable, parentID, err)
+	} else if shown.hasFields {
+		picture["card_picture"] = shown.value
 	}
 	return ordered, picture, nil
 }
 
-func readRelatedPictureInto(response map[string]interface{}, q dbutils.Querier, actor dbutils.RequestActorContext, parentTable string, parentID int) {
-	picture, hasFields, err := readRelatedCardPicture(q, actor, parentTable, parentID)
+// relatedPicture is the parent's shown picture before its gallery has authorized it.
+// hasFields is false when the response names no picture at all.
+type relatedPicture struct {
+	value                string
+	fromCache, hasFields bool
+}
+
+func readRelatedPicture(q dbutils.Querier, actor dbutils.RequestActorContext, parentTable string, parentID int) relatedPicture {
+	value, fromCache, hasFields, err := readRelatedCardPicture(q, actor, parentTable, parentID)
 	if err != nil {
 		log.Printf("\033[33mwarning: shown picture of %s row %d not readable: %s\033[0m", parentTable, parentID, err)
-	} else if hasFields {
-		response["card_picture"] = picture
+		return relatedPicture{}
 	}
+	return relatedPicture{value, fromCache, hasFields}
 }
