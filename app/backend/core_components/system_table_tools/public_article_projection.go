@@ -101,7 +101,7 @@ func projectPublicArticle(result frontPageArticleResult, language string, langua
 		available := articleValueLanguages(field.raw, field.meta.IsMultilingual)
 		if header, languageKey := articleHeaderRole(field.meta.CardElement); languageKey {
 			// A language-key title exists in every language its key is translated into.
-			key := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+			key := publicArticleHeadingValue(field, language)
 			available = nil
 			for _, code := range languages {
 				if strings.TrimSpace(translate(code, key)) != "" {
@@ -250,7 +250,7 @@ func publicArticleTitle(fields []publicArticleField, language string, translate 
 		if !header || articleValueIsNoTitle(field) {
 			continue
 		}
-		value := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+		value := publicArticleHeadingValue(field, language)
 		if field.meta.HideFalseNull && (string(field.raw) == "false" || value == "false" || value == "null") {
 			continue
 		}
@@ -278,7 +278,7 @@ func publicArticleTitle(fields []publicArticleField, language string, translate 
 			if !multilingual && !strings.Contains(dataType, "text") && !strings.Contains(dataType, "char") {
 				continue
 			}
-			value := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+			value := publicArticleHeadingValue(field, language)
 			if value == "" || strings.ContainsAny(value, "\r\n") || utf8.RuneCountInString(value) > 160 ||
 				strings.HasPrefix(value, "{") || strings.HasPrefix(value, "[") {
 				continue
@@ -318,10 +318,10 @@ func articleHeadingIsShown(stored string, field *publicArticleField) bool {
 // language key has copy in it. A plain text is in no language. Keys are compared
 // as the app reads them (resolveLangValue in
 // app/frontend/reusable_components/lang_value_reader.js): "zh-cn", "zh_CN" and
-// "zh-CN" are one language, although articleDisplayValue finds only the first.
+// "zh-CN" are one language.
 func articleTitleIsInLanguage(field *publicArticleField, language string, translate articleTranslator) bool {
 	if header, languageKey := articleHeaderRole(field.meta.CardElement); header && languageKey {
-		key := articleDisplayValue(field.raw, field.meta.IsMultilingual, language)
+		key := publicArticleHeadingValue(field, language)
 		return key != "" && strings.TrimSpace(translate(language, key)) != ""
 	}
 	for _, stored := range articleValueLanguages(field.raw, field.meta.IsMultilingual) {
@@ -330,6 +330,12 @@ func articleTitleIsInLanguage(field *publicArticleField, language string, transl
 		}
 	}
 	return false
+}
+
+// The heading determines a public language address. Compare its stored keys
+// the same way as the browser before falling back to another language.
+func publicArticleHeadingValue(field *publicArticleField, language string) string {
+	return articleDisplayValueWithLanguageKeys(field.raw, field.meta.IsMultilingual, language, true)
 }
 
 // normalizedArticleLanguage is a language code or a language map's key as the app compares them.
@@ -455,7 +461,7 @@ func articleValueLanguages(raw json.RawMessage, multilingual *bool) []string {
 	return languages
 }
 
-// articleChosenLanguage is the language articleDisplayValue's fallback chain
+// articleChosenLanguage is the language publicArticleHeadingValue's fallback chain
 // picks from the value's languages: the requested one, its base language,
 // English, then the value's first.
 func articleChosenLanguage(languages []string, requested string) string {
@@ -466,13 +472,13 @@ func articleChosenLanguage(languages []string, requested string) string {
 	base, _, _ := strings.Cut(requested, "-")
 	for _, wanted := range []string{requested, base, "en"} {
 		for _, available := range languages {
-			if available == wanted {
-				return available
+			if normalizedArticleLanguage(available) == wanted {
+				return wanted
 			}
 		}
 	}
 	if len(languages) > 0 {
-		return languages[0]
+		return normalizedArticleLanguage(languages[0])
 	}
 	return ""
 }

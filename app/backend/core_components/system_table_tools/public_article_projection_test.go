@@ -406,6 +406,8 @@ func TestProjectPublicArticleVersionsDoNotDependOnTheLanguageRead(t *testing.T) 
 		{"a key in lower case", `{"en":"Weather","zh-cn":"天气"}`, "", header, []string{"en", "zh-CN"}},
 		{"a key written as the site's code", `{"en":"Weather","zh-CN":"天气"}`, "", header, []string{"en", "zh-CN"}},
 		{"a key with an underscore", `{"en":"Weather","zh_CN":"天气"}`, "", header, []string{"en", "zh-CN"}},
+		{"a regional title with empty English", `{"en":"","zh-CN":"火车"}`, "", header, []string{"zh-CN"}},
+		{"a regional title with invisible English", `{"en":"<h1> </h1>","zh_CN":"火车"}`, "", header, []string{"zh-CN"}},
 		{"a key in capitals", `{"fi":"Otsikko","EN":"Title"}`, "", header, []string{"en", "fi"}},
 		{"the base language's key is another language", `{"en":"Weather","zh":"天气"}`, "", header, []string{"en"}},
 		{"the only text is shown everywhere and named by its key", `{"zh-CN":"天气"}`, "", header, []string{"zh-CN"}},
@@ -447,13 +449,15 @@ func TestProjectPublicArticleTitleLanguageIsTheShownHeadings(t *testing.T) {
 		{`{"sv":"<h1> </h1>"}`, `News`, "sv", "News", ""},
 		{`<h1> </h1>`, `{"en":"News"}`, "sv", "News", "en"},
 		{`{"sv":"Nyheter"}`, `{"en":"News"}`, "sv", "Nyheter", "sv"},
+		{`{"en":"","zh-CN":"火车"}`, `News`, "zh-CN", "火车", "zh-cn"},
+		{`{"en":"<h1> </h1>","zh_CN":"火车"}`, `News`, "zh-CN", "火车", "zh-cn"},
 		{`<h1> </h1>`, `<br>`, "sv", "", ""},
 	} {
 		kicker, _ := json.Marshal(c.kicker)
 		title, _ := json.Marshal(c.title)
 		result := projectionResult([]string{"id", "kicker", "title"}, types,
 			map[string]string{"id": `"8"`, "kicker": string(kicker), "title": string(title)})
-		article := projectPublicArticle(result, c.language, []string{"en", "fi", "sv"}, noTranslations)
+		article := projectPublicArticle(result, c.language, []string{"en", "fi", "sv", "zh-CN"}, noTranslations)
 		if article.Title != c.wantTitle || article.TitleLanguage != c.wantLanguage {
 			t.Errorf("%s, %s read in %s: title %q in %q, want %q in %q", c.kicker, c.title, c.language,
 				article.Title, article.TitleLanguage, c.wantTitle, c.wantLanguage)

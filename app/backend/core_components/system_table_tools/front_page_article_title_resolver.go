@@ -86,6 +86,10 @@ func articleHeaderRole(roles string) (header, languageKey bool) {
 // articleDisplayValue mirrors dataset_value_localizer.js/lang_value_reader.js:
 // explicit false preserves JSON; legacy language maps are recognized narrowly.
 func articleDisplayValue(raw json.RawMessage, multilingual *bool, language string) string {
+	return articleDisplayValueWithLanguageKeys(raw, multilingual, language, false)
+}
+
+func articleDisplayValueWithLanguageKeys(raw json.RawMessage, multilingual *bool, language string, normalizeStoredKeys bool) string {
 	if len(raw) == 0 || string(raw) == "null" {
 		return ""
 	}
@@ -108,7 +112,15 @@ func articleDisplayValue(raw json.RawMessage, multilingual *bool, language strin
 			}
 		}
 	}
-	language = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(language), "_", "-"))
+	if normalizeStoredKeys {
+		for key := range translations {
+			if key != normalizedArticleLanguage(key) {
+				translations = normalizedArticleTranslations(value)
+				break
+			}
+		}
+	}
+	language = normalizedArticleLanguage(language)
 	if language == "" {
 		language = "en"
 	}
@@ -132,4 +144,27 @@ func articleDisplayValue(raw json.RawMessage, multilingual *bool, language strin
 		}
 	}
 	return ""
+}
+
+// Match the browser's first string when several keys name the same language.
+// Reading keys in their stored order makes case and separator aliases deterministic.
+func normalizedArticleTranslations(value string) map[string]json.RawMessage {
+	translations := make(map[string]json.RawMessage)
+	decoder := json.NewDecoder(strings.NewReader(value))
+	_, _ = decoder.Token()
+	for decoder.More() {
+		key, err := decoder.Token()
+		if err != nil {
+			break
+		}
+		var candidate json.RawMessage
+		if decoder.Decode(&candidate) != nil {
+			break
+		}
+		code := normalizedArticleLanguage(key.(string))
+		if _, present := translations[code]; !present && len(candidate) > 0 && candidate[0] == '"' {
+			translations[code] = candidate
+		}
+	}
+	return translations
 }

@@ -40,7 +40,11 @@ type addressSite struct {
 }
 
 func titled(id string, titles map[string]string) stubArticle {
-	return stubArticle{PublicArticle: system_table_tools.PublicArticle{ID: id}, titles: titles}
+	byLanguage := make(map[string]string, len(titles))
+	for code, title := range titles {
+		byLanguage[strings.ToLower(strings.ReplaceAll(code, "_", "-"))] = title
+	}
+	return stubArticle{PublicArticle: system_table_tools.PublicArticle{ID: id}, titles: byLanguage}
 }
 
 // open installs the site: its languages in the registry and its articles in one menu dataset.
@@ -223,22 +227,24 @@ func addressSites() []addressSite {
 			},
 		},
 		{
-			// However its key is written, a Chinese title gives the article a Chinese version.
-			// Article 7's has the English words, as the server finds a key only in lower case.
+			// A Chinese title gives the article a Chinese version even with empty English.
+			// Article 7 still accepts its English address words in the Chinese variant.
 			name:      "a regional language",
 			languages: lang.PageLanguages{Enabled: []string{"en", "zh-CN"}, Published: []string{"en", "zh-CN"}, Default: "en"},
 			articles: []stubArticle{titled("6", map[string]string{"en": "Weather", "zh-cn": "天气"}),
-				titled("7", map[string]string{"en": "Trains", "zh-CN": "火车"}), titled("8", map[string]string{"zh-CN": "公交"})},
+				titled("7", map[string]string{"en": "Trains", "zh-CN": "火车"}), titled("8", map[string]string{"zh-CN": "公交"}),
+				titled("9", map[string]string{"en": "", "zh_CN": "火车"})},
 			pages: []addressPage{
 				{unqualified: "/", listed: []string{"/?lang=en", "/?lang=zh-CN"}, canonical: map[string]string{"": "/?lang=en", "zh-CN": "/?lang=zh-CN", "zh": "/?lang=zh-CN"}},
 				{unqualified: "/service_catalog", listed: []string{"/service_catalog?lang=en", "/service_catalog?lang=zh-CN"},
 					canonical: map[string]string{"": "/service_catalog?lang=en", "zh-CN": "/service_catalog?lang=zh-CN"}},
 				{unqualified: "/service_catalog/6-weather", listed: []string{"/service_catalog/6-weather?lang=en", "/service_catalog/6?lang=zh-CN"},
 					canonical: map[string]string{"": "/service_catalog/6-weather?lang=en", "zh-CN": "/service_catalog/6?lang=zh-CN"}},
-				{unqualified: "/service_catalog/7-trains", listed: []string{"/service_catalog/7-trains?lang=en", "/service_catalog/7-trains?lang=zh-CN"},
-					canonical: map[string]string{"": "/service_catalog/7-trains?lang=en", "zh-CN": "/service_catalog/7-trains?lang=zh-CN"}},
+				{unqualified: "/service_catalog/7-trains", listed: []string{"/service_catalog/7-trains?lang=en", "/service_catalog/7?lang=zh-CN"},
+					canonical: map[string]string{"": "/service_catalog/7-trains?lang=en", "zh-CN": "/service_catalog/7?lang=zh-CN"}},
 				{unqualified: "/service_catalog/8", listed: []string{"/service_catalog/8?lang=zh-CN"},
 					canonical: map[string]string{"": "/service_catalog/8?lang=zh-CN", "zh-CN": "/service_catalog/8?lang=zh-CN"}},
+				one("/service_catalog/9", "/service_catalog/9?lang=zh-CN"),
 			},
 		},
 	}
@@ -282,6 +288,15 @@ func TestEveryAddressOfAPageDeclaresOneTheSitemapLists(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestRegionalArticleAddressAcceptsOldTitleWords(t *testing.T) {
+	sites := addressSites()
+	sites[len(sites)-1].open(t)
+	page := openPage(t, "/service_catalog/7-trains?lang=zh-CN", "en")
+	if page.status != http.StatusOK || page.canonical != "/service_catalog/7?lang=zh-CN" {
+		t.Fatalf("old address: status %d, location %q, canonical %q", page.status, page.location, page.canonical)
 	}
 }
 
