@@ -1,22 +1,15 @@
-# Filterest 9.6.18
+# Filterest 9.6.19
 
-- A public site has an RSS feed at `/rss.xml`: the 40 newest articles of the datasets a signed-out visitor sees in the menu, with title, link, date and a short summary. `?dataset=` narrows it to one dataset and `?lang=` chooses a published language. Pages announce it, and the plain article list links to it. It carries only what a signed-out visitor may read, and does not exist on a site that requires signing in or keeps search engines out.
-- Start-up and permission changes again remove database write privileges that the current permissions no longer require, and the read-only privilege audit works again. Since 9.6.9 an unrenewed review fingerprint had kept such privileges in place.
-- A complete backup can again be restored into an empty database with the instance restore command. It was refused because the backup does not carry function privileges.
-- Ordinary users can again save their own choice of the fields an article shows. Their database role may now update the order and the visibility of field-set members, and no other column.
-- Resizing the window across 1850 px with the menu open no longer makes the content's right edge jump and slide back.
-- Deleting a dataset now preserves other datasets' language-key sources when their names differ at an underscore. Renaming a column updates only that column's usage descriptions.
-- The side menu's controls row and the rest of the menu now share the screen height. The menu's sections scroll below the controls, keeping menu text out of the frosted row. A mouse wheel over the controls still scrolls the menu. On Home, a one-line top-row article button now fits the same 70 px row height as the menu controls.
-- Updates keep the maintenance page up for a shorter time. The update backup is now
-  captured and checked once during sealing instead of three times. The published packet
-  is then confirmed against the sealed digests, and the media archives use the fastest
-  gzip level. The updater prints each downtime step's duration and the packet's artifact
-  sizes. The gain starts with the update after the one that installs this change, because
-  the installed version takes the backup.
-- Docker application images exclude browser unit tests from their public frontend files. Native installations return HTTP 404 for those files. The tests remain available in the developer source (#1007).
-- Public status checks show less technical detail. Administrators can still see the full version and build information.
-- Payment status is limited to the account that started the payment or an explicitly issued guest receipt that expires after 24 hours.
-- Docker installs PostgreSQL, PostGIS and pgvector from the same package repository and catches incompatible extensions when building the database image.
-- Visitors see translated search prompts for linked fields they can read, including “Search for creator name” and “Search for owner name.”
+- During a coordinated Docker update, visitors can keep browsing while the backup is copied and its restoration is tested. Existing sign-ins keep their usual access. Saves pause until the update finishes. The operator prepares a temporary read-only database before the site stops accepting changes.
+- Text search follows the dataset's current field settings on every search. Related rows and AI search use the fields that the viewer can read. Removing a text field clears its stored embeddings and queues eligible rows for recalculation.
+- A viewer’s field list and linked values respect that viewer’s permissions. Images from hidden gallery rows are omitted from articles and related results.
+- Searches across published datasets use the current language. Legacy dataset links stay on the same site.
+- The language-key archive now retains every stored translation, including its provenance and review status. The database version is 9.13.11.
+- A failed attempt to save the signed-in browser’s identity is reported to the client and the user can stay signed in. The maintenance page escapes site names and serves the same security headers as other pages.
+- Result cards, product titles, search excerpts and the map list can hyphenate Finnish and English using the text’s stored language. Long lists process cards as they approach the screen.
+- The Home background extends underneath the frosted menu where that layout is enabled.
+- Release preparation checks database changes against the last published release. The development ticket tool can sign in using credentials written by its configuration command.
 
-This release upgrades database schema 9.13.9 to 9.13.10. The update adds payment receipt access tracking and records the database version.
+- Each page of a public site now names one address per published language to search engines. A page opened without a language works as before, in the language the browser prefers, but declares the address of the language it shows as its canonical one (for example `/travel_info/391-…?lang=en`). The address for languages the site does not have (`x-default`) is the default language's. Page heads, the sitemap, the plain article lists, the RSS feed and the page's readable copy name the same addresses; an article titled in one language has one address, and a site with one published language keeps its addresses without a language. The menu's All articles link and the articles opened from it stay in the language the reader has chosen. No address stops working or redirects elsewhere, and the address shown in link previews (`og:url`) does not change.
+- A site that also answers at its `www` name (or without `www`, when its address has it) can lead pages opened there permanently to its own address: set `FILTEREST_REDIRECT_WWW=true` next to `BASE_URL`. It is off by default, reads only the request's own host, and leaves data, files, health checks, certificate renewal, sign-in and administration alone. Check both addresses before turning it on, as the README describes.
+- The administrator's site information groups its rows: the versions first, then this installation, then the release check beside its button. The orange mark on the icon now also stands on the row that caused it, the check result saying that an update is available.

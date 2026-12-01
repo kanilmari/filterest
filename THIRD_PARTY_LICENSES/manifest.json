@@ -339,7 +339,7 @@
       "embedded_sources": [
         {
           "path": "app/backend/core_components/middlewares/maintenance_page.html",
-          "sha256": "2ae18db4aed5559a08c892a86b24882954fccf1ac923a410cc614f84e702a790"
+          "sha256": "b78a3fbc4ec6f9fcd8cb9238235ea2f1c584382fce5a21a4e83c3c9c7374b131"
         }
       ],
       "license": "MIT",
@@ -396,7 +396,7 @@
         },
         {
           "path": "app/frontend/reusable_components/key_value_container/kv_pair_builder.js",
-          "sha256": "98ea5a69cb537b37eb77aca042dd1e8f62dc47a320d57e0d30812f7f85ebd56c"
+          "sha256": "42d1cee4c1fae7cca3234f52eb68633fb9b56a4eee9db2b846f46605966497c0"
         },
         {
           "path": "app/frontend/reusable_components/vanilla_tree/van_tr_components/tree_icon_creator.js",
@@ -410,7 +410,7 @@
   ],
   "asset_provenance": {
     "path": "app/server_tools/licenses/asset_provenance.json",
-    "sha256": "890f976b4db0d3c91245793d65b6a14cf22228797285f97a82b712c20cc75c0a"
+    "sha256": "94564da0f87ad5536e3ec6b7ebff0c80ced9f4711e44c055a5f45cf6a8762aa5"
   },
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
@@ -418,7 +418,7 @@
     "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
-  "database_version": "9.13.10",
+  "database_version": "9.13.11",
   "dependencies": [
     {
       "binary_targets": [
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.18",
+  "filterest_app_version": "9.6.19",
   "first_party_components": [
     {
       "assets": [
