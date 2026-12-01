@@ -365,6 +365,18 @@ main start
                 self.assertIn(f"Inherited {key}", failed.stderr)
         self.assertFalse(self.fixture.docker_log.exists())
 
+    def test_the_www_redirect_follows_the_protected_settings_only(self) -> None:
+        for stored in ("true", "false"):
+            self.write_settings(FILTEREST_EDGE="host-proxy", BASE_URL="https://example.invalid", FILTEREST_REDIRECT_WWW=stored)
+            self.fixture.run_runner("setup")
+            self.assertEqual(self.fixture.settings()["FILTEREST_REDIRECT_WWW"], stored)
+            other = "false" if stored == "true" else "true"
+            failed = self.run_unchecked("start", FILTEREST_REDIRECT_WWW=other)
+            self.assertNotEqual(failed.returncode, 0)
+            self.assertIn("Inherited FILTEREST_REDIRECT_WWW", failed.stderr)
+            self.assertEqual(self.fixture.settings()["FILTEREST_REDIRECT_WWW"], stored)
+        self.assertFalse(self.fixture.docker_log.exists())
+
     def existing_settings(self, **overrides: str) -> str:
         fixture = (Path(__file__).parent / "fixtures/docker_runner_v9_3_21.env").read_text()
         fixture = fixture.replace("<uid>", str(os.getuid())).replace("<gid>", str(os.getgid()))
@@ -509,7 +521,7 @@ main start
             "FILTEREST_EDGE": "host-proxy", "FILTEREST_PUBLISH_DB_PORT": "false",
             "FILTEREST_DB_PORTS_FILE": "docker-compose.db-private.yml",
             "FILTEREST_NETWORK_FILE": "docker-compose.network-pinned.yml",
-            "FILTEREST_LOCAL_TLS": "false",
+            "FILTEREST_LOCAL_TLS": "false", "FILTEREST_REDIRECT_WWW": "true",
         }
         for key, value in bad_values.items():
             for action in ("start", "update-preflight"):
@@ -522,7 +534,7 @@ main start
                     self.assertEqual(self.env_file.read_text(), before)
         self.assertFalse(self.fixture.docker_log.exists())
         self.fixture.run_runner("start", extra_environment={
-            "FILTEREST_EDGE": "local-tls", "FILTEREST_PUBLISH_DB_PORT": "true",
+            "FILTEREST_EDGE": "local-tls", "FILTEREST_PUBLISH_DB_PORT": "true", "FILTEREST_REDIRECT_WWW": "false",
             "FILTEREST_DB_PORTS_FILE": "docker-compose.db-published.yml",
             "FILTEREST_NETWORK_FILE": "docker-compose.network-auto.yml",
         })

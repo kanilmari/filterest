@@ -170,6 +170,16 @@ visitor's choice (`state_stores/lang_preference_reader.js`), so the head and the
 application agree. The links the application writes, the address bar and the stored
 choice do not depend on any of this.
 
+### The www name
+
+`router/www_redirect_handler.go` leads a page opened at the `www.` twin of
+`BASE_URL`'s host to the same page at `BASE_URL`, before anything else is decided
+about it, so it keeps the path and query and adds no language. It is off unless the
+site's settings turn it on; [One address with and without www](../../../README.md#one-address-with-and-without-www)
+tells when that is safe. Only `rootHandler` and `publicArticlesHandler` ask it; what
+else those two answer (unknown data, storage, frontend, system, reserved dot
+addresses and file names) is skipped, and every other route never reaches it.
+
 ### Readable without the application
 
 Readable without the application (D1): `index.html` prints a plain copy of the

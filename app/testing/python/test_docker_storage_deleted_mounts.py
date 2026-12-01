@@ -321,6 +321,7 @@ class DockerStorageDeletedMountTests(unittest.TestCase):
         self.assertEqual(app_service["ports"][0]["host_ip"], "127.0.0.1")
         self.assertEqual(str(app_service["ports"][0]["published"]), "8100")
         self.assertEqual(app_service["environment"]["BASE_URL"], "https://localhost:8100")
+        self.assertEqual(app_service["environment"]["FILTEREST_REDIRECT_WWW"], "false")
         self.assertEqual(str(app_service["environment"]["FILTEREST_LOCAL_TLS"]).lower(), "true")
         database_service = rendered["services"]["db"]
         self.assertEqual(database_service["ports"][0]["host_ip"], "127.0.0.1")
@@ -378,6 +379,7 @@ class DockerStorageDeletedMountTests(unittest.TestCase):
             "FILTEREST_LOCAL_TLS": "false",
             "APP_PORT": "18100",
             "BASE_URL": "https://example.invalid",
+            "FILTEREST_REDIRECT_WWW": "true",
             "FILTEREST_DB_PORTS_FILE": "docker-compose.db-private.yml",
             "FILTEREST_NETWORK_FILE": "docker-compose.network-pinned.yml",
             "FILTEREST_NETWORK_SUBNET": "172.30.99.0/24",
@@ -394,6 +396,7 @@ class DockerStorageDeletedMountTests(unittest.TestCase):
         self.assertEqual(str(operator_app["ports"][0]["published"]), "18100")
         self.assertEqual(str(operator_app["environment"]["FILTEREST_LOCAL_TLS"]).lower(), "false")
         self.assertEqual(operator_app["environment"]["BASE_URL"], "https://example.invalid")
+        self.assertEqual(operator_app["environment"]["FILTEREST_REDIRECT_WWW"], "true")
         self.assertEqual(operator_app["environment"]["INSTANCE_NAME"], "synthetic-site")
         self.assertEqual(operator_stack["networks"]["default"]["ipam"]["config"], [
             {"subnet": "172.30.99.0/24", "gateway": "172.30.99.1"},

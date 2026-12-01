@@ -59,6 +59,7 @@
         "ENVIRONMENT_TYPE": "prod",
         "FILTEREST_APPLICATION_ROOT": "/filterest/app",
         "FILTEREST_LOCAL_TLS": "true",
+        "FILTEREST_REDIRECT_WWW": "false",
         "FILTEREST_ROOT": "/filterest",
         "FILTEREST_UPDATE_CHECKOUT_BRANCH": "",
         "HERE_API_KEY": "",

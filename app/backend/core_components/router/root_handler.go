@@ -25,6 +25,9 @@ import (
 )
 
 func rootHandler(w http.ResponseWriter, r *http.Request) {
+	if redirectFromWWWTwin(w, r) {
+		return
+	}
 	w = siteRootCacheResponse(w, r)
 	if pending, err := auth.IsFirstRunAdminSetupPending(r.Context(), backend.Db); err == nil && pending {
 		http.Redirect(w, r, "/first-run", http.StatusSeeOther)

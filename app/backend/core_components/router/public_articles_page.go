@@ -165,6 +165,9 @@ func publicArticleLinks(dataset system_table_tools.PublicArticleDataset, article
 // that requires signing in has no public articles, so these addresses do not
 // exist there.
 func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
+	if redirectFromWWWTwin(w, r) {
+		return
+	}
 	// A dataset or alias that answers to "articles" keeps its own addresses,
 	// including /articles/{id}-{words}: the plain index never takes them over.
 	// The name is deliberately not reserved, because a reservation would drop

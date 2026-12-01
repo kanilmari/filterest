@@ -217,7 +217,7 @@ require_docker_option_environment() {
     local key=""
     local expected=""
     for key in COMPOSE_PROJECT_NAME INSTANCE_NAME APP_PORT DB_PORT BASE_URL \
-        APP_BIND_HOST DB_BIND_HOST FILTEREST_EDGE FILTEREST_PUBLISH_DB_PORT \
+        FILTEREST_REDIRECT_WWW APP_BIND_HOST DB_BIND_HOST FILTEREST_EDGE FILTEREST_PUBLISH_DB_PORT \
         FILTEREST_LOCAL_TLS FILTEREST_DB_PORTS_FILE FILTEREST_NETWORK_FILE \
         FILTEREST_NETWORK_SUBNET FILTEREST_NETWORK_GATEWAY \
         FILTEREST_ASSISTANT_FILE FILTEREST_CODING_AGENT_SOCKET_DIR \
@@ -232,6 +232,7 @@ require_docker_option_environment() {
             DB_PORT) expected="${expected:-5433}" ;;
             INSTANCE_NAME) expected="${expected:-filterest-local}" ;;
             BASE_URL) expected="${expected:-https://localhost:8100}" ;;
+            FILTEREST_REDIRECT_WWW) expected="${expected:-false}" ;;
             FILTEREST_EDGE) expected="${expected:-local-tls}" ;;
             FILTEREST_PUBLISH_DB_PORT|FILTEREST_LOCAL_TLS) expected="${expected:-true}" ;;
             FILTEREST_DB_PORTS_FILE) expected="${expected:-docker-compose.db-published.yml}" ;;

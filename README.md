@@ -346,6 +346,33 @@ responsibilities. The header boundary below is required before trusting an
 additional proxy peer; nginx/ACME provisioning and existing-site adoption are
 separate work.
 
+### One address with and without www
+
+When a site answers both at its own address and at the same name with `www.` in
+front (or without it, when `BASE_URL` itself begins with `www.`), people and
+search engines meet two hosts with separate sign-ins. Lead one to the other in
+the web server when you can: it also covers the sign-in page and files. Where
+there is no such rule, the application can do it for pages. Set
+`FILTEREST_REDIRECT_WWW=true` next to `BASE_URL` (`keys/docker.env` for Docker,
+the protected environment file for a native installation) and start again; remove
+it or set `false` to stop. It is off by default.
+
+Before turning it on, run `curl -sI` against both addresses. Turn it on only when
+`BASE_URL` answers `200` and the other address also answers `200`. When the web
+server already leads `BASE_URL` to the other address, or changes the request's
+`Host` to it, the two would lead to each other and no page would open; change
+`BASE_URL` or the web server instead. The answer is sent with
+`Cache-Control: no-cache`, so a mistake is gone when the setting is.
+
+Only `GET` and `HEAD` requests of pages whose `Host` is exactly the twin name are
+led, permanently (301), to the same path and query at `BASE_URL`; forwarded-host
+headers are never read. Data requests, files, `/.well-known/`, health and system
+addresses, `robots.txt`, the sitemap, the RSS feed, `/login`, `/first-run` and
+`/admin/` answer where they were asked for, so an open page keeps working. A person
+signed in at the twin name signs in once more at `BASE_URL`. `BASE_URL` must be an
+`https` name without a port or a path; with any other value, as in local
+development, the setting does nothing.
+
 ### Optional host site assistant
 
 A Docker installation can connect to a separately managed site-assistant
