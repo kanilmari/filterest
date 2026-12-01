@@ -11,6 +11,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,12 +200,14 @@ func adminHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// datasetsRedirectHandler leads an old /datasets/… address to the same path
+// without its prefix, always on this site. The path arrives decoded, so leading
+// slashes and backslashes are dropped and the rest is written encoded again: a
+// browser reads an address that starts with two of them, with or without a tab
+// or line break between, as another site's.
 func datasetsRedirectHandler(w http.ResponseWriter, r *http.Request) {
-	newPath := strings.TrimPrefix(r.URL.Path, "/datasets")
-	if newPath == "" {
-		newPath = "/"
-	}
-	http.Redirect(w, r, newPath, http.StatusMovedPermanently)
+	rest := strings.TrimLeft(strings.TrimPrefix(r.URL.Path, "/datasets"), "/\\")
+	http.Redirect(w, r, (&url.URL{Path: "/" + rest}).EscapedPath(), http.StatusMovedPermanently)
 }
 
 // canReadDocumentDataset checks the accepted UID, never another schema's namesake.

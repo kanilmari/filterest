@@ -132,7 +132,7 @@
   "router.adminHandler": "",
   "router.adminUpdateNoticeStreamHandler": "adminUpdateNoticeStreamHandler streams snapshots, not operator-supplied events. Subscribing before the first read prevents a local write between snapshot and subscription from being missed; periodic snapshots cover other app nodes.",
   "router.adminVersionInfoHandler": "adminVersionInfoHandler combines running readiness with advisory release-check history and installation guidance behind the router's administrator profile.",
-  "router.datasetsRedirectHandler": "",
+  "router.datasetsRedirectHandler": "datasetsRedirectHandler leads an old /datasets/… address to the same path without its prefix, always on this site. The path arrives decoded, so leading slashes and backslashes are dropped and the rest is written encoded again: a browser reads an address that starts with two of them, with or without a tab or line break between, as another site's.",
   "router.faviconHandler": "faviconHandler serves the exact resolved PNG, even at the browser's .ico URL. It reads the administrator's selection on every request, without a session or browse-policy check. ETags cover both selection changes and replaced bytes; modification times cannot distinguish two selected files with the same date.",
   "router.handleApps": "handleApps is the fail-closed boundary for application-owned static assets. Private apps must register each intentionally public asset as an exact route, so no source, configuration, credential, or directory listing is served here.",
   "router.handleComponents": "handleComponents serves only regular public files under \u003cname\u003e/frontend/.",
