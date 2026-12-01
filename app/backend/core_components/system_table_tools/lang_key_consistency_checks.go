@@ -361,6 +361,8 @@ func MarkOrphanLangKeys() (orphanCount int, deOrphanedCount int) {
 // system_lang_keys_archive-tauluun ja poistaa ne system_lang_keys:stä.
 // Palauttaa arkistoitujen avainten lukumäärän.
 // Retained for later WO-J35 work; no automatic or category-8 caller is enabled.
+// The archive row holds the four legacy columns and, in translations, every normalized
+// language row, so a key can be restored in languages that have no legacy column (#937 E5).
 //
 // A key is retired only when nothing outside the orphan bookkeeping refers to
 // it any more. A synthetic test key is listed as a cleanup candidate even while
@@ -375,6 +377,7 @@ func archiveExpiredOrphans(tx *sql.Tx) int {
 		  AND src.source_high = 'consistency_scan'
 		  AND src.last_seen < CURRENT_DATE - INTERVAL '%d days'
 		  AND NOT %s
+		ORDER BY src.lang_key_id
     `, orphanTTLDays, countingLangKeySourceExistsSQL("src.lang_key_id")))
 	if err != nil {
 		log.Printf("[archiveExpiredOrphans] query error: %v", err)
@@ -401,14 +404,27 @@ func archiveExpiredOrphans(tx *sql.Tx) int {
 
 	archived := 0
 	for _, e := range expired {
-		// Kopioi avain arkistotauluun
+		// Copy the key and every language row it has, with provenance and review state, before
+		// the DELETE below cascades the rows away. A key without rows archives an empty list.
 		_, err := tx.Exec(`
 			INSERT INTO system_lang_keys_archive
 				(original_id, lang_key, fi, en, ch, yue, lang_key_type, creation_spec,
-				 original_created, original_updated, orphan_since)
-			SELECT id, lang_key, fi, en, ch, yue, lang_key_type, creation_spec,
-			       created, updated, $2
-			FROM system_lang_keys WHERE id = $1
+				 original_created, original_updated, orphan_since, translations)
+			SELECT keys.id, keys.lang_key, keys.fi, keys.en, keys.ch, keys.yue, keys.lang_key_type, keys.creation_spec,
+			       keys.created, keys.updated, $2,
+			       COALESCE((
+			           SELECT jsonb_agg(jsonb_build_object(
+			                      'language_code', rows.language_code,
+			                      'translation', rows.translation,
+			                      'source_kind', rows.source_kind,
+			                      'review_status', rows.review_status,
+			                      'created', rows.created,
+			                      'updated', rows.updated)
+			                  ORDER BY rows.language_code)
+			           FROM system_lang_key_translations AS rows
+			           WHERE rows.lang_key_id = keys.id
+			       ), '[]'::jsonb)
+			FROM system_lang_keys AS keys WHERE keys.id = $1
 		`, e.langKeyID, e.orphanSince)
 		if err != nil {
 			log.Printf("[archiveExpiredOrphans] archive error id=%d: %v — aborting archive batch", e.langKeyID, err)

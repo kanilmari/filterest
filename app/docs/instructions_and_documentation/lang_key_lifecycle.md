@@ -569,7 +569,7 @@ Returns `(marked, unmarked)` counts logged at startup.
 
 #### Retirement is paused
 
-`MarkOrphanLangKeys()` only marks and unmarks; it no longer calls `archiveExpiredOrphans()`. Startup, opening the consistency report and the on-demand scan cannot archive or delete a key. The legacy archive function and its 90-day constant remain for later WO-J35 work, without an automatic caller. Its current fi/en/ch/yue column copy does not preserve every normalized translation, so this document makes no lossless-archive claim. E2E temp-dataset language keys remain stored during B5's report period; B8 requires a separate per-site go.
+`MarkOrphanLangKeys()` only marks and unmarks; it no longer calls `archiveExpiredOrphans()`. Startup, opening the consistency report and the on-demand scan cannot archive or delete a key. The legacy archive function and its 90-day constant remain for later WO-J35 work, without an automatic caller. Since #937 (E5) the archive row keeps the four columns and, in `system_lang_keys_archive.translations`, every normalized language row with its source kind, review status and timestamps (an empty list for a key without rows), so a key can be restored even in a language without a legacy column. Re-enabling the helper still needs B8's concurrent-writer coordination; a restore view is a separate owner decision (K357). E2E temp-dataset language keys remain stored during B5's report period; B8 requires a separate per-site go.
 
 Category 8 is report-only. Its fi/en language keys say archiving is paused,
 show the recorded age when available, and identify a counting source when one

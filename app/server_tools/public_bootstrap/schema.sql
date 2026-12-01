@@ -7729,6 +7729,28 @@ ALTER TABLE IF EXISTS public.payments
     ADD COLUMN IF NOT EXISTS guest_receipt_expires_at timestamptz
         CHECK (owner_user_id IS NULL OR guest_receipt_expires_at IS NULL);
 
+-- 20261129009370_keep_every_language_in_lang_key_archive.sql
+-- Gives the language-key archive room for every language row, with provenance and review state (#937 E5).
+-- Existing archive rows keep their four columns and an empty list; nothing they hold is rewritten.
+-- VERSION_DB: 9.13.11
+-- VERSION_DB_OWNER: 20261129009371_record_database_release_lossless_lang_key_archive.sql
+-- COMPLETION_MARKER: lossless_lang_key_archive
+
+ALTER TABLE public.system_lang_keys_archive
+    ADD COLUMN IF NOT EXISTS translations jsonb NOT NULL DEFAULT '[]'::jsonb;
+DO $translations_array$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'public.system_lang_keys_archive'::regclass
+          AND conname = 'ck_system_lang_keys_archive_translations_array') THEN
+        ALTER TABLE public.system_lang_keys_archive
+            ADD CONSTRAINT ck_system_lang_keys_archive_translations_array
+            CHECK (jsonb_typeof(translations) = 'array');
+    END IF;
+END $translations_array$;
+COMMENT ON COLUMN public.system_lang_keys_archive.translations IS
+    'Every system_lang_key_translations row of the archived key (language_code, translation, source_kind, review_status, created, updated), so a language without its own column can be restored.';
+
 -- row_actor_columns.schema.sql
 -- Completes the creator and owner structure of the sixteen public content tables.
 -- Bridges the common actor functions and the package's final schema, before seed rows

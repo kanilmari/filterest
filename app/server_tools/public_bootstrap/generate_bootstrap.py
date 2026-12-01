@@ -148,6 +148,7 @@ repair_schema_migrations = (
     "20261024000001_add_saved_home_boxes.sql",
     "20261105000985_add_row_article_default_presentation.sql",
     "20261129001005_add_payment_receipt_access.sql",
+    "20261129009370_keep_every_language_in_lang_key_archive.sql",
 )
 # Complete the physical actor columns after development tables and support functions,
 # before schema privileges. The data step later registers the same columns.
@@ -201,6 +202,7 @@ release_record_migrations = (
     "20261119000199_record_database_release_public_articles.sql",
     "20261121000199_record_database_release_bar_surface.sql",
     "20261129001006_record_database_release_payment_receipt_access.sql",
+    "20261129009371_record_database_release_lossless_lang_key_archive.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the
