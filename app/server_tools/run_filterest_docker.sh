@@ -1169,6 +1169,13 @@ main() {
             prepare_environment
             ;;
         start)
+            # A root-owned pending handoff blocks every startup. The unchanged
+            # source updater reaches this target hook after its mandatory backup.
+            if [[ "$DRY_RUN" -eq 0 && ( -n "${FILTEREST_UPDATE_HANDOFF_CONTEXT:-}" || -e /var/lib/filterest-update-handoff || -L /var/lib/filterest-update-handoff ) ]]; then
+                local -a handoff_args=(--root "$PROJECT_ROOT")
+                [[ "$FOR_UPDATE" -eq 0 ]] || handoff_args+=(--for-update)
+                python3 "$SCRIPT_APPLICATION_ROOT/server_tools/lib/update_handoff.py" "${handoff_args[@]}" || die "Update checkpoint was refused"
+            fi
             if [[ "$FOR_UPDATE" -eq 1 && "$DRY_RUN" -eq 0 && -f "$ENV_FILE" ]]; then
                 # Refused before setup rewrites any value in keys/docker.env.
                 require_settings_not_overridden

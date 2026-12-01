@@ -8,6 +8,7 @@
 // catalog metadata; it borrows the pipeline's own token cache rather than
 // keeping a second one.
 
+import { isMaintenanceBrowsing } from "../../maintenance_browsing.js";
 import { get_endpoint_url } from '../../endpoints/endpoint_router.js';
 import { ensureCsrfToken } from '../../pipeline/api_pipeline.js';
 
@@ -101,6 +102,7 @@ async function fetchOidRefresh({ signal, onlyIfChanged = false } = {}) {
 }
 
 export async function update_oids_and_table_names({ force = false } = {}) {
+    if (!force && isMaintenanceBrowsing()) return;
     if (!force) {
         if (wasOidRefreshAttemptedThisTabSession()) {
             return;

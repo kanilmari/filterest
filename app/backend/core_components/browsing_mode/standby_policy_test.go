@@ -75,7 +75,7 @@ func TestStandbyModeRequiresExactSourceSchema(t *testing.T) {
 func TestBrowsingNavigationUsesLocalizedEscapedHTML(t *testing.T) {
 	activateFixture(t)
 	for _, language := range []string{"fi", "en"} {
-		h := Guard(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("login handler ran") }), func(context.Context) error { return nil }, func(*http.Request) (string, string) { return language, "fixture <script>not executable</script>" })
+		h := Guard(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("login handler ran") }), func(context.Context) error { return nil }, GuardOptions{Notice: func(*http.Request) (string, string) { return language, "fixture <script>not executable</script>" }})
 		r := httptest.NewRequest("GET", "https://example.invalid/login", nil)
 		r.Header.Set("Accept", "text/html")
 		w := httptest.NewRecorder()

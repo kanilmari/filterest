@@ -4,6 +4,7 @@
 // Exists so administrators can save work before a deployment drain or restart.
 // PIPELINE_EXCEPTION: EventSource is a bounded server-sent stream, not a finite request/response API call.
 
+import { isMaintenanceBrowsing } from "../maintenance_browsing.js";
 import { getLanguageWithBrowserFallback } from "../state_stores/lang_preference_reader.js";
 import { hasRoutePermission } from "../route_permission_checker.js";
 import { showToast } from "../../reusable_components/notifications/toast_notification_printer.js";
@@ -88,7 +89,7 @@ function resolveLabels() {
 
 function authenticatedAdminRouteIsVerified() {
     try {
-        return getButtonState() === "logout" && hasRoutePermission(ADMIN_UPDATE_NOTICE_STREAM_ROUTE);
+        return !isMaintenanceBrowsing() && getButtonState() === "logout" && hasRoutePermission(ADMIN_UPDATE_NOTICE_STREAM_ROUTE);
     } catch {
         return false;
     }

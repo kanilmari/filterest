@@ -69,6 +69,18 @@ describe('generate_user_view profile submit', () => {
         });
     });
 
+    test('temporary refusal preserves the profile draft without a duplicate raw error', async () => {
+        await generate_user_view(document.getElementById('profile-root'));
+        document.getElementById('edit_website').value = 'https://draft.example.invalid';
+        endpointRouterMock.mockRejectedValueOnce({ status: 503, isServiceUnavailable: true });
+        document.getElementById('user_profile_form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await flushPromises();
+        expect(document.getElementById('edit_website').value).toBe('https://draft.example.invalid');
+        expect(document.querySelector('#user_profile_form [type=submit]').disabled).toBe(false);
+        expect(showErrorToastMock).not.toHaveBeenCalled();
+        expect(showSuccessToastMock).not.toHaveBeenCalled();
+    });
+
     test('shows the session login name before display name and never submits it as profile data', async () => {
         await generate_user_view(document.getElementById('profile-root'));
         expect(endpointRouterMock).toHaveBeenCalledWith('fetchUserProfile', { url_params: '?include_login_name=1' });

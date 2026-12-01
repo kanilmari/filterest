@@ -10,6 +10,16 @@ import (
 	"testing"
 )
 
+func TestBrowsingUnavailableNoticeWorksWithoutDatabase(t *testing.T) {
+	for _, language := range []string{"en", "fi", "zh-CN", "zh-TW", "zh-HK", "yue"} {
+		req := httptest.NewRequest("GET", "/login?lang="+language, nil)
+		code, text := BrowsingUnavailableNotice(req)
+		if code != language || text == "" {
+			t.Errorf("missing offline maintenance response for %s", language)
+		}
+	}
+}
+
 func TestShellBootTextsPreserveAuthoredCopyAndFillMissingKeys(t *testing.T) {
 	texts := readShellBootTexts("fi", func(code string) (map[string]string, error) {
 		if code != "fi" {

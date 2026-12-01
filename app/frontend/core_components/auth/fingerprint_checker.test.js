@@ -121,6 +121,15 @@ describe('checkFingerprint', () => {
     expect(endpointRouterMock).toHaveBeenCalledTimes(1);
   });
 
+  test('frozen reader keeps the existing binding without enrollment requests', async () => {
+    const banner = document.createElement('aside'); banner.className = 'maintenance-browsing-banner'; document.body.append(banner);
+    try {
+      const { checkFingerprint } = await loadModule(); await checkFingerprint('logout');
+      expect(gatherFingerprintHashMock).not.toHaveBeenCalled();
+      expect(endpointRouterMock).not.toHaveBeenCalled();
+    } finally { banner.remove(); }
+  });
+
   test('signed-in boot reads and posts a generated fingerprint to the check endpoint', async () => {
     gatherFingerprintHashMock.mockResolvedValue('abc123');
     endpointRouterMock.mockResolvedValue({});
@@ -134,6 +143,19 @@ describe('checkFingerprint', () => {
       body_data: { fingerprint: 'abc123' },
     });
   });
+
+  test.each([{ status: 503 }, { isServiceUnavailable: true, isRetryable: true }])(
+    'retains the existing sign-in when maintenance refuses fingerprint renewal (%s)', async (failure) => {
+      gatherFingerprintHashMock.mockResolvedValue('abc123');
+      endpointRouterMock.mockRejectedValue(failure);
+      const { checkFingerprint } = await loadModule();
+      await checkFingerprint('logout');
+      expect(endpointRouterMock).toHaveBeenCalledTimes(1);
+      expect(clearClientAuthArtifactsMock).not.toHaveBeenCalled();
+      expect(publishAuthLogoutMock).not.toHaveBeenCalled();
+      expect(navigateToLoginEntryMock).not.toHaveBeenCalled();
+      expect(localStorage.getItem('button_state')).toBe('logout');
+    });
 
   test('skips session reset on rate-limited fingerprint errors', async () => {
     gatherFingerprintHashMock.mockResolvedValue('abc123');

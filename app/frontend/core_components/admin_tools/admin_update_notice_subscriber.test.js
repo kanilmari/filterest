@@ -91,6 +91,12 @@ afterEach(() => {
 });
 
 describe("administrator update-notice subscriber", () => {
+    test("frozen reader does not subscribe to writer update events", async () => {
+        const banner = document.createElement('aside'); banner.className = 'maintenance-browsing-banner'; document.body.append(banner);
+        try { const mod = await loadModule(); expect(mod.syncAdminUpdateNoticeSubscriber()).toBe(false); expect(eventSources).toHaveLength(0); }
+        finally { banner.remove(); }
+    });
+
     test("starts only after verified administrator bootstrap", async () => {
         const mod = await loadModule();
         hasRoutePermissionMock.mockReturnValue(false);

@@ -43,6 +43,13 @@ body {
 }
 
 /* Keep the backup notice in the page layout so it does not cover controls. */
+html:has(body > .maintenance-browsing-banner),
+body:has(> .maintenance-browsing-banner) {
+    /* Article navigation scrolls its own pane into view. Keep the viewport
+       from scrolling the banner off screen together with that pane. */
+    overflow: clip;
+}
+
 body:has(> .maintenance-browsing-banner) {
     display: flex;
     flex-direction: column;

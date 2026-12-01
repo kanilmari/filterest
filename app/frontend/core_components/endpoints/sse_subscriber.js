@@ -5,6 +5,7 @@
 // PIPELINE_EXCEPTION: The stream and its status probe share the SSE admission endpoint;
 // the API pipeline would consume a never-ending stream and redirect on denial.
 
+import { isMaintenanceBrowsing } from "../maintenance_browsing.js";
 import { refreshTableUnified } from "../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js";
 import { getParams } from "../navigation/nav_engine/query_params.js";
 import {
@@ -256,7 +257,7 @@ function connectIfNeeded() {
     cleanupReconnectTimer();
     closeEventSource();
 
-    if (pageUnloadInProgress || documentSuspended || sessionEnded || permissionDenied || awaitingPermissionRefresh) {
+    if (isMaintenanceBrowsing() || pageUnloadInProgress || documentSuspended || sessionEnded || permissionDenied || awaitingPermissionRefresh) {
         return;
     }
 
@@ -286,7 +287,7 @@ function connectIfNeeded() {
     eventSource.onerror = () => {
         if (eventSource !== source) return;
         closeEventSource();
-        if (pageUnloadInProgress || documentSuspended || sessionEnded || permissionDenied || awaitingPermissionRefresh) {
+        if (isMaintenanceBrowsing() || pageUnloadInProgress || documentSuspended || sessionEnded || permissionDenied || awaitingPermissionRefresh) {
             return;
         }
         void checkSubscriptionStatus(streamURL);

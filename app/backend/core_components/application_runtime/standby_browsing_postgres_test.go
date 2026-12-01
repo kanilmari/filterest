@@ -1,7 +1,7 @@
 // standby_browsing_postgres_test.go
 // Proves ordinary authenticated readers against an actual physical standby.
 // Reuses the shipped bootstrap, normal pipelines, roles and signed session checks.
-// Synthetic fixture only: site-specific copies and browser rendering are separate.
+// Synthetic fixture only; optional Chromium checks use no real site data.
 package application_runtime
 
 import (
@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/auth_generation"
 	"easelect/backend/core_components/browsing_mode"
+	"easelect/backend/core_components/lang"
 	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/router"
 	esessions "easelect/backend/core_components/sessions"
@@ -63,6 +65,7 @@ INSERT INTO system_user_group_memberships(user_id,group_id) VALUES(501,2),(502,1
 INSERT INTO restricted.users_restricted(id,login_name,password,email,login_verification_method) VALUES(501,'standby_basic','unused fixture password','basic@example.invalid','none'),(502,'standby_admin_login','unused fixture password','admin@example.invalid','none');`); err != nil {
 		t.Fatal(err)
 	}
+	prepareStandbyBrowserFixture(t, owner)
 	runBootstrapStartup(t)
 	basic, admin, expired := standbyFixtureCookies(t, 501, "basic", false), standbyFixtureCookies(t, 502, "admin", false), standbyFixtureCookies(t, 501, "basic", true)
 	call := func(handler http.Handler, method, path string, cookies []*http.Cookie) *httptest.ResponseRecorder {
@@ -146,9 +149,11 @@ INSERT INTO restricted.users_restricted(id,login_name,password,email,login_verif
 	}
 	backend.Db, backend.DbAdmin, backend.DbLifecycle = readerOwner, readerOwner, open(roles.Names["readonly"])
 	backend.DbBasic, backend.DbGuest, backend.DbReaderOnly, backend.DbConfidential = open(roles.Names["basic"]), open(roles.Names["guest"]), open(roles.Names["readonly"]), open(roles.Names["confidential"])
-	// This fixture runs this checkout's complete migration set. The previous
-	// schema is exercised separately against the published source deployment.
-	if err := browsing_mode.Configure("standby-" + browsing_mode.CurrentSchema); err != nil {
+	expectedSchema := os.Getenv("FILTEREST_TEST_BROWSING_SCHEMA")
+	if expectedSchema == "" {
+		expectedSchema = browsing_mode.CurrentSchema
+	}
+	if err := browsing_mode.Configure("standby-" + expectedSchema); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { browsing_mode.Configure("") })
@@ -159,7 +164,7 @@ INSERT INTO restricted.users_restricted(id,login_name,password,email,login_verif
 	if err := router.RegisterStandbyRoutes(backend.Db); err != nil {
 		t.Fatal(err)
 	}
-	handler := browsing_mode.Guard(middlewares.WithStartupRequestBarrier(http.DefaultServeMux), func(ctx context.Context) error { return browsing_mode.ValidateDatabase(ctx, readerOwner) })
+	handler := browsing_mode.Guard(standbyBrowserHandler(), func(ctx context.Context) error { return browsing_mode.ValidateDatabase(ctx, readerOwner) }, browsing_mode.GuardOptions{Notice: lang.BrowsingUnavailableNotice, Document: router.BrowsingDocumentAllowed})
 	for _, c := range cases {
 		w := call(handler, "GET", c.path, c.cookies)
 		if w.Code != c.status {
@@ -192,5 +197,6 @@ INSERT INTO restricted.users_restricted(id,login_name,password,email,login_verif
 	if err := readerOwner.QueryRow("SELECT count(*) FROM system_users WHERE username='must-not-write'").Scan(&count); err != nil || count != 0 {
 		t.Fatal("standby changed", err)
 	}
+	runStandbyBrowserProbe(t, handler, basic, admin)
 	t.Log("synthetic ordinary basic/admin reads and expiry matched primary; cookie/write boundary held on real standby")
 }

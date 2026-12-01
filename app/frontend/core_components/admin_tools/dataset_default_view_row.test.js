@@ -137,3 +137,9 @@ test('removing a mounted row destroys the portalled dropdown and ignores pending
     row.__syncView('card'); await settle();
     expect(mocks.request).toHaveBeenCalledTimes(count);
 });
+
+test('frozen reader omits the saved-default editor without fetching it', async () => {
+    document.body.innerHTML = '<aside class="maintenance-browsing-banner"></aside>';
+    expect(await createDatasetDefaultViewRow('app_events', 'card')).toBeNull();
+    expect(mocks.request).not.toHaveBeenCalled();
+});

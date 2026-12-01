@@ -100,11 +100,13 @@ func requestCookieMatchesSessionValue(
 // The session cookie is written here even though a later handler may write it
 // again; the browser keeps the last one, and both carry the same lifetime.
 func RenewUsedSignIn(w http.ResponseWriter, r *http.Request, session *sessions.Session) bool {
-	if browsing_mode.Enabled() {
-		return false
-	}
 	if !RequestCarriesSessionBinding(r, session) {
 		return false
+	}
+	if browsing_mode.Enabled() {
+		// The HTML router uses the result to admit this browser. Its existing
+		// binding is valid, but the read-only server does not extend it.
+		return true
 	}
 	deviceID, _ := session.Values["device_id"].(string)
 	fingerprint, _ := session.Values["fingerprint_hash"].(string)

@@ -354,10 +354,7 @@ func Run(options Options) {
 	wrappedHandler = middlewares.WithMaintenanceMode(wrappedHandler)
 	wrappedHandler = router.WithCustomRootCachePolicy(wrappedHandler)
 	if browsing_mode.Enabled() {
-		wrappedHandler = browsing_mode.Guard(wrappedHandler, func(ctx context.Context) error { return browsing_mode.ValidateDatabase(ctx, backend.DbAdmin) }, func(r *http.Request) (string, string) {
-			language := lang.ResolvePageLanguage(r)
-			return language, lang.ReadShellBootTexts(language).ReadOnlyBrowsing
-		})
+		wrappedHandler = browsing_mode.Guard(wrappedHandler, func(ctx context.Context) error { return browsing_mode.ValidateDatabase(ctx, backend.DbAdmin) }, browsing_mode.GuardOptions{Notice: lang.BrowsingUnavailableNotice, Document: router.BrowsingDocumentAllowed})
 	}
 	if middlewares.IsMaintenanceMode() {
 		log.Println("\033[33m⚠ MAINTENANCE MODE ACTIVE — all requests return 503\033[0m")

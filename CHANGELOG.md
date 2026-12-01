@@ -22,6 +22,18 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+## [9.6.19] - 2026-12-01
+
+- During a coordinated Docker update, visitors can keep browsing while the backup is copied and its restoration is tested. Existing sign-ins keep their usual access. Saves pause until the update finishes. The operator prepares a temporary read-only database before the site stops accepting changes.
+- Text search follows the dataset's current field settings on every search. Related rows and AI search use the fields that the viewer can read. Removing a text field clears its stored embeddings and queues eligible rows for recalculation.
+- A viewer’s field list and linked values respect that viewer’s permissions. Images from hidden gallery rows are omitted from articles and related results.
+- Searches across published datasets use the current language. Legacy dataset links stay on the same site.
+- The language-key archive now retains every stored translation, including its provenance and review status. The database version is 9.13.11.
+- A failed attempt to save the signed-in browser’s identity is reported to the client and the user can stay signed in. The maintenance page escapes site names and serves the same security headers as other pages.
+- Result cards, product titles, search excerpts and the map list can hyphenate Finnish and English using the text’s stored language. Long lists process cards as they approach the screen.
+- The Home background extends underneath the frosted menu where that layout is enabled.
+- Release preparation checks database changes against the last published release. The development ticket tool can sign in using credentials written by its configuration command.
+
 - Each page of a public site now names one address per published language to search engines. A page opened without a language works as before, in the language the browser prefers, but declares the address of the language it shows as its canonical one (for example `/travel_info/391-…?lang=en`). The address for languages the site does not have (`x-default`) is the default language's. Page heads, the sitemap, the plain article lists, the RSS feed and the page's readable copy name the same addresses; an article titled in one language has one address, and a site with one published language keeps its addresses without a language. The menu's All articles link and the articles opened from it stay in the language the reader has chosen. No address stops working or redirects elsewhere, and the address shown in link previews (`og:url`) does not change.
 - A site that also answers at its `www` name (or without `www`, when its address has it) can lead pages opened there permanently to its own address: set `FILTEREST_REDIRECT_WWW=true` next to `BASE_URL`. It is off by default, reads only the request's own host, and leaves data, files, health checks, certificate renewal, sign-in and administration alone. Check both addresses before turning it on, as the README describes.
 - The administrator's site information groups its rows: the versions first, then this installation, then the release check beside its button. The orange mark on the icon now also stands on the row that caused it, the check result saying that an update is available.

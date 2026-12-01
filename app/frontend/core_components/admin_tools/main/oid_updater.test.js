@@ -46,7 +46,14 @@ describe('update_oids_and_table_names', () => {
     vi.useRealTimers();
   });
 
-  test('calls endpoint without logging string responses', async () => {
+  test('frozen reader skips automatic metadata mutation', async () => {
+    const banner = document.createElement('aside'); banner.className = 'maintenance-browsing-banner'; document.body.append(banner);
+    try { const mod = await loadModule(); await mod.update_oids_and_table_names();
+      expect(fetchMock).not.toHaveBeenCalled(); expect(ensureCsrfTokenMock).not.toHaveBeenCalled();
+    } finally { banner.remove(); }
+  });
+
+  test('calls endpoint without logging string responses' , async () => {
     fetchMock.mockResolvedValue({ ok: true });
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const mod = await loadModule();

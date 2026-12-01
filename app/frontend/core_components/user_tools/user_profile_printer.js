@@ -3,6 +3,7 @@
 // Bridges profile API responses and form controls in the account settings UI.
 // Exists to provide one place for users to review and update their account details.
 
+import { isServiceUnavailableError } from "../pipeline/api_pipeline_helpers.js";
 import { createProfileCodeSection, bindSecondStepCopy } from '../auth/second_step_view.js';
 import { appendProfileSecurity, appendPublicProfileFields } from './profile_security_printer.js';
 import { endpoint_router } from '../endpoints/endpoint_router.js';
@@ -354,6 +355,7 @@ export async function generate_user_view(container) {
                 profileCurrentPassword = '';
                 await refreshProfileData();
             } catch (error) {
+                if (isServiceUnavailableError(error)) return; // Shared pipeline shows the notice; preserve the draft.
                 const errorMessage = extractErrorMessage(error);
                 if (errorMessage.includes('current_password')) {
                     profileCurrentPassword = '';

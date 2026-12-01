@@ -72,3 +72,5 @@ writer's final LSN and retain the write freeze. Before SQL or target startup,
 withdraw reads and stop the exact reader/standby instances. On any uncertainty,
 keep full maintenance. Restoring write traffic remains an explicitly verified
 operation; stopping or expiring a reader never performs it automatically.
+
+The opt-in [disposable browser regression](Maintenance_Browsing_Browser_Test.md) checks the real frontend, role boundaries and refused drafts without a production installation.

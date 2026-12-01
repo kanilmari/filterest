@@ -52,7 +52,7 @@ func Save(w http.ResponseWriter, r *http.Request, session *sessions.Session) err
 	session.Options.Secure = ShouldUseSecureCookies()
 	previousCookies := len(w.Header().Values("Set-Cookie"))
 	err := session.Save(r, w)
-	if err == nil && browsing_mode.Enabled() && isAnonymousBrowsingSession(session) {
+	if err == nil && browsing_mode.Enabled() && isAnonymousBrowsingSession(session) && incomingGuestSession(r) {
 		for _, cookie := range w.Header().Values("Set-Cookie")[previousCookies:] {
 			browsing_mode.PermitAnonymousCookie(r, cookie)
 		}
@@ -62,6 +62,20 @@ func Save(w http.ResponseWriter, r *http.Request, session *sessions.Session) err
 		log.Printf("\033[31m[sessions] writing the session failed in %s: %v\033[0m", saveCallerName(), err)
 	}
 	return err
+}
+
+// Decode the browser's original cookie separately from the mutable request
+// session. An invalid or expired sign-in must never be replaced by a guest.
+func incomingGuestSession(r *http.Request) bool {
+	cookies := r.CookiesNamed(SessionName)
+	if len(cookies) == 0 {
+		return true
+	}
+	if len(cookies) != 1 {
+		return false
+	}
+	original, err := GetStore().New(r, SessionName)
+	return err == nil && !original.IsNew && isAnonymousBrowsingSession(original)
 }
 
 // saveCallerName names the function that called Save, such as

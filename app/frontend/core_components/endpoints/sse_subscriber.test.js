@@ -84,7 +84,16 @@ describe('sse_subscriber', () => {
         expect(mod.getSSEActiveDataset()).toBe('app_service_catalog');
     });
 
-    test('opens the SSE stream for authenticated sessions', async () => {
+    test('frozen browsing never connects or schedules live refresh', async () => {
+        const banner = document.createElement('aside'); banner.className = 'maintenance-browsing-banner'; document.body.append(banner);
+        try {
+            localStorage.setItem('button_state', 'logout'); const mod = await loadModule();
+            mod.setSSEActiveDataset('app_service_catalog');
+            expect(globalThis.EventSource).not.toHaveBeenCalled(); expect(fetchMock).not.toHaveBeenCalled();
+        } finally { banner.remove(); }
+    });
+
+    test('opens the SSE stream for authenticated sessions' , async () => {
         localStorage.setItem('button_state', 'logout');
         const mod = await loadModule();
 

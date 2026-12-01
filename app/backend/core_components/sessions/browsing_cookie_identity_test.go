@@ -58,8 +58,50 @@ func TestBrowsingNeverRenewsAuthenticatedCookies(t *testing.T) {
 	browsing_mode.Configure(browsing_mode.Mode)
 	defer browsing_mode.Configure("")
 	response := httptest.NewRecorder()
-	if RenewUsedSignIn(response, request, session) || len(response.Result().Cookies()) != 0 {
-		t.Fatal("reader renewed authenticated sign-in")
+	if !RenewUsedSignIn(response, request, session) || len(response.Result().Cookies()) != 0 {
+		t.Fatal("reader did not admit the original browser without renewing its sign-in")
+	}
+	for _, value := range []string{"", "different"} {
+		request.Header.Del("Cookie")
+		request.AddCookie(&http.Cookie{Name: DeviceIDCookieName(), Value: "device"})
+		if value != "" {
+			request.AddCookie(&http.Cookie{Name: FingerprintCookieName(), Value: value})
+		}
+		if RenewUsedSignIn(response, request, session) {
+			t.Fatal("reader admitted a different or incomplete binding")
+		}
+	}
+}
+
+func TestBrowsingKeepsOriginalCookieWhenHandlerFallsBackToGuest(t *testing.T) {
+	initSessionTestStore(t)
+	writer := newRequestWithSessionCookie(t, func(_ *http.Request, s *sessions.Session) {
+		s.Values["user_id"] = 42
+	})
+	t.Setenv("FILTEREST_BROWSING_EXPIRES_AT", time.Now().Add(5*time.Minute).UTC().Format(time.RFC3339))
+	if err := browsing_mode.Configure(browsing_mode.Mode); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { browsing_mode.Configure("") })
+	for _, cookies := range [][]*http.Cookie{writer.Cookies(), {{Name: SessionName, Value: "invalid"}}} {
+		r := httptest.NewRequest("GET", "https://example.com/api/csrf-token", nil)
+		for _, cookie := range cookies {
+			r.AddCookie(cookie)
+		}
+		response := httptest.NewRecorder()
+		handler := browsing_mode.Guard(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			session, _ := Load(req)
+			session.Values = map[interface{}]interface{}{"user_id": 1}
+			if err := Save(w, req, session); err != nil {
+				t.Fatal(err)
+			}
+			w.Header().Set("Cache-Control", "public")
+			// Returning with only headers exercises net/http's implicit 200.
+		}), func(context.Context) error { return nil })
+		handler.ServeHTTP(response, r)
+		if len(response.Result().Cookies()) != 0 || response.Result().Header.Get("Cache-Control") != "no-store" {
+			t.Fatal("reader replaced or cached the original session")
+		}
 	}
 }
 

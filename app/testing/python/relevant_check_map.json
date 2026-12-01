@@ -708,6 +708,7 @@
       "paths": [
         "app/backend/core_components/application_runtime",
         "app/backend/core_components/browsing_mode",
+        "app/testing/browser/standby_browsing_probe.cjs",
         "app/backend/core_components/application_updates",
         "app/backend/core_components/migrations",
         "app/backend/core_components/startup",
@@ -1014,6 +1015,10 @@
     {"paths": ["app/server_tools/versioning/schema_snapshots"], "package": "app/backend/core_components/auth", "anchor": "app/backend/core_components/auth/login_name_source_guard_test.go"}
   ],
   "python_guards": [
+    {
+      "paths": ["app/server_tools/lib/update_handoff.py", "app/server_tools/run_filterest_docker.sh"],
+      "tests": ["app/testing/python/test_update_handoff.py"]
+    },
     {
       "paths": ["app/docker/docker-compose.yml", "app/docker/docker-compose.assistant.yml", "app/docker/docker-compose.assistant-disabled.yml", "app/server_tools/lib/docker_site_assistant.py", "app/server_tools/lib/docker_compose_contract.py", "app/server_tools/lib/docker_deployment_settings.sh", "app/server_tools/installation_conformance/compose_standard.py"],
       "tests": ["app/testing/python/test_docker_site_assistant.py"]

@@ -6,7 +6,9 @@ import { gather_browser_fingerprint_hash } from "../../reusable_components/brows
 import { endpoint_router } from "../endpoints/endpoint_router.js";
 import { clearClientAuthArtifacts } from "./logout_shell_reset.js";
 import { buildLoginEntryPath, navigateToLoginEntry } from "./login_shell_entry.js";
+import { isMaintenanceBrowsing } from "../maintenance_browsing.js";
 import { publishAuthLogout } from "./auth_broadcast.js";
+import { isServiceUnavailableError } from "../pipeline/api_pipeline_helpers.js";
 
 function getFingerprintErrorDetails(err) {
     return {
@@ -70,7 +72,7 @@ async function resetSessionAndRedirect() {
 export async function checkFingerprint(bootButtonState) {
     // Use the existing boot response's sign-in state. A failed boot request
     // must not reuse a persisted sign-in flag from an earlier session.
-    if (bootButtonState !== 'logout') return;
+    if (bootButtonState !== 'logout' || isMaintenanceBrowsing()) return;
 
     try {
         // The fingerprint cookie is now HttpOnly — JS cannot read it.
@@ -86,6 +88,10 @@ export async function checkFingerprint(bootButtonState) {
     } catch (err) {
         console.warn("Fingerprint validation error", err);
         const details = getFingerprintErrorDetails(err);
+
+        // Maintenance refusal is not a failed browser identity. Keep the existing
+        // sign-in; the shared pipeline already explains the temporary pause.
+        if (isServiceUnavailableError(err)) return;
 
         // Rate limit (429) — do NOT reset session. The fingerprint check is a
         // background security validation; resetting the session on 429 creates a

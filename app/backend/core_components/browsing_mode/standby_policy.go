@@ -23,7 +23,7 @@ const CurrentSchema = "9.13.11"
 
 type configuration struct {
 	mode, schema, expires string
-	deadline              time.Time
+	deadline, wallExpiry  time.Time
 }
 
 var configured atomic.Pointer[configuration]
@@ -32,7 +32,6 @@ var configured atomic.Pointer[configuration]
 func Configure(value string) error {
 	configured.Store(nil)
 	if value == "" {
-		configured.Store(nil)
 		return nil
 	}
 	schema := ""
@@ -50,7 +49,7 @@ func Configure(value string) error {
 	if err != nil || expires.UTC().Format("2006-01-02T15:04:05Z") != text || !expires.After(now) || expires.Sub(now) > 30*time.Minute {
 		return fmt.Errorf("browsing expiry must be UTC RFC3339 seconds within the next 30 minutes")
 	}
-	configured.Store(&configuration{value, schema, text, now.Add(expires.Sub(now))})
+	configured.Store(&configuration{value, schema, text, now.Add(expires.Sub(now)), expires})
 	return nil
 }
 func Enabled() bool { return configured.Load() != nil }
@@ -72,7 +71,10 @@ func Expiry() string {
 	}
 	return ""
 }
-func leaseValid() bool { c := configured.Load(); return c != nil && time.Now().Before(c.deadline) }
+func leaseValid() bool {
+	c, now := configured.Load(), time.Now()
+	return c != nil && now.Before(c.deadline) && now.Before(c.wallExpiry)
+}
 
 // ValidateDatabase refuses a primary or any schema other than the rehearsed source.
 // The database enforces read-only recovery, including privileged SQL sessions.
@@ -102,12 +104,18 @@ func Allowed(method, path string) bool {
 		return false
 	}
 	switch path {
-	case "/", "/health", "/favicon.ico", "/favicon4S.png", "/robots.txt", "/articles", "/sitemap.xml",
+	case "/", "/health", "/favicon.ico", "/favicon4S.png", "/robots.txt", "/articles", "/sitemap.xml", "/rss.xml",
+		"/api/comments", "/api/view-field-settings/article-section-defaults", "/api/admin/ui-feature-flags", "/api/asset-linking/status",
+		"/config.json", "/api/user-filterbar-preference", "/api/filterbar-section-layout", "/api/view-field-sets",
 		"/api/auth-modes", "/api/product-identity", "/api/csrf-token", "/api/user-profile", "/api/front-page",
 		"/api/favorites", "/api/user-visual-preference", "/api/site-presentation-settings", "/api/datasets", "/api/dataset-names",
 		"/api/get-results", "/api/translations", "/api/ui-languages", "/api/user-permissions", "/api/dataset_permissions",
 		"/api/dataset-sort-default", "/api/foreign_keys", "/api/about", "/api/check-table-right", "/api/tree_data", "/api/get-view-data", "/api/get-lang-key-translations":
 		return true
+	}
+	if strings.HasPrefix(path, "/api/child-tab-config/") {
+		dataset := strings.TrimPrefix(path, "/api/child-tab-config/")
+		return dataset != "" && dataset != "save" && !strings.Contains(dataset, "/")
 	}
 	for _, prefix := range []string{"/frontend/", "/components/", "/symbol-assets/", "/storage/", "/articles/", "/datasets/", "/api/dataset-columns/"} {
 		if strings.HasPrefix(path, prefix) {
@@ -117,21 +125,34 @@ func Allowed(method, path string) bool {
 	return false
 }
 
-// Guard checks the live standby boundary and prevents cookie renewal/clearing.
+type GuardOptions struct {
+	Notice   func(*http.Request) (string, string)
+	Document func(*http.Request) bool
+}
+
+// Guard checks the live standby boundary and prevents authenticated cookie renewal.
 // Existing signed sessions still pass the ordinary binding/revocation/expiry checks.
-func Guard(next http.Handler, verify func(context.Context) error, notice ...func(*http.Request) (string, string)) http.Handler {
+func Guard(next http.Handler, verify func(context.Context) error, options ...GuardOptions) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Filterest-Browsing-Mode", ActiveMode())
 		w.Header().Set("X-Filterest-Browsing-Expires-At", Expiry())
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
-		if !leaseValid() || !Allowed(r.Method, r.URL.Path) || verify(ctx) != nil {
+		allowed := false
+		if leaseValid() {
+			if Allowed(r.Method, r.URL.Path) {
+				allowed = verify(ctx) == nil
+			} else if (r.Method == http.MethodGet || r.Method == http.MethodHead) && len(options) > 0 && options[0].Document != nil {
+				allowed = verify(ctx) == nil && options[0].Document(r.WithContext(ctx))
+			}
+		}
+		if !allowed || !leaseValid() {
 			w.Header().Set("Retry-After", "5")
 			if strings.Contains(r.Header.Get("Accept"), "text/html") && !strings.HasPrefix(r.URL.Path, "/api/") {
 				language, text := "en", http.StatusText(http.StatusServiceUnavailable)
-				if len(notice) > 0 && notice[0] != nil {
-					language, text = notice[0](r)
+				if len(options) > 0 && options[0].Notice != nil {
+					language, text = options[0].Notice(r)
 				}
 				w.Header().Set("Content-Type", "text/html; charset=utf-8")
 				w.WriteHeader(http.StatusServiceUnavailable)
@@ -143,24 +164,52 @@ func Guard(next http.Handler, verify func(context.Context) error, notice ...func
 			_, _ = w.Write([]byte(`{"error":"maintenance_read_only","error_lang_key":"maintenance_read_only_notice","retryable":true}`))
 			return
 		}
-		request, anonymous := withAnonymousCookieBoundary(r)
-		next.ServeHTTP(&cookieReadOnlyWriter{ResponseWriter: w, anonymous: anonymous}, request)
+		serving, end := context.WithDeadline(r.Context(), configured.Load().deadline)
+		defer end()
+		request, anonymous := withAnonymousCookieBoundary(r.WithContext(serving))
+		filtered := &cookieReadOnlyWriter{ResponseWriter: w, anonymous: anonymous}
+		next.ServeHTTP(filtered, request)
+		if !filtered.committed {
+			// A handler may set headers and return without writing a body.
+			filtered.WriteHeader(http.StatusOK)
+		}
 	})
 }
 
 type cookieReadOnlyWriter struct {
 	http.ResponseWriter
 	anonymous *anonymousCookies
+	committed bool
 }
 
 func (w *cookieReadOnlyWriter) WriteHeader(status int) {
+	if w.committed {
+		return
+	}
+	if !leaseValid() {
+		status = http.StatusServiceUnavailable
+		w.Header().Del("Content-Length")
+		w.Header().Del("Set-Cookie")
+		w.Header().Set("Retry-After", "5")
+	}
+	w.committed = status >= 200 || status == http.StatusSwitchingProtocols
 	w.filterCookies()
 	w.Header().Set("Cache-Control", "no-store")
 	w.ResponseWriter.WriteHeader(status)
 }
 func (w *cookieReadOnlyWriter) Write(data []byte) (int, error) {
-	w.filterCookies()
-	w.Header().Set("Cache-Control", "no-store")
+	if !leaseValid() {
+		if !w.committed {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		return 0, context.DeadlineExceeded
+	}
+	if !w.committed {
+		// Let net/http infer the content type from the first body bytes.
+		w.filterCookies()
+		w.Header().Set("Cache-Control", "no-store")
+		w.committed = true
+	}
 	return w.ResponseWriter.Write(data)
 }
 

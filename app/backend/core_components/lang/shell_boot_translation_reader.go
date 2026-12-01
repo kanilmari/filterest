@@ -44,6 +44,27 @@ var shellBootFallbacks = map[string][2]string{
 
 var pageLanguageTagRegexp = regexp.MustCompile(`(?i)^[a-z]{2,3}(-[a-z0-9]{2,8})*$`)
 
+// Keep the refusal page available even if the standby is unreachable. Use
+// the same request-language negotiation as the ordinary shell, with built-in
+// translations since this path cannot depend on a working database.
+func BrowsingUnavailableNotice(r *http.Request) (string, string) {
+	copy := map[string]string{
+		"fi":    "Varmuuskopiointi tai päivitys on käynnissä. Yritä hetken kuluttua uudelleen.",
+		"en":    "A backup or update is in progress. Please try again shortly.",
+		"ch":    "网站正在备份或更新。请稍后再试。",
+		"zh-CN": "网站正在备份或更新。请稍后再试。",
+		"zh-TW": "網站正在備份或更新。請稍後再試。",
+		"yue":   "網站正在備份或更新。請遲啲再試。",
+		"zh-HK": "網站正在備份或更新。請遲啲再試。",
+	}
+	languages := make([]uiLanguageSetting, 0, len(copy))
+	for language := range copy {
+		languages = append(languages, uiLanguageSetting{LanguageCode: language, IsEnabled: true, IsDefault: language == "en"})
+	}
+	language := resolvePageLanguage(r, languages)
+	return language, copy[language]
+}
+
 // ResolvePageLanguage selects recovery and standalone-auth copy independently of SEO.
 // Availability and the default come from the existing canonical registry. When
 // it cannot be read, the emergency vocabulary supports Finnish and English.
@@ -146,6 +167,16 @@ func readShellBootTexts(languageCode string, reader func(string) (map[string]str
 	text := func(key string) string {
 		if value := values[key]; strings.TrimSpace(value) != "" {
 			return value
+		}
+		if key == "maintenance_browsing_banner" {
+			switch normalizeRequestedLanguageCode(languageCode) {
+			case "ch", "zh-CN":
+				return "网站正在备份。您可以浏览页面，暂时无法保存更改。"
+			case "zh-TW":
+				return "網站正在備份。您可以瀏覽頁面，暫時無法儲存變更。"
+			case "yue", "zh-HK":
+				return "網站正在備份。你可以繼續瀏覽，暫時未能儲存更改。"
+			}
 		}
 		return shellBootFallbacks[key][fallbackIndex]
 	}

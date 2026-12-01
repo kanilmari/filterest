@@ -3,6 +3,7 @@
 // Bridges chat interactions, backend AI read routes, and dataset table rendering.
 // Exists to keep the filterbar chat pinned to the API-first ai-chat facade.
 
+import { isMaintenanceBrowsing } from "../../maintenance_browsing.js";
 import { createCodingAgentControl, renderCodingAgentAnswerFooter } from './table_chat_coding_agent_control.js';
 import { getCodingAgentModeCopy, isCodingAgentMode } from './table_chat_coding_agent_copy.js';
 import { renderPendingChanges } from './table_chat_pending_changes.js';
@@ -504,6 +505,7 @@ function describeChatFailure(error, fallbackText) {
 // It connects a dataset filterbar surface to the API-first chat query facade.
 // The function exists so every dataset gets one reusable chat UI instance.
 export function create_chat_ui(table_name, parent_element) {
+    if (isMaintenanceBrowsing()) return;
     if (!parent_element) {
         console.warn(`error: parent_element puuttuu create_chat_ui-funktiolle (table: ${table_name})`);
         return;

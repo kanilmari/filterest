@@ -9,6 +9,13 @@ import { resetTableChatPrinterTest, endpointRouterMock, loadModule } from "./tab
 describe("create_chat_ui", () => {
     beforeEach(resetTableChatPrinterTest);
 
+    test("frozen reader omits chat capability, history and composer work", async () => {
+        const banner = document.createElement('aside'); banner.className = 'maintenance-browsing-banner'; document.body.append(banner);
+        try { const { create_chat_ui } = await loadModule(); create_chat_ui("app_service_catalog", document.getElementById("chat-host"));
+            expect(endpointRouterMock).not.toHaveBeenCalled(); expect(document.querySelector(".chat_input_row")).toBeNull();
+        } finally { banner.remove(); }
+    });
+
     test("renders the composer as one full-width textarea row with full-width action buttons", async () => {
         endpointRouterMock.mockResolvedValue({
             dataset: "app_service_catalog",

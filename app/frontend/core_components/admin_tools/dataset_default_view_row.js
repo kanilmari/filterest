@@ -3,6 +3,7 @@
 // Connects the existing view registry/dropdown to the narrow dataset-default API.
 // Keeps drafts local and displays only acknowledged server state, including explicit clears.
 
+import { isMaintenanceBrowsing } from "../maintenance_browsing.js";
 import { createVanillaDropdown } from '../../reusable_components/vanilla_dropdown/vanilla_dropdown_builder.js';
 import { endpoint_router } from '../endpoints/endpoint_router.js';
 import { hasRoutePermission } from '../route_permission_checker.js';
@@ -54,7 +55,7 @@ function rememberServerDefault(dataset, response) {
 
 /** Fetches administrator-checked state before exposing the control. */
 export async function createDatasetDefaultViewRow(dataset, currentView, columns = [], dataTypes = {}) {
-    if (!hasRoutePermission(DATASET_DEFAULT_VIEW_ROUTE)) return null;
+    if (isMaintenanceBrowsing() || !hasRoutePermission(DATASET_DEFAULT_VIEW_ROUTE)) return null;
     let saved;
     try {
         saved = validateResponse(await requestInOrder(dataset, { url_params: '?dataset=' + encodeURIComponent(dataset) }), dataset);

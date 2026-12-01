@@ -144,3 +144,16 @@ test("a URL-restored search without AI permission uses only the listing", async 
     await do_intelligent_search(dataset, "vene");
     await vi.waitFor(() => expect(asked().sort()).toEqual(["getResults other_readable", `getResults ${dataset}`]));
 });
+
+
+test("frozen browsing keeps ordinary search and omits the paid AI stage", async () => {
+    const banner = document.createElement('aside'); banner.className = 'maintenance-browsing-banner'; document.body.append(banner);
+    sessionStorage.setItem("user_permissions", JSON.stringify(["/api/get-results", "/api/get-intelligent-results"]));
+    primeDatasetAccessRegistry({ datasets: [{ dataset_name: dataset, can_read_rows: true }] });
+    component = createDatasetSearchComponent(dataset, { showLocationCheckbox: true }); document.body.append(component.element);
+    expect(component.element.hidden).toBe(false);
+    expect(component.element.querySelector(".dataset-search-location-row").style.display).toBe("none");
+    await do_intelligent_search(dataset, "vene");
+    expect(transport.mock.calls.map(([name]) => name).every(name => name === "getResults")).toBe(true);
+    expect(transport).toHaveBeenCalledWith("getResults", expect.objectContaining({ dataset }));
+});
