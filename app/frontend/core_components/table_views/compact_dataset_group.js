@@ -11,8 +11,9 @@ import { CARD_IMAGE_RENDER_SLOTS } from './card_view/card_image_render_options.j
 import { getTranslationForKey } from "../lang/translation_handler.js";
 import {
     bindDatasetLanguageRenderer,
-    resolveDatasetDisplayValue,
+    resolveDatasetText,
 } from "./dataset_value_localizer.js";
+import { setReadingLanguage } from "../../reusable_components/reading_hyphenation/reading_hyphenation.js";
 import { buildDatasetPath } from "../navigation/nav_engine/dataset_aliases.js";
 import { buildCardUrl } from "./card_view/row_article_opener_helpers.js";
 import { getUnifiedTableState, setUnifiedTableState } from "../state_stores/table_state_store.js";
@@ -366,11 +367,13 @@ export function createSupplementalDatasetGroup(tab, query, {
                     thumbnail?.updateLabel(headingText);
                     title.textContent = truncateText(headingText.replace(/\s+/gu, " "), 140) || String(row.id);
                     if (!description) return;
-                    const candidates = extractColumns.filter(column => column !== resolved?.column).map(column => ({
-                        value: resolveDatasetDisplayValue(row[column], types[column], language),
-                    })).filter(candidate => plainText(candidate.value));
-                    const matchingCandidate = candidates.find(candidate => findSearchMatch(plainText(candidate.value), query));
-                    const excerpt = buildSupplementalSearchExcerpt((matchingCandidate || candidates[0])?.value || "", query);
+                    const candidates = extractColumns.filter(column => column !== resolved?.column)
+                        .map(column => resolveDatasetText(row[column], types[column], language))
+                        .filter(candidate => plainText(candidate.text));
+                    const matchingCandidate = candidates.find(candidate => findSearchMatch(plainText(candidate.text), query));
+                    const shown = matchingCandidate || candidates[0];
+                    const excerpt = buildSupplementalSearchExcerpt(shown?.text || "", query);
+                    setReadingLanguage(description, shown?.language);
                     renderExcerptWithMatchesMarked(description, excerpt, query);
                     description.hidden = !excerpt;
                 });

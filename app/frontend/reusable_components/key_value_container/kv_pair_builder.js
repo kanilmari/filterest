@@ -5,6 +5,7 @@
 import { resolveSafeExternalHttpUrl } from "../safe_external_http_url.js";
 import { appendTextWithHttpLinks } from "../http_text_linkifier.js";
 import { applyLabelValueLayout } from "./label_value_layout.js";
+import { setReadingLanguage } from "../reading_hyphenation/reading_hyphenation.js";
 import { isEmptyValue, printEmptyValue } from "./empty_value_printer.js";
 
 /**
@@ -86,6 +87,10 @@ export function createKvPairBuilders({ translate, decorateKeyElement }) {
         const titleText = String(pairObj?.titleValue || "").trim();
         if (titleText) {
             dest.title = titleText;
+        }
+        // Only a caller that knows its values' languages opts them into hyphenation.
+        if (typeof pairObj?.readingLanguage === "string") {
+            setReadingLanguage(dest, pairObj.readingLanguage, { limit: pairObj.readingLimit });
         }
 
         if (href && !empty) {

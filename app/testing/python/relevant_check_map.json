@@ -96,7 +96,25 @@
     {
       "area": "Page article reading language and hyphenation",
       "paths": ["app/frontend/reusable_components/reading_hyphenation", "app/frontend/core_components/table_views/card_view/row_article_page_reading.js", "app/frontend/core_components/table_views/card_view/row_article_page_reading.test.js"],
-      "specs": ["app/testing/e2e/C_card_view/C31_article_one_heading.spec.ts"],
+      "specs": ["app/testing/e2e/C_card_view/C31_article_one_heading.spec.ts", "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts"],
+      "projects": ["desktop-card", "mobile-card"]
+    },
+    {
+      "area": "Card and listing reading language and hyphenation",
+      "paths": [
+        "app/frontend/core_components/table_views/card_view/card_reading_language.js",
+        "app/frontend/core_components/table_views/card_view/card_reading_language.test.js",
+        "app/frontend/core_components/table_views/card_view/card_field_formatter_helpers.js",
+        "app/frontend/core_components/table_views/card_view/card_row_builder.js",
+        "app/frontend/core_components/table_views/card_view/card_row_presentation.js",
+        "app/frontend/core_components/table_views/card_view/card_detail_standard_key_decorator.js",
+        "app/frontend/core_components/table_views/card_view/card_detail_tile_builder.js",
+        "app/frontend/core_components/table_views/card_view/card_detail_single_line_helpers.js",
+        "app/frontend/reusable_components/key_value_container",
+        "app/frontend/core_components/table_views/product_card_view/product_card_view_printer.js",
+        "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts"
+      ],
+      "specs": ["app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts"],
       "projects": ["desktop-card", "mobile-card"]
     },
     {
@@ -535,6 +553,7 @@
         "app/testing/e2e/R_dropdown/R1_dropdown_open_search_select.spec.ts", "app/testing/e2e/R_dropdown/R2_dropdown_keyboard_nav.spec.ts", "app/testing/e2e/S_permissions/S2_permission_check_action.spec.ts", "app/testing/e2e/S_permissions/S3_runtime_role_browsing.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts",
         "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
+        "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
@@ -592,6 +611,7 @@
         "app/testing/e2e/T_admin/T10_asset_linking_admin.spec.ts", "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts",
         "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts",
         "app/testing/e2e/T_admin/T3_modify_columns.spec.ts", "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T6_update_oids.spec.ts",
+        "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts", "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts", "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
@@ -659,6 +679,7 @@
         "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
         "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T6_update_oids.spec.ts", "app/testing/e2e/T_admin/T7_card_visibility.spec.ts",
         "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts", "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts", "app/testing/e2e/U_export_import/U1_export_csv.spec.ts", "app/testing/e2e/U_export_import/U2_import_csv.spec.ts",
+        "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
@@ -744,6 +765,7 @@
       "specs": [
         "app/testing/e2e/T_admin/T21_home_text_style.spec.ts", "app/testing/e2e/C_card_view/C14_product_card_row_commits.spec.ts", "app/testing/e2e/C_card_view/C16_finnish_card_filterbar_text.spec.ts", "app/testing/e2e/C_card_view/C5_card_language_refresh.spec.ts", "app/testing/e2e/C_card_view/C31_article_one_heading.spec.ts", "app/testing/e2e/G_navigation/G11_home_phone_layout.spec.ts",
         "app/testing/e2e/L_auth/L4_forced_login_page.spec.ts", "app/testing/e2e/M_language/M1_language_switch.spec.ts", "app/testing/e2e/M_language/M3_card_language_refresh.spec.ts",
+        "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/M_language/M4_first_draw_language.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
@@ -832,6 +854,7 @@
         "app/testing/e2e/E_search_filter/E9_admin_version_info.spec.ts", "app/testing/e2e/F_sort/F1_sort_dropdown.spec.ts", "app/testing/e2e/F_sort/F2_column_header_sort.spec.ts", "app/testing/e2e/G_navigation/G11_home_phone_layout.spec.ts", "app/testing/e2e/G_navigation/G4_svg_tab_alignment.spec.ts", "app/testing/e2e/L_auth/L2_logout.spec.ts",
         "app/testing/e2e/L_auth/L4_forced_login_page.spec.ts", "app/testing/e2e/L_auth/L6_register.spec.ts", "app/testing/e2e/M_language/M1_language_switch.spec.ts", "app/testing/e2e/P_copy/P2_select_range.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts",
+        "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T16_home_palette.spec.ts", "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],

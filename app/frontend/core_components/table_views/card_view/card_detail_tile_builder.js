@@ -11,6 +11,7 @@ import {
     resolveCardDetailFieldLabelPlacement,
     resolveCardDetailMetadata,
 } from "./card_detail_single_line_helpers.js";
+import { markCardReadingLabel, markCardReadingValue } from "./card_reading_language.js";
 import { CARD_FIELD_LABEL_PLACEMENTS } from "./card_field_label_placement.js";
 import { resolveSafeExternalHttpUrl } from "../../../reusable_components/safe_external_http_url.js";
 import { printEmptyValue } from "../../../reusable_components/key_value_container/empty_value_printer.js";
@@ -22,6 +23,7 @@ const MODERN_CARD_DETAIL_DESKTOP_COLUMNS = DEFAULT_CARD_DETAIL_COLUMNS;
 function createModernCardDetailTileValue(detailEntry) {
     const valueElement = document.createElement("div");
     valueElement.className = "card_detail_tile_value";
+    markCardReadingValue(valueElement, detailEntry?.readingLanguage ?? "");
 
     const displayValue = String(detailEntry?.rawValue ?? "").trim();
     if (printEmptyValue(valueElement, displayValue)) {
@@ -68,6 +70,7 @@ function createModernCardDetailTileLabel(detailEntry, labelMode, renderedIcon, l
     const labelElement = document.createElement("div");
     labelElement.className = "card_detail_tile_label";
     labelElement.textContent = labelText;
+    markCardReadingLabel(labelElement);
     if (detailEntry?.labelKey || detailEntry?.column) {
         labelElement.dataset.langKey = detailEntry.labelKey || detailEntry.column;
     }

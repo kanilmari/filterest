@@ -305,6 +305,7 @@ describe('resolveCardFieldDisplayValue', () => {
         ).toEqual({
             rawValue: 9,
             displayValue: 'Feature development',
+            language: '',
             aliasColumn: 'queue_name (ln)',
             isMultilingual: null,
         });
@@ -318,6 +319,7 @@ describe('resolveCardFieldDisplayValue', () => {
         ).toEqual({
             rawValue: 'awaiting_review',
             displayValue: 'awaiting_human_decision',
+            language: '',
             aliasColumn: null,
             isMultilingual: null,
         });
@@ -333,6 +335,7 @@ describe('resolveCardFieldDisplayValue', () => {
         ).toEqual({
             rawValue: row.title,
             displayValue: 'Tikettistatuksen viimeistely',
+            language: 'fi',
             aliasColumn: null,
             isMultilingual: true,
         });

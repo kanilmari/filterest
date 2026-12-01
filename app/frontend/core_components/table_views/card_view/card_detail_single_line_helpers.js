@@ -13,6 +13,7 @@ import { createSymbolMaskElement } from "../../../reusable_components/symbol_ass
 import { resolveSafeExternalHttpUrl } from "../../../reusable_components/safe_external_http_url.js";
 import { normalizeCardDetailColumns } from "./card_detail_layout_options.js";
 import { parseRoleString } from "./card_field_formatter.js";
+import { markCardReadingLabel, markCardReadingValue } from "./card_reading_language.js";
 import {
     CARD_FIELD_LABEL_PLACEMENTS,
     resolveCardFieldLabelPlacement,
@@ -125,6 +126,7 @@ function prepareSingleLineCardDetailContainer(containerElement, detailEntries, c
 function createSingleLineCardDetailValue(detailEntry) {
     const valueContainer = document.createElement("span");
     valueContainer.className = "card_detail_row_value kv-value kv-conditional-value";
+    markCardReadingValue(valueContainer, detailEntry?.readingLanguage ?? "");
 
     const displayValue = String(detailEntry?.rawValue ?? "").trim();
     if (printEmptyValue(valueContainer, displayValue)) {
@@ -199,6 +201,7 @@ export function renderSingleLineCardDetails(containerElement, detailEntries, dat
             const labelTextElement = document.createElement("span");
             labelTextElement.className = "card_detail_row_label_text";
             labelTextElement.textContent = labelText;
+            markCardReadingLabel(labelTextElement);
             if (detailEntry?.labelKey || detailEntry?.column) {
                 labelTextElement.dataset.langKey = detailEntry.labelKey || detailEntry.column;
             }

@@ -9,6 +9,7 @@ import {
     bindDatasetLanguageRenderer,
     refreshLocalizedDatasetValues,
     resolveDatasetDisplayValue,
+    resolveDatasetText,
     setLocalizedDatasetText,
 } from './dataset_value_localizer.js';
 
@@ -54,5 +55,24 @@ describe('dataset_value_localizer', () => {
 
         expect(text.textContent).toBe('Palvelut');
         expect(view.textContent).toBe('view:fi');
+    });
+
+    test('names the stored language of the shown text, fallbacks included', () => {
+        const metadata = { is_multilingual: true };
+        expect(resolveDatasetText('{"en":"Services","fi":"Palvelut"}', metadata, 'fi')).toEqual({ text: 'Palvelut', language: 'fi' });
+        expect(resolveDatasetText('{"en":"Services"}', metadata, 'fi')).toEqual({ text: 'Services', language: 'en' });
+        expect(resolveDatasetText('Palvelut', { is_multilingual: false }, 'fi')).toEqual({ text: 'Palvelut', language: '' });
+    });
+
+    test('a text in an unknown language keeps the page language for fonts and speech', () => {
+        localStorage.setItem('chosen_language', 'fi');
+        const cell = document.createElement('td');
+        cell.lang = 'sv';
+        setLocalizedDatasetText(cell, 'Palvelut', { is_multilingual: false });
+        expect(cell.hasAttribute('lang')).toBe(false);
+        expect(cell.dataset.readingLanguage).toBe('');
+        setLocalizedDatasetText(cell, { en: 'Services' }, { is_multilingual: true });
+        expect(cell.lang).toBe('en');
+        expect(cell.hasAttribute('data-reading-language')).toBe(false);
     });
 });

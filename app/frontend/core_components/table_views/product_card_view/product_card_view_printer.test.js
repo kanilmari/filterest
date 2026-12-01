@@ -281,4 +281,22 @@ describe("product_card_view_printer", () => {
         expect(view.querySelector(".product-card-view-title")?.textContent)
             .toBe("Record");
     });
+
+    test("the title names its own translation's language and the one-line details stay unmarked", () => {
+        const types = { name: { is_multilingual: true, card_element: "header", show_value_on_card: true },
+            category: { is_multilingual: true, show_value_on_card: true } };
+        const titles = language => {
+            getLanguageWithBrowserFallbackMock.mockReturnValue(language);
+            const view = create_product_card_view("products", ["id", "name", "category"], [
+                { id: 1, name: '{"fi":"Lentokonematkustamo","en":"Aircraft cabin"}', category: '{"fi":"Matkat"}' },
+                { id: 2, name: '{"en":"Accommodation"}', category: '{"en":"Travel"}' },
+                { id: 3, name: "Majoituspaikkakunta", category: "Matkat" },
+            ], types);
+            document.body.replaceChildren(view);
+            return [...view.querySelectorAll("h2.product-card-view-title")];
+        };
+        expect(titles("fi").map(title => title.dataset.readingLanguage)).toEqual(["fi", "en", ""]);
+        expect(titles("en").map(title => title.dataset.readingLanguage)).toEqual(["en", "en", ""]);
+        expect(document.body.querySelectorAll("dt[data-reading-language], dd[data-reading-language]")).toHaveLength(0);
+    });
 });

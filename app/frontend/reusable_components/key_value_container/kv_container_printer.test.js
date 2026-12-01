@@ -304,4 +304,19 @@ describe("renderKeyValuePairs", () => {
             expect(unsafe?.textContent).toContain("javascript:alert(1)");
         });
     });
+
+    test("opts a value into hyphenation only when its caller names the language", () => {
+        const container = document.createElement("div");
+        document.body.append(container);
+        renderKeyValuePairs(container, [
+            { key: "a", value: "Majoituspaikkakunta", readingLanguage: "fi", readingLimit: 300 },
+            { key: "b", value: "Majoituspaikkakunta", readingLanguage: "" },
+            { key: "c", value: "Majoituspaikkakunta" },
+        ], { layoutMode: "stacked" });
+        const [known, unknown, untouched] = container.querySelectorAll(".kv-value");
+        expect(known.dataset).toMatchObject({ readingLanguage: "fi", readingLimit: "300" });
+        expect(unknown.dataset.readingLanguage).toBe("");
+        expect(unknown.hasAttribute("data-reading-limit")).toBe(false);
+        expect(untouched.hasAttribute("data-reading-language")).toBe(false);
+    });
 });

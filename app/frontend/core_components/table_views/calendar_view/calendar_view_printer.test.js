@@ -304,4 +304,15 @@ describe("create_calendar_view", () => {
             .toBe("Suunnittelutuokio");
         expect(row.title).toBe(rawTitle);
     });
+
+    test("an event title is never hyphenated, not even as plain text for a reader who may not open the row", () => {
+        sessionStorage.setItem("user_permissions", "[]");
+        const view = create_calendar_view("events", ["id", "title", "due_date"],
+            [{ id: 1, title: "Majoituspaikkakunta", due_date: "2026-11-29" }], { due_date: { data_type: "date" } });
+        document.body.replaceChildren(view);
+        const titles = [...view.querySelectorAll(".calendar-view__event-title")];
+        expect(titles.length).toBeGreaterThan(0);
+        expect(view.querySelector("li .calendar-view__event-title, .calendar-view__event-title")?.closest("button")).toBeNull();
+        expect(titles.every(title => title.dataset.readingLanguage === "")).toBe(true);
+    });
 });

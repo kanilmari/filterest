@@ -7,6 +7,7 @@ import {
     resolveLangValue,
     looksLikeLangValue,
 } from '../../reusable_components/lang_value_reader.js';
+import { setReadingLanguage } from '../../reusable_components/reading_hyphenation/reading_hyphenation.js';
 import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_reader.js';
 
 const LANGUAGE_RENDERER = Symbol('datasetLanguageRenderer');
@@ -58,7 +59,8 @@ export function resolveDatasetDisplayValue(
     return resolveDatasetText(rawValue, columnMetadata, chosenLanguage).text;
 }
 
-function resolveDatasetText(rawValue, columnMetadata, chosenLanguage) {
+/** Resolve the shown text together with its stored language, or '' when that is not known. */
+export function resolveDatasetText(rawValue, columnMetadata, chosenLanguage) {
     const flag = resolveMultilingualMetadataFlag(columnMetadata);
     if (flag === false || (flag !== true && !looksLikeLangValue(rawValue))) {
         return { text: serializeDatasetValue(rawValue), language: '' };
@@ -108,7 +110,15 @@ export function setLocalizedDatasetText(element, rawValue, columnMetadata = null
 
     return bindDatasetLanguageRenderer(element, (chosenLanguage) => {
         const { text: localizedValue, language } = resolveDatasetText(rawValue, columnMetadata, chosenLanguage);
-        element.lang = language;
+        // lang="" would also drop the page language from fonts and speech, so an
+        // unknown language is stated for hyphenation only.
+        if (language) {
+            element.lang = language;
+            delete element.dataset.readingLanguage;
+        } else {
+            element.removeAttribute('lang');
+            setReadingLanguage(element, '');
+        }
         const renderedValue = String(transform(localizedValue) ?? '');
         element.textContent = `${prefix}${renderedValue}${suffix}`;
         afterRender?.(renderedValue, localizedValue, chosenLanguage);

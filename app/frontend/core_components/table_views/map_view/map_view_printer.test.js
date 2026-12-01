@@ -297,4 +297,24 @@ describe("map_view_printer", () => {
         expect(view.querySelector(".map-view-is-selected")?.dataset.rowIndex).toBe("0");
         expect(row.name).toBe(nameValue);
     });
+
+    test("rows without coordinates name the language of the name they show", async () => {
+        localStorage.setItem("chosen_language", "fi");
+        const view = create_map_view("places", ["id", "name", "street", "latitude", "longitude"], [
+            { id: 1, name: '{"fi":"Satama","en":"Harbour"}', latitude: "60.1", longitude: "24.9" },
+            { id: 2, name: '{"fi":"Lentokonematkustamo","en":"Cabin"}' },
+            { id: 3, name: '{"en":"Accommodation"}' },
+            { id: 4, name: "Majoituspaikkakunta" },
+            { id: 5, street: '{"fi":"Satamakatu 1"}' },
+            { id: 6 },
+            {},
+        ], { name: { data_type: "jsonb" }, street: { data_type: "jsonb" } });
+        document.body.append(view);
+        const languages = () => [...view.querySelectorAll(".map-view-missing-row-list li")]
+            .map(item => [item.textContent, item.dataset.readingLanguage]);
+        expect(languages()).toEqual([["Lentokonematkustamo", "fi"], ["Accommodation", "en"],
+            ["Majoituspaikkakunta", ""], ["Satamakatu 1", ""], ["6", ""], ["Row 7", ""]]);
+        await refresh_mounted_map_view_languages("en");
+        expect(languages()[0]).toEqual(["Cabin", "en"]);
+    });
 });

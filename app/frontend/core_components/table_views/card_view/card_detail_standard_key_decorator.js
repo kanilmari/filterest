@@ -9,6 +9,7 @@ import {
     appendConfiguredCardDetailIcon,
     resolveCardDetailFieldLabelPlacement,
 } from "./card_detail_single_line_helpers.js";
+import { markCardReadingLabel } from "./card_reading_language.js";
 
 /**
  * Decorate one card-detail key and state the pair's name placement.
@@ -50,6 +51,7 @@ export function decorateStandardCardDetailKey(keyElement, pairData = {}) {
     );
 
     if (!renderedIcon) {
+        markCardReadingLabel(keyElement);
         return { labelPlacement };
     }
 
@@ -57,6 +59,7 @@ export function decorateStandardCardDetailKey(keyElement, pairData = {}) {
     const labelTextElement = document.createElement("span");
     labelTextElement.className = "card_detail_row_label_text";
     labelTextElement.textContent = labelText;
+    markCardReadingLabel(labelTextElement);
     if (labelKey) {
         labelTextElement.dataset.langKey = labelKey;
     }

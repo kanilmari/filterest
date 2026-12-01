@@ -13,6 +13,7 @@ import {
     bindDatasetLanguageRenderer,
     refreshLocalizedDatasetValues,
 } from "../dataset_value_localizer.js";
+import { setReadingLanguage } from "../../../reusable_components/reading_hyphenation/reading_hyphenation.js";
 import { appendImageWithSvgPresentation } from "../card_view/svg_image_presentation.js";
 import {
     buildCardImageRenderOptions,
@@ -228,9 +229,10 @@ function createMediaElement(image, title, rowItem = null, tableName = "") {
 }
 
 /**
- * Creates title and detail content for one product card.
+ * Creates title and detail content for one product card. Details stay on one
+ * line with an ellipsis, so only the title is opened to hyphenation.
  *
- * @param {{text: string, column: string|null, isFallback: boolean}} title
+ * @param {{text: string, language: string, column: string|null, isFallback: boolean}} title
  * @param {Array<{column: string, label: string, value: string}>} detailEntries
  * @returns {HTMLElement}
  */
@@ -244,6 +246,7 @@ function createBodyElement(title, detailEntries) {
         heading.dataset.testid = "product-card-title";
         heading.textContent = truncateText(item.text, MAX_TITLE_LENGTH);
         heading.title = item.text;
+        setReadingLanguage(heading, item.language);
         body.appendChild(heading);
     }
 

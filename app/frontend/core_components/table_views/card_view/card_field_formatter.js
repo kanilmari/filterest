@@ -261,6 +261,8 @@ export function disableEditing(container) {
         // Recompute after reconstruction: a new translation may replace the displayed fallback.
         if (Object.hasOwn(fieldElem.dataset, 'articleHeadingLanguage')) fieldElem.dataset.articleHeadingLanguage = resolveHeadingLanguage(
             savedRawValue, multiLangJson ? true : undefined, getLanguageWithBrowserFallback());
+        if (multiLangJson && Object.hasOwn(fieldElem.dataset, 'readingLanguage')) fieldElem.dataset.readingLanguage = resolveHeadingLanguage(
+            savedRawValue, true, getLanguageWithBrowserFallback());
         fieldElem.removeAttribute('data-original-text');
         fieldElem.removeAttribute('data-original-input-value');
         fieldElem.removeAttribute('data-edit-data-type');

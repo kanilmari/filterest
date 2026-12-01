@@ -5,8 +5,9 @@
 
 import {
     bindDatasetLanguageRenderer,
-    resolveDatasetDisplayValue,
+    resolveDatasetText,
 } from "../dataset_value_localizer.js";
+import { setReadingLanguage } from "../../../reusable_components/reading_hyphenation/reading_hyphenation.js";
 
 import {
     extract_map_points,
@@ -61,23 +62,31 @@ function formatCoordinateValue(value) {
 
 // Creates a display-only reader that leaves the raw row payload intact for editing and coordinate parsing.
 function createMapDisplayValueReader(dataTypes, chosenLanguage) {
-    return (row, column) => resolveDatasetDisplayValue(
+    const resolveCell = (row, column) => resolveDatasetText(
         row?.[column],
         dataTypes?.[column] || null,
         chosenLanguage
-    ).trim();
+    );
+    const readDisplayValue = (row, column) => resolveCell(row, column).text.trim();
+    readDisplayValue.language = (row, column) => resolveCell(row, column).language;
+    return readDisplayValue;
 }
 
-// Finds the first non-empty cell matching alias priority instead of table order.
-function findFirstCellTextByAliases(row, columns, aliases, readDisplayValue) {
+// Finds the first column with a non-empty cell, by alias priority instead of table order.
+function findFirstFilledColumnByAliases(row, columns, aliases, readDisplayValue) {
     for (const alias of aliases) {
         const column = findColumnByAliases(columns, [alias]);
-        const value = column ? readDisplayValue(row, column) : "";
-        if (value) {
-            return value;
+        if (column && readDisplayValue(row, column)) {
+            return column;
         }
     }
     return "";
+}
+
+// Reads the first non-empty cell matching alias priority.
+function findFirstCellTextByAliases(row, columns, aliases, readDisplayValue) {
+    const column = findFirstFilledColumnByAliases(row, columns, aliases, readDisplayValue);
+    return column ? readDisplayValue(row, column) : "";
 }
 
 // Builds a compact address label when name/title columns are not available.
@@ -89,22 +98,26 @@ function resolveAddressLabel(row, columns, readDisplayValue) {
     return [street, postalCity].filter(Boolean).join(", ");
 }
 
-// Resolves a stable human-readable row label for marker and list controls.
+// Resolves a stable human-readable row label for marker and list controls. A name carries its
+// stored language; an address, an identifier or a row number has none.
 function resolveRowLabel(row, columns, rowIndex, readDisplayValue) {
     const rowColumns = mergeColumnsWithRowKeys(columns, row);
-    const primaryLabel = findFirstCellTextByAliases(
+    const primaryColumn = findFirstFilledColumnByAliases(
         row,
         rowColumns,
         PRIMARY_LABEL_ALIASES,
         readDisplayValue
     );
-    if (primaryLabel) {
-        return primaryLabel;
+    if (primaryColumn) {
+        return {
+            text: readDisplayValue(row, primaryColumn),
+            language: readDisplayValue.language(row, primaryColumn),
+        };
     }
 
     const addressLabel = resolveAddressLabel(row, rowColumns, readDisplayValue);
     if (addressLabel) {
-        return addressLabel;
+        return { text: addressLabel, language: "" };
     }
 
     const idLabel = findFirstCellTextByAliases(
@@ -113,10 +126,7 @@ function resolveRowLabel(row, columns, rowIndex, readDisplayValue) {
         ID_LABEL_ALIASES,
         readDisplayValue
     );
-    if (idLabel) {
-        return idLabel;
-    }
-    return `Row ${rowIndex + 1}`;
+    return { text: idLabel || `Row ${rowIndex + 1}`, language: "" };
 }
 
 // Converts longitude/latitude into Web Mercator world pixels at one zoom level.
@@ -294,7 +304,7 @@ function createMarkerButton(point, pointNumber, tileLayout, columns, selectRow, 
     marker.style.top = `${markerPosition.yPercent}%`;
     marker.textContent = String(pointNumber);
 
-    const rowLabel = resolveRowLabel(point.row, columns, point.rowIndex, readDisplayValue);
+    const { text: rowLabel } = resolveRowLabel(point.row, columns, point.rowIndex, readDisplayValue);
     marker.title = `${rowLabel}: ${formatCoordinateValue(point.latitude)}, ${formatCoordinateValue(point.longitude)}`;
     marker.setAttribute("aria-label", marker.title);
     marker.setAttribute("aria-pressed", "false");
@@ -389,7 +399,7 @@ function createMapListRow(point, columns, selectRow, readDisplayValue) {
         columns,
         point.rowIndex,
         readDisplayValue
-    );
+    ).text;
 
     const coordinateLine = document.createElement("span");
     coordinateLine.classList.add("map-view-row-coordinate");
@@ -465,7 +475,9 @@ function createMissingRowsSection(rowsWithoutCoordinates, columns, readDisplayVa
     list.classList.add("map-view-missing-row-list");
     rowsWithoutCoordinates.forEach(({ row, rowIndex }) => {
         const item = document.createElement("li");
-        item.textContent = resolveRowLabel(row, columns, rowIndex, readDisplayValue);
+        const label = resolveRowLabel(row, columns, rowIndex, readDisplayValue);
+        item.textContent = label.text;
+        setReadingLanguage(item, label.language);
         list.appendChild(item);
     });
 

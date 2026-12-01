@@ -507,3 +507,19 @@ test('compact search shows the words of an inferred HTML title in the row link',
     expect(link.textContent).toBe('Hotel');
     expect(new URL(link.href).pathname).toBe('/alias-other/42');
 });
+
+test('an excerpt names the language of the candidate it shows, also after a language change', async () => {
+    localStorage.setItem('chosen_language', 'fi');
+    const group = createSupplementalDatasetGroup({ dataset: 'other', text: 'Other', langKey: 'other' }, 'haku');
+    document.body.append(group.element);
+    group.render([...rows, { id: 2, title: JSON.stringify({ fi: 'Toinen' }), description: JSON.stringify({ en: 'English only' }) }],
+        ['id', 'title', 'description', 'notes'], { ...types, notes: { is_multilingual: false, show_value_on_card: true } });
+    group.element.querySelectorAll('li p').forEach(excerpt => expect(excerpt.hasAttribute('lang')).toBe(false));
+    const shown = () => [...group.element.querySelectorAll('li p')].map(excerpt => [excerpt.textContent, excerpt.dataset.readingLanguage]);
+    expect(shown()).toEqual([['Lyhyt kuvaus', 'fi'], ['English only', 'en']]);
+    await refreshLocalizedDatasetValues('en');
+    expect(shown()[0]).toEqual(['Brief description', 'en']);
+    group.render([{ id: 3, title: rows[0].title, notes: 'Haku osuu yksikieliseen sarakkeeseen' }],
+        ['id', 'title', 'notes'], { title: types.title, notes: { is_multilingual: false, show_value_on_card: true } });
+    expect(shown()).toEqual([['Haku osuu yksikieliseen sarakkeeseen', '']]);
+});

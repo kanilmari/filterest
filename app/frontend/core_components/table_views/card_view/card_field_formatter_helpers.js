@@ -4,7 +4,7 @@
 // Keeps card formatting testable without DOM coupling or mutable view state.
 // Exists so card surfaces can reuse one consistent status and display-value normalization layer.
 
-import { extractLangValue } from '../../../reusable_components/lang_value_reader.js';
+import { resolveLangValue } from '../../../reusable_components/lang_value_reader.js';
 import { resolveNumberInputStep } from '../../general_tables/gt_1_row_crud/number_input_step_resolver.js';
 
 const GENERATED_FK_ALIAS_SUFFIX_RE = /\s+\(ln(?: \d+)?\)$/iu;
@@ -261,14 +261,15 @@ export function isGeneratedForeignDisplayColumn(columnName, dataTypes = {}) {
 /**
  * Resolve the stored raw value plus the human-facing display value for a card field.
  * Prefers backend-generated FK display aliases when available and normalizes
- * dev_agent_tasks status to the contributor-facing alias.
+ * dev_agent_tasks status to the contributor-facing alias. The language is the
+ * stored one of the shown text, or '' when it is not known.
  *
  * @param {Object<string, *>} rowItem
  * @param {string} columnName
  * @param {Object<string, {foreign_table?: string, is_multilingual?: boolean}>} dataTypes
  * @param {string} preferredLang
  * @param {string} tableName
- * @returns {{ rawValue: *, displayValue: string, aliasColumn: string|null, isMultilingual: boolean|null }}
+ * @returns {{ rawValue: *, displayValue: string, language: string, aliasColumn: string|null, isMultilingual: boolean|null }}
  */
 export function resolveCardFieldDisplayValue(
     rowItem,
@@ -286,14 +287,16 @@ export function resolveCardFieldDisplayValue(
         ? (dataTypes[aliasColumn]?.is_multilingual ?? null)
         : (dataTypes[columnName]?.is_multilingual ?? null);
 
-    let displayValue = extractLangValue(valueForDisplay, preferredLang, isMultilingual);
+    let { text: displayValue, language } = resolveLangValue(valueForDisplay, preferredLang, isMultilingual);
     if (isTicketStatusField(tableName, columnName)) {
         displayValue = normalizeTicketStatusForClient(displayValue);
+        language = '';
     }
 
     return {
         rawValue,
         displayValue,
+        language,
         aliasColumn: useAliasValue ? aliasColumn : null,
         isMultilingual,
     };

@@ -100,6 +100,7 @@ The selected photo’s localized caption and photographer link follow the
 dataset’s caption position. Both placements use the displayed photo’s width,
 including when a portrait is narrower than the text column.
 
+Like the other article views and the [result cards](Card_Field_Presentation.md#reading-hyphenation),
 CIFAV hyphenates its reading title and description using the field's displayed
 Finnish or English translation, including an English fallback. Plain fields
 without a known language keep ordinary wrapping. Finnish and US English pattern

@@ -19,6 +19,7 @@ import { renderModernCardDetails } from "./card_detail_tile_builder.js";
 import { CARD_DETAILS_LAYOUT_VALUES, CARD_STYLE_VARIANT_VALUES, normalizeClientCardDetailsLayout, normalizeClientCardStyleOverride, normalizeClientCardStyleVariant, resolveKvLayoutModeForCardDetails } from "./card_detail_layout_options.js";
 import { createDatasetIconElement } from "./dataset_icon_builder.js";
 import { decorateStandardCardDetailKey } from "./card_detail_standard_key_decorator.js";
+import { CARD_READING_LIMITS } from "./card_reading_language.js";
 import { formatTimestampDisplayParts } from "../timestamp_display_formatter.js";
 
 export function hasLocalizedCardValue(rawVal, isMultilingual) {
@@ -129,6 +130,8 @@ export function renderCardDetailsSection(
         // Preserve the empty label that carries the column's hidden-name setting.
         labelText: entry.label,
         value: entry.rawValue,
+        readingLanguage: entry.readingLanguage,
+        readingLimit: CARD_READING_LIMITS.value,
         titleValue: entry.titleValue,
         isLink: entry.isLink,
         href: entry.href,

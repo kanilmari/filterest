@@ -24,6 +24,7 @@ import { buildGoogleMapsEmbedUrl, resolveImagePaths } from "./card_element_build
 import { resolveRowMediaDisplayPath } from "../storage_media_urls.js";
 import { createDatasetIconElement } from "./dataset_icon_builder.js";
 import { removeBlankLinesFromCardDescription, trimEmptyEdgesFromCardDescription } from "./card_description_blank_line_remover.js";
+import { markCardReadingPair } from "./card_reading_language.js";
 import { removeHeadingsFromCardDescription } from "./card_description_heading_remover.js";
 
 /* ----------------------------------------------------------- */
@@ -313,6 +314,7 @@ function addDescriptionSection(
         );
         wrapper.classList.add(descObj.columnClass); // ★
         setFieldHideAttribute(wrapper);
+        markCardReadingPair(wrapper, descObj.readingLanguage, "description");
 
         // "Näytä enemmän" + rivinvaihdot
         const valueDiv = wrapper.querySelector(

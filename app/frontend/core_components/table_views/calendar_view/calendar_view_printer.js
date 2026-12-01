@@ -23,6 +23,7 @@ import { bindRowActivation, createRowOpenerElement } from "../card_view/default_
 import { openDefaultRowPresentation } from "../row_presentation/row_presentation_dispatcher.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
 import { setUnifiedTableState } from "../../state_stores/table_state_store.js";
+import { setReadingLanguage } from "../../../reusable_components/reading_hyphenation/reading_hyphenation.js";
 import { getChosenDatasetView, setChosenDatasetView } from "../../state_stores/dataset_view_choice_saver.js";
 import {
     bindDatasetLanguageRenderer,
@@ -512,6 +513,8 @@ function createEventButton(event, state, { className, includeRange }) {
     const title = document.createElement("span");
     title.classList.add("calendar-view__event-title");
     title.textContent = event.title;
+    // A reader who may not open the row gets plain text here, which a list item would hyphenate.
+    setReadingLanguage(title, "");
     button.appendChild(title);
 
     if (includeRange) {

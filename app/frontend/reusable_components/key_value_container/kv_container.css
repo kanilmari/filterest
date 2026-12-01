@@ -36,7 +36,9 @@ body { */
     max-width: 100%;
 }
 
-.kv-display span {
+/* A cell overlaps its neighbour's border. Hyphenation spans inside a cell are text,
+   where a margin would narrow the word. */
+.kv-display span:where(:not([data-hyphenated-run], .reading-hyphen)) {
     margin-bottom: -1px;
     margin-right: -1px;
 }

@@ -25,6 +25,7 @@ import { formatCardDetailEntriesForCardDisplay } from "./card_detail_value_forma
 import { CARD_STYLE_VARIANT_VALUES, normalizeCardDetailColumnOverride, resolveClientCardStyleVariant } from "./card_detail_layout_options.js";
 import { isDatasetRowSelected } from "../dataset_row_selection_store.js";
 import { hasLocalizedCardValue, getTableMetaFromStorage, getCardDetailsLayout, getMetadataCardStyleVariant, isTaskTodoStatusField, createTaskTodoStatusChip, renderCardDetailsSection, getCardPostEntranceDelay, appendSmallCardSummary } from './card_row_presentation.js';
+import { deferCardReading, markCardReadingPair } from './card_reading_language.js';
 import { resolveCardRenderContext, updateMassDeleteBar } from './card_selection_action_bar.js';
 
 export async function createSingleCard(
@@ -72,6 +73,7 @@ count_this_function("createSingleCard");
     try {
     if (!datasetAppearanceState.isCurrent(appearanceToken)) return card;
     card.classList.add("card");
+    deferCardReading(card);
     card.classList.toggle("saturate_on_hover", canActivateRow(table_name));
     card.dataset.testid = 'card-item';
     card.dataset.cardPresentationView = viewKey;
@@ -220,6 +222,7 @@ let usernameElement = null;
         const {
             rawValue: storedRawValue,
             displayValue: val_str,
+            language: valueLanguage,
             aliasColumn,
             isMultilingual,
         } = resolveCardFieldDisplayValue(
@@ -259,6 +262,8 @@ let usernameElement = null;
         const { baseRoles, hasLangKey } = parseRoleString(
             data_types[column]?.card_element || ""
         );
+        // A translation key shows UI copy in the page language, not this value.
+        const readingLanguage = hasLangKey ? null : valueLanguage;
         const showKey = data_types[column]?.show_key_on_card === true;
         const col_label = showKey ? format_column_name(column) : "";
 
@@ -286,10 +291,10 @@ let usernameElement = null;
                 const wrap = document.createElement("div");
                 wrap.classList.add("card_pair", columnClass);
                 setFieldHideAttribute(wrap);
-                wrap.appendChild(createKeyValueElement(
+                wrap.appendChild(markCardReadingPair(createKeyValueElement(
                     col_label, storedRawValue, column, hasLangKey,
                     "card_value", val_str, data_types[column]
-                ));
+                ), readingLanguage));
                 parent.appendChild(wrap);
             }, always_show_empty_fields_on_cards);
             continue;
@@ -306,6 +311,7 @@ for (const role of baseRoles) {
                         Number.MAX_SAFE_INTEGER,
                     rawValue: val_str,
                     isMultilingual,
+                    readingLanguage,
                     label: col_label,
                     hasLangKey,
                     column,
@@ -324,6 +330,7 @@ for (const role of baseRoles) {
                         Number.MAX_SAFE_INTEGER,
                     rawValue: val_str,
                     isMultilingual,
+                    readingLanguage: valueLanguage,
                     label: col_label,
                     hasLangKey,
                     column,
@@ -342,6 +349,7 @@ for (const role of baseRoles) {
                         Number.MAX_SAFE_INTEGER,
                     rawValue: val_str,
                     isMultilingual,
+                    readingLanguage: valueLanguage,
                     label: col_label,
                     hasLangKey,
                     column,
@@ -408,10 +416,10 @@ for (const role of baseRoles) {
                     const wrap = document.createElement("div");
                     wrap.classList.add("card_pair", columnClass);
                     setFieldHideAttribute(wrap);
-                    wrap.appendChild(createKeyValueElement(
+                    wrap.appendChild(markCardReadingPair(createKeyValueElement(
                         col_label, storedRawValue, column, hasLangKey,
                         "card_details", val_str, data_types[column]
-                    ));
+                    ), readingLanguage));
                     parent.appendChild(wrap);
                 }, always_show_empty_fields_on_cards);
             }
