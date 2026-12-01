@@ -90,39 +90,75 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 		if _, err := tx.Exec(`INSERT INTO restore_reviewed_definers VALUES($1)`, string(reviewedDefinerBodiesJSON())); err != nil {
 			t.Fatal(err)
 		}
-		script, err := os.ReadFile("../../../server_tools/ctl/lib/instance_restore_functions.sql")
-		if err != nil {
-			t.Fatal(err)
+		before := nonOwnerExecution(t, tx)
+		var err error
+		for _, name := range []string{"instance_restore_acl.sql", "instance_restore_functions.sql"} {
+			script, readErr := os.ReadFile("../../../server_tools/ctl/lib/" + name)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if _, err = tx.Exec(string(script)); err != nil && name == "instance_restore_acl.sql" {
+				t.Fatal(err)
+			}
 		}
-		_, err = tx.Exec(string(script))
 		if (err == nil) != want {
 			t.Fatalf("restore account trigger recognition want=%v err=%v", want, err)
+		}
+		if err != nil {
+			// A refusal must come from the review itself, not from a broken replay.
+			if !strings.Contains(err.Error(), "unmatched SECURITY DEFINER function") {
+				t.Fatal("restore refused before the definer review", err)
+			}
+			return
+		}
+		after := nonOwnerExecution(t, tx)
+		for grant := range after {
+			if !before[grant] {
+				t.Fatal("restore widened execution", grant)
+			}
+			if strings.HasPrefix(grant, "public.app_enforce_administrator_names_differ()") || strings.HasPrefix(grant, "public.app_describe_account_name_setting()") {
+				t.Fatal("restored account trigger is executable beyond its owner", grant)
+			}
 		}
 	}
 	for _, test := range []struct {
 		name, sql string
 		accepted  bool
+		// A restore tightens a missing owner-only ACL of exact reviewed bodies, then
+		// reviews everything else. The running application never tightens functions.
+		restored bool
 	}{
-		{"shipped bodies", "", true},
+		{"shipped bodies", "", true, true},
 		{"function owner can act as table owner", `ALTER TABLE restricted.users_restricted OWNER TO account_review_table_owner;
    ALTER FUNCTION public.app_is_administrator_account(bigint) OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_describe_account_name_setting() OWNER TO account_review_function_owner;
-   GRANT fixture_owner TO account_review_function_owner`, true},
+   GRANT fixture_owner TO account_review_function_owner`, true, true},
 		// fixture_owner is the cluster's superuser and so acts as every role; an ordinary owner shows the refusal.
 		{"function owner cannot act as table owner", `CREATE ROLE account_review_foreign_owner;
    ALTER TABLE restricted.users_restricted OWNER TO account_review_foreign_owner;
    ALTER FUNCTION public.app_is_administrator_account(bigint) OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_describe_account_name_setting() OWNER TO account_review_function_owner;
-   GRANT fixture_owner TO account_review_function_owner`, false},
-		{"lookup path changed", `ALTER FUNCTION public.app_enforce_administrator_names_differ() SET search_path=public`, false},
-		{"unreviewed attachment", `CREATE TRIGGER moved AFTER UPDATE OF username ON public.unreviewed_account_attachment FOR EACH ROW EXECUTE FUNCTION public.app_enforce_administrator_names_differ()`, false},
-		{"runtime can execute function", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO account_review_basic`, false},
-		{"public can execute function", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC`, false},
-		{"runtime owns function", `ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_basic`, false},
-		{"helper lookup path changed", `ALTER FUNCTION public.app_is_administrator_account(bigint) SET search_path=public`, false},
-		{"helper volatility changed", `ALTER FUNCTION public.app_is_administrator_account(bigint) VOLATILE`, false},
+   GRANT fixture_owner TO account_review_function_owner`, false, false},
+		{"lookup path changed", `ALTER FUNCTION public.app_enforce_administrator_names_differ() SET search_path=public`, false, false},
+		{"unreviewed attachment", `CREATE TRIGGER moved AFTER UPDATE OF username ON public.unreviewed_account_attachment FOR EACH ROW EXECUTE FUNCTION public.app_enforce_administrator_names_differ()`, false, false},
+		{"runtime can execute function", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO account_review_basic`, false, true},
+		{"public can execute function", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC`, false, true},
+		{"runtime owns function", `ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_basic`, false, false},
+		{"helper lookup path changed", `ALTER FUNCTION public.app_is_administrator_account(bigint) SET search_path=public`, false, false},
+		{"dump without ACLs", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ(),public.app_describe_account_name_setting() TO PUBLIC`, false, true},
+		{"dump without ACLs, lookup path changed", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC;
+   ALTER FUNCTION public.app_enforce_administrator_names_differ() SET search_path=public`, false, false},
+		{"dump without ACLs, unreviewed attachment", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC;
+   CREATE TRIGGER moved AFTER UPDATE OF username ON public.unreviewed_account_attachment FOR EACH ROW EXECUTE FUNCTION public.app_enforce_administrator_names_differ()`, false, false},
+		{"dump without ACLs, no attachment", `GRANT EXECUTE ON FUNCTION public.app_describe_account_name_setting() TO PUBLIC;
+   DROP TRIGGER app_account_name_setting_description ON public.system_config`, true, false},
+		{"dump without ACLs, helper changed", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC;
+   ALTER FUNCTION public.app_is_administrator_account(bigint) SECURITY DEFINER`, false, false},
+		{"reviewed body under another name", `DO $fill$ BEGIN EXECUTE replace((SELECT pg_get_functiondef('public.app_enforce_administrator_names_differ()'::regprocedure)),'app_enforce_administrator_names_differ','account_review_copy'); END $fill$`, true, false},
+		{"reviewed body in another schema", `DO $fill$ BEGIN EXECUTE replace((SELECT pg_get_functiondef('public.app_enforce_administrator_names_differ()'::regprocedure)),'public.app_enforce_administrator_names_differ','restricted.app_enforce_administrator_names_differ'); END $fill$`, true, false},
+		{"helper volatility changed", `ALTER FUNCTION public.app_is_administrator_account(bigint) VOLATILE`, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tx, err := db.Begin()
@@ -136,7 +172,7 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 				}
 			}
 			check(t, tx, test.accepted)
-			checkRestore(t, tx, test.accepted)
+			checkRestore(t, tx, test.restored)
 		})
 	}
 	for digest, identity := range reviewedDefinerBodies {
@@ -162,6 +198,11 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 			if err != nil || accepted {
 				t.Fatal("modified body accepted", err)
 			}
+			// The same changed body with a dump's default ACL: never tightened, always refused.
+			if _, err = tx.Exec(`GRANT EXECUTE ON FUNCTION public.` + identity.Name + `() TO PUBLIC`); err != nil {
+				t.Fatal(err)
+			}
+			checkRestore(t, tx, false)
 		})
 	}
 	tx, err := db.Begin()
@@ -177,4 +218,29 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 	if err = tx.QueryRow(`SELECT has_function_privilege('account_review_basic','public.app_enforce_administrator_names_differ()','EXECUTE')`).Scan(&executable); err != nil || executable {
 		t.Fatal("review granted trigger execution", err)
 	}
+}
+
+// nonOwnerExecution lists every public and restricted routine's effective EXECUTE
+// grants to anyone but its owner, so a restore can be proved to only narrow them.
+func nonOwnerExecution(t *testing.T, tx *sql.Tx) map[string]bool {
+	t.Helper()
+	rows, err := tx.Query(`SELECT n.nspname||'.'||p.proname||'('||oidvectortypes(p.proargtypes)||') '||CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END||' '||a.is_grantable
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) a
+ WHERE n.nspname IN ('public','restricted') AND a.grantee<>p.proowner`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	grants := map[string]bool{}
+	for rows.Next() {
+		var grant string
+		if err := rows.Scan(&grant); err != nil {
+			t.Fatal(err)
+		}
+		grants[grant] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return grants
 }

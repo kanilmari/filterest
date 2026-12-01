@@ -8,8 +8,8 @@ DECLARE p record; original jsonb; wanted jsonb; actual jsonb; reviewed jsonb;
 BEGIN
     SELECT policy INTO reviewed FROM restore_reviewed_definers;
     -- Portable dumps omit ACLs, so imported trigger functions acquire PUBLIC
-    -- EXECUTE. Restore owner-only execution for exact reviewed article bodies
-    -- before the full helper/attachment review below. No candidate is accepted
+    -- EXECUTE. Restore owner-only execution for exact reviewed article and
+    -- account-name bodies before the full review below. No candidate is accepted
     -- here: a changed body, helper or attachment still refuses the transaction.
     FOR p IN SELECT f.oid::regprocedure::text AS identity,r.rolname AS owner_name
              FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace
@@ -17,7 +17,8 @@ BEGIN
              WHERE f.prosecdef AND f.prorettype='trigger'::regtype
                AND NOT EXISTS(SELECT 1 FROM restore_original_functions original WHERE original.identity=f.oid::regprocedure::text)
                AND EXISTS(SELECT 1 FROM jsonb_each(reviewed) b
-                 WHERE COALESCE((b.value->>'article_function')::boolean,false)
+                 WHERE (COALESCE((b.value->>'article_function')::boolean,false)
+                   OR COALESCE((b.value->>'account_trigger')::boolean,false))
                   AND b.key=md5(f.prosrc) AND b.value->>'schema'=n.nspname
                   AND b.value->>'name'=f.proname AND b.value->>'argument_types'=oidvectortypes(f.proargtypes))
     LOOP
