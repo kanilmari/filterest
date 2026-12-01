@@ -3,17 +3,15 @@
 // Shares the supplemental queue and renderer, without the AI search transport.
 // Owns debounce, cancellation and stable placeholders for each query generation.
 
-import { endpoint_router } from '../endpoints/endpoint_router.js';
 import { getMainDatasetTabs, subscribeMainDatasetTabs } from '../navigation/main_tabs/main_dataset_tabs.js';
 import { createSupplementalDatasetGroup } from '../table_views/compact_dataset_group.js';
 import { scheduleDatasetSearch } from '../filterbar/text_search/dataset_search_queue.js';
+import { readDatasetTextMatches, TEXT_MATCH_ROW_LIMIT } from '../filterbar/text_search/dataset_text_match_reader.js';
 import { bindDatasetLanguageRenderer } from '../table_views/dataset_value_localizer.js';
 import { getTranslationForKey } from '../lang/translation_handler.js';
-import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_reader.js';
 
 const DEBOUNCE_MS = 300;
 const MIN_CHARACTERS = 2;
-const ROW_LIMIT = 3;
 
 /** Bind one open sheet; teardown aborts transports and drops all viewer-owned results. */
 export function createFrontPageSearchRunner(input, groups, status) {
@@ -48,7 +46,7 @@ export function createFrontPageSearchRunner(input, groups, status) {
             slot.className = 'front-page-search-sheet__slot';
             slot.setAttribute('aria-busy', 'true');
             const group = createSupplementalDatasetGroup(tab, query, {
-                rowCap: ROW_LIMIT, headingTag: 'h2', linkHeading: true, includeThumbnails: true,
+                rowCap: TEXT_MATCH_ROW_LIMIT, headingTag: 'h2', linkHeading: true, includeThumbnails: true,
                 showAllKey: 'front_page_show_all',
             });
             slot.append(group.element);
@@ -58,14 +56,10 @@ export function createFrontPageSearchRunner(input, groups, status) {
         let failed = false;
         await Promise.all(entries.map(entry => scheduleDatasetSearch(async () => {
             if (!current()) return;
-            const params = new URLSearchParams({ dataset: entry.tab.dataset, search: query,
-                limit: String(ROW_LIMIT), view_key: 'card', include_card_support: '1',
-                lang: getLanguageWithBrowserFallback() });
             try {
-                const result = await endpoint_router('getResults', { url_params: params.toString(), signal,
-                    suppressAuthRedirect: true, suppressErrorToast: true });
+                const result = await readDatasetTextMatches(entry.tab.dataset, query, { signal });
                 if (!current()) return;
-                const rows = (result.data || []).slice(0, ROW_LIMIT);
+                const rows = (result.data || []).slice(0, TEXT_MATCH_ROW_LIMIT);
                 entry.hits = rows.length > 0;
                 entry.group.render(rows, result.columns || [], result.types || {});
             } catch (error) {

@@ -1,5 +1,5 @@
 // dataset_search_permissions.test.js
-// Proves readable datasets offer text search independently of paid AI routes.
+// Proves readable datasets offer text search and other datasets' matches independently of paid AI routes.
 // Exercises the real builder, executor, stream reader and results counter.
 // Only listing transport and presentation leaves are replaced; no network is used.
 // @vitest-environment jsdom
@@ -31,7 +31,11 @@ vi.mock("../../navigation/main_tabs/main_dataset_tabs.js", () => ({
 }));
 vi.mock("../../table_views/compact_dataset_group.js", () => ({
     getSupplementalSearchCopy: () => ({ heading: "Muut tulokset" }),
-    createSupplementalDatasetGroup: () => ({ element: document.createElement("section"), render: vi.fn() }),
+    createSupplementalDatasetGroup: tab => {
+        const element = document.createElement("section");
+        element.dataset.dataset = tab.dataset;
+        return { element, render: rows => { element.textContent = rows.map(row => row.title).join(","); } };
+    },
 }));
 
 import { createDatasetSearchComponent } from "./dataset_search_component_builder.js";
@@ -45,6 +49,9 @@ import { setSearchAiResultsCount } from "../../../reusable_components/results_co
 
 let component;
 const dataset = "readable_search";
+/** The main listing is asked with a name, the streams and the other datasets with a query string. */
+const askedDataset = options => options.dataset || new URLSearchParams(options.url_params).get("dataset");
+const asked = () => transport.mock.calls.map(([name, options]) => `${name} ${askedDataset(options)}`);
 beforeEach(() => {
     localStorage.clear(); sessionStorage.clear(); transport.mockReset();
     datasetAppearanceState.clear();
@@ -56,7 +63,9 @@ beforeEach(() => {
         <div id="${dataset}_results_count"></div>
         <div id="${dataset}_table_view_container"><table data-columns='["id","title"]'><tbody></tbody></table></div>
     </div>`;
-    transport.mockImplementation(async name => {
+    transport.mockImplementation(async (name, options) => {
+        if (name === "getResults" && askedDataset(options) === "other_readable") return {
+            data: [{ id: 7, title: "Satama" }], row_count: 1, columns: ["id", "title"] };
         if (name === "getResults") return { data: [{ id: 1, title: "Vene" }], row_count: 1, columns: ["id", "title"] };
         if (name === "getIntelligentResultsStream") return new Response(
             JSON.stringify({ stage: "ai", columns: ["id", "title"], data: [{ id: 2, title: "Laiva" }] }) + "\n");
@@ -93,14 +102,24 @@ test.each([
     await vi.waitFor(() => expect(transport).toHaveBeenCalledWith("getResults", { dataset, search: "vene" }));
     const targets = transport.mock.calls.map(([name]) => name);
     expect(targets.includes("getIntelligentResultsStream")).toBe(aiAllowed);
+    // The other datasets follow their own read right: every viewer gets them, by
+    // ordinary text search, and holding the AI right never makes theirs paid.
+    await vi.waitFor(() => expect(document.querySelector('.supplemental-dataset-results [data-dataset="other_readable"]')
+        ?.textContent).toBe("Satama"));
+    expect(asked().filter(call => call.endsWith(" other_readable"))).toEqual(["getResults other_readable"]);
+    const otherRequest = new URLSearchParams(transport.mock.calls
+        .find(([, options]) => askedDataset(options) === "other_readable")[1].url_params);
+    expect(Object.fromEntries(otherRequest)).toEqual({ dataset: "other_readable", search: "vene", limit: "3",
+        view_key: "card", include_card_support: "1", lang: "fi" });
     expect(targets.some(name => /vector|embedding/i.test(name))).toBe(false);
     expect(Boolean(document.querySelector(".search-ai-results-table"))).toBe(aiAllowed);
     expect(Boolean(document.querySelector('[data-lang-key="results_count_ai_search_singular"]'))).toBe(aiAllowed);
     if (!aiAllowed) {
-        expect(targets).toEqual(["getResults"]);
+        expect(targets.every(name => name === "getResults")).toBe(true);
         // Direct/background stream callers must also stop before transport.
+        const before = asked();
         for await (const packet of readDatasetSearchResponse("other_readable", "vene", {}, () => true)) void packet;
-        expect(transport.mock.calls.map(([name]) => name)).toEqual(["getResults"]);
+        expect(asked()).toEqual(before);
     }
     // Every viewer also loses the box when the catalogue withdraws row Read.
     primeDatasetAccessRegistry({ datasets: [{ dataset_name: dataset, can_read_rows: false }] });
@@ -123,5 +142,5 @@ test("a URL-restored search without AI permission uses only the listing", async 
     sessionStorage.setItem("user_permissions", JSON.stringify(["/ui/table"]));
     setParams(dataset, { search: "vene" });
     await do_intelligent_search(dataset, "vene");
-    expect(transport.mock.calls.map(([name]) => name)).toEqual(["getResults"]);
+    await vi.waitFor(() => expect(asked().sort()).toEqual(["getResults other_readable", `getResults ${dataset}`]));
 });

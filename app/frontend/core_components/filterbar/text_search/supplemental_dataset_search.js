@@ -1,10 +1,11 @@
 // supplemental_dataset_search.js
 // Coordinates bounded read-only searches in the current permitted main-tab datasets.
-// Connects the shared tab snapshot and streamed endpoint to compact localized result groups.
+// Connects the shared tab snapshot and each dataset's own listing to compact localized result groups.
+// Follows every dataset's read right and nothing else: AI search is a separate stage with its own right.
 // Owns cancellation, two actual concurrent requests, and a footer after all primary search stages.
 
 import { getMainDatasetTabs, subscribeMainDatasetTabs } from "../../navigation/main_tabs/main_dataset_tabs.js";
-import { readDatasetSearchResponse } from "./dataset_search_response_reader.js";
+import { readDatasetTextMatches, TEXT_MATCH_ROW_LIMIT } from "./dataset_text_match_reader.js";
 import { createSupplementalDatasetGroup, getSupplementalSearchCopy } from "../../table_views/compact_dataset_group.js";
 import { bindDatasetLanguageRenderer } from "../../table_views/dataset_value_localizer.js";
 import { VIEW_DEACTIVATE_EVENT } from "../../../reusable_components/view_lifecycle_events.js";
@@ -58,26 +59,16 @@ export function createSupplementalDatasetSearch(tableName, query, { isCurrent, g
         try {
             await schedule(async () => {
                 if (!current()) return;
-                for await (const packet of readDatasetSearchResponse(entry.tab.dataset, query, {
-                    // Keep the table projection; enrich only its already-authorized rows with media.
-                    view: "table", includeCardSupport: true,
-                    appearanceToken, signal: controller.signal, suppressAuthRedirect: true, suppressErrorToast: true,
-                }, current)) {
-                    if (!current()) return;
-                    if (packet.columns?.length) entry.columns = packet.columns;
-                    Object.assign(entry.types, packet.types || {});
-                    for (const row of packet.data || []) {
-                        if (row.id == null || entry.ids.has(String(row.id))) continue;
-                        entry.ids.add(String(row.id));
-                        entry.rows.push(row);
-                        if (entry.rows.length === 3) break;
-                    }
-                    entry.group.render(entry.rows, entry.columns, entry.types);
-                    host.hidden = !entries.some(item => item.rows.length);
-                    placeHost();
-                    if (entry.rows.length >= 3) { entry.complete = true; break; }
-                }
-                if (current()) entry.complete = true;
+                const result = await readDatasetTextMatches(entry.tab.dataset, query, { signal: controller.signal });
+                if (!current()) return;
+                // Answered: a refused appearance must not ask again on every view change.
+                entry.complete = true;
+                if (result?.dataset_appearance != null && !datasetAppearanceState.accept(entry.tab.dataset,
+                    result.dataset_appearance, { token: appearanceToken, isCurrent: current })) return;
+                entry.rows = (result?.data || []).filter(row => row.id != null).slice(0, TEXT_MATCH_ROW_LIMIT);
+                entry.group.render(entry.rows, result?.columns || [], result?.types || {});
+                host.hidden = !entries.some(item => item.rows.length);
+                placeHost();
             }, controller.signal);
         } catch (_error) {
             // Optional background results never replace/redirect the current page.
@@ -101,7 +92,7 @@ export function createSupplementalDatasetSearch(tableName, query, { isCurrent, g
         entries = tabs.filter(tab => tab.dataset !== tableName).map(tab => {
             const group = createSupplementalDatasetGroup(tab, query, { includeThumbnails: true });
             groups.append(group.element);
-            return { tab, group, rows: [], ids: new Set(), columns: [], types: {}, complete: false, controller: null,
+            return { tab, group, rows: [], complete: false, controller: null,
                 appearanceToken: datasetAppearanceState.capture(tab.dataset) };
         });
         host.hidden = true;

@@ -115,9 +115,11 @@ refresh time; unknown health values must not be presented as zero or fresh.
 
 ## Other-dataset policy still open
 
-Do other-dataset groups automatically run both text and AI search, or only
-text search? Keep this ticket question open; the current compact preview is
-not a final decision for the planned windows and endless loading.
+Decided by the owner on 30 November 2026: other-dataset groups are text search
+only and are kept apart from paid AI search, with a right of their own. Each
+group follows its dataset's read right, so signed-out visitors see them too,
+and the AI right never makes another dataset's group paid. Whether the planned
+windows and endless loading need anything more is still open.
 
 The ticket also asked whether the AI group should hide rows already returned
 by text search, observing that this follows from the combined ordering. WL94
@@ -138,7 +140,7 @@ between delivered grouping and the remaining feature.
 | Relevance is an unconditional base sort option. | [sort_dropdown_builder_helpers.js:41](../../frontend/core_components/filterbar/top_row_buttons/sort_dropdown_builder_helpers.js#L41) |
 | The count printer retains an AI count only above zero and otherwise removes it; it renders a text count followed by an AI count, not an on/off information control. | [results_count_printer.js:20](../../frontend/reusable_components/results_count/results_count_printer.js#L20), [results_count_printer.js:24](../../frontend/reusable_components/results_count/results_count_printer.js#L24), [results_count_printer.js:82](../../frontend/reusable_components/results_count/results_count_printer.js#L82), [results_count_printer.js:97](../../frontend/reusable_components/results_count/results_count_printer.js#L97) |
 | Ordinary text relevance is ts_rank descending, then id descending; a plain numeric search first prioritizes that exact id. This text-group order has no meaning-similarity contribution. | [text_search_condition.go:41](../../backend/core_components/dynamic_table_tools/search_vectors/text_search_condition.go#L41), [text_search_condition.go:50](../../backend/core_components/dynamic_table_tools/search_vectors/text_search_condition.go#L50), [text_search_condition.go:56](../../backend/core_components/dynamic_table_tools/search_vectors/text_search_condition.go#L56) |
-| The streamed AI group is capped, and the supplemental other-dataset preview consumes streamed packets but stops at three rows per dataset. These are not independently endless windows. | [intelligent_result_handler.go:229](../../backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/intelligent_result_handler.go#L229), [supplemental_dataset_search.js:80](../../frontend/core_components/filterbar/text_search/supplemental_dataset_search.js#L80), [supplemental_dataset_search.js:97](../../frontend/core_components/filterbar/text_search/supplemental_dataset_search.js#L97) |
+| The streamed AI group is capped, and the supplemental other-dataset preview reads three text matches per dataset from its ordinary listing. These are not independently endless windows. | [intelligent_result_handler.go:229](../../backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/intelligent_result_handler.go#L229), [dataset_text_match_reader.js](../../frontend/core_components/filterbar/text_search/dataset_text_match_reader.js), [supplemental_dataset_search.js](../../frontend/core_components/filterbar/text_search/supplemental_dataset_search.js) |
 | The embeddings administration page mounts a health panel showing embedded/total rows, last refresh where known and pending work. | [refresh_lang_embeddings_view.js:89](../../frontend/custom_views/refresh_lang_embeddings_view.js#L89), [embedding_status_panel.js:171](../../frontend/custom_views/embedding_status_panel.js#L171), [embedding_status_panel.js:198](../../frontend/custom_views/embedding_status_panel.js#L198), [embedding_status_panel.js:213](../../frontend/custom_views/embedding_status_panel.js#L213) |
 | The server health report supplies coverage, last-refresh and pending counts. General-vector refresh time and changed-since state are untracked, represented as unknown rather than zero. | [embedding_status_report.go:58](../../backend/core_components/dynamic_table_tools/ai_features/embedding_status_report.go#L58), [embedding_status_report.go:72](../../backend/core_components/dynamic_table_tools/ai_features/embedding_status_report.go#L72), [embedding_status_report.go:81](../../backend/core_components/dynamic_table_tools/ai_features/embedding_status_report.go#L81), [embedding_status_report.go:82](../../backend/core_components/dynamic_table_tools/ai_features/embedding_status_report.go#L82) |
 

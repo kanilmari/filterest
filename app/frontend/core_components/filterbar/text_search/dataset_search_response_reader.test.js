@@ -61,15 +61,11 @@ test("aborts pending response headers through the existing endpoint pipeline", a
     endpoint.mockImplementationOnce((_route, options) => new Promise((_resolve, reject) => {
         options.signal.addEventListener("abort", () => reject(new DOMException("Cancelled", "AbortError")));
     }));
-    const iterator = readDatasetSearchResponse("other", "query", {
-        signal: controller.signal, suppressAuthRedirect: true, suppressErrorToast: true,
-    }, () => true);
+    const iterator = readDatasetSearchResponse("other", "query", { signal: controller.signal }, () => true);
     const pending = iterator.next();
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
-    expect(endpoint.mock.calls.at(-1)[1]).toMatchObject({
-        signal: controller.signal, suppressAuthRedirect: true, suppressErrorToast: true,
-    });
+    expect(endpoint.mock.calls.at(-1)[1]).toMatchObject({ signal: controller.signal });
 });
 test("cancels a pending stream read immediately and ignores later chunks", async () => {
     const controller = new AbortController();
@@ -122,14 +118,4 @@ test.each(["table", "card", "article_view", "product_card", "map", undefined])("
     expect(params.get("gps")).toBe("60,25");
     expect(params.has("include_card_support")).toBe(false);
     expect(params.has("include_map_support")).toBe(false);
-});
-
-test('requests card support only when the supplemental caller opts in', async () => {
-    endpoint.mockResolvedValueOnce({ body: new ReadableStream({ start(controller) { controller.close(); } }) });
-    for await (const _packet of readDatasetSearchResponse('offers', 'trip', {
-        view: 'table', includeCardSupport: true,
-    }, () => true)) { /* empty stream */ }
-    const params = new URLSearchParams(endpoint.mock.calls.at(-1)[1].url_params);
-    expect(params.get('include_card_support')).toBe('1');
-    expect(params.get('view_key')).toBe('table');
 });

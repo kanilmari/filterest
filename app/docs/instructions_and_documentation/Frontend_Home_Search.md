@@ -91,7 +91,9 @@ session, with no additional permission or AI endpoint.
 Typing at least two characters starts one round after 300 ms without another
 input event. Each ordinary `/api/get-results` request carries `search`,
 `dataset`, `limit=3`, `view_key=card`, `include_card_support=1` and the reader's
-language. The shared supplemental-search queue allows at most two unsettled
+language. The dataset search's other-datasets group sends the same request
+through `dataset_text_match_reader.js`. A search of white space only is never
+sent, because the listing would answer it without a search. The shared supplemental-search queue allows at most two unsettled
 requests, even across replacements. Changing input immediately aborts the
 previous round; generation and abort checks discard late replies.
 

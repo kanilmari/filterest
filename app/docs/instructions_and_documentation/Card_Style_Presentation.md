@@ -192,7 +192,7 @@ the stacked frame rules remain in `mobile_friendliness.css`.
 Home thumbnails and supplemental cross-dataset search results reuse this same
 renderer and CSS, resolving each thumbnail's own dataset. Home forwards the
 authorized `dataset_appearance` snapshot from the canonical results handler;
-search already accepts that snapshot from its results stream. Neither needs an
+search accepts the same snapshot from its own listing response. Neither needs an
 extra appearance request. Image companions retain their focal point and any
 per-image override. Rows without images keep the existing seeded letter image.
 

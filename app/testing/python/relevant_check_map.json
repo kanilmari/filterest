@@ -279,6 +279,7 @@
         "app/frontend/core_components/front_page/front_page_search_sheet.test.js",
         "app/frontend/core_components/filterbar/text_search/dataset_search_queue.js",
         "app/frontend/core_components/filterbar/text_search/supplemental_dataset_search.js",
+        "app/frontend/core_components/filterbar/text_search/dataset_text_match_reader.js",
         "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results.go",
         "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results_query.go",
         "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results_limit.go",

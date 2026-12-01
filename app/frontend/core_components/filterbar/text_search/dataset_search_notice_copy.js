@@ -1,0 +1,19 @@
+// dataset_search_notice_copy.js
+// Supplies the dataset search's stage messages before database translations arrive.
+// Registered by the shared fallback catalogue, so the page translator keeps the
+// reader's language when a site has no translation row for the key.
+
+export const DATASET_SEARCH_NOTICE_FALLBACKS = Object.freeze({
+    text_search_no_results: {
+        fi: "Tekstihaku ei löytänyt tuloksia",
+        en: "Text search returned no results",
+        ch: "文本搜索没有找到结果",
+        yue: "文字搜尋搵唔到結果",
+    },
+    see_also: {
+        fi: "Katso myös",
+        en: "See also",
+        ch: "另请参阅",
+        yue: "另請參閱",
+    },
+});

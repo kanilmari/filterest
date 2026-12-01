@@ -15,8 +15,8 @@ import { hasDatasetAiSearchPermission } from './dataset_search_permission_reader
  * every content language regardless and only ranks matches in this one first.
  */
 export async function* readDatasetSearchResponse(tableName, query, options, isCurrent) {
-    // Covers supplemental datasets too: even a restored URL cannot start AI
-    // or server-side embedding work without the existing AI route permission.
+    // Even a restored URL cannot start AI or server-side embedding work
+    // without the existing AI route permission.
     if (!hasDatasetAiSearchPermission()) return;
     const appearanceToken = options.appearanceToken || datasetAppearanceState.capture(tableName);
     const callerIsCurrent = isCurrent;
@@ -31,7 +31,6 @@ export async function* readDatasetSearchResponse(tableName, query, options, isCu
     if (options.rowGroupMode) url_params += "&" + ROW_GROUP_MODE_KEY + "=" + encodeURIComponent(options.rowGroupMode);
     // Transport the field projection; the server owns its support requirements.
     url_params += "&view_key=" + encodeURIComponent(options.view || "table");
-    if (options.includeCardSupport) url_params += "&include_card_support=1";
     if (options.useLocation && typeof options.gps?.lat === "number" && typeof options.gps?.lon === "number") {
         url_params += "&gps=" + encodeURIComponent(options.gps.lat + "," + options.gps.lon);
     }
@@ -40,8 +39,6 @@ export async function* readDatasetSearchResponse(tableName, query, options, isCu
     const response = await endpoint_router("getIntelligentResultsStream", {
         url_params, headers: { Accept: "application/x-ndjson" }, stream: true,
         ...(signal === undefined ? {} : { signal }),
-        ...(options.suppressAuthRedirect ? { suppressAuthRedirect: true } : {}),
-        ...(options.suppressErrorToast ? { suppressErrorToast: true } : {}),
     });
     const reader = response.body.getReader();
     let finished = false;

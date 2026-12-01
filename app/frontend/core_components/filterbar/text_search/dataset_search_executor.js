@@ -26,6 +26,7 @@ import {
     renderRowGroupFacets,
 } from "../filter_list/row_group_facet_printer.js";
 import { initSearchCache } from "./dataset_search_executor_helpers.js";
+import { DATASET_SEARCH_NOTICE_FALLBACKS } from "./dataset_search_notice_copy.js";
 import { claimFirstListedRow, getArticleStateKey } from "../../table_views/card_view/first_listed_row.js";
 import {
     clearSearchResultsCount,
@@ -53,20 +54,10 @@ export const _ongoingSearchResults = ongoingSearchResultsStore;
 // The two messages that divide the result groups from one another.
 const NO_DATASET_MATCHES_NOTICE = "text_search_no_results";
 const AI_GROUP_NOTICE = "see_also";
-const NOTICE_FALLBACK_TEXTS = {
-    [NO_DATASET_MATCHES_NOTICE]: {
-        fi: "Tekstihaku ei löytänyt tuloksia",
-        en: "Text search returned no results",
-    },
-    [AI_GROUP_NOTICE]: {
-        fi: "Katso myös",
-        en: "See also",
-    },
-};
 
 /** Show one stage message in the reader's own language. */
 function insertLocalizedNotice(tableName, langKey) {
-    const texts = NOTICE_FALLBACK_TEXTS[langKey] || {};
+    const texts = DATASET_SEARCH_NOTICE_FALLBACKS[langKey] || {};
     const isFinnish = String(getLanguageWithBrowserFallback()).toLowerCase().startsWith("fi");
     const fallback = (isFinnish ? texts.fi : texts.en) || texts.en || "";
     insertNotice(tableName, langKey, getTranslationForKey(langKey, { fallback }) || fallback);
@@ -588,9 +579,12 @@ export async function do_intelligent_search(tableName, userQuery, opts = {}, ren
     if (isNewQuestion) awaitFirstSearchResultInArticleView(tableName);
     const isCurrent = () => (!callerIsCurrent || callerIsCurrent()) && isCurrentSearchCache(tableName, cache)
         && cache.filterSignature === getSearchFilterContext(tableName).signature;
-    cache.supplemental = hasDatasetAiSearchPermission() ? createSupplementalDatasetSearch(tableName, cache.query, {
+    // The other datasets' matches are free text search and follow each dataset's
+    // own read right, so every viewer gets them. The AI right decides only the
+    // AI group, in streamAiSearchResults and placeSearchGroups.
+    cache.supplemental = createSupplementalDatasetSearch(tableName, cache.query, {
         isCurrent, getContainer: () => getSearchResultsFlowContainer(tableName),
-    }) : null;
+    });
 
     const executionPromise = (async () => {
         try {

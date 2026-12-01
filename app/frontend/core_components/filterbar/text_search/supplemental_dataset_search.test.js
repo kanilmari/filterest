@@ -7,7 +7,10 @@ vi.mock("../../navigation/main_tabs/main_dataset_tabs.js", () => ({
     getMainDatasetTabs: () => state.tabs,
     subscribeMainDatasetTabs: listener => { state.listener = listener; return () => { state.listener = null; }; },
 }));
-vi.mock("./dataset_search_response_reader.js", () => ({ readDatasetSearchResponse: state.reader }));
+vi.mock("./dataset_text_match_reader.js", () => ({ readDatasetTextMatches: state.reader, TEXT_MATCH_ROW_LIMIT: 3 }));
+vi.mock("./dataset_search_response_reader.js", () => ({
+    readDatasetSearchResponse: () => { throw new Error("The other datasets' group must never ask for AI search"); },
+}));
 vi.mock("../../table_views/compact_dataset_group.js", () => ({
     getSupplementalSearchCopy: () => ({ heading: "Others" }),
     createSupplementalDatasetGroup: tab => {
@@ -39,9 +42,9 @@ test.each(['sign-out', 'parent deletion', 'target deletion', 'ownership'])(
         state.tabs = [{ dataset: 'current' }, { dataset: 'alpha' }];
         setAllSpecs({ current: { table_uid: 11 }, alpha: { table_uid: 22 } });
         let complete;
-        state.reader.mockImplementation(async function* () {
+        state.reader.mockImplementation(async () => {
             await new Promise(resolve => { complete = resolve; });
-            yield { columns: ['id'], data: [{ id: 42 }] };
+            return { columns: ['id'], data: [{ id: 42 }] };
         });
         const control = mount();
         await vi.waitFor(() => expect(complete).toBeTypeOf('function'));
@@ -60,12 +63,12 @@ afterEach(async () => {
 });
 test("keeps at most two live requests across replacement generations and aborts pending work", async () => {
     let live = 0; let max = 0;
-    state.reader.mockImplementation(async function* (_dataset, _query, options) {
+    state.reader.mockImplementation(async (_dataset, _query, options) => {
         live += 1; max = Math.max(max, live);
         try {
             await new Promise(resolve => options.signal.addEventListener("abort", resolve, { once: true }));
         } finally { live -= 1; }
-        yield* []; // Aborted readers complete without result batches.
+        throw new DOMException("Cancelled", "AbortError");
     });
     const first = mount();
     await tick(); expect(live).toBe(2);
@@ -75,21 +78,19 @@ test("keeps at most two live requests across replacement generations and aborts 
     expect(live).toBe(2); expect(max).toBe(2);
     next.destroy(); await tick(); await tick(); expect(live).toBe(0);
 });
-test("uses permitted tab order, three unique rows per dataset, and no current filters", async () => {
-    state.reader.mockImplementation(async function* () {
-        yield { columns: ["id"], types: {}, data: [{ id: 1 }, { id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }] };
-    });
+test("uses permitted tab order, three identified rows per dataset, and no current filters", async () => {
+    state.reader.mockImplementation(async () => (
+        { columns: ["id"], types: {}, data: [{ title: "no id" }, { id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }] }));
     const control = mount(); await tick(); await tick();
     expect(Array.from(control.element.querySelectorAll("section")).map(el => el.dataset.dataset)).toEqual(["alpha", "beta", "gamma"]);
     expect(Array.from(control.element.querySelectorAll("section")).map(el => el.textContent)).toEqual(["1,2,3", "1,2,3", "1,2,3"]);
     for (const [dataset, query, options] of state.reader.mock.calls) {
         expect(dataset).not.toBe("current"); expect(query).toBe("shared");
-        expect(options.filters).toBeUndefined(); expect(options.rowGroupSlug).toBeUndefined();
-        expect(options).toMatchObject({ view: "table", includeCardSupport: true, suppressAuthRedirect: true, suppressErrorToast: true });
+        expect(Object.keys(options)).toEqual(["signal"]);
     }
 });
 test("footer remains after delayed primary AI and after a replaced stage host", async () => {
-    state.reader.mockImplementation(async function* () { yield { data: [{ id: 1 }] }; });
+    state.reader.mockImplementation(async () => ({ data: [{ id: 1 }] }));
     const control = mount(); await tick();
     const ai = document.createElement("div"); ai.id = "primary-ai";
     document.getElementById("stage").append(ai); control.place();
@@ -99,10 +100,10 @@ test("footer remains after delayed primary AI and after a replaced stage host", 
 });
 test("clear and removed owner cancel requests, remove results and unsubscribe", async () => {
     const signals = [];
-    state.reader.mockImplementation(async function* (_d, _q, options) {
+    state.reader.mockImplementation(async (_d, _q, options) => {
         signals.push(options.signal);
         await new Promise(resolve => options.signal.addEventListener("abort", resolve, { once: true }));
-        yield* []; // Aborted readers complete without result batches.
+        throw new DOMException("Cancelled", "AbortError");
     });
     const control = mount(); await tick();
     window.dispatchEvent(new CustomEvent("dataset-committed-search-changed", { detail: { dataset: "current", committed: false } }));
@@ -115,10 +116,11 @@ test("clear and removed owner cancel requests, remove results and unsubscribe", 
 });
 test("metadata reset rejects late rows while one background failure leaves other groups usable", async () => {
     let release;
-    state.reader.mockImplementation(async function* (dataset) {
+    state.reader.mockImplementation(async dataset => {
         if (dataset === "alpha") throw new Error("403");
-        if (dataset === "beta") yield { data: [{ id: 2 }] };
-        if (dataset === "gamma") { await new Promise(resolve => { release = resolve; }); yield { data: [{ id: 99 }] }; }
+        if (dataset === "beta") return { data: [{ id: 2 }] };
+        await new Promise(resolve => { release = resolve; });
+        return { data: [{ id: 99 }] };
     });
     const control = mount(); await tick(); await tick();
     expect(control.element.textContent).toContain("2");
@@ -133,7 +135,7 @@ test("empty query starts no background work", async () => {
 
 test("a late view host starts queued work on the executor placement callback", async () => {
     document.getElementById("stage").remove();
-    state.reader.mockImplementation(async function* () { yield { data: [{ id: 1 }] }; });
+    state.reader.mockImplementation(async () => ({ data: [{ id: 1 }] }));
     const control = mount(); await tick();
     expect(state.reader).not.toHaveBeenCalled();
     const stage = document.createElement("div"); stage.id = "stage";
@@ -144,9 +146,7 @@ test("a late view host starts queued work on the executor placement callback", a
 });
 
 test("renderer switches retain completed matches without placement calls or new requests", async () => {
-    state.reader.mockImplementation(async function* () {
-        yield { data: [{ id: 1 }, { id: 2 }, { id: 3 }] };
-    });
+    state.reader.mockImplementation(async () => ({ data: [{ id: 1 }, { id: 2 }, { id: 3 }] }));
     const control = mount(); await tick(); await tick();
     const rowsBefore = Array.from(control.element.querySelectorAll("section"));
     const queryCount = state.reader.mock.calls.length;
@@ -167,10 +167,10 @@ test("pending matching search survives the temporary missing host during a rende
     state.tabs = [{ dataset: "other" }];
     let release;
     let signal;
-    state.reader.mockImplementation(async function* (_dataset, _query, options) {
+    state.reader.mockImplementation(async (_dataset, _query, options) => {
         signal = options.signal;
         await new Promise(resolve => { release = resolve; });
-        yield { data: [{ id: 7 }] };
+        return { data: [{ id: 7 }] };
     });
     const control = mount(); await tick();
     document.getElementById("stage").remove();
@@ -185,7 +185,7 @@ test("pending matching search survives the temporary missing host during a rende
     expect(state.reader).toHaveBeenCalledTimes(1);
 });
 test.each(["clear", "superseded", "deactivated"])("view mutations cannot resurrect %s search results", async mode => {
-    state.reader.mockImplementation(async function* () { yield { data: [{ id: 9 }] }; });
+    state.reader.mockImplementation(async () => ({ data: [{ id: 9 }] }));
     let current = true;
     const control = mount("old", () => current); await tick(); await tick();
     const count = state.reader.mock.calls.length;
@@ -201,4 +201,23 @@ test.each(["clear", "superseded", "deactivated"])("view mutations cannot resurre
     await tick(); await tick();
     expect(replacement.contains(control.element)).toBe(false);
     expect(state.reader).toHaveBeenCalledTimes(count);
+});
+
+test.each([
+    ["no matches", async () => ({ data: [] })],
+    ["a refused dataset", async () => { throw Object.assign(new Error("403"), { status: 403 }); }],
+    ["an appearance from an older session", async () => ({ data: [{ id: 5 }], dataset_appearance: { stale: true } })],
+])("%s shows no group and is asked once, whatever the view does next", async (reason, answer) => {
+    state.tabs = [{ dataset: "current" }, { dataset: "alpha" }];
+    const accept = vi.spyOn(datasetAppearanceState, "accept").mockReturnValue(!/older session/.test(reason));
+    try {
+        state.reader.mockImplementation(answer);
+        const control = mount(); await tick(); await tick();
+        for (let redraw = 0; redraw < 3; redraw += 1) {
+            document.getElementById("stage").append(document.createElement("article"));
+            control.place(); await tick();
+        }
+        expect(control.element.hidden).toBe(true);
+        expect(state.reader).toHaveBeenCalledTimes(1);
+    } finally { accept.mockRestore(); }
 });
