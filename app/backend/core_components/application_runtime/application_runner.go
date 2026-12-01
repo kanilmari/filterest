@@ -20,7 +20,9 @@ import (
 	backend "easelect/backend/core_components"
 	appregistry "easelect/backend/core_components/app_registry"
 	"easelect/backend/core_components/auth"
+	"easelect/backend/core_components/browsing_mode"
 	frontendassets "easelect/backend/core_components/frontend_assets"
+	"easelect/backend/core_components/lang"
 	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/middlewares/firewall"
 	productidentity "easelect/backend/core_components/product_identity"
@@ -178,6 +180,13 @@ func useInstallationRuntimeLayout(roots runtimeRoots) bool {
 // public or private extensions. It owns initialization order, HTTP serving, and
 // graceful shutdown while keeping the executable itself as a thin composition root.
 func Run(options Options) {
+	if err := browsing_mode.Configure(os.Getenv("FILTEREST_BROWSING_MODE")); err != nil {
+		log.Fatalf("[BROWSING] invalid startup mode: %v", err)
+	}
+	browsingHTTPSocket := os.Getenv("FILTEREST_BROWSING_HTTP_SOCKET")
+	if err := browsing_mode.ValidateHTTPSocket(browsingHTTPSocket); err != nil {
+		log.Fatalf("[BROWSING] HTTP transport refused: %v", err)
+	}
 	roots, err := resolveRuntimeRoots(
 		options.InstallationRoot,
 		options.ApplicationRoot,
@@ -202,7 +211,7 @@ func Run(options Options) {
 	if err := runtimepaths.Configure(runtimePaths); err != nil {
 		log.Fatalf("Filterest runtime path configuration failed: %v", err)
 	}
-	if options.MaterializePublicBootstrapMedia {
+	if options.MaterializePublicBootstrapMedia && !browsing_mode.Enabled() {
 		createdMediaCount, materializeErr := startup.MaterializePublicBootstrapMedia(runtimePaths)
 		if materializeErr != nil {
 			log.Fatalf("\033[31merror: public bootstrap media materialization failed: %v\033[0m", materializeErr)
@@ -262,6 +271,9 @@ func Run(options Options) {
 	} else {
 		log.Printf("🔧 Dev build - running in %s mode (ENVIRONMENT_TYPE=%s)", environmentType, os.Getenv("ENVIRONMENT_TYPE"))
 	}
+	if browsing_mode.Enabled() {
+		environmentType = "prod"
+	}
 	os.Setenv("ENVIRONMENT_TYPE", environmentType)
 
 	if err := backend.ValidateConfig(); err != nil {
@@ -300,18 +312,34 @@ func Run(options Options) {
 			log.Fatalf("Frontend extension registration failed: %v", err)
 		}
 	}
-	if err := runtime_grants.WithStartupBarrier(context.Background(), backend.DbLifecycle, func() error {
-		return runRequiredStartup(requiredStartupSteps(productRoot, options, environmentType))
-	}); err != nil {
-		log.Fatalf("[STARTUP] required initialization failed; site is not ready: %v", err)
+	if browsing_mode.Enabled() {
+		if err := browsing_mode.ValidateDatabase(context.Background(), backend.DbAdmin); err != nil {
+			log.Fatalf("[BROWSING] source database refused: %v", err)
+		}
+		if err := backend.ValidateRuntimeRolePools(context.Background()); err != nil {
+			log.Fatalf("[BROWSING] role pools refused: %v", err)
+		}
+		if err := router.RegisterStandbyRoutes(backend.Db); err != nil {
+			log.Fatalf("[BROWSING] persisted routes unavailable: %v", err)
+		}
+		backend.EnableRuntimeDatabaseAdmission()
+		rate_limiting.InitDevRateLimitingFlag(backend.Db)
+		log.Printf("[BROWSING] standby schema %s; no startup mutations, jobs or integrations", browsing_mode.Schema())
+	} else {
+		if err := runtime_grants.WithStartupBarrier(context.Background(), backend.DbLifecycle, func() error {
+			return runRequiredStartup(requiredStartupSteps(productRoot, options, environmentType))
+		}); err != nil {
+			log.Fatalf("[STARTUP] required initialization failed; site is not ready: %v", err)
+		}
+		backend.EnableRuntimeDatabaseAdmission()
+		if err := startup.CheckDatabaseVersion(backend.Db, productRoot); err != nil {
+			log.Printf("[STARTUP] database version: %v", err)
+		}
+		rate_limiting.InitDevRateLimitingFlag(backend.Db)
+		startRegisteredApps(port, environmentType)
+		startup.RunOptionalTasks(productRoot, options.AppDBCompatibilityManifest)
+
 	}
-	backend.EnableRuntimeDatabaseAdmission()
-	if err := startup.CheckDatabaseVersion(backend.Db, productRoot); err != nil {
-		log.Printf("[STARTUP] database version: %v", err)
-	}
-	rate_limiting.InitDevRateLimitingFlag(backend.Db)
-	startRegisteredApps(port, environmentType)
-	startup.RunOptionalTasks(productRoot, options.AppDBCompatibilityManifest)
 
 	baseMultiplexer := frontendassets.WithComponentAssetPathGuard(http.DefaultServeMux)
 	firewallWrappedHandler := firewall.FirewallHandler(baseMultiplexer)
@@ -325,6 +353,12 @@ func Run(options Options) {
 	middlewares.InitMaintenanceMode()
 	wrappedHandler = middlewares.WithMaintenanceMode(wrappedHandler)
 	wrappedHandler = router.WithCustomRootCachePolicy(wrappedHandler)
+	if browsing_mode.Enabled() {
+		wrappedHandler = browsing_mode.Guard(wrappedHandler, func(ctx context.Context) error { return browsing_mode.ValidateDatabase(ctx, backend.DbAdmin) }, func(r *http.Request) (string, string) {
+			language := lang.ResolvePageLanguage(r)
+			return language, lang.ReadShellBootTexts(language).ReadOnlyBrowsing
+		})
+	}
 	if middlewares.IsMaintenanceMode() {
 		log.Println("\033[33m⚠ MAINTENANCE MODE ACTIVE — all requests return 503\033[0m")
 	}
@@ -354,7 +388,21 @@ func Run(options Options) {
 		}
 	}()
 
-	if !backend.ShouldServeWithTLS(environmentType, os.Getenv("FILTEREST_LOCAL_TLS")) {
+	if browsingHTTPSocket != "" {
+		listener, cleanup, err := browsing_mode.ListenHTTP(browsingHTTPSocket)
+		if err != nil {
+			log.Fatalf("[BROWSING] Unix HTTP listener refused: %v", err)
+		}
+		defer func() {
+			if err := cleanup(); err != nil {
+				log.Printf("[BROWSING] socket cleanup: %v", err)
+			}
+		}()
+		log.Printf("[BROWSING] HTTP listening on private Unix socket")
+		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
+			log.Printf("[BROWSING] HTTP listener failed: %v", err)
+		}
+	} else if !backend.ShouldServeWithTLS(environmentType, os.Getenv("FILTEREST_LOCAL_TLS")) {
 		log.Printf("[INFO] Server running on port %s (plain HTTP behind nginx TLS-terminator)…", port)
 		if externalPort := os.Getenv("APP_PORT"); externalPort != "" && externalPort != port {
 			log.Printf("[INFO] External port (Docker mapping): %s", externalPort)

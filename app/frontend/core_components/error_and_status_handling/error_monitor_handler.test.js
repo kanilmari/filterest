@@ -84,6 +84,30 @@ describe('error_monitor_handler fetch monitor', () => {
         expect(showErrorToastMock).not.toHaveBeenCalled();
     });
 
+    test('keeps the read-only response available and shows the reason for an unsaved change', async () => {
+        const refused = { ...response(503), headers: new Headers({ 'X-Filterest-Browsing-Mode': 'standby-9.13.10' }) };
+        const monitoredFetch = await loadMonitor(async () => refused);
+        expect(await monitoredFetch('/api/example', { method: 'PUT' })).toBe(refused);
+        expect(shownNotices().map(notice => notice.langKey)).toEqual(['maintenance_read_only_notice']);
+    });
+
+    test('clears the banner when the same-origin application serves API reads again', async () => {
+        document.body.dataset.maintenanceBrowsingNotice = 'Tallennus on tilapäisesti pois käytöstä.';
+        const url = new URL('/api/profile', window.location.href).href;
+        const appReply = { ...response(200), url, headers: new Headers() };
+        const activeReader = new Headers({ 'X-Filterest-Browsing-Mode': 'standby-9.13.11' });
+        const replies = [{ ...appReply, headers: activeReader }, { ...appReply, url: 'https://other.invalid/api/profile' }, appReply];
+        const fetch = await loadMonitor(async () => replies.shift());
+        await fetch(url);
+        const banner = document.querySelector('.maintenance-browsing-banner');
+        expect(banner?.textContent).toBe(document.body.dataset.maintenanceBrowsingNotice);
+        await fetch(url);
+        expect(banner.isConnected).toBe(true);
+        await fetch(url);
+        expect(banner.isConnected).toBe(false);
+        delete document.body.dataset.maintenanceBrowsingNotice;
+    });
+
     test('keeps the failed address out of the notice and in the console', async () => {
         const monitoredFetch = await loadMonitor(async () => response(502));
 

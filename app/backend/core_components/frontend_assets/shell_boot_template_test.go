@@ -13,7 +13,9 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"easelect/backend/core_components/browsing_mode"
 	frontendassets "easelect/backend/core_components/frontend_assets"
 	"easelect/backend/core_components/instance_info"
 	"easelect/backend/core_components/middlewares"
@@ -167,6 +169,32 @@ func TestBrokenShellTemplateUsesTheSameTranslatedRecovery(t *testing.T) {
 	for _, id := range []string{"shell-boot-style", "shell-boot-guard"} {
 		if !strings.Contains(html.UnescapeString(body), `id="`+id+`" nonce="`+nonce+`"`) {
 			t.Fatalf("missing failure nonce on %s", id)
+		}
+	}
+}
+
+func TestReadOnlyBrowsingNoticeAppearsOnlyDuringTheBackup(t *testing.T) {
+	t.Setenv("FILTEREST_BROWSING_EXPIRES_AT", time.Now().Add(10*time.Minute).UTC().Format(time.RFC3339))
+	t.Cleanup(func() { _ = browsing_mode.Configure("") })
+	page, err := template.ParseFiles(filepath.Join("..", "..", "..", "frontend", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"", browsing_mode.Mode} {
+		if err := browsing_mode.Configure(mode); err != nil {
+			t.Fatal(err)
+		}
+		for _, language := range []string{"fi", "en"} {
+			boot := frontendassets.NewShellBootData(httptest.NewRequest(http.MethodGet, "/", nil), language)
+			var body strings.Builder
+			if err := page.Execute(&body, map[string]any{"ShellBoot": boot}); err != nil {
+				t.Fatal(err)
+			}
+			want := mode != ""
+			visible := `<aside class="maintenance-browsing-banner" role="status">` + boot.Texts.ReadOnlyBrowsing + "</aside>"
+			if boot.Texts.ReadOnlyBrowsing == "" || strings.Contains(body.String(), visible) != want {
+				t.Errorf("wrong backup notice for language %s and mode %q", language, mode)
+			}
 		}
 	}
 }

@@ -5,6 +5,7 @@
 package router
 
 import (
+	"easelect/backend/core_components/browsing_mode"
 	"easelect/backend/core_components/media_library"
 	"fmt"
 	"log"
@@ -397,11 +398,12 @@ func RegisterRoutes(frontendDir string, storagePath string) {
 	functionRegisterHandler("/api/tree_data", vanilla_tree.GetTreeDataHandler, "vanilla_tree.GetTreeDataHandler", http.MethodGet)
 	functionRegisterHandler("/api/get-view-data", vanilla_tree.GetViewDataHandler, "vanilla_tree.GetViewDataHandler", http.MethodGet)
 
-	// Register optional private maintainer routes outside apps/.
-	RegisterMaintainerToolRoutes()
-
-	// Register application routes (apps)
-	RegisterAppRoutes()
+	// Optional app registrations may initialize tables or external clients.
+	// A standby reader admits only core read routes.
+	if !browsing_mode.Enabled() {
+		RegisterMaintainerToolRoutes()
+		RegisterAppRoutes()
+	}
 }
 
 // RegisterFrontendDirectory mounts a disjoint extension directory below the

@@ -8,6 +8,7 @@ package e_sessions
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"easelect/backend/core_components/browsing_mode"
 	"encoding/hex"
 	"fmt"
 	"net/http"
@@ -212,6 +213,16 @@ func configuredDatabaseIdentity() (string, error) {
 	host := strings.TrimSpace(os.Getenv("DB_HOST"))
 	port := strings.TrimSpace(os.Getenv("DB_PORT"))
 	name := strings.TrimSpace(os.Getenv("DB_NAME"))
+	sourceHost := strings.TrimSpace(os.Getenv("FILTEREST_BROWSING_SOURCE_DB_HOST"))
+	sourcePort := strings.TrimSpace(os.Getenv("FILTEREST_BROWSING_SOURCE_DB_PORT"))
+	if browsing_mode.Enabled() {
+		if sourceHost == "" || sourcePort == "" {
+			return "", fmt.Errorf("standby browsing requires the captured source database host and port for cookie continuity")
+		}
+		host, port = sourceHost, sourcePort
+	} else if sourceHost != "" || sourcePort != "" {
+		return "", fmt.Errorf("source database cookie identity is only allowed in standby browsing")
+	}
 	if host == "" || port == "" || name == "" {
 		return "", fmt.Errorf("DB_HOST, DB_PORT, and DB_NAME are required for authentication-cookie isolation")
 	}

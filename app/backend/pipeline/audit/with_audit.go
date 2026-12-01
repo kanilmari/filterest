@@ -10,7 +10,9 @@ package audit
 import (
 	"context"
 	"database/sql"
+	"easelect/backend/core_components/browsing_mode"
 	"fmt"
+	"log"
 	"log/slog"
 	"net"
 	"net/http"
@@ -471,6 +473,12 @@ func (sc *statusCapture) Unwrap() http.ResponseWriter {
 // handlerName is injected from RouteContext at pipeline build time.
 func WithAudit(handlerName string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if browsing_mode.Enabled() {
+			capture := &statusCapture{ResponseWriter: w, code: http.StatusOK}
+			next(capture, r)
+			log.Printf("[BROWSING AUDIT] handler=%s method=%s status=%d; database audit disabled", handlerName, r.Method, capture.code)
+			return
+		}
 		// Older clients may still post the now-retired guest fingerprint check.
 		// Bypass before capture/queueing, and inspect the incoming identity: a
 		// signed-in mismatch clears that identity but must still be audited.

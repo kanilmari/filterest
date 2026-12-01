@@ -24,6 +24,15 @@ export const FAILURE_NOTICE_TRANSLATION_FALLBACKS = Object.freeze({
         ch: "应用程序出现错误。请尝试重新加载页面。",
         yue: "應用程式出咗錯。請試下重新載入頁面。",
     },
+    maintenance_read_only_notice: {
+        fi: "Sivusto on lukutilassa. Yritä uudelleen päivityksen jälkeen.",
+        en: "The site is read-only. Please try again after the update.",
+        ch: "网站暂时为只读模式。请在更新完成后重试。",
+        yue: "網站暫時只供瀏覽。請喺更新完成之後再試。",
+        "zh-cn": "网站暂时为只读模式。请在更新完成后重试。",
+        "zh-tw": "網站暫時為唯讀模式。請在更新完成後再試。",
+        "zh-hk": "網站暫時只供瀏覽。請喺更新完成之後再試。",
+    },
     server_error_notice: {
         fi: "Palvelussa tapahtui virhe. Yritä hetken kuluttua uudelleen.",
         en: "The service ran into an error. Please try again in a moment.",

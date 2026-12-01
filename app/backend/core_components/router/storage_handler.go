@@ -5,6 +5,7 @@
 package router
 
 import (
+	"easelect/backend/core_components/browsing_mode"
 	"easelect/backend/core_components/media_library"
 	"fmt"
 	"log"
@@ -389,6 +390,10 @@ func shouldSkipDisplayVariantGeneration(filename string) bool {
 }
 
 func tryGenerateDisplayVariant(cleanRel, requestedVariant string) *os.File {
+	// A standby reader uses an existing authorized variant or the original.
+	if browsing_mode.Enabled() {
+		return nil
+	}
 	maxDimension, convErr := strconv.Atoi(requestedVariant)
 	if convErr != nil || maxDimension <= 0 || shouldSkipDisplayVariantGeneration(filepath.Base(cleanRel)) {
 		return nil

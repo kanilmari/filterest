@@ -6,6 +6,7 @@ package firewall
 
 import (
 	"context"
+	"easelect/backend/core_components/browsing_mode"
 	"easelect/backend/core_components/context_keys"
 	"easelect/backend/core_components/httpresponse"
 	"fmt"
@@ -45,7 +46,7 @@ func (resolver *trustedProxyResolver) clientIP(r *http.Request) string {
 	}
 
 	// Jos pyyntö EI tule luotetulta välipalvelimelta → ota se sellaisenaan
-	if !resolver.isTrusted(remoteHost) {
+	if !resolver.isTrusted(remoteHost) && !browsing_mode.PrivateUnixHTTPRequest(r) {
 		return remoteHost
 	}
 

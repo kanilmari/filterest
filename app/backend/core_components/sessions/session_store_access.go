@@ -6,6 +6,7 @@
 package e_sessions
 
 import (
+	"easelect/backend/core_components/browsing_mode"
 	"log"
 	"net/http"
 	"runtime"
@@ -49,7 +50,13 @@ func Load(r *http.Request) (*sessions.Session, error) {
 func Save(w http.ResponseWriter, r *http.Request, session *sessions.Session) error {
 	options := *session.Options
 	session.Options.Secure = ShouldUseSecureCookies()
+	previousCookies := len(w.Header().Values("Set-Cookie"))
 	err := session.Save(r, w)
+	if err == nil && browsing_mode.Enabled() && isAnonymousBrowsingSession(session) {
+		for _, cookie := range w.Header().Values("Set-Cookie")[previousCookies:] {
+			browsing_mode.PermitAnonymousCookie(r, cookie)
+		}
+	}
 	*session.Options = options
 	if err != nil {
 		log.Printf("\033[31m[sessions] writing the session failed in %s: %v\033[0m", saveCallerName(), err)
@@ -73,4 +80,23 @@ func saveCallerName() string {
 		name = name[slash+1:]
 	}
 	return name
+}
+
+// isAnonymousBrowsingSession permits stateless guest CSRF, never a signed-in identity.
+func isAnonymousBrowsingSession(session *sessions.Session) bool {
+	if id, present := session.Values["user_id"]; present {
+		value, ok := id.(int)
+		if !ok || value > 1 {
+			return false
+		}
+	}
+	if value, present := session.Values["authenticated"]; present && value != false {
+		return false
+	}
+	for _, key := range []string{"authentication_generation", "sign_in_id", "delegation_id", "automation_api_authenticated"} {
+		if _, present := session.Values[key]; present {
+			return false
+		}
+	}
+	return true
 }

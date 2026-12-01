@@ -101,7 +101,8 @@
     {{end}}
 </head>
 
-<body>
+<body data-maintenance-browsing-notice="{{.ShellBoot.Texts.ReadOnlyBrowsing}}">
+    {{if .ShellBoot.ReadOnlyBrowsing}}<aside class="maintenance-browsing-banner" role="status">{{.ShellBoot.Texts.ReadOnlyBrowsing}}</aside>{{end}}
     <div id="shell-boot-notice" role="status" aria-live="polite" aria-atomic="true" hidden>
         <p id="shell-boot-loading" hidden>{{.ShellBoot.Texts.Loading}}</p>
         <div id="shell-boot-failed" hidden>

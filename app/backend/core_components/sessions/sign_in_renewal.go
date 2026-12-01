@@ -9,6 +9,7 @@
 package e_sessions
 
 import (
+	"easelect/backend/core_components/browsing_mode"
 	"net/http"
 
 	"github.com/gorilla/sessions"
@@ -99,6 +100,9 @@ func requestCookieMatchesSessionValue(
 // The session cookie is written here even though a later handler may write it
 // again; the browser keeps the last one, and both carry the same lifetime.
 func RenewUsedSignIn(w http.ResponseWriter, r *http.Request, session *sessions.Session) bool {
+	if browsing_mode.Enabled() {
+		return false
+	}
 	if !RequestCarriesSessionBinding(r, session) {
 		return false
 	}

@@ -6,10 +6,12 @@ package backend
 
 import (
 	"database/sql"
+	"database/sql/driver"
 	"fmt"
 	"os"
 	"sync/atomic"
 
+	"easelect/backend/core_components/browsing_mode"
 	"easelect/backend/core_components/runtime_grants"
 
 	"github.com/lib/pq"
@@ -37,6 +39,14 @@ func InitDB() error {
 		fmt.Printf("\033[31merror loading environment variables: %s\033[0m\n", err.Error())
 	}
 
+	if browsing_mode.Enabled() {
+		if os.Getenv("DB_ADMIN_USER") != os.Getenv("DB_READONLY_USER") || os.Getenv("DB_ADMIN_PASSWORD") != os.Getenv("DB_READONLY_PASSWORD") {
+			return fmt.Errorf("standby browsing administration pool must use the captured read-only role")
+		}
+		if user := os.Getenv("DB_USER"); user != "" && user != os.Getenv("DB_READONLY_USER") {
+			return fmt.Errorf("standby browsing legacy database user must use the read-only role")
+		}
+	}
 	dbHost := os.Getenv("DB_HOST")
 	dbPort := os.Getenv("DB_PORT")
 	dbName := os.Getenv("DB_NAME")
@@ -118,7 +128,11 @@ func InitDB() error {
 			fmt.Printf("\033[31merror opening %s: %s\033[0m\n", conn.roleDescription, err.Error())
 			return err
 		}
-		dbInstance := sql.OpenDB(runtime_grants.DatabasePhaseConnector(connector, func() *sql.DB { return DbLifecycle }, runtimeDatabaseAdmission.Load))
+		var configuredConnector driver.Connector = connector
+		if browsing_mode.Enabled() {
+			configuredConnector = browsing_mode.Connector(connector)
+		}
+		dbInstance := sql.OpenDB(runtime_grants.DatabasePhaseConnector(configuredConnector, func() *sql.DB { return DbLifecycle }, runtimeDatabaseAdmission.Load))
 
 		if err := dbInstance.Ping(); err != nil {
 			fmt.Printf("\033[31merror connecting to '%s': %s\033[0m\n",
@@ -131,10 +145,7 @@ func InitDB() error {
 		}
 
 		if conn.roleKey == dbPoolRoleAdmin {
-			DbLifecycle, err = sql.Open("postgres", connectionString)
-			if err != nil {
-				return err
-			}
+			DbLifecycle = sql.OpenDB(configuredConnector)
 			// One shared request cohort plus one exclusive startup waiter.
 			DbLifecycle.SetMaxOpenConns(2)
 			DbLifecycle.SetMaxIdleConns(2)

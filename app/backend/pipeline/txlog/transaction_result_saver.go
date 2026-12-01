@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/browsing_mode"
 	"easelect/backend/core_components/logging"
 	e_sessions "easelect/backend/core_components/sessions"
 )
@@ -31,6 +32,12 @@ func shouldLogTransactionResult(method string, success bool) bool {
 // LogTransactionResult inserts the outcome of a request transaction into
 // system_transaction_log. Non-fatal lookup/insert errors are logged.
 func LogTransactionResult(r *http.Request, success bool, txErr error) {
+	if browsing_mode.Enabled() {
+		if !success {
+			logging.ErrorAttrs("browsing read transaction failed; database log disabled", slog.String("path", r.URL.Path))
+		}
+		return
+	}
 	if !shouldLogTransactionResult(r.Method, success) {
 		return
 	}

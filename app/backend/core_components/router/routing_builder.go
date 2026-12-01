@@ -403,16 +403,8 @@ func defaultSpecificTableRelated(handlerName string) bool {
 	}
 }
 
-// RegisterAllRoutesAndUpdateFunctions wires middleware chains around each
-// registered route using the Pipeline Mediator (pipeline package) and
-// upserts the corresponding rows in the system_functions table.
-func RegisterAllRoutesAndUpdateFunctions(db *sql.DB) error {
-	log.Printf("RegisterAllRoutesAndUpdateFunctions called with %d routes", len(routeDefinitions))
-	registeredHandlerNames := make(map[string]bool, len(routeDefinitions))
-	for _, rd := range routeDefinitions {
-		registeredHandlerNames[rd.HandlerName] = true
-	}
-
+// registerHTTPRoutes builds the unchanged security pipeline without changing metadata.
+func registerHTTPRoutes(db *sql.DB) {
 	// Apply dev-mode profile overrides (makes certain admin routes public in dev)
 	pipeline.ApplyDevOverrides()
 
@@ -430,6 +422,20 @@ func RegisterAllRoutesAndUpdateFunctions(db *sql.DB) error {
 		http.HandleFunc(rd.UrlPattern, finalHandler)
 		registeredFunctions[rd.HandlerName] = true
 	}
+
+}
+
+// RegisterAllRoutesAndUpdateFunctions wires middleware chains around each
+// registered route using the Pipeline Mediator (pipeline package) and
+// upserts the corresponding rows in the system_functions table.
+func RegisterAllRoutesAndUpdateFunctions(db *sql.DB) error {
+	log.Printf("RegisterAllRoutesAndUpdateFunctions called with %d routes", len(routeDefinitions))
+	registeredHandlerNames := make(map[string]bool, len(routeDefinitions))
+	for _, rd := range routeDefinitions {
+		registeredHandlerNames[rd.HandlerName] = true
+	}
+
+	registerHTTPRoutes(db)
 
 	// --- 2. Upsert system_functions rows ------------------------------
 	for _, rd := range routeDefinitions {

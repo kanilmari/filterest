@@ -72,13 +72,36 @@ import { isExpectedNetworkAbort, showRequestFailureNotice } from "./request_fail
             throw err;
         }
 
+        // A tab may stay open across either service transition.
+        const readerMode = response.headers?.get?.('X-Filterest-Browsing-Mode');
+        const fromReader = /^standby-\d+\.\d+\.\d+$/.test(readerMode ?? '');
+        const backupNotice = document.querySelector('.maintenance-browsing-banner');
+        if (response.url && (fromReader || backupNotice)) {
+            const replied = new URL(response.url, window.location.href);
+            if (replied.origin === window.location.origin && replied.pathname.startsWith('/api/')) {
+                if (fromReader && !backupNotice && document.body.dataset.maintenanceBrowsingNotice) {
+                    const notice = document.createElement('aside');
+                    notice.className = 'maintenance-browsing-banner';
+                    notice.setAttribute('role', 'status');
+                    notice.textContent = document.body.dataset.maintenanceBrowsingNotice;
+                    document.body.prepend(notice);
+                } else if (response.ok && !readerMode) {
+                    backupNotice?.remove();
+                }
+            }
+        }
+
         // System-level error (5xx): console.error with the address, and a
         // notice unless the caller shows its own. Handled after the try, so a
         // response that did arrive is never also reported as a network failure.
         if (!response.ok && response.status >= 500) {
             console.error('[HTTP]', `${response.status} | ${shortenUrl(response.url, 160)}`, response);
             if (!callerOwnsFailureNotice(options)) {
-                showRequestFailureNotice('server_error_notice', { status: response.status });
+                if (response.status === 503 && fromReader) {
+                    showRequestFailureNotice('maintenance_read_only_notice', { httpStatus: 503, level: 'warning' });
+                } else {
+                    showRequestFailureNotice('server_error_notice', { status: response.status });
+                }
             }
         }
 

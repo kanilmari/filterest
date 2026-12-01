@@ -707,6 +707,7 @@
       "area": "Startup and upgrades",
       "paths": [
         "app/backend/core_components/application_runtime",
+        "app/backend/core_components/browsing_mode",
         "app/backend/core_components/application_updates",
         "app/backend/core_components/migrations",
         "app/backend/core_components/startup",
