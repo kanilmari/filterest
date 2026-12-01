@@ -323,6 +323,41 @@ describe("information box check evidence", () => {
         expect(document.activeElement).toBe(target === "release-link" ? panel.querySelector("a") : chosen);
     });
 
+    test.each([
+        ["available", {}, true], ["current", { update_status: "current", update_available: false }, false],
+        ["ahead", { update_status: "ahead_of_stable", update_available: false }, false],
+        ["unavailable", { update_status: "unavailable" }, false],
+        ["available without a newer release", { update_available: false }, false],
+    ])("marks the row that lit the indicator, and only then: %s", async (_name, overrides, marked) => {
+        endpoint.fetch.mockResolvedValue(snapshot(overrides));
+        const { panel, indicator } = open(); await vi.advanceTimersByTimeAsync(0);
+        expect(indicator.classList.contains("filterbar-clock-bar__version-info--update-available")).toBe(marked);
+        const marks = [...panel.querySelectorAll(".filterbar-clock-bar__version-info-mark")];
+        expect(marks.map((mark) => mark.closest("td").dataset.versionInfoValue)).toEqual(marked ? ["check-result"] : []);
+        expect(marks.every((mark) => mark.getAttribute("aria-hidden") === "true" && !mark.textContent)).toBe(true);
+    });
+
+    test("takes the mark off the row with the indicator's when a later check fails", async () => {
+        endpoint.fetch.mockResolvedValue(snapshot()); endpoint.refresh.mockRejectedValue(new Error("API error"));
+        const { panel, refresh } = open(); await vi.advanceTimersByTimeAsync(30_000);
+        expect(panel.querySelectorAll(".filterbar-clock-bar__version-info-mark")).toHaveLength(1);
+        refresh().click(); await vi.advanceTimersByTimeAsync(0);
+        expect(panel.querySelectorAll(".filterbar-clock-bar__version-info-mark")).toHaveLength(0);
+    });
+
+    test("groups the versions, the installation and the release check, with the check's button last", async () => {
+        endpoint.fetch.mockResolvedValue(snapshot({ last_successful_check_at: "2026-10-06T09:00:00Z" }));
+        const { panel } = open(); await vi.advanceTimersByTimeAsync(0);
+        const groups = [...panel.tBodies].map((body) => [body.dataset.versionInfoGroup,
+            [...body.querySelectorAll("[data-version-info-value]")].map((cell) => cell.dataset.versionInfoValue)]);
+        expect(groups.map(([name]) => name)).toEqual(["versions", "installation", "release-check"]);
+        expect(groups[0][1].slice(-5)).toEqual(["application", "latest-stable", "check-result", "database", "required-database"]);
+        expect(groups[1][1]).toEqual(["runtime", "release-channel", "release-maturity", "artifact-purpose",
+            "artifact-type", "identity-verification"]);
+        expect(groups[2][1]).toEqual(["check-state", "last-checked", "last-success"]);
+        expect(panel.querySelector("button").closest("tbody").dataset.versionInfoGroup).toBe("release-check");
+    });
+
     test("cancels cooldown and polling timers when removed", async () => {
         endpoint.fetch.mockResolvedValue(snapshot()); open(); await vi.advanceTimersByTimeAsync(0);
         expect(vi.getTimerCount()).toBe(2); shell.remove(); await vi.advanceTimersByTimeAsync(0);

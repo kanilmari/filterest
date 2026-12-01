@@ -391,6 +391,29 @@ export function formatUpdateCheckedAt(value, language = "en") {
     }).format(checkedAt);
 }
 
+/** Tells the indicator and the table alike when a newer release is what the administrator should notice. */
+export function hasNoticeableUpdate(versionInfo) {
+    return versionInfo?.update_available === true
+        && versionInfo?.update_status === "available"
+        && !versionInfo?.client_check_failed_at;
+}
+
+// The table's groups in reading order: which versions meet, what this installation
+// is, and how fresh the release check is. The check is last, next to its button.
+const ROW_GROUPS = Object.freeze([
+    ["versions", ["site", "application", "latest-stable", "check-result", "database", "required-database"]],
+    ["installation", ["runtime", "release-channel", "release-maturity", "artifact-purpose",
+        "artifact-type", "identity-verification"]],
+    ["release-check", ["check-state", "checked-successfully", "last-checked", "last-success"]],
+]);
+
+function groupVersionInfoRows(rows) {
+    return ROW_GROUPS.flatMap(([group, ids]) => ids
+        .map((id) => rows.find((row) => row.id === id))
+        .filter(Boolean)
+        .map((row) => ({ ...row, group })));
+}
+
 /** Combines release/readiness facts with distinct attempt and success evidence for the table. */
 export function buildAdminVersionInfoRows(versionInfo, language = "en", siteName = "") {
     const labels = resolveVersionInfoLabels(language);
@@ -450,14 +473,13 @@ export function buildAdminVersionInfoRows(versionInfo, language = "en", siteName
             value: `v. ${requiredDatabaseVersion}`,
         },
         { id: "runtime", label: labels.runtime, value: runtimeLabel },
+        ...buildAdminUpdateCheckRows(versionInfo, language),
     ];
-    const latestStableIndex = rows.findIndex(({ id }) => id === "latest-stable");
-    rows.splice(latestStableIndex + 1, 0, ...buildAdminUpdateCheckRows(versionInfo, language));
     const normalizedSiteName = formatSiteNameForDisplay(siteName);
     if (normalizedSiteName) {
         rows.unshift({ id: "site", label: labels.site, value: normalizedSiteName });
     }
-    return Object.freeze(rows);
+    return Object.freeze(groupVersionInfoRows(rows));
 }
 
 /** Uses the same translated evidence for the closed tooltip and accessible indicator name. */
@@ -488,7 +510,9 @@ export function buildAdminUpdateCheckRows(versionInfo, language = "en") {
     }
     const rows = [
         { id: "check-result", label: labels.checkResult,
-            value: formatUpdateStatus(versionInfo, labels) },
+            value: formatUpdateStatus(versionInfo, labels),
+            // The same mark as on the indicator, so the row that lit it is the one that carries it.
+            marked: hasNoticeableUpdate(versionInfo) },
         { id: "check-state", label: labels.checkState, value: state },
     ];
     const checkedAt = formatUpdateCheckedAt(attemptTime, language);

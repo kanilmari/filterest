@@ -29,16 +29,37 @@
   appearance: none;
 }
 
-.filterbar-clock-bar__version-info--update-available::after {
-  position: absolute;
-  top: 1px;
-  right: 1px;
+/* The update mark: on the indicator, and on the row of the table that lit it. */
+.filterbar-clock-bar__version-info--update-available::after,
+.filterbar-clock-bar__version-info-mark {
   width: 7px;
   height: 7px;
   border: 1px solid var(--bg_color_extreme);
   border-radius: 50%;
   background: hsl(35deg 90% 50%);
+}
+
+.filterbar-clock-bar__version-info--update-available::after {
+  position: absolute;
+  top: 1px;
+  right: 1px;
   content: "";
+}
+
+.filterbar-clock-bar__version-info-mark {
+  display: inline-block;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+}
+
+/* A thin line and some air between the table's groups. */
+.filterbar-clock-bar__version-info-group + .filterbar-clock-bar__version-info-group > tr:first-child > * {
+  padding-top: 6px;
+  border-top: 1px solid var(--border_color);
+}
+
+.filterbar-clock-bar__version-info-group:not(:last-child) > tr:last-child > * {
+  padding-bottom: 6px;
 }
 
 .filterbar-clock-bar__version-info-icon,
@@ -128,7 +149,6 @@
 
 .filterbar-clock-bar__version-refresh-row td {
   padding: 8px 0 0;
-  border-top: 1px solid var(--border_color);
 }
 
 .filterbar-clock-bar__version-refresh-button {

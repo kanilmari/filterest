@@ -19,6 +19,9 @@ in the check result, and stale evidence only in freshness. Matching attempt and
 success timestamps share one **Checked successfully** row; differing timestamps
 remain separate. **Required by the running application** describes the database
 requirement and makes no claim about a newer release's compatibility.
+The rows stand in three groups divided by a line: the versions that meet, what
+this installation is, and how fresh the release check is, beside its action. The
+indicator's orange mark also stands on the row that lit it, the check result.
 
 Its only action, **Check releases** / **Tarkista julkaisut**, forces POST
 `/api/admin/version-info`. It stays disabled until the server's

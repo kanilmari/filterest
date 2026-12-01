@@ -27,6 +27,7 @@ import {
     formatAdminVersionInfoLabel,
     formatUpdateCheckedAt,
     getAdminSiteInfoTitle,
+    hasNoticeableUpdate,
     resolveVersionInfoLabels,
 } from "./admin_version_info_formatter.js";
 
@@ -125,9 +126,7 @@ export function buildAdminVersionInfoIndicator() {
         });
         indicator.classList.toggle(
             "filterbar-clock-bar__version-info--update-available",
-            currentVersionInfo?.update_available === true
-                && currentVersionInfo?.update_status === "available"
-                && !currentVersionInfo?.client_check_failed_at
+            hasNoticeableUpdate(currentVersionInfo),
         );
         if (!panel.hidden && focusedControl) {
             const focusId = refreshFocusPending && !requestInFlight

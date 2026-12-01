@@ -16,8 +16,14 @@ export function renderAdminVersionInfoRows(panel, rows, title) {
     headingRow.appendChild(headingCell);
     heading.appendChild(headingRow);
 
-    const body = document.createElement("tbody");
-    const rowElements = rows.map(({ id, label, value, href = "" }) => {
+    const bodies = [];
+    for (const { id, label, value, href = "", group = "", marked = false } of rows) {
+        if (!bodies.length || bodies.at(-1).dataset.versionInfoGroup !== group) {
+            const body = document.createElement("tbody");
+            body.classList.add("filterbar-clock-bar__version-info-group");
+            body.dataset.versionInfoGroup = group;
+            bodies.push(body);
+        }
         const row = document.createElement("tr");
         const keyCell = document.createElement("th");
         keyCell.scope = "row";
@@ -28,6 +34,13 @@ export function renderAdminVersionInfoRows(panel, rows, title) {
         const valueCell = document.createElement("td");
         valueCell.classList.add("filterbar-clock-bar__version-info-value");
         valueCell.dataset.versionInfoValue = id;
+        if (marked) {
+            const mark = document.createElement("span");
+            mark.classList.add("filterbar-clock-bar__version-info-mark");
+            mark.dataset.testid = `filterbar-admin-version-info-mark-${id}`;
+            mark.setAttribute("aria-hidden", "true");
+            valueCell.appendChild(mark);
+        }
         if (href) {
             const releaseLink = document.createElement("a");
             releaseLink.classList.add("filterbar-clock-bar__version-info-link");
@@ -38,14 +51,13 @@ export function renderAdminVersionInfoRows(panel, rows, title) {
             releaseLink.textContent = value;
             valueCell.appendChild(releaseLink);
         } else {
-            valueCell.textContent = value;
+            valueCell.append(value);
         }
 
         row.append(keyCell, valueCell);
-        return row;
-    });
-    body.append(...rowElements);
-    panel.replaceChildren(heading, body);
+        bodies.at(-1).appendChild(row);
+    }
+    panel.replaceChildren(heading, ...bodies);
 }
 
 export function renderAdminVersionInfoMessage(panel, title, message) {
@@ -75,7 +87,7 @@ export function appendAdminVersionRefreshControl(
     labels,
     { checking = false, cooldownUntil = "", onCheckAgain = () => {} } = {},
 ) {
-    const body = panel.tBodies[0];
+    const body = panel.tBodies[panel.tBodies.length - 1];
     if (!body) return;
 
     const row = document.createElement("tr");

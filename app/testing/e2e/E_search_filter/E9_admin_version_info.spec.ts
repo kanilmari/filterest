@@ -345,6 +345,13 @@ for (const [language, theme, osTheme] of [
       return new Set(keys).size === keys.length;
     })).toBe(true);
     expect(await panel.textContent()).toMatch(language === 'fi' ? /päivitys saatavilla/ : /update available/);
+    // The row that lit the indicator carries the same mark, in the same colour.
+    const mark = fact('check-result').locator('.filterbar-clock-bar__version-info-mark');
+    await expect(mark).toBeVisible();
+    expect(await mark.evaluate(element => getComputedStyle(element).backgroundColor))
+      .toBe(await indicator.evaluate(element => getComputedStyle(element, '::after').backgroundColor));
+    expect(await panel.locator('tbody').evaluateAll(bodies => bodies.map(body => (body as HTMLElement).dataset.versionInfoGroup)))
+      .toEqual(['versions', 'installation', 'release-check']);
 
     await page.clock.fastForward(1000);
     await check.focus(); await check.click();
@@ -354,6 +361,7 @@ for (const [language, theme, osTheme] of [
     await expect(fact('last-success')).toHaveCount(1); await expect(fact('last-checked')).toHaveCount(1);
     await expect(fact('checked-successfully')).toHaveCount(0); await expect(check).toBeFocused();
     await expect(indicator).not.toHaveClass(/version-info--update-available/);
+    await expect(mark).toHaveCount(0);
     const staleCells = await panel.locator('[data-version-info-value]').evaluateAll(cells =>
       cells.filter(cell => /stale|vanhentunut/.test(cell.textContent || '')).map(cell =>
         (cell as HTMLElement).dataset.versionInfoValue));
