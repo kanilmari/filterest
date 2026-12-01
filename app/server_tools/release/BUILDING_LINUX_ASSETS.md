@@ -30,6 +30,15 @@ guide). In order, and stopping at the first failure, they check:
   bootstrap package;
 - the demo media (`audit_public_demo_assets.py`), including secret-like text and
   any extra marker passed with `--forbidden-marker`;
+- the database changes (`audit_database_changes.py`): the review of privileged
+  functions matches the newest migrations; every migration since the last
+  published release runs on a private copy of that release's database with the
+  real migration runner, and the functions it leaves behind, and those in this
+  release's own installation package, pass the same review. The range comes from the release ledger, not from the last commit. A
+  changed or removed published migration, and a missing, skipped or unstartable
+  test, stop the release. Needs Go, the PostgreSQL server programs and the Git
+  history back to that release. With warm caches it takes about 10 seconds, or
+  30 on a busy machine;
 - the tracked browser bundle (`audit_browser_bundle.py`): the minified files
   under `app/frontend/dist/` are rebuilt into a temporary directory and compared
   with the tracked ones, so no release ships an interface that its own source no

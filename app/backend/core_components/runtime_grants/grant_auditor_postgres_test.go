@@ -46,8 +46,9 @@ func grantDisposableDB(t *testing.T) (*sql.DB, func(string) *sql.DB) {
 			t.Fatalf("%s failed: %v: %s\n%s", name, err, output, clusterLog)
 		}
 	}
-	run("initdb", "-D", data, "-A", "trust", "-U", "fixture_owner", "--no-locale", "--encoding=UTF8")
-	run("pg_ctl", "-D", data, "-l", filepath.Join(root, "postgres.log"), "-o", "-h '' -k '"+socket+"' -p 15462", "-w", "start")
+	// Nothing survives a crash of a throwaway cluster, so it never waits for the disk.
+	run("initdb", "-D", data, "-A", "trust", "-U", "fixture_owner", "--no-locale", "--encoding=UTF8", "--no-sync")
+	run("pg_ctl", "-D", data, "-l", filepath.Join(root, "postgres.log"), "-o", "-F -h '' -k '"+socket+"' -p 15462", "-w", "start")
 	t.Cleanup(func() {
 		output, err := exec.Command(bin+"pg_ctl", "-D", data, "-m", "immediate", "-w", "stop").CombinedOutput()
 		if err != nil {

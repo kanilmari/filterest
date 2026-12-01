@@ -20,6 +20,7 @@ CHECK_SCRIPTS = (
     "scripts/validate_app_db_compatibility.py",
     "public_slice_export/audit_public_bootstrap.py",
     "release/audit_public_demo_assets.py",
+    "release/audit_database_changes.py",
     "release/audit_browser_bundle.py",
 )
 
@@ -64,7 +65,17 @@ def test_every_check_runs_in_order_with_supplied_private_names(tmp_path, capsys)
         "--repository-root", str(target.resolve() / "app"),
     ]
     assert arguments["release/audit_browser_bundle.py"] == ["--target", str(target.resolve())]
-    assert "Release source checks passed (7 checks)" in capsys.readouterr().out
+    assert arguments["release/audit_database_changes.py"] == ["--target", str(target.resolve())]
+    assert "Release source checks passed (8 checks)" in capsys.readouterr().out
+
+
+def test_failing_database_changes_stop_the_release(tmp_path, capsys):
+    target, calls = stand_in_checkout(tmp_path, failing="release/audit_database_changes.py")
+
+    assert verify_source.main(["--target", str(target)]) == 1
+    # A stale bundle is normal between releases; it must not run first and hide this.
+    assert [script for script, _ in recorded(calls)] == list(CHECK_SCRIPTS[:-1])
+    assert "Release source check failed: database changes." in capsys.readouterr().err
 
 
 def test_the_first_failing_check_stops_the_run(tmp_path, capsys):

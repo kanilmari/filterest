@@ -223,7 +223,8 @@ fi
     die "complete GPL version 3 text missing from Filterest target"
 [[ -f "$target/THIRD_PARTY_LICENSES/manifest.json" ]] || \
     die "THIRD_PARTY_LICENSES/manifest.json missing from Filterest target"
-# Source boundary, root files, ledger, compatibility, bootstrap and demo media.
+# Source boundary, root files, ledger, compatibility, bootstrap, demo media, the
+# database changes since the last published release and the browser bundle.
 require_command python3 "install Python 3 for release metadata verification"
 python3 "$script_dir/verify_source.py" --target "$target" || \
     die "release source checks failed; see ./filterest release verify"

@@ -4,13 +4,18 @@
 This is `./filterest release verify`, and `./filterest release build` runs it
 before building. It checks, in order: the source boundary, the reviewed
 repository-root files, the release ledger, the app/database compatibility
-record, the public bootstrap package, the demo media and the tracked browser
-bundle. Each check runs from the checked tree itself, so a checkout is judged
-by its own rules, and the first failure stops the run.
+record, the public bootstrap package, the demo media, the release's database
+changes and the tracked browser bundle. Each check runs from the checked tree
+itself, so a checkout is judged by its own rules, and the first failure stops
+the run.
 
 The browser bundle check rebuilds the frontend, so this command needs the
-installation's Node dependencies and takes a few seconds longer than the
-metadata checks alone. It runs last because it is the slowest.
+installation's Node dependencies. The database check runs every migration since
+the last published release in a private PostgreSQL cluster, so it needs Go, the
+PostgreSQL server programs and the Git history back to that release. These two
+run last because they are the slowest. The database comes first of the two: the
+tracked bundle is stale between releases, and that must not hide a database
+fault until a candidate has already been prepared.
 
 A workspace that embeds Filterest passes the private names that must not reach
 this repository with --forbidden-name (source) and --forbidden-marker (demo
@@ -60,7 +65,11 @@ def source_checks(
             "--allow-local-mutable-homes",
             *(f"--forbidden-marker={marker}" for marker in forbidden_markers),
         ]),
-        # Slowest check last: it rebuilds the frontend before comparing.
+        # Slowest checks last: one upgrades the previous release's database, the
+        # other rebuilds the frontend before comparing.
+        ("database changes", [
+            python, str(tools / "release/audit_database_changes.py"), "--target", str(target),
+        ]),
         ("browser bundle", [
             python, str(tools / "release/audit_browser_bundle.py"), "--target", str(target),
         ]),
