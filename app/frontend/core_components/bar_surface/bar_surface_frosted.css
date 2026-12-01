@@ -1,18 +1,22 @@
 /* bar_surface_frosted.css
  * Experimental frosted-glass bars (WL182): the menu, the dataset top bar, the
- * filter panel and Home's phone top bar become translucent and blur what lies
+ * filter panel and Home's top bars become translucent and blur what lies
  * behind them, so the page's background picture tints them.
  * Applies only under :root[data-bar-surface="frosted"], which
- * bar_surface_experiment.js sets from an administrator's per-browser switch.
+ * bar_surface_experiment.js sets from an administrator's per-browser switch;
+ * only the opaque fallbacks for less transparency, more contrast and forced
+ * colours apply in both looks.
  *
  * Material model, one pane per bar:
  *   - the pane itself is the only blurred, translucent surface;
  *   - plain layers inside it turn transparent (the 2px lines keep them apart);
  *   - meaningful colours (section headings, striped rows, the active
  *     rectangular tab) stay as tints;
- *   - the menu's controls row and the panel's clock bar are denser caps; the
- *     clock bar blurs content scrolling beneath it once more, while the menu's
- *     sections scroll in their own region below its row;
+ *   - the panel's clock bar is a denser cap that blurs content scrolling
+ *     beneath it once more;
+ *   - the top strip (the menu's controls row and Home's desktop row) is one
+ *     material: the menu row's cap tint over the menu pane composes to the
+ *     strip alpha that Home's row paints with its own single blur (#189);
  *   - buttons, fields, chips and popovers keep their solid surfaces.
  * Every consumer reads its variable with today's value as the fallback, so
  * without this file or with the switch off the bars are exactly as before.
@@ -48,6 +52,8 @@
 :root[data-bar-surface="frosted"] body {
     --bar-alpha: 0.78;
     --bar-cap-alpha: 0.6;
+    /* The top strip: a cap over a pane, as one tint (light 0.912, dark 0.92, opaque without blur). */
+    --bar-strip-alpha: calc(1 - (1 - var(--bar-alpha)) * (1 - var(--bar-cap-alpha)));
     --bar-blur: 16px;
     --bar-saturate: 1.4;
     --bar-tint: 55%;
@@ -63,8 +69,8 @@
 :root[data-bar-surface="frosted"]:not(:has(.image_first_view_overlay, .content_div:not(.hidden) .dataset-shared-topbar[data-topbar-mode="article"])) #navbar {
     --bar-menu-background: color-mix(in srgb, var(--bg_color) calc(var(--bar-alpha) * 100%), transparent);
     --bar-menu-backdrop: blur(var(--bar-blur)) saturate(var(--bar-saturate));
+    /* The controls row's cap: over the pane it composes to the strip alpha, under the pane's one blur. */
     --bar-menu-cap-background: color-mix(in srgb, var(--bg_color) calc(var(--bar-cap-alpha) * 100%), transparent);
-    --bar-menu-cap-backdrop: blur(8px);
     --bar-menu-layer-background: transparent;
     --bar-tab-fill-inactive: transparent;
     --text-muted: var(--text_color);
@@ -79,6 +85,13 @@
 :root[data-bar-surface="frosted"]:not(:has(.image_first_view_overlay, .content_div:not(.hidden) .dataset-shared-topbar[data-topbar-mode="article"])) .dataset-shared-topbar {
     --bar-topbar-background: color-mix(in srgb, var(--filter_panel_bg_color) calc(var(--bar-alpha) * 100%), transparent);
     --bar-topbar-backdrop: blur(var(--bar-blur)) saturate(var(--bar-saturate));
+    --text-muted: var(--text_color);
+}
+
+/* Home's desktop row is the strip's other half: the menu row's material in one tint and one blur. */
+:root[data-bar-surface="frosted"]:not(:has(.image_first_view_overlay, .content_div:not(.hidden) .dataset-shared-topbar[data-topbar-mode="article"])) .front-page > .front-page-top-row {
+    --bar-strip-background: color-mix(in srgb, var(--bg_color) calc(var(--bar-strip-alpha) * 100%), transparent);
+    --bar-strip-backdrop: blur(var(--bar-blur)) saturate(var(--bar-saturate));
     --text-muted: var(--text_color);
 }
 
@@ -120,46 +133,68 @@
 
 /* Wide screens (owner decision D2): a docked menu (> 1850px) or filter rail
    (>= 1100px) stands on the bare page colour, where glass has nothing to show.
-   One window-sized layer beneath the shell repeats the displayed view's own
-   picture at the view's own strength and wash; bar_surface_backdrop.js
-   publishes them on .body_content and marks it while there is a picture.
-   Dataset content keeps its opaque surface above the layer, and Home gets the
-   page colour it already shows through, so the picture appears only beneath
-   docked bars. A Home video adds no second player: the glass stays plain. */
+   One window-sized layer beneath the shell repeats the displayed dataset's own
+   picture at its own strength; bar_surface_backdrop.js publishes it on
+   .body_content and marks it while there is a picture. Dataset content keeps
+   its opaque surface above the layer, so the picture appears only beneath
+   docked bars. Home needs no copy: its own picture or video reaches beneath
+   the docked menu (below). */
 @media (width >= 1100px) {
     :root[data-bar-surface="frosted"]:not(:has(.image_first_view_overlay, .content_div:not(.hidden) .dataset-shared-topbar[data-topbar-mode="article"])) .body_content[data-bar-backdrop]::before {
         content: "";
         position: fixed;
         z-index: -1;
         inset: 0;
-        /* Top to bottom: the wash; the page colour at (1 - strength), which
-           composes exactly like the picture at that strength over the page
-           colour; the picture. "colour 0 0" fills the whole layer. */
+        /* Top to bottom: the page colour at (1 - strength), which composes
+           exactly like the picture at that strength over the page colour; the
+           picture. "colour 0 0" fills the whole layer. */
         background:
-            linear-gradient(color-mix(in srgb, var(--bar-backdrop-wash-color) calc(var(--bar-backdrop-wash) * 100%), transparent) 0 0),
             linear-gradient(color-mix(in srgb, var(--bg_color) calc((1 - var(--bar-backdrop-opacity)) * 100%), transparent) 0 0),
             var(--bar-backdrop-image) var(--bar-backdrop-position) / cover no-repeat;
         pointer-events: none;
     }
+}
 
-    :root[data-bar-surface="frosted"]:not(:has(.image_first_view_overlay, .content_div:not(.hidden) .dataset-shared-topbar[data-topbar-mode="article"])) .body_content[data-bar-backdrop] .front-page {
-        background-color: var(--bg_color);
+/* Option 2 (owner P1, 28.11.2026): beside the docked menu (> 1850px, where
+   base.css moves #tabs_container right by --navbar_width) Home's own picture
+   or video reaches back beneath the menu by that same offset, so the glass
+   shows it and the picture is painted once. front_page.css owns the geometry
+   and keeps the picture still while the menu slides. Home's box lets the
+   decorative layer out in this whole band and look, also while the menu is
+   closed (the reach is then 0); its scroller stays the only content clip.
+   No article gate here: while one is open the menu is solid and hides the
+   reach, and keeping it unchanged means closing the article does not sweep
+   the picture in beneath the glass. */
+@media (width > 1850px) {
+    :root[data-bar-surface="frosted"] .front-page {
+        overflow: visible;
+    }
+
+    :root[data-bar-surface="frosted"] #tabs_container:not(.navbar_hidden) > .front-page {
+        --bar-home-background-reach: var(--navbar_width);
     }
 }
 
 /* People who ask for less transparency, more contrast or forced colours get
-   the solid bars: an initial custom property makes every consumer use its
-   fallback, which is today's value. */
+   opaque bars in both looks and no picture beneath them: an initial custom
+   property makes every consumer use its fallback, which is the solid look,
+   and the bars that are translucent even in the solid look become opaque. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     :root[data-bar-surface="frosted"] .body_content::before {
         content: none !important;
     }
 
-    :root[data-bar-surface="frosted"] * {
+    :root[data-bar-surface="frosted"] .front-page {
+        overflow: hidden !important;
+    }
+
+    :root * {
+        --bar-strip-background: initial !important;
+        --bar-strip-backdrop: initial !important;
+        --bar-home-background-reach: initial !important;
         --bar-menu-background: initial !important;
         --bar-menu-backdrop: initial !important;
         --bar-menu-cap-background: initial !important;
-        --bar-menu-cap-backdrop: initial !important;
         --bar-menu-layer-background: initial !important;
         --bar-tab-fill-inactive: initial !important;
         --bar-tab-fill-active: initial !important;
@@ -175,6 +210,15 @@
         --bar-panel-heading-background: initial !important;
         --bar-panel-heading-hover-background: initial !important;
         --bar-panel-row-background: initial !important;
+    }
+
+    /* Translucent in the solid look as well; each backdrop filter stays behind an opaque surface. */
+    :root .dataset-shared-topbar {
+        --bar-topbar-background: var(--filter_panel_bg_color) !important;
+    }
+
+    :root .front-page-phone-topbar {
+        --bar-home-topbar-background: var(--bg_color) !important;
     }
 }
 

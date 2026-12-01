@@ -1,20 +1,15 @@
 // view_presentation_media_resolver.test.js
-// Proves the one picture predicate and the Home picture reader the frosted bars' backdrop uses.
-// Covers the owner's decision table for backgrounds, covers and Home media, and every way Home's media hides.
+// Proves the one picture predicate and the Home-view check.
+// Covers the owner's decision table for backgrounds and covers, and the shell-boot overlay rule.
 // The side menu's tab shape applies the same predicate per dataset (side_menu_tab_shape.test.js).
 // @vitest-environment jsdom
 import { beforeEach, expect, test } from 'vitest';
-import { homeShowsPicture, isHomeNavigationView, showsPicture } from './view_presentation_media_resolver.js';
+import { isHomeNavigationView, showsPicture } from './view_presentation_media_resolver.js';
 
-function home(kind = 'video') {
+function home() {
     const element = document.createElement('div');
     element.id = 'front_page_container';
-    element.style.setProperty('--home-media-opacity', '0.75');
-    element.style.setProperty('--home-media-wash', '0.15');
     element.innerHTML = '<div class="front-page-background"></div>';
-    const media = element.firstElementChild;
-    if (kind === 'video') media.innerHTML = '<video src="/storage/site_media/front_page/original/probe.mp4"></video>';
-    if (kind === 'image') media.style.setProperty('--front-page-background-2160', 'url("/probe.webp")');
     document.body.append(element);
     return element;
 }
@@ -41,38 +36,19 @@ test.each([
     expect(showsPicture(layers)).toBe(expected);
 });
 
-test.each(['video', 'image'])('Home with a shown %s shows a picture', kind => {
-    home(kind);
-    expect(homeShowsPicture()).toBe(true);
-});
-test('Home without media shows none', () => {
-    expect(homeShowsPicture()).toBe(false);
-    home('none');
-    expect(homeShowsPicture()).toBe(false);
-});
-test.each(['home-hidden', 'layer-hidden', 'display-none', 'invisible', 'zero-opacity', 'full-wash'])('Home media hidden by %s does not count', mode => {
-    const element = home();
-    if (mode === 'home-hidden') element.classList.add('hidden');
-    if (mode === 'layer-hidden') element.firstElementChild.hidden = true;
-    if (mode === 'display-none') element.firstElementChild.style.display = 'none';
-    if (mode === 'invisible') element.firstElementChild.style.visibility = 'hidden';
-    if (mode === 'zero-opacity') element.style.setProperty('--home-media-opacity', '0');
-    if (mode === 'full-wash') element.style.setProperty('--home-media-wash', '1');
-    expect(homeShowsPicture()).toBe(false);
-});
-test('the shell-boot overlay does not hide Home media (cut 9.6.0)', () => {
+test('the shell-boot overlay does not hide a shown Home (cut 9.6.0)', () => {
     const element = home();
     // While pending, the shell-boot guard hides the whole page with visibility: hidden; Home is drawn inside that phase.
     element.style.visibility = 'hidden';
     document.documentElement.setAttribute('data-shell-boot-pending', '');
-    expect(homeShowsPicture()).toBe(true);
+    expect(isHomeNavigationView('', '')).toBe(true);
     document.documentElement.removeAttribute('data-shell-boot-pending');
-    expect(homeShowsPicture()).toBe(false);
+    expect(isHomeNavigationView('', '')).toBe(false);
 });
 test('an explicit Home navigation and a shown Home both count as the Home view', () => {
     expect(isHomeNavigationView('', 'front_page')).toBe(true);
     expect(isHomeNavigationView('', '')).toBe(false);
-    home('none');
+    home();
     expect(isHomeNavigationView('', '')).toBe(true);
     expect(isHomeNavigationView('media', '')).toBe(false);
 });

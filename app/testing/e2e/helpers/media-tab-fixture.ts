@@ -15,7 +15,9 @@ export type DatasetPicture = 'background' | 'background_hidden' | 'cover' | 'cov
 /** `unreadable` drops datasets from this viewer's catalogue, as missing read permission would. `defaultViews` sets
  * each dataset's own default view in the catalogue and the results (null inherits the site's default). */
 export type MediaTabPolicy = { home: 'video' | 'image' | 'none' | 'hidden'; dataset: DatasetPicture; blocked: string[];
-  visitor: boolean; unreadable: string[]; defaultViews: Record<string, string | null> };
+  visitor: boolean; unreadable: string[]; defaultViews: Record<string, string | null>;
+  /** Home's top row also shows one article pill ("Yhteystiedot"), as Fintravel does. */
+  articleButtons?: boolean };
 const MEDIA_PATH = '/storage/104/dataset_media/background/original/d572.png';
 const COVER_PATH = '/storage/104/dataset_media/cover/original/d572.png';
 
@@ -107,6 +109,8 @@ export async function installMediaTabFixture(page: Page, context: BrowserContext
       const video = policy.home === 'video';
       await route.fulfill({ json: { site_name: 'WO102', viewer_id: viewer, blocks: [], show_blocks: false,
         hero: { title: { fi: 'Etusivu', en: 'Home' } },
+        ...(policy.articleButtons ? { article_buttons_placement: 'top_row',
+          article_buttons: [{ label: 'Yhteystiedot', href: '/contact/1?view=article_view' }] } : {}),
         presentation: { ...homeDefinition.default, ...(policy.home === 'hidden' ? { light_opacity: 0, dark_opacity: 0 } : {}) },
         background: policy.home === 'none' ? null : { storage_key: `site_media/front_page/original/d572.${video ? 'webm' : 'png'}`,
           mime_type: video ? 'video/webm' : 'image/png', focal_x: 0.5, focal_y: 0.5 } } }); return;

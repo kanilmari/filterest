@@ -19,12 +19,23 @@
 }
 
 .front-page-background {
+  --home-background-overscan: calc(0px - var(--dataset-background-image-blur, 0px));
   position: absolute;
   z-index: -1;
-  inset: calc(0px - var(--dataset-background-image-blur, 0px));
+  /* Beside the docked frosted menu the layer reaches left beneath it (bar_surface_frosted.css, Option 2). */
+  inset: var(--home-background-overscan) var(--home-background-overscan) var(--home-background-overscan)
+    calc(var(--home-background-overscan) - var(--bar-home-background-reach, 0px));
   clip-path: inset(var(--dataset-background-image-blur, 0));
   filter: blur(var(--dataset-background-image-blur, 0));
   pointer-events: none;
+}
+
+/* The reach changes only when #tabs_container moves (the menu opens or closes, or the 1850px band is crossed), so
+   it follows that container's own transition (base.css) and the picture holds still on screen. Crossing 1850px
+   snaps the container's width while its transform animates; for that 0.7s its right edge, this layer's too, starts
+   short of the shell's edge, as all content does in the solid look. */
+.body_content.navbar-transitions-ready .front-page-background {
+  transition: left var(--filterbar-sidebar-transition-duration, 0.7s) cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Wash is above media and has independent strength; video cross-fades keep their own opacity. */
@@ -82,6 +93,9 @@ body.dark-mode .front-page {
   /* Align the Home and menu dividers while allowing extra rows for wrapped actions. */
   box-sizing: border-box;
   min-height: var(--navbar-controls-height);
+  /* The top strip shared with the menu's controls row (#189): its colour, or the same glass when frosted. */
+  background-color: var(--bar-strip-background, var(--bg_color));
+  backdrop-filter: var(--bar-strip-backdrop, none);
   border-bottom: 2px solid var(--border_color);
   /* Identity keeps its content width; tabs consume the remainder and actions wrap. */
   display: flex;

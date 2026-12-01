@@ -1,6 +1,6 @@
 // view_presentation_media_resolver.js
-// The one picture predicate (showsPicture) and the readers of what the displayed view paints behind its content.
-// Bridges Home's mounted image or video and a dataset's drawn background with the frosted bars' backdrop.
+// The one picture predicate (showsPicture), the Home-view check and the reader of what a displayed dataset paints
+// behind its content. Bridges a dataset's drawn background with the frosted bars' backdrop.
 // The side menu's tab shape applies the same predicate to every menu dataset (side_menu_tab_shape.js).
 const readComputed = (element, pseudo) => window.getComputedStyle(element, pseudo);
 
@@ -38,51 +38,21 @@ export function showsPicture(layers) {
         && !(Number.parseFloat(opacity) <= 0) && !(Number.parseFloat(mask) <= 0) && !(Number.parseFloat(wash) >= 1));
 }
 
-/** Home's configured image or video; its opacity and wash resolve in the explicit application theme. */
-function readHomePictureLayers(computed = readComputed) {
-    const home = document.getElementById('front_page_container');
-    const media = home?.querySelector('.front-page-background');
-    if (!media) return [];
-    const style = computed(home);
-    return [{
-        // A paused/reduced-motion video still presents media, including its still frame.
-        set: Boolean(media.querySelector('video[src]') || media.style.getPropertyValue('--front-page-background-2160')),
-        hidden: !isShown(home) || !isShown(media),
-        opacity: style.getPropertyValue('--home-media-opacity'),
-        wash: style.getPropertyValue('--home-media-wash'),
-    }];
-}
-
-/** Whether Home shows its image or video in the current theme (the frosted bars' backdrop reads it). */
-export function homeShowsPicture(computed = readComputed) {
-    return showsPicture(readHomePictureLayers(computed));
-}
-
 /**
- * The picture the displayed view paints behind its content, as the view's own layers resolve it
- * (bar_surface_backdrop.js shows it beneath docked frosted bars, WL182). Reads the computed layers
- * rather than restating their strength: a dataset's background ::before, or Home's image ::before
- * and wash ::after in the current theme. Returns null for a Home video, hidden or absent media,
- * and views without a background picture.
+ * The picture the displayed dataset view paints behind its content, as its own background layer
+ * resolves it (bar_surface_backdrop.js shows it beneath docked frosted bars, WL182). Reads the
+ * computed ::before rather than restating its strength. Returns null while Home is shown: Home's
+ * own picture or video reaches beneath the docked menu instead (bar_surface_frosted.css, #189).
+ * Also null for hidden or absent media and views without a background picture.
  */
-export function resolveViewPresentationBackdrop(computed = (element, pseudo) => window.getComputedStyle(element, pseudo)) {
-    const home = document.getElementById('front_page_container');
-    if (isShown(home)) {
-        const media = home.querySelector('.front-page-background');
-        if (!homeShowsPicture() || media.querySelector('video')) return null;
-        const picture = computed(media, '::before');
-        const wash = computed(media, '::after');
-        return readBackdrop(picture, { washColor: wash.backgroundColor, wash: wash.opacity });
-    }
+export function resolveViewPresentationBackdrop(computed = readComputed) {
+    if (isShown(document.getElementById('front_page_container'))) return null;
     const area = Array.from(document.querySelectorAll(
         '.content_div:not(.hidden) .tab-content-area--has-dataset-background'))
         .find(element => isShown(element) && isShown(element.closest('.content_div')));
-    return area ? readBackdrop(computed(area, '::before'), { washColor: 'transparent', wash: '0' }) : null;
-}
-
-function readBackdrop(picture, { washColor, wash }) {
+    if (!area) return null;
+    const picture = computed(area, '::before');
     const opacity = Number.parseFloat(picture.opacity);
     if (!/^url\(/.test(picture.backgroundImage || '') || !(opacity > 0)) return null;
-    return { image: picture.backgroundImage, position: picture.backgroundPosition || 'center top',
-        opacity: String(opacity), washColor: washColor || 'transparent', wash: String(Number.parseFloat(wash) || 0) };
+    return { image: picture.backgroundImage, position: picture.backgroundPosition || 'center top', opacity: String(opacity) };
 }

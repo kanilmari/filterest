@@ -292,9 +292,9 @@ body.light-mode #nav_tree .tree-current-project-badge {
     justify-content: flex-end;
     gap: var(--navbar-controls-space, 12px);
     padding: 12px var(--navbar-controls-space, 12px);
-    /* The menu's cap (bar_surface_frosted.css); the sections scroll below this row. */
+    /* The menu's cap (bar_surface_frosted.css): over the pane's tint and blur it is the
+       top strip Home's desktop row also paints. The sections scroll below this row. */
     background-color: var(--bar-menu-cap-background, var(--bg_color));
-    backdrop-filter: var(--bar-menu-cap-backdrop, none);
     /* Keeps the row's focus rings above the scrolling region below it. */
     z-index: calc(var(--z-navbar) + 1);
     border-bottom: 2px solid var(--border_color);

@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-// Exercises the frosted bars' wide-screen picture layer: reading the displayed view's picture,
+// Exercises the frosted bars' wide-screen picture layer: reading the displayed dataset's picture,
 // publishing it on the shell, and following view changes only while the look is frosted.
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { BAR_BACKDROP_ATTRIBUTE, followBarBackdrop, syncBarBackdrop } from './bar_surface_backdrop.js';
 import { resolveViewPresentationBackdrop } from '../navigation/main_tabs/view_presentation_media_resolver.js';
 
-const picture = { image: 'url("https://example.test/a.png")', position: '50% 0%', opacity: '0.2', washColor: 'transparent', wash: '0' };
-const PROPERTIES = ['--bar-backdrop-image', '--bar-backdrop-position', '--bar-backdrop-opacity', '--bar-backdrop-wash-color', '--bar-backdrop-wash'];
+const picture = { image: 'url("https://example.test/a.png")', position: '50% 0%', opacity: '0.2' };
+const PROPERTIES = ['--bar-backdrop-image', '--bar-backdrop-position', '--bar-backdrop-opacity'];
 
 function shell() {
     const content = document.body.appendChild(document.createElement('div'));
@@ -45,20 +45,15 @@ describe('reading the displayed picture', () => {
         expect(resolveViewPresentationBackdrop(layers({ '::before': { backgroundImage: picture.image, opacity: '0' } }))).toBeNull();
     });
 
-    test('Home gives its image with the theme\'s strength and wash; a Home video gives nothing', () => {
+    test('a shown Home gives nothing: its own picture or video reaches beneath the docked menu (#189)', () => {
+        datasetView();
+        const computed = layers({ '::before': { backgroundImage: picture.image, backgroundPosition: '50% 0%', opacity: '0.2' } });
         const home = document.body.appendChild(document.createElement('div'));
         home.id = 'front_page_container';
-        const media = home.appendChild(document.createElement('div'));
-        media.className = 'front-page-background';
-        media.style.setProperty('--front-page-background-2160', picture.image);
-        const computed = layers({
-            '::before': { backgroundImage: picture.image, backgroundPosition: '40% 60%', opacity: '0.7' },
-            '::after': { backgroundColor: 'rgb(20, 20, 30)', opacity: '0.25' },
-        });
-        expect(resolveViewPresentationBackdrop(computed)).toEqual({
-            image: picture.image, position: '40% 60%', opacity: '0.7', washColor: 'rgb(20, 20, 30)', wash: '0.25' });
-        media.appendChild(document.createElement('video')).setAttribute('src', '/home.webm');
+        home.appendChild(document.createElement('div')).className = 'front-page-background';
         expect(resolveViewPresentationBackdrop(computed)).toBeNull();
+        home.classList.add('hidden');
+        expect(resolveViewPresentationBackdrop(computed)).toEqual(picture);
     });
 });
 
@@ -92,23 +87,6 @@ describe('publishing on the shell', () => {
         area.closest('.content_div').classList.add('hidden');
         await new Promise((done) => setTimeout(done, 5));
         expect(resolve.mock.calls.length).toBe(calls);
-    });
-
-    test('a resize reads the picture again while frosted, so Home\'s wide image variant replaces the narrow one', async () => {
-        vi.stubGlobal('requestAnimationFrame', (callback) => setTimeout(callback, 0));
-        vi.stubGlobal('cancelAnimationFrame', (id) => clearTimeout(id));
-        const target = shell();
-        let variant = '1000';
-        followBarBackdrop(true, () => ({ ...picture, image: `url("/front_page/${variant}/a.png")` }));
-        await vi.waitFor(() => expect(target.style.getPropertyValue('--bar-backdrop-image')).toContain('/1000/'));
-        variant = '2160';
-        window.dispatchEvent(new Event('resize'));
-        await vi.waitFor(() => expect(target.style.getPropertyValue('--bar-backdrop-image')).toContain('/2160/'));
-        followBarBackdrop(false);
-        variant = '1000';
-        window.dispatchEvent(new Event('resize'));
-        await new Promise((done) => setTimeout(done, 5));
-        expect(target.hasAttribute(BAR_BACKDROP_ATTRIBUTE)).toBe(false);
     });
 
     test('its own writes on the shell do not wake it again', async () => {

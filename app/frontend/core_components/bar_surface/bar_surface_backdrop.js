@@ -1,7 +1,8 @@
 // bar_surface_backdrop.js
-// Shows the displayed view's background picture beneath docked frosted bars (WL182, owner decision D2).
-// Bridges the view's own picture layers (view_presentation_media_resolver.js) and the one window-sized
-// layer that bar_surface_frosted.css paints on .body_content.
+// Shows the displayed dataset's background picture beneath docked frosted bars (WL182, owner decision D2).
+// Bridges the dataset's own picture layer (view_presentation_media_resolver.js) and the one window-sized
+// layer that bar_surface_frosted.css paints on .body_content. Home needs no copy: its own picture or
+// video reaches beneath the docked menu (#189).
 // Exists because a docked menu or filter rail stands on the bare page colour, where glass shows nothing;
 // it runs only while the frosted look is on, so the solid bars gain no observer and no writes.
 
@@ -13,13 +14,10 @@ const PROPERTIES = {
     image: "--bar-backdrop-image",
     position: "--bar-backdrop-position",
     opacity: "--bar-backdrop-opacity",
-    washColor: "--bar-backdrop-wash-color",
-    wash: "--bar-backdrop-wash",
 };
-// Records that can change which picture is displayed: view switches, Home and dataset media edits,
-// Home's mount, and the theme (Home's strength and wash differ between light and dark). A resize
-// can too, without any record: Home's image switches between its 1000 px and 2160 px variants.
-const WATCHED = ["content_div", "tab-content-area", "front-page-background"];
+// Records that can change which picture is displayed: view switches, dataset media edits and Home's
+// mount (a shown Home publishes nothing).
+const WATCHED = ["content_div", "tab-content-area"];
 
 function bodyContent() {
     return document.querySelector(".body_content");
@@ -60,7 +58,6 @@ export function followBarBackdrop(enabled, resolve = resolveViewPresentationBack
     if (!enabled) {
         observer?.disconnect();
         observer = null;
-        window.removeEventListener("resize", schedule);
         if (frame) cancelAnimationFrame(frame);
         frame = 0;
         syncBarBackdrop(bodyContent(), () => null);
@@ -72,6 +69,5 @@ export function followBarBackdrop(enabled, resolve = resolveViewPresentationBack
     });
     observer.observe(document.body, { childList: true, subtree: true, attributes: true,
         attributeFilter: ["class", "style", "hidden"] });
-    window.addEventListener("resize", schedule);
     schedule();
 }

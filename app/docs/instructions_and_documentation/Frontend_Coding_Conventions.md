@@ -254,34 +254,44 @@ backgrounds hid the edge.)
 
 ## 7.3. Bar surfaces and the frosted-bars experiment
 
-The menu (`#navbar`), the dataset top bar, the filter panel and Home's phone top
-bar read their backgrounds from `--bar-*` variables, each with today's value as
+The menu (`#navbar`), the dataset top bar, the filter panel and Home's top bars
+read their backgrounds from `--bar-*` variables, each with today's value as
 the fallback: `background: var(--bar-menu-background, var(--bg_color))`. Nothing
-defines those variables by default, so the bars look as they always have.
+defines those variables by default, so the bars look as they always have. The
+menu's controls row and Home's desktop row are one top strip (#189): Home's row
+falls back to the menu row's `var(--bg_color)`.
 [bar_surface_frosted.css](../../frontend/core_components/bar_surface/bar_surface_frosted.css)
 defines them only under `:root[data-bar-surface="frosted"]`, which an
 administrator turns on for one browser with the switch in the menu's
 administration tools ([bar_surface_experiment.js](../../frontend/core_components/bar_surface/bar_surface_experiment.js),
 WL182). Each bar then becomes one translucent, blurred pane: its plain inner
 layers turn transparent, meaningful colours (section headings, striped rows,
-the active rectangular tab) become tints, the menu's controls row and the
-panel's clock bar are denser caps (the clock bar also blurs content scrolling
-beneath it once more; the menu's sections scroll below its row), and buttons,
-fields and popovers stay solid.
-Article and image-first views keep the solid bars, and so do people who ask
-for less transparency, more contrast or forced colours.
+the active rectangular tab) become tints, the panel's clock bar is a denser cap
+that blurs content scrolling beneath it once more, and buttons, fields and
+popovers stay solid. The top strip is one material: the menu row's cap tint
+(`--bar-cap-alpha`) over the menu pane (`--bar-alpha`) composes to
+`--bar-strip-alpha`, which Home's desktop row paints with the panes' single blur.
+The menu row adds no blur of its own, and the pane stays on `#navbar` so its
+inset right edge is untouched (§7.2).
+Article and image-first views keep the solid bars. People who ask for less
+transparency, more contrast or forced colours get opaque bars in both looks,
+including the dataset top bar and Home's phone bar, which are slightly
+translucent in the solid look.
 
 On wide screens a docked menu (> 1850px) or filter rail (>= 1100px) stands on
 the bare page colour, where glass has nothing to show. While the look is
 frosted, [bar_surface_backdrop.js](../../frontend/core_components/bar_surface/bar_surface_backdrop.js)
-publishes the displayed view's picture on `.body_content` and the stylesheet
+publishes the displayed dataset's picture on `.body_content` and the stylesheet
 draws it once, window-sized, beneath the shell. The picture is read from the
-view's own computed layers (`resolveViewPresentationBackdrop` in
+dataset's own computed layer (`resolveViewPresentationBackdrop` in
 [view_presentation_media_resolver.js](../../frontend/core_components/navigation/main_tabs/view_presentation_media_resolver.js)),
-so it keeps the view's strength, focal point and Home's wash in each theme
-without restating them. Dataset content keeps its opaque surface above the
-layer and Home's page gets the page colour it already showed, so the picture
-appears only beneath docked bars. A Home video adds no second player.
+so it keeps the view's strength and focal point without restating them.
+Dataset content keeps its opaque surface above the layer, so the picture
+appears only beneath docked bars. Home publishes no copy (Option 2, #189):
+beside the docked menu its own picture or video reaches back beneath the menu
+by `--bar-home-background-reach`, the same `--navbar_width` that `#tabs_container`
+moves by. It follows that container's transition, so the picture holds still
+while the menu slides.
 
 A new layer inside a bar reads the matching `--bar-*` variable with its own
 current value as the fallback; never write a `--bar-*` variable without one.
@@ -289,7 +299,10 @@ current value as the fallback; never write a `--bar-*` variable without one.
 checks that rule, and
 [G26_frosted_bars.spec.ts](../../testing/e2e/G_navigation/G26_frosted_bars.spec.ts)
 proves the panes, the composed-pixel contrast of menu labels and that switching
-off restores today's computed styles. The filter panel keeps a
+off restores today's computed styles.
+[G29_home_under_menu.spec.ts](../../testing/e2e/G_navigation/G29_home_under_menu.spec.ts)
+proves the top strip, Home's picture beneath the docked menu and the opaque
+fallbacks. The filter panel keeps a
 `backdrop-filter` in both states, because it makes the panel the containing
 block of its fixed-position children. Removing the experiment means deleting
 the `bar_surface/` folder, its stylesheet import, its uses in `main.js`,

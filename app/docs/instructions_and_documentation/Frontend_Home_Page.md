@@ -141,6 +141,10 @@ the editor disables and greys its retained box list. The key is registered in
 Home has one inner scrolling surface (`.front-page-scroller`); the absolute
 background and video remain siblings outside it and cover the viewport. Above
 700 px the top row stays before the scroller. Its single-row height matches the menu control row at 70px, including the 2px bottom divider.
+It is the other half of the menu row's top strip (#189). In the solid look it paints the menu row's
+`var(--bg_color)`, so the picture no longer shows through it. While the bars are frosted it is the same glass as
+the menu row, which shows the picture blurred
+([bar surfaces](Frontend_Coding_Conventions.md#73-bar-surfaces-and-the-frosted-bars-experiment)).
 The phone's own sticky bar stays 48px tall. The menu button and environment badge have flat surfaces. When the overlay menu slides closed,
 its right-hand inset edge travels with it while the outer shadow fades.
 Row caps stay in the shared compact renderer: 76px images follow [each dataset's card presentation](Card_Style_Presentation.md#card-image-presentation-and-compact-results), or keep search's letter fallback.

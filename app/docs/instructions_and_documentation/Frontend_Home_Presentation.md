@@ -146,3 +146,8 @@ uses autoplay, mute, loop, inline playback and focal-point positioning with
 `object-fit:cover`. Reduced motion disables autoplay, changes pause playback,
 and teardown releases its source and preference listener. Image variants,
 focal points and transactional replacement cleanup retain their existing rules.
+While the bars are frosted, beside the docked menu (> 1850 px) the same layer
+reaches back beneath the menu (Option 2, #189), so the menu shows Home's own picture or video blurred.
+The cover box then spans the whole application shell, which is the same box and framing as with the menu closed.
+No second player or picture copy is made, and the picture holds still while the menu slides
+([bar surfaces](Frontend_Coding_Conventions.md#73-bar-surfaces-and-the-frosted-bars-experiment)).
