@@ -13,10 +13,12 @@ import (
 	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/security"
 	e_sessions "easelect/backend/core_components/sessions"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -190,7 +192,12 @@ func EmbeddingStreamHandler(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 
-		if err := storeEmbeddingInDB(db, sanitizedTableName, rowID, embeddingVec); err != nil {
+		err = storeEmbeddingInDB(db, sanitizedTableName, rowID, embeddingVec, sourceColumns)
+		if errors.Is(err, errEmbeddingSourcesChanged) {
+			sendSSE("error", escape_for_sse("the approved fields changed while the embeddings were generated"))
+			return
+		}
+		if err != nil {
 			log.Printf("\033[31merror: store embedding error (id=%d): %v\033[0m", rowID, middlewares.AppLogSearchError(err, "EmbeddingStreamHandler", sanitizedTableName))
 			sendSSE("error", escape_for_sse(fmt.Sprintf("row=%d: %v", rowID, err)))
 			continue
@@ -249,12 +256,32 @@ func buildRowText(columns []string, values []interface{}, textColumnsSet map[str
 	return sb.String()
 }
 
-func storeEmbeddingInDB(db *sql.DB, sanitizedTableName string, rowID int, embedding []float32) error {
-	vectorVal := pgvector.NewVector(embedding)
-	sqlStr := fmt.Sprintf("UPDATE %s SET embedding_vector = $1 WHERE id = $2", sanitizedTableName)
-	_, err := db.Exec(sqlStr, vectorVal, rowID)
+// errEmbeddingSourcesChanged stops a generation whose fields are no longer the ones its
+// text was read from.
+var errEmbeddingSourcesChanged = errors.New("embedding source fields changed")
+
+// storeEmbeddingInDB stores one generated embedding if the dataset's approved fields are
+// still the ones it was generated from. The row lock comes first: it keeps the fields
+// from being removed until the embedding is stored, and waits for a removal under way.
+func storeEmbeddingInDB(db *sql.DB, sanitizedTableName string, rowID int, embedding []float32, sourceColumns []ExternalEmbeddingSourceColumn) error {
+	tx, err := db.Begin()
 	if err != nil {
+		return fmt.Errorf("store begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec(fmt.Sprintf("SELECT 1 FROM %s WHERE id = $1 FOR UPDATE", sanitizedTableName), rowID); err != nil {
+		return fmt.Errorf("lock row: %w", err)
+	}
+	_, current, err := ResolveExternalEmbeddingSourceColumns(tx, sanitizedTableName)
+	if err != nil {
+		return fmt.Errorf("approved fields: %w", err)
+	}
+	if !slices.Equal(current, sourceColumns) {
+		return errEmbeddingSourcesChanged
+	}
+	if _, err := tx.Exec(fmt.Sprintf("UPDATE %s SET embedding_vector = $1 WHERE id = $2", sanitizedTableName),
+		pgvector.NewVector(embedding), rowID); err != nil {
 		return fmt.Errorf("update error: %w", err)
 	}
-	return nil
+	return tx.Commit()
 }

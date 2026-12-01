@@ -6,6 +6,7 @@ package dtt_2_column_delete
 
 import (
 	"database/sql"
+	"easelect/backend/core_components/dynamic_table_tools/ai_features"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/row_mutation_policy"
 	dtt_2_column_crud "easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud"
 	"easelect/backend/core_components/lang"
@@ -34,6 +35,13 @@ func RemoveColumns(tx *sql.Tx, sanitizedTableName string, removedCols []string) 
 	pkCols, err := dtt_2_column_crud.GetPrimaryKeyColumns(tx, sanitizedTableName)
 	if err != nil {
 		return err
+	}
+
+	var text ai_features.TextColumns
+	if len(removedCols) > 0 {
+		if text, err = ai_features.ReadTextColumns(tx, sanitizedTableName); err != nil {
+			return err
+		}
 	}
 
 	for _, col := range removedCols {
@@ -65,5 +73,5 @@ func RemoveColumns(tx *sql.Tx, sanitizedTableName string, removedCols []string) 
 			// Non-fatal: column is already dropped, metadata cleanup is best-effort.
 		}
 	}
-	return nil
+	return text.ClearRemoved(tx)
 }

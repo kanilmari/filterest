@@ -90,6 +90,9 @@ func (c *deleteConn) QueryContext(_ context.Context, query string, _ []driver.Na
 	if strings.Contains(query, "AS roles(actor_role)") {
 		return &deleteRows{cols: []string{"column_name", "actor_role"}, rows: c.state.actorRows}, nil
 	}
+	if strings.Contains(query, "kind.typcategory = 'S'") { // No text columns: their embeddings have their own tests.
+		return &deleteRows{cols: []string{"relation", "number"}}, nil
+	}
 
 	if len(c.state.queries) == 0 {
 		return nil, errors.New("unexpected query")

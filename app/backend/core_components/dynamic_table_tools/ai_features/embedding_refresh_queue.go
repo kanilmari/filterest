@@ -110,7 +110,7 @@ func EnqueueAllEmbeddingRefreshJobs(q dbutils.Querier, tableName string, tableUI
 	}
 	result, err := q.Exec(fmt.Sprintf(`
 		INSERT INTO system_embedding_refresh_jobs (table_uid, row_id)
-		SELECT $1, id FROM %s
+		SELECT $1, id FROM %s GROUP BY id
 		ON CONFLICT (table_uid, row_id) DO UPDATE
 		SET generation = system_embedding_refresh_jobs.generation + 1,
 		    attempt_count = 0,

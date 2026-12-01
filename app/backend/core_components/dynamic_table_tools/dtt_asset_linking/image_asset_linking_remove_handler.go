@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"easelect/backend/core_components/dbutils"
+	"easelect/backend/core_components/dynamic_table_tools/ai_features"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_3_table_crud/dtt_3_table_delete"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_crud_workflows"
 	"easelect/backend/core_components/httpresponse"
@@ -118,7 +120,7 @@ func RemoveImageAssetLinkingHandler(w http.ResponseWriter, r *http.Request) {
 			httpresponse.RespondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to remove image cache: %v", err))
 			return
 		}
-		if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE %s DROP COLUMN IF EXISTS cached_image", parentTable)); err != nil {
+		if err := dropImageCache(tx, parentTable); err != nil {
 			httpresponse.RespondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to remove image cache: %v", err))
 			return
 		}
@@ -181,7 +183,7 @@ func RemoveImageAssetLinkingHandler(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RespondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to clean asset metadata: %v", err))
 		return
 	}
-	if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE %s DROP COLUMN IF EXISTS cached_image", parentTable)); err != nil {
+	if err := dropImageCache(tx, parentTable); err != nil {
 		httpresponse.RespondWithError(w, http.StatusInternalServerError, fmt.Sprintf("failed to remove image cache: %v", err))
 		return
 	}
@@ -200,4 +202,17 @@ func RemoveImageAssetLinkingHandler(w http.ResponseWriter, r *http.Request) {
 		"parent_table":  parentTable,
 		"dropped_table": childTable,
 	})
+}
+
+// dropImageCache removes the parent's cached picture column and, with that text, the
+// embeddings that may have been made of it.
+func dropImageCache(tx dbutils.Querier, parentTable string) error {
+	text, err := ai_features.ReadTextColumns(tx, parentTable)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE %s DROP COLUMN IF EXISTS cached_image", parentTable)); err != nil {
+		return err
+	}
+	return text.ClearRemoved(tx)
 }
