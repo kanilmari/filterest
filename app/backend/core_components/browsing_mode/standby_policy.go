@@ -19,7 +19,11 @@ import (
 const SourceSchema = "9.13.10"
 const Mode = "standby-" + SourceSchema
 
-const CurrentSchema = "9.13.11"
+const CurrentSchema = "9.13.12"
+
+// acceptedSchemas lists every reviewed reader schema by name. A new database
+// version is added here explicitly; no pattern or range admits one.
+var acceptedSchemas = [...]string{SourceSchema, "9.13.11", CurrentSchema}
 
 type configuration struct {
 	mode, schema, expires string
@@ -35,12 +39,12 @@ func Configure(value string) error {
 		return nil
 	}
 	schema := ""
-	switch value {
-	case Mode:
-		schema = SourceSchema
-	case "standby-" + CurrentSchema:
-		schema = CurrentSchema
-	default:
+	for _, accepted := range acceptedSchemas {
+		if value == "standby-"+accepted {
+			schema = accepted
+		}
+	}
+	if schema == "" {
 		return fmt.Errorf("unsupported browsing mode")
 	}
 	text := os.Getenv("FILTEREST_BROWSING_EXPIRES_AT")

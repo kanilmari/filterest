@@ -2,7 +2,7 @@
   "artifact": "filterest-public-bootstrap",
   "format_version": 2,
   "app_version": "9.6.19",
-  "db_version": "9.13.11",
+  "db_version": "9.13.12",
   "schema_source": "app/server_tools/public_bootstrap/source/base.schema.sql",
   "seed_source": "app/server_tools/public_bootstrap/source/base.seed.sql",
   "purpose": "local independent Filterest bootstrap without private source runtime dependency",
@@ -246,7 +246,9 @@
     "20261129001005_add_payment_receipt_access.sql",
     "20261129001006_record_database_release_payment_receipt_access.sql",
     "20261129009370_keep_every_language_in_lang_key_archive.sql",
-    "20261129009371_record_database_release_lossless_lang_key_archive.sql"
+    "20261129009371_record_database_release_lossless_lang_key_archive.sql",
+    "20261201001040_pin_function_lookup_paths.sql",
+    "20261201001041_record_database_release_function_lookup_paths.sql"
   ],
   "allowed_schema_tables": [
     "public.ai_chat_conversations",
@@ -421,7 +423,7 @@
     "public.system_languages": 5,
     "public.system_permission_actions": 7,
     "public.system_permission_categories": 4,
-    "public.system_schema_migrations": 240,
+    "public.system_schema_migrations": 242,
     "public.system_table_folders": 14,
     "public.system_table_views": 13,
     "public.system_user_group_memberships": 2,
@@ -436,7 +438,7 @@
       "sha256": "bf70056873a6be5fa11a5215593007a2572a88c114efe28c50cc22ec5267b641"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "d4458799f44746dd5cbb2067c62a4a2e691f3be9a41e102b8221c950bd6849fa"
+      "sha256": "7cf5d9b593ceceb19a447896042a34edd160a1b1f987394ba756c0fa62ba262e"
     }
   },
   "source_files": {
@@ -453,7 +455,7 @@
       "sha256": "235e4b887181e150bd436d035d2d268eb821d9e5d0b830b54eb444988f31d5d1"
     },
     "filterest/app/server_tools/public_bootstrap/generate_bootstrap.py": {
-      "sha256": "5846a7e5ab4c4840a604192701df81a498ff75de9d1a42477ac9f316f2ee78a3"
+      "sha256": "574082c2ca3aa5d6dad583fc5b79c1370fc4eaff336956111eb20e6bd88d1137"
     },
     "filterest/app/server_tools/public_bootstrap/sql_identifier_validator.py": {
       "sha256": "748245fac4328a3608740c1b0fe948e6a09d6489d587143bd3b4c67064bea732"
@@ -1249,6 +1251,12 @@
     },
     "filterest/app/server_tools/migrations/20261129009371_record_database_release_lossless_lang_key_archive.sql": {
       "sha256": "0245b12d3876e1db4b75280ae1902d25e928791637252e02ee39757cf7aba577"
+    },
+    "filterest/app/server_tools/migrations/20261201001040_pin_function_lookup_paths.sql": {
+      "sha256": "086054e87e08ea33b61e54c8da26b31d335d0e76abc6439bd4f2b1142256112f"
+    },
+    "filterest/app/server_tools/migrations/20261201001041_record_database_release_function_lookup_paths.sql": {
+      "sha256": "8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49"
     },
     "filterest/app/server_tools/public_bootstrap/source/fixtures/docs/first-dataset.png": {
       "sha256": "010bdb97d887959b6f83046d377ca8394478a812c8abfe79fd5ea2cf400e3975"

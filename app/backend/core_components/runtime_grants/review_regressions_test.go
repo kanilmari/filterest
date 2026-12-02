@@ -16,9 +16,9 @@ import (
 
 func TestReviewedDefinerSearchPathIsPinned(t *testing.T) {
 	identity := reviewedDefinerBodies["8c5a769a59dfaa06a4c1ce947ff562b9"]
-	definition, _, _ := newestDefinerMigrationFunction(t, identity)
+	definition, _ := pinnedDefinerMigrationFunction(t, identity)
 	encoded := string(reviewedDefinerBodiesJSON())
-	if !strings.Contains(encoded, `"search_path":"search_path=pg_catalog, public"`) || !strings.Contains(definition, "SET search_path = pg_catalog, public") {
+	if !strings.Contains(encoded, `"search_path":"search_path=pg_catalog, public, pg_temp"`) || !strings.Contains(definition, "SET search_path = pg_catalog, public, pg_temp\n") {
 		t.Fatal("reviewed path is not pinned to the migration")
 	}
 	for _, query := range []string{auditorMayWriteSQL, sqlPathReviewSQL} {

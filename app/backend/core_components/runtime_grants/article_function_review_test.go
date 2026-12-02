@@ -77,6 +77,23 @@ func TestArticleFunctionReviewRejectsHelperAndAttachmentChangesPostgres(t *testi
 	check(0)
 	fixtureExec(t, db, definition)
 	check(6)
+	// Every path in the closure is part of each definer's review: one changed path drops all six.
+	for _, changed := range []struct{ signature, path string }{
+		{"app_enforce_article_bundles()", "pg_catalog, public"},
+		{"app_enforce_article_bundles()", "pg_temp, pg_catalog, public"},
+		{"app_valid_article_sections(jsonb)", "pg_catalog, public"},
+		{"app_valid_article_opener_policy(jsonb)", ""},
+		{"app_dataset_appearance_v2_rules()", "pg_catalog"},
+	} {
+		path := "RESET search_path"
+		if changed.path != "" {
+			path = "SET search_path = " + changed.path
+		}
+		fixtureExec(t, db, `ALTER FUNCTION public.`+changed.signature+` `+path)
+		check(0)
+		installLookupPathFixture(t, db)
+		check(6)
+	}
 	fixtureExec(t, db, `ALTER TABLE system_column_details DISABLE TRIGGER article_field_created`)
 	check(5)
 	fixtureExec(t, db, `ALTER TABLE system_column_details ENABLE TRIGGER article_field_created`)
@@ -98,4 +115,5 @@ func installArticleDisclosureReviewFixture(t *testing.T, db *sql.DB) {
 		}
 		fixtureExec(t, db, string(content))
 	}
+	installLookupPathFixture(t, db)
 }

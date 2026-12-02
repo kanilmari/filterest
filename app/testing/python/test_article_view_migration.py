@@ -119,7 +119,8 @@ def test_article_bundle_bootstrap_drains_own_events_before_registry_ddl():
     """Regeneration must retain the DML/DDL boundary lost in the rebase."""
     seed = (APP / "server_tools/public_bootstrap/seed_data.sql").read_text()
     for name in ("20261005000050_require_registry_reference_key.sql", BUNDLE_FILES[2],
-                 "20261106000100_move_disclosure_defaults_to_appearance.sql"):
+                 "20261106000100_move_disclosure_defaults_to_appearance.sql",
+                 "20261201001040_pin_function_lookup_paths.sql"):
         migration = (APP / "server_tools/migrations" / name).read_text()
         preceding = seed[:seed.index(migration)]
         boundary = preceding[preceding.rindex("DO $article_bundle_seed_boundary$"):]
@@ -146,7 +147,14 @@ def test_article_bundle_bootstrap_drains_own_events_before_registry_ddl():
     drop = disclosure.index("ALTER TABLE public.system_db_tables DROP COLUMN article_section_initial_open;")
     restore = disclosure.index("SET CONSTRAINTS public.article_bundle_invariant DEFERRED;")
     assert disclosure.index("DELETE FROM public.system_column_details") < drain < drop < restore
-    suffix = gap + seed[cutover + len(disclosure):]
+    # The function settings that follow it are the last data migration and touch no
+    # covered table; only its own generated boundary, validated above, may precede it.
+    paths = (APP / "server_tools/migrations/20261201001040_pin_function_lookup_paths.sql").read_text()
+    after_cutover = seed[cutover + len(disclosure):]
+    assert after_cutover.count(paths) == 1
+    after_cutover, boundaries = re.subn(r"DO \$article_bundle_seed_boundary\$.*?END \$article_bundle_seed_boundary\$;", "", after_cutover, flags=re.S)
+    assert boundaries == 1
+    suffix = gap + after_cutover
     assert "SET CONSTRAINTS" not in suffix
     # After each reviewed boundary only release evidence may touch the seed;
     # unrelated registry writes must not bypass the article invariant.

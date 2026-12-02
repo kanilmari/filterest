@@ -10431,6 +10431,50 @@ BEGIN
     IF findings IS NOT NULL THEN RAISE EXCEPTION 'disclosure default cutover refused: %',findings; END IF;
 END $acceptance$;
 
+-- Drain article events before the next data migration without changing other constraints.
+DO $article_bundle_seed_boundary$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'public.system_db_tables'::regclass
+                 AND conname = 'article_bundle_invariant') THEN
+        SET CONSTRAINTS public.article_bundle_invariant IMMEDIATE;
+        SET CONSTRAINTS public.article_bundle_invariant DEFERRED;
+    END IF;
+END $article_bundle_seed_boundary$;
+-- 20261201001040_pin_function_lookup_paths.sql
+-- Gives the reviewed article and row-access functions one complete, fixed lookup path.
+-- Only the path setting changes: bodies, owners, execution rights and stored data stay as they are.
+-- The four shared article helpers without their own path use the path of the function that calls them.
+-- VERSION_DB: 9.13.12
+-- VERSION_DB_OWNER: 20261201001041_record_database_release_function_lookup_paths.sql
+-- COMPLETION_MARKER: function_lookup_paths
+
+ALTER FUNCTION public.app_article_disclosure_defaults(integer) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_dataset_appearance_v2_rules() SET search_path = pg_catalog, pg_temp;
+ALTER FUNCTION public.app_valid_article_values(jsonb) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_valid_article_opener_policy(jsonb) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_valid_article_sections(jsonb) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_check_article_bundles() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_enforce_article_bundles() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_lock_article_dataset_uid(integer) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_lock_article_dataset() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_article_bundle_name(integer, bigint, text) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_save_article_projection(integer, text, bigint, bigint, integer, integer[], text, bigint, bigint) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_initialize_article_dataset(integer) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_article_dataset_created() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_article_field_created() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_article_field_restricted() SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_reset_article_target(integer, bigint, bigint) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_delete_article_collection(bigint, bigint) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.app_save_article_opener_policy(integer, jsonb) SET search_path = pg_catalog, public, pg_temp;
+ALTER FUNCTION public.resolve_effective_row_access(text, bigint, bigint, text, boolean, boolean) SET search_path = pg_catalog, public, pg_temp;
+
+INSERT INTO public.system_data_repair_records (migration, action, detail)
+SELECT 'function_lookup_paths', 'completed', jsonb_build_object('file','20261201001040_pin_function_lookup_paths.sql')
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.system_data_repair_records WHERE migration='function_lookup_paths' AND action='completed'
+);
+
 -- Generated migration-ledger baseline and version row, written by this acceptance block only after
 -- every completion marker is present and every final check comes back empty. These migrations are
 -- already embodied by this bootstrap. Hashes identify folded-in sources, not executed SQL.
@@ -10440,7 +10484,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -10718,9 +10762,11 @@ BEGIN
       ('20261129001005_add_payment_receipt_access.sql', '7fe5f205faa381e178fa93e8893cb7ecee0d932a6209fe89abccd2ae777442d8', 'bootstrap_baseline', 'bootstrap'),
       ('20261129001006_record_database_release_payment_receipt_access.sql', '12ccc89273eca7c7a951632ad1efaa61953bd54777a7608a56d1a1440c79c415', 'bootstrap_baseline', 'bootstrap'),
       ('20261129009370_keep_every_language_in_lang_key_archive.sql', '6089ddfea1a906deead56a9051a4aabdc1f366cc31808b920c737e1c462d8b64', 'bootstrap_baseline', 'bootstrap'),
-      ('20261129009371_record_database_release_lossless_lang_key_archive.sql', '0245b12d3876e1db4b75280ae1902d25e928791637252e02ee39757cf7aba577', 'bootstrap_baseline', 'bootstrap')
+      ('20261129009371_record_database_release_lossless_lang_key_archive.sql', '0245b12d3876e1db4b75280ae1902d25e928791637252e02ee39757cf7aba577', 'bootstrap_baseline', 'bootstrap'),
+      ('20261201001040_pin_function_lookup_paths.sql', '086054e87e08ea33b61e54c8da26b31d335d0e76abc6439bd4f2b1142256112f', 'bootstrap_baseline', 'bootstrap'),
+      ('20261201001041_record_database_release_function_lookup_paths.sql', '8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.11', 'Filterest generated public bootstrap');
+    VALUES ('9.13.12', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;

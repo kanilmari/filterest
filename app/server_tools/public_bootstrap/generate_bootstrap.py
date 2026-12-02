@@ -181,6 +181,7 @@ release_data_migrations = (
     "20261015000009_add_card_image_usage_presentation.sql",
     "20261015000012_materialize_article_bundles.sql",
     "20261106000100_move_disclosure_defaults_to_appearance.sql",
+    "20261201001040_pin_function_lookup_paths.sql",
 )
 # The record of each database release is not run by the bootstrap: the acceptance
 # block below writes the version row of the version this bootstrap is built for.
@@ -203,6 +204,7 @@ release_record_migrations = (
     "20261121000199_record_database_release_bar_surface.sql",
     "20261129001006_record_database_release_payment_receipt_access.sql",
     "20261129009371_record_database_release_lossless_lang_key_archive.sql",
+    "20261201001041_record_database_release_function_lookup_paths.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the

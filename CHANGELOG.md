@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Use one complete, fixed lookup path in the article and row-access database functions.
 ## [9.6.19] - 2026-12-01
 
 - During a coordinated Docker update, visitors can keep browsing while the backup is copied and its restoration is tested. Existing sign-ins keep their usual access. Saves pause until the update finishes. The operator prepares a temporary read-only database before the site stops accepting changes.

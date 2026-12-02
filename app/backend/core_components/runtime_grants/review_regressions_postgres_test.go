@@ -42,7 +42,7 @@ func TestReviewedDefinerShadowSearchPathPostgres(t *testing.T) {
  INSERT INTO system_row_access_rules VALUES(1,1,1,'allow','2000-01-01',NULL,2,NULL)`)
 	fixtureExec(t, owner, "GRANT SELECT ON ALL TABLES IN SCHEMA public TO "+pq.QuoteIdentifier(auditRole))
 	identity := reviewedDefinerBodies["8c5a769a59dfaa06a4c1ce947ff562b9"]
-	definition, _, _ := newestDefinerMigrationFunction(t, identity)
+	definition, _ := pinnedDefinerMigrationFunction(t, identity)
 	fixtureExec(t, owner, definition)
 	auditor := connect(auditRole)
 	var unsafe bool

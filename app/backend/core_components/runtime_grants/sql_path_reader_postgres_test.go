@@ -38,7 +38,7 @@ func TestReviewedDefinerFunctionsPostgres(t *testing.T) {
 	if !ok {
 		t.Fatal("row-access resolver is absent from the reviewed list")
 	}
-	definition, body, _ := newestDefinerMigrationFunction(t, identity)
+	definition, body := pinnedDefinerMigrationFunction(t, identity)
 	nameCopy, schemaCopy, argumentCopy := identity, identity, identity
 	nameCopy.Name = "unreviewed_row_access_copy"
 	schemaCopy.Schema = "unreviewed_definer"
@@ -55,7 +55,8 @@ func TestReviewedDefinerFunctionsPostgres(t *testing.T) {
 		{"volatile", strings.Replace(definition, "\nSTABLE\n", "\nVOLATILE\n", 1), identity, false, false},
 		{"body changed one character", strings.Replace(definition, body, body+" ", 1), identity, false, false},
 		{"plpgsql same body", strings.Replace(definition, "LANGUAGE sql", "LANGUAGE plpgsql", 1), identity, false, true},
-		{"no search path", strings.Replace(definition, "SET search_path = pg_catalog, public\n", "", 1), identity, false, false},
+		{"no search path", strings.Replace(definition, "SET search_path = pg_catalog, public, pg_temp\n", "", 1), identity, false, false},
+		{"previous search path", strings.Replace(definition, "SET search_path = pg_catalog, public, pg_temp\n", "SET search_path = pg_catalog, public\n", 1), identity, false, false},
 		{"unreviewed name", strings.Replace(definition, identity.Schema+"."+identity.Name, nameCopy.Schema+"."+nameCopy.Name, 1), nameCopy, false, false},
 		{"unreviewed schema", strings.Replace(definition, identity.Schema+"."+identity.Name, schemaCopy.Schema+"."+schemaCopy.Name, 1), schemaCopy, false, false},
 		{"unreviewed arguments", strings.Replace(definition, "target_row_id BIGINT", "target_row_id INTEGER", 1), argumentCopy, false, false},

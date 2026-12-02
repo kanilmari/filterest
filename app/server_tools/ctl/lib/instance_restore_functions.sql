@@ -7,6 +7,29 @@ DO $$
 DECLARE p record; original jsonb; wanted jsonb; actual jsonb; reviewed jsonb;
 BEGIN
     SELECT policy INTO reviewed FROM restore_reviewed_definers;
+    -- The lookup path is part of a reviewed function. A backup from before the lookup
+    -- path migration gets the reviewed path here, whatever its ledger says and whether
+    -- or not the next start runs migrations. A function the target already has is not
+    -- reviewed below, so its path is set from any other value too. Only exact reviewed
+    -- bodies and identities qualify; every other difference is left to the review.
+    FOR p IN SELECT f.oid::regprocedure::text AS identity,substr(entry.path,length('search_path=')+1) AS path
+             FROM (SELECT 'public' AS schema_name,e->>'name' AS name,e->>'arguments' AS arguments,e->>'body_md5' AS body,
+                          e->'config'->>0 AS path,e->'previous_config' AS previous
+                   FROM jsonb_each(reviewed) b CROSS JOIN LATERAL jsonb_array_elements(COALESCE(b.value->'article_helpers','[]')) e
+                   WHERE e ? 'previous_config'
+                   UNION
+                   SELECT b.value->>'schema',b.value->>'name',b.value->>'argument_types',b.key,
+                          b.value->>'search_path',jsonb_build_array(b.value->'previous_search_path')
+                   FROM jsonb_each(reviewed) b WHERE b.value ? 'previous_search_path') entry
+             JOIN pg_namespace n ON n.nspname=entry.schema_name
+             JOIN pg_proc f ON f.pronamespace=n.oid AND f.proname=entry.name
+              AND oidvectortypes(f.proargtypes)=entry.arguments AND md5(f.prosrc)=entry.body
+             WHERE NOT EXISTS(SELECT 1 FROM unnest(f.proconfig) s WHERE s=entry.path)
+               AND (COALESCE(to_jsonb(f.proconfig),'[]')=entry.previous
+                OR EXISTS(SELECT 1 FROM restore_original_functions known WHERE known.identity=f.oid::regprocedure::text))
+    LOOP
+        EXECUTE format('ALTER FUNCTION %s SET search_path = %s',p.identity,p.path);
+    END LOOP;
     -- Portable dumps omit ACLs, so imported trigger functions acquire PUBLIC
     -- EXECUTE. Restore owner-only execution for exact reviewed article and
     -- account-name bodies before the full review below. No candidate is accepted
@@ -69,7 +92,7 @@ BEGIN
    AND helper.proowner=p.proowner AND helper.proconfig=ARRAY['search_path=pg_catalog, public']::text[]
    AND md5(helper.prosrc)='071d19378af50082c673808a48e86525'))
                    OR (COALESCE((b.value->>'article_function')::boolean,false) AND p.lanname='plpgsql' AND p.provolatile='v'
- AND p.proconfig=ARRAY['search_path=pg_catalog, public']::text[]
+ AND p.proconfig=ARRAY['search_path=pg_catalog, public, pg_temp']::text[]
  AND p.proowner=(SELECT relowner FROM pg_class WHERE oid=to_regclass('public.system_db_tables'))
  AND jsonb_typeof(b.value->'article_helpers')='array'
  AND jsonb_array_length(b.value->'article_helpers')=22

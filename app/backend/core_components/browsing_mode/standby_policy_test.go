@@ -9,6 +9,8 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,7 +62,7 @@ func TestStandbyAdmissionAndCookieBoundary(t *testing.T) {
 }
 func TestStandbyModeRequiresExactSourceSchema(t *testing.T) {
 	activateFixture(t)
-	for _, value := range []string{"true", "standby-9.13.12", "9.13.10", "standby-9.13.10 "} {
+	for _, value := range []string{"true", "standby-9.13.13", "standby-9.13.9", "standby-9.13.1", "standby-", "9.13.10", "9.13.12", "standby-9.13.10 "} {
 		if Configure(value) == nil {
 			t.Fatalf("accepted %q", value)
 		}
@@ -70,6 +72,25 @@ func TestStandbyModeRequiresExactSourceSchema(t *testing.T) {
 	}
 	if Configure("") != nil || Enabled() {
 		t.Fatal("ordinary default changed")
+	}
+}
+
+// The reader serves the database an update starts from, so every database version
+// must be named before it ships; otherwise the next update has no backup browsing.
+func TestAcceptedSchemasNameTheShippedDatabaseVersion(t *testing.T) {
+	if got := strings.Join(acceptedSchemas[:], " "); got != "9.13.10 9.13.11 9.13.12" {
+		t.Fatal("reviewed reader schemas changed", got)
+	}
+	if Mode != "standby-9.13.10" {
+		t.Fatal("rehearsed source mode changed", Mode)
+	}
+	content, err := os.ReadFile("../../../VERSION_DB")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shipped := strings.TrimSpace(string(content))
+	if !slices.Contains(acceptedSchemas[:], shipped) || CurrentSchema != shipped {
+		t.Fatalf("database version %s is not an accepted reader schema; add it to acceptedSchemas and CurrentSchema", shipped)
 	}
 }
 func TestBrowsingNavigationUsesLocalizedEscapedHTML(t *testing.T) {
@@ -95,7 +116,7 @@ func TestBrowsingLeaseFailsClosedAndReportsExactSchema(t *testing.T) {
 	}
 	expiry := time.Now().UTC().Add(20 * time.Minute).Format("2006-01-02T15:04:05Z")
 	t.Setenv("FILTEREST_BROWSING_EXPIRES_AT", expiry)
-	for _, mode := range []string{Mode, "standby-" + CurrentSchema} {
+	for _, mode := range []string{Mode, "standby-9.13.11", "standby-9.13.12"} {
 		if Configure(mode) != nil || ActiveMode() != mode || Schema() != strings.TrimPrefix(mode, "standby-") || Expiry() != expiry {
 			t.Fatal("schema/expiry binding mismatch")
 		}

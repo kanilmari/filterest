@@ -15,7 +15,7 @@ import (
 // and exactly the enumerated attachments. The public callable definer only locks
 // an existing registry row; it cannot edit settings or repair records.
 const reviewedArticleFunctionSQL = `l.lanname='plpgsql' AND p.provolatile='v'
- AND p.proconfig=ARRAY['search_path=pg_catalog, public']::text[]
+ AND p.proconfig=ARRAY['search_path=pg_catalog, public, pg_temp']::text[]
  AND p.proowner=(SELECT relowner FROM pg_class WHERE oid=to_regclass('public.system_db_tables'))
  AND jsonb_typeof(b.identity->'article_helpers')='array'
  AND jsonb_array_length(b.identity->'article_helpers')=22
