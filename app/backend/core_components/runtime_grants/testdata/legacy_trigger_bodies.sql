@@ -104,6 +104,47 @@ END;
 $$;
 
 
+-- Easelect db-9.7.13 snapshot:8460; never reviewed, so both reviews refuse it.
+CREATE FUNCTION public.systemview_role_column_privileges_upd() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    AS $$
+DECLARE
+    qualified_table TEXT := format('%I.%I', NEW.table_schema, NEW.table_name);
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        EXECUTE format('GRANT %I (%I) ON %s TO %I',
+                       NEW.privilege,
+                       NEW.column_name,
+                       qualified_table,
+                       NEW.role_name);
+        RETURN NEW;
+
+    ELSIF TG_OP = 'DELETE' THEN
+        EXECUTE format('REVOKE %I (%I) ON %s FROM %I',
+                       OLD.privilege,
+                       OLD.column_name,
+                       qualified_table,
+                       OLD.role_name);
+        RETURN OLD;
+
+    ELSIF TG_OP = 'UPDATE' THEN
+        EXECUTE format('REVOKE %I (%I) ON %s FROM %I',
+                       OLD.privilege,
+                       OLD.column_name,
+                       qualified_table,
+                       OLD.role_name);
+
+        EXECUTE format('GRANT %I (%I) ON %s TO %I',
+                       NEW.privilege,
+                       NEW.column_name,
+                       qualified_table,
+                       NEW.role_name);
+        RETURN NEW;
+    END IF;
+END;
+$$;
+
+
 -- Easelect db-9.7.13 snapshot:8564; reviewed recursive location-column reads.
 CREATE FUNCTION public.tg_upd_service_searchvec() RETURNS trigger
     LANGUAGE plpgsql

@@ -33,6 +33,7 @@ func TestReviewedLegacyAttachmentsPostgres(t *testing.T) {
  CREATE TRIGGER parent_timestamp BEFORE UPDATE ON app_service_catalog FOR EACH ROW EXECUTE FUNCTION set_service_catalog_updated_timestamp();
  CREATE TRIGGER username_sync AFTER UPDATE OF username ON system_users FOR EACH ROW EXECUTE FUNCTION fn_sync_cached_username();
  CREATE TRIGGER privilege_edit INSTEAD OF INSERT OR UPDATE OR DELETE ON systemview_role_table_privileges FOR EACH ROW EXECUTE FUNCTION systemview_role_table_privileges_upd()`)
+	fixtureExec(t, owner, `REVOKE EXECUTE ON FUNCTION systemview_role_table_privileges_upd() FROM PUBLIC`)
 	snapshot := GrantSnapshot{Objects: map[int64]Object{}}
 	for _, name := range []string{"app_service_catalog", "app_service_locations", "system_users", "systemview_role_table_privileges"} {
 		var oid int64

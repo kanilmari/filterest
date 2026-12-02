@@ -38,6 +38,7 @@ func legacyTriggerFixtures(t *testing.T) []legacyTriggerFixture {
 		"tg_location_touch_parent":                          {"3dca2b659502c2291c1a908db58f9b38", true},
 		"fn_sync_cached_username":                           {"82e78c911a285ee6eb9d81ee00a96206", true},
 		"systemview_role_table_privileges_upd":              {"9a87d4938809ea845f63e034ddffc75a", true},
+		"systemview_role_column_privileges_upd":             {"0aee73b9efcd36dd2205c045b9d38e63", false},
 	}
 	pattern := regexp.MustCompile(`(?s)CREATE FUNCTION public\.(\w+)\(\) RETURNS trigger\s+LANGUAGE plpgsql( SECURITY DEFINER)?\s+AS \$\$(.*?)\$\$;`)
 	var fixtures []legacyTriggerFixture

@@ -28,11 +28,19 @@ var reviewedLegacyTriggers = map[string]legacyTriggerIdentity{
 
 // A trigger-returning function cannot be called as an ordinary SQL function.
 // This definer is accepted only on its protected view, under that view's owner,
-// with the original absence of a search_path override. No limited-role writes
-// are granted to the view; moving it or changing its owner/path fails review.
+// with the original absence of a search_path override and owner-only EXECUTE.
+// No limited-role writes are granted to the view; moving it or changing its
+// owner, path or execution rights fails review.
+// A failed review never stops start-up: the trigger and each of the four configured
+// runtime roles that can execute the function become blocker findings, the summary
+// count in the log grows, grants are applied, and revocations on the view are
+// skipped. Start-up never changes function rights, and the standalone audit refuses
+// an identity that can execute it.
 const reviewedLegacyDefinerSQL = `p.prorettype='trigger'::regtype
  AND l.lanname='plpgsql' AND p.provolatile='v' AND p.pronargs=0
  AND NOT EXISTS (SELECT 1 FROM unnest(p.proconfig) setting WHERE setting LIKE 'search_path=%')
+ AND NOT EXISTS(SELECT 1 FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
+   WHERE acl.grantee<>p.proowner OR acl.privilege_type<>'EXECUTE')
  AND EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace ns ON ns.oid=c.relnamespace
    WHERE t.tgfoid=p.oid AND NOT t.tgisinternal AND ns.nspname='public'
    AND c.relname='systemview_role_table_privileges' AND c.relkind='v' AND c.relowner=p.proowner)

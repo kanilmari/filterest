@@ -34,6 +34,7 @@ BEGIN
     -- EXECUTE. Restore owner-only execution for exact reviewed article and
     -- account-name bodies before the full review below. No candidate is accepted
     -- here: a changed body, helper or attachment still refuses the transaction.
+    -- The reviewed legacy trigger gets the same owner-only execution.
     FOR p IN SELECT f.oid::regprocedure::text AS identity,r.rolname AS owner_name
              FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace
              JOIN pg_roles r ON r.oid=f.proowner
@@ -41,7 +42,8 @@ BEGIN
                AND NOT EXISTS(SELECT 1 FROM restore_original_functions original WHERE original.identity=f.oid::regprocedure::text)
                AND EXISTS(SELECT 1 FROM jsonb_each(reviewed) b
                  WHERE (COALESCE((b.value->>'article_function')::boolean,false)
-                   OR COALESCE((b.value->>'account_trigger')::boolean,false))
+                   OR COALESCE((b.value->>'account_trigger')::boolean,false)
+                   OR COALESCE((b.value->>'legacy_trigger')::boolean,false))
                   AND b.key=md5(f.prosrc) AND b.value->>'schema'=n.nspname
                   AND b.value->>'name'=f.proname AND b.value->>'argument_types'=oidvectortypes(f.proargtypes))
     LOOP
@@ -65,6 +67,8 @@ BEGIN
                   AND ((COALESCE((b.value->>'legacy_trigger')::boolean,false)
                     AND p.prorettype='trigger'::regtype AND p.lanname='plpgsql' AND p.provolatile='v' AND p.pronargs=0
                     AND NOT EXISTS(SELECT 1 FROM unnest(p.proconfig) s WHERE s LIKE 'search_path=%')
+                    AND NOT EXISTS(SELECT 1 FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
+                      WHERE acl.grantee<>p.proowner OR acl.privilege_type<>'EXECUTE')
                     AND EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
                       WHERE t.tgfoid=p.oid AND NOT t.tgisinternal AND n.nspname='public'
                       AND c.relname='systemview_role_table_privileges' AND c.relkind='v' AND c.relowner=p.proowner)

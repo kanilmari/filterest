@@ -68,7 +68,8 @@ func TestStartupLegacyBlockersStillProvisionAndAreIdempotentPostgres(t *testing.
 	for _, fixture := range legacyTriggerFixtures(t) {
 		if fixture.name == "systemview_role_table_privileges_upd" {
 			fixtureExec(t, owner, fixture.definition)
-			fixtureExec(t, owner, `ALTER FUNCTION systemview_role_table_privileges_upd() OWNER TO trusted_legacy_owner;
+			fixtureExec(t, owner, `REVOKE EXECUTE ON FUNCTION systemview_role_table_privileges_upd() FROM PUBLIC;
+ ALTER FUNCTION systemview_role_table_privileges_upd() OWNER TO trusted_legacy_owner;
  CREATE TRIGGER legacy_owner INSTEAD OF INSERT ON systemview_role_table_privileges FOR EACH ROW EXECUTE FUNCTION systemview_role_table_privileges_upd()`)
 		}
 	}
