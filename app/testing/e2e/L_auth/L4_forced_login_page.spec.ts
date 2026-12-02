@@ -6,6 +6,7 @@
  */
 
 import { test, expect } from '@playwright/test';
+import { translationDictionary } from '../helpers/translation-dictionary';
 
 test.describe('L4 — Forced Login Landing', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -19,7 +20,7 @@ test.describe('L4 — Forced Login Landing', () => {
       expect(response.ok()).toBe(true);
       expect(response.headers()['cache-control']).toContain('private');
       const payload = await response.json();
-      const translations = payload.translations || payload;
+      const translations = translationDictionary(payload);
       const keys = await page.locator('[data-lang-key]:visible, [data-html-lang-key]:visible').evaluateAll((elements) =>
         [...new Set(elements.map((element) =>
           (element.getAttribute('data-lang-key') || element.getAttribute('data-html-lang-key') || '').split('+')[0]

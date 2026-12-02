@@ -13,6 +13,7 @@ import { fakeApi, response } from './test-artifact-recovery-fakes';
 import {
   cleanupSyntheticTestArtifacts,
   normalizeE2EBaseURL,
+  readLangKeyInventory,
   readSyntheticArtifactBaseline,
   validateConfirmedTestArtifacts,
   validateSyntheticArtifactBaseline,
@@ -438,5 +439,24 @@ describe('E2E artifact cleanup ownership', () => {
       username: 'test_admin',
     })).rejects.toThrow('datasets lack table_uid: orders');
     expect(request.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('language-key inventory', () => {
+  const read = (payload: unknown) => readLangKeyInventory({
+    get: vi.fn(async () => jsonResponse(payload)),
+  } as unknown as APIRequestContext);
+
+  it('reads a flat map that serves the language key translations itself', async () => {
+    await expect(read({ translations: 'Translations', orders: 'Orders' })).resolves.toEqual({
+      totalLangKeyCount: 2, allLangKeys: ['orders', 'translations'],
+    });
+  });
+
+  it('reads the development envelope and still refuses a malformed member', async () => {
+    await expect(read({ translations: { orders: 'Orders' }, orphans: [] })).resolves.toEqual({
+      totalLangKeyCount: 1, allLangKeys: ['orders'],
+    });
+    await expect(read({ translations: ['orders'] })).rejects.toThrow('Malformed translations map in inventory response.');
   });
 });

@@ -6,6 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { installHomePolicy, openHomeProbeDataset, captureHomeProbe, probePhase } from '../helpers/home-policy-fixture';
 import { ensureNavbarVisible } from '../helpers/navbar';
 import { expandAdminTreeFolder, openAdminTreeButton } from '../helpers/admin-navigation';
+import { translationDictionary } from '../helpers/translation-dictionary';
 
 for (const language of ['fi', 'en']) for (const theme of ['light', 'dark'] as const) {
   test(`390px Home first-paint labels stay in ${language} in ${theme}`, async ({ page, context }) => {
@@ -44,8 +45,8 @@ for (const language of ['fi', 'en']) for (const theme of ['light', 'dark'] as co
         ? 'Matkailupalvelut ja pitkät paikalliset matkatarjoukset' : 'Travel services and local offers' };
       // Force the old cold-start race, even on a fast local target. Only GET responses change.
       await homeRead; await new Promise(resolve => setTimeout(resolve, 300));
-      await route.fulfill({ response, json: data.translations
-        ? { ...data, translations: { ...data.translations, ...overrides } } : { ...data, ...overrides } });
+      Object.assign(translationDictionary(data), overrides);
+      await route.fulfill({ response, json: data });
     });
     await page.addInitScript(language => {
       localStorage.setItem('chosen_language', language);

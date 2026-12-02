@@ -272,6 +272,8 @@ function normalizeTranslationsPayload(payload: unknown): Record<string, string> 
   }
   if ('translations' in payload) {
     const translations = (payload as { translations?: unknown }).translations;
+    // A flat map can serve the language key `translations` itself; its value is text.
+    if (typeof translations === 'string') return payload as Record<string, string>;
     if (!translations || typeof translations !== 'object' || Array.isArray(translations)) {
       throw new Error('Malformed translations map in inventory response.');
     }

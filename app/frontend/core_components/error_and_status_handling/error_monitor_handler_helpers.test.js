@@ -19,11 +19,12 @@ describe('failure notices', () => {
         expect(Object.keys(FAILURE_NOTICE_TRANSLATION_FALLBACKS).sort()).toEqual([
             'client_error_notice',
             'error_runtime_grant_policy_busy',
+            'maintenance_read_only_notice',
             'network_error_notice', 'rate_limit_notice', 'request_failed_notice',
             'server_error_notice', 'service_unavailable_notice',
         ]);
         for (const [key, copy] of Object.entries(FAILURE_NOTICE_TRANSLATION_FALLBACKS)) {
-            const languages = key === 'error_runtime_grant_policy_busy'
+            const languages = ['error_runtime_grant_policy_busy', 'maintenance_read_only_notice'].includes(key)
                 ? ['ch', 'en', 'fi', 'yue', 'zh-cn', 'zh-hk', 'zh-tw']
                 : ['ch', 'en', 'fi', 'yue'];
             expect(Object.keys(copy).sort()).toEqual(languages);

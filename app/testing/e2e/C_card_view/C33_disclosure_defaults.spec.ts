@@ -115,8 +115,10 @@ test('closed blocks keep article content visible; personal clicks belong to one 
     const csrf = await fetchCsrfTokenForRequest(page.request);
     const previous = (await loadDatasetCardVisibility(page.request, dataset)).dataset_appearance;
     const openDefaults = Object.fromEntries(VIEWS.map(view => [`shared.${view}_details_initial_open`, true]));
+    // The browser's own client sends this marker (api_pipeline.js); without it the
+    // server answers as for an older client and leaves the disclosure overrides out.
     const saved = await page.request.post('/api/admin/dataset-appearance', {
-      headers: { 'X-CSRF-Token': csrf },
+      headers: { 'X-CSRF-Token': csrf, 'X-Filterest-Appearance': 'disclosure-defaults' },
       data: { schema_version: 2, dataset_uid: previous.dataset_uid, tab_set: {},
         set: openDefaults, unset: [], version: previous.version, shared_version: previous.shared_version },
     });

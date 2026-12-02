@@ -4,6 +4,7 @@
 // No owner setting, account, dataset, language key or uploaded file is changed.
 import { expect, test, type Page } from '@playwright/test';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
+import { translationDictionary } from '../helpers/translation-dictionary';
 
 const datasets = ['app_e2e_search_beta', 'app_e2e_search_alpha', 'app_e2e_search_gamma'];
 const imagePath = '/storage/app_e2e_home_search/300/landscape.png';
@@ -35,7 +36,7 @@ async function fixture(page: Page, theme: 'light' | 'dark', width = 390) {
   await page.route(url => url.pathname === '/api/translations', async route => {
     const response = await route.fetch(); expect(response.ok()).toBe(true);
     const data = await response.json();
-    Object.assign(data.translations || data, copy, Object.fromEntries(datasets.map((name, i) => [name, `Matkat ${i + 1}`])));
+    Object.assign(translationDictionary(data), copy, Object.fromEntries(datasets.map((name, i) => [name, `Matkat ${i + 1}`])));
     await route.fulfill({ response, json: data });
   });
   await page.route(url => url.pathname === '/api/get-results' && datasets.includes(url.searchParams.get('dataset') || ''), async route => {

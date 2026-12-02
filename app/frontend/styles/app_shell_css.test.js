@@ -12,7 +12,9 @@ const CURRENT_DIR = dirname(fileURLToPath(import.meta.url));
 describe('application shell CSS', () => {
     test('uses the extreme theme background behind the complete app surface', () => {
         const css = readFileSync(resolve(CURRENT_DIR, 'base.css'), 'utf8');
-        const wrapperRule = css.match(/\.body_wrapper\s*\{([^}]*)\}/)?.[1] || '';
+        // The standalone rule at the start of a line, not a combined selector such as the
+        // maintenance banner's `~ .body_wrapper` rule that only resizes the wrapper.
+        const wrapperRule = css.match(/^\.body_wrapper\s*\{([^}]*)\}/m)?.[1] || '';
 
         expect(wrapperRule).toContain('min-height: 100vh;');
         expect(wrapperRule).toContain('background-color: var(--bg_color_extreme);');

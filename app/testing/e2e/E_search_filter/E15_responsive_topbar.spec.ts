@@ -8,6 +8,7 @@ import { assertPhoneHeroSpacing } from '../helpers/phone-hero-spacing';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest } from '../helpers/temp-dataset';
 import { installMediaTabFixture, MEDIA_DATASET } from '../helpers/media-tab-fixture';
+import { translationDictionary } from '../helpers/translation-dictionary';
 
 // Keep the real scrollbar thumb available to the native pointer proof.
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
@@ -21,7 +22,7 @@ async function topbarCopyForLanguage(page: Page, language: string) {
   const response = await page.request.get(`/api/translations?lang=${encodeURIComponent(language)}`);
   expect(response.ok()).toBe(true);
   const payload = await response.json();
-  const dictionary = payload.translations || payload;
+  const dictionary = translationDictionary(payload);
   const served = ['filterbar_show_search', 'filterbar_hide_search', 'filterbar_style_and_colors']
     .map(key => dictionary[key] as string);
   expect(served.every(label => typeof label === 'string' && Boolean(label.trim()) && !label.includes('filterbar_'))).toBe(true);

@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { LAYOUT_BREAKPOINTS } from '../../../frontend/ui_config.js';
+import { translationDictionary } from '../helpers/translation-dictionary';
 
 const { phone, tablet } = LAYOUT_BREAKPOINTS;
 const docked = LAYOUT_BREAKPOINTS.navbarCollapsed + 70; // 1920: the side menu docks beside Home
@@ -36,7 +37,7 @@ async function fixture(page: Page, width: number, theme: 'light' | 'dark', longL
     expect(route.request().method()).toBe('GET');
     const response = await route.fetch(); expect(response.ok()).toBe(true);
     const data = await response.json();
-    Object.assign(data.translations || data, copy, Object.fromEntries(datasets.map((name, index) => [name,
+    Object.assign(translationDictionary(data), copy, Object.fromEntries(datasets.map((name, index) => [name,
       // Long enough that three tabs overflow even the 1920 px row, before and after the menu docks.
       longLabels ? `Pohjois-Suomen ja Lapin matkailupalveluiden ajankohtaiset tiedotteet, tapahtumat ja ohjelmat ${index + 1}`
         : ['Matkat', 'Uutiset', 'Artikkelit'][index]])));

@@ -708,6 +708,7 @@
       "paths": [
         "app/backend/core_components/application_runtime",
         "app/backend/core_components/browsing_mode",
+        "app/frontend/core_components/maintenance_browsing.js",
         "app/testing/browser/standby_browsing_probe.cjs",
         "app/backend/core_components/application_updates",
         "app/backend/core_components/migrations",

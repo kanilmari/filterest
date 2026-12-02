@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { LAYOUT_BREAKPOINTS } from '../../../frontend/ui_config.js';
+import { translationDictionary } from '../helpers/translation-dictionary';
 
 // Response-only fixtures: four short destinations like the owner's site, in the owner's dark theme.
 const datasets = ['app_e2e_still_info', 'app_e2e_still_offers', 'app_e2e_still_blogs', 'app_e2e_still_about'];
@@ -38,7 +39,7 @@ async function openHome(page: Page, width: number, { topBarHome = true, menuOpen
     expect(route.request().method()).toBe('GET');
     const response = await route.fetch(); expect(response.ok()).toBe(true);
     const data = await response.json();
-    Object.assign(data.translations || data, Object.fromEntries(datasets.map((name, index) => [name, labels[index]])));
+    Object.assign(translationDictionary(data), Object.fromEntries(datasets.map((name, index) => [name, labels[index]])));
     await route.fulfill({ response, json: data });
   });
   // Registered last: nothing this test does may write to the target.

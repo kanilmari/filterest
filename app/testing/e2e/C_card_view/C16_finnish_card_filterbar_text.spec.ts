@@ -7,6 +7,7 @@ import type { DatasetAppearanceResponse } from '../../../frontend/generated/go_c
 import { login, loadCredentials } from '../helpers/auth';
 import { buildTempDatasetName, createTempDataset, dropTempDataset, fetchCsrfTokenForRequest } from '../helpers/temp-dataset';
 import { readLangKeyInventory } from '../helpers/test-artifact-cleanup';
+import { translationDictionary } from '../helpers/translation-dictionary';
 import { loadDatasetCardVisibility, saveCardVisibilityWithFreshRevisions } from '../helpers/appearance-revisions';
 import { openActiveDatasetSearch } from '../helpers/dataset-search';
 import { closeActiveFilterbarIfOpen, revealActiveFilterbarSection, waitForActiveFilterbarLayout } from '../helpers/filterbar';
@@ -93,7 +94,7 @@ test('Finnish sort/count/add-row and empty date stay translated in cards and art
       const response = await route.fetch();
       const payload = await response.json();
       const language = new URL(route.request().url()).searchParams.get('lang');
-      const dictionary = payload.translations || payload;
+      const dictionary = translationDictionary(payload);
       dictionary[dataset] = language === 'fi' ? 'Matkatarjoukset' : 'Travel deals';
       dictionary.expiry = language === 'fi' ? 'Voimassa asti' : 'Expires';
       await route.fulfill({ response, json: payload });
@@ -118,8 +119,8 @@ test('Finnish sort/count/add-row and empty date stay translated in cards and art
       });
       // GetTranslationsHandler (lang.go:195) serves either a flat map or a
       // development envelope with translations and orphan-key metadata.
-      const fi = (payloads.fi.translations || payloads.fi) as Record<string, string>;
-      const en = (payloads.en.translations || payloads.en) as Record<string, string>;
+      const fi = translationDictionary(payloads.fi);
+      const en = translationDictionary(payloads.en);
       for (const key of ['sort_newest', 'sort_oldest', 'add_row_to_dataset', 'edit_fields_view', 'unknown', 'results_count_plural', dataset]) {
         for (const [language, dictionary] of [['fi', fi], ['en', en]] as const) {
           expect(dictionary[key], `${language} dictionary must serve ${key}`).toEqual(expect.any(String));
