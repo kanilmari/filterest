@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Add selectable K and J site icons with matching light and dark Home variants.
 - Restores and start-up reviews require owner-only execution for the remaining legacy trigger function.
 - Use one complete, fixed lookup path in the article and row-access database functions.
 ## [9.6.19] - 2026-12-01
