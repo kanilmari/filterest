@@ -9,11 +9,11 @@ Reviewed upstream legal and attribution document bytes are retained under
 
 ## Candidate
 
-- Filterest app version: `9.6.20`
+- Filterest app version: `9.6.21`
 - Database version: `9.13.12`
 - Project source license: `GPL-2.0-or-later`
 - Combined release-binary license: `GPL-3.0-or-later`
-- License bundle manifest SHA-256: `081e4ab0d386b01c97b84c27a45949e9a0a7ede69da4227288c05c2f75c3b112`
+- License bundle manifest SHA-256: `062e975dd06cfdb802b45db1ac9b652a2536d61614bf5e28b842734d55cfc5e1`
 - Go metadata source: `GOOS=linux GOARCH=amd64 CGO_ENABLED=1 go list -deps metadata for filterest[linux-release]:. tags=netgo osusergo; filterest[container]:.; filterest-admin-recovery[container]:./server_tools/admin_credential_recovery, plus compiled vendored components and Go toolchain`
 - npm metadata source: `package-lock.json production dependency graph`
 - browser bundle metadata source: `app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js`
@@ -23,7 +23,7 @@ Reviewed upstream legal and attribution document bytes are retained under
 - browser bundle build components listed: `4`
 - third-party asset files listed: `81`
 - source files containing third-party icon geometry: `7`
-- first-party asset files recorded: `65`
+- first-party asset files recorded: `71`
 - retained legal and attribution documents: `38`
 - unresolved third-party rows: `0`
 
@@ -98,7 +98,7 @@ Apache-2.0 components, the combined binaries are conveyed under GPL-3.0-or-later
 
 | Component | Asset files | Author | Rights holder | Publication-rights basis | License |
 | --- | ---: | --- | --- | --- | --- |
-| Filterest brand and fallback images | 21 | Filterest project contributors | Filterest project contributors | Maintained as original Filterest project assets under the repository-wide GPL-2.0-or-later grant; the human project owner confirmed the first-party classification and approved publication on 2026-08-30. | GPL-2.0-or-later |
+| Filterest brand and fallback images | 27 | Filterest project contributors | Filterest project contributors | Maintained as original Filterest project assets under the repository-wide GPL-2.0-or-later grant; the human project owner confirmed the first-party classification and approved publication on 2026-08-30. | GPL-2.0-or-later |
 | Filterest demo placeholder images | 15 | Filterest human project owner | Filterest human project owner | The author created these neutral text placeholders in Microsoft Paint without third-party source imagery and approved their redistribution with Filterest under GPL-2.0-or-later on 2026-08-30; no separate attribution is requested. | GPL-2.0-or-later |
 | Filterest original interface SVGs | 27 | Filterest project contributors | Filterest project contributors | Maintained as original Filterest project assets under the repository-wide GPL-2.0-or-later grant; the human project owner confirmed the first-party classification and approved publication on 2026-08-30. | GPL-2.0-or-later |
 | Filterest tool navigation documentation illustrations | 2 | Filterest project contributors | Filterest project contributors | First-party illustrations prepared for the Coloured Tool Navigation document on 2026-10-16. The project owner supplied the cropped Filterest menu capture, confirmed publication rights and explicitly authorised copying it into the GPL-2.0-or-later repository. The owner also commissioned an original SVG mockup using plain shapes and text only, with no third-party artwork, under the same grant. | GPL-2.0-or-later |

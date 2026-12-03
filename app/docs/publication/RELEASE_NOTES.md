@@ -1,5 +1,4 @@
-# Filterest 9.6.20
+# Filterest 9.6.21
 
-- Use one complete, fixed lookup path in the article and row-access database functions.
-- Restores and start-up reviews require owner-only execution for the remaining legacy trigger function.
-- Required database version is 9.13.12. This release's verified Docker update starts from Filterest 9.6.19 with database 9.13.11.
+- Site administrators can select the new K and J site icons. Each includes a matching enlarged icon for light and dark Home backgrounds.
+- This release introduces no new database migration after 9.6.20. Upgrades directly from 9.6.19 still apply the reviewed 9.13.12 security migrations.

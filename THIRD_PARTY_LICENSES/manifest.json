@@ -410,7 +410,7 @@
   ],
   "asset_provenance": {
     "path": "app/server_tools/licenses/asset_provenance.json",
-    "sha256": "94564da0f87ad5536e3ec6b7ebff0c80ced9f4711e44c055a5f45cf6a8762aa5"
+    "sha256": "21008967a43b6e8e44446db1844007bfb309d200c51c693e3ec919dddb8b5109"
   },
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.20",
+  "filterest_app_version": "9.6.21",
   "first_party_components": [
     {
       "assets": [
@@ -970,6 +970,30 @@
         {
           "path": "app/frontend/icons/site_favicons/site-initial-s-v1-16.png",
           "sha256": "ac34524cbcaf4b253d11e4f001a002c791538dbaca0cf3a02469e2b599142cad"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-japani-j-v1-128-dark-v1.png",
+          "sha256": "ba80e75d4374c7e1e64358ee205796d98b19a4f5de2bd624e538e15db919f9c9"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-japani-j-v1-128.png",
+          "sha256": "161a5e8990b5cd59fb1e4e65fab6d553c38d9f330b4b9d82d9a1deb24dc9a7d8"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-japani-j-v1-16.png",
+          "sha256": "41abceb3e469a44f61ddf043d67f11513434cf5c05085b591501d3caf2eaf8f5"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-128-dark-v1.png",
+          "sha256": "2cfe769ab63f2f4be5c4be4dd61afdf68ad075f78d932b421803754b0ffd49b9"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-128.png",
+          "sha256": "9fbb8d0fdae2948671bd42925b3fe3d6759406c3ed5dc4be0576158ee5845e99"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-16.png",
+          "sha256": "52a34155df7f4adf7f288217581e4d0a7777726f9b16ee3765ec70a30030f06c"
         },
         {
           "path": "app/frontend/imageERR.png",
