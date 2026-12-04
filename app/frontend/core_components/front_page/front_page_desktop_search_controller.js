@@ -42,6 +42,9 @@ export function mountFrontPageDesktopSearch(row, actions) {
     field.append(icon(), input);
     button.append(icon());
     host.append(field, button);
+    // The field opens the results dialog as the reader types, so it is a combobox:
+    // aria-expanded is valid only with that role, not on a plain search field.
+    input.setAttribute('role', 'combobox');
     for (const control of [input, button]) {
         control.setAttribute('aria-controls', PANEL_ID);
         control.setAttribute('aria-haspopup', 'dialog');

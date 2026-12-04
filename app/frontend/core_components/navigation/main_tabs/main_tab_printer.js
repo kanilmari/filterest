@@ -370,6 +370,10 @@ function createNavbarAuthActionButton({ id, text, langKey, iconPath }) {
     button.classList.add("navbar-auth-action");
     button.setAttribute("data-id", id);
     button.setAttribute("aria-label", text);
+    if (langKey) {
+        // The visible label and the announced name follow the page language together.
+        button.dataset.ariaLabelLangKey = langKey;
+    }
     button.dataset.testid = `navbar-auth-${id}`;
     button.addEventListener("click", () => {
         void openNavTab(id);

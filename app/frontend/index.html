@@ -102,6 +102,7 @@
 </head>
 
 <body data-maintenance-browsing-notice="{{.ShellBoot.Texts.ReadOnlyBrowsing}}">
+    <a id="skipToContentLink" class="skip-to-content-link" href="#tabs_container" data-lang-key="skip_to_content">Skip to content</a>
     {{if .ShellBoot.ReadOnlyBrowsing}}<aside class="maintenance-browsing-banner" role="status">{{.ShellBoot.Texts.ReadOnlyBrowsing}}</aside>{{end}}
     <div id="shell-boot-notice" role="status" aria-live="polite" aria-atomic="true" hidden>
         <p id="shell-boot-loading" hidden>{{.ShellBoot.Texts.Loading}}</p>
@@ -151,6 +152,8 @@
                 aria-controls="navbar"
                 aria-label="Menu"
                 title="Menu"
+                data-aria-label-lang-key="navigation_menu"
+                data-title-lang-key="navigation_menu"
             >☰</button>
             <div id="navbar" class="collapsed" role="navigation" aria-label="Primary navigation">
                 <div class="top-button-bar">
@@ -160,12 +163,14 @@
                         aria-controls="navbar"
                         aria-label="Menu"
                         title="Menu"
+                        data-aria-label-lang-key="navigation_menu"
+                        data-title-lang-key="navigation_menu"
                     >☰</button>
                     <div class="nav-history-buttons">
-                        <button id="navBackBtn" class="nav-history-btn" disabled title="Back">
+                        <button id="navBackBtn" class="nav-history-btn" disabled title="Back" aria-label="Back" data-title-lang-key="back" data-aria-label-lang-key="back">
                             <span class="nav-history-btn-icon nav-history-btn-icon--back" aria-hidden="true"></span>
                         </button>
-                        <button id="navForwardBtn" class="nav-history-btn" disabled title="Forward">
+                        <button id="navForwardBtn" class="nav-history-btn" disabled title="Forward" aria-label="Forward" data-title-lang-key="navigation_forward" data-aria-label-lang-key="navigation_forward">
                             <span class="nav-history-btn-icon nav-history-btn-icon--forward" aria-hidden="true"></span>
                         </button>
                     </div>
@@ -185,7 +190,7 @@
                 </div>
             </div>
 
-            <div id="tabs_container" class="navbar_hidden" role="main">
+            <div id="tabs_container" class="navbar_hidden" role="main" tabindex="-1">
                 <!-- Dynaamisesti generoidut taulukot ja näkymät tulevat tänne -->
             </div>
         </div>

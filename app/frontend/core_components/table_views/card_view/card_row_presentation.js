@@ -205,6 +205,7 @@ export function appendSmallCardSummary({
                     preferred_image_alt_label,
                     image_render_slot_small
                 ),
+                loadWhenVisible: true,
             });
         } else {
             mediaElement = await create_seeded_avatar(

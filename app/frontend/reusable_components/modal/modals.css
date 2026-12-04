@@ -165,6 +165,13 @@ body.dark-mode .modal {
     line-height: inherit;
 }
 
+/* A sheet that scrolls is a tab stop of its own (modal_builder.js), so a
+   keyboard reader sees where the arrow keys will scroll. */
+.modal_body:focus-visible {
+    outline: 3px solid var(--interaction-focus-ring, var(--fw-color-primary));
+    outline-offset: -3px;
+}
+
 @media (width <= 600px) {
     .modal {
         --modal-sheet-padding-inline: 16px;

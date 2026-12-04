@@ -1,0 +1,15 @@
+/* row_not_found_notice.css
+   The explanation an old link to a removed row shows above the listing that replaced it
+   (row_not_found_notice.js). Theme variables keep it legible in both themes. */
+
+.dataset-results-surface > .dataset-row-not-found-notice {
+    box-sizing: border-box;
+    width: min(100% - 48px, 720px);
+    margin: 16px auto 8px;
+    padding: 12px 16px;
+    color: var(--text_color);
+    background: var(--bg-surface);
+    border: 1px solid var(--border_color);
+    border-inline-start: 4px solid var(--color-brand);
+    border-radius: 8px;
+}

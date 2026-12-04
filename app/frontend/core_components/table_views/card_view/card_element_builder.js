@@ -194,6 +194,7 @@ async function addImageOrAvatar(
             tableName: table_name,
             rowLabel: row_label,
             ...image_render_options,
+            loadWhenVisible: true,
         });
         bindImageFirstViewActivation(blurredImageElement, {
             imageSrc: original_src,
@@ -249,7 +250,8 @@ function updateCardImageSources() {
                 updateCardImageFrame(wrapper);
             }
             const imageWidth = img.getBoundingClientRect?.().width || 0;
-            if (imageWidth <= 0) {
+            // A held list picture has no address yet (background_media_hold.js).
+            if (imageWidth <= 0 || !img.getAttribute("src")) {
                 return;
             }
             const newFolder = resolveCardMediaFolderForImageWidth(imageWidth);

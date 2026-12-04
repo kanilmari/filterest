@@ -8,7 +8,7 @@ import { recordApplicationAddressWrite, trackApplicationVisit } from "../../navi
 import { articlePresentation } from '../../../shared/article_presentations/contract_reader.js';
 import { canOpenArticleView, requireArticleViewAccess } from '../../table_views/card_view/article_view_access.js';
 import { isRenderableDatasetView, resolveDatasetViewSelectionTarget } from "../../table_views/dataset_view_registry.js";
-import { claimImageFirstViewEntry, getImageFirstViewBackingView, handleImageFirstViewHistory } from "../../navigation/nav_engine/image_first_view_history.js";
+import { claimImageFirstViewEntry, getImageFirstViewBackingView, handleImageFirstViewHistory, holdListingBehindLinkedArticle } from "../../navigation/nav_engine/image_first_view_history.js";
 import { create_navigation_buttons } from '../../navigation/database_tree/nav_builder.js';
 import {
     custom_views,
@@ -127,6 +127,7 @@ export async function load_tables(options = {}) {
     const visit = trackApplicationVisit();
     let awaitingRecovery = false;
     let releaseLanding = null;
+    let releaseListMedia = null;
     try {
         // Haetaan taululista palvelimelta
         const result_from_server = recoveredCatalogue || await endpoint_router('fetchContentTables');
@@ -212,7 +213,7 @@ export async function load_tables(options = {}) {
         const rowChoice = deepLinkedRowId
             ? await resolveRowAddress(resolved_table_name, deepLinkedRowId, requestedArticleView, isLandingCurrent) : null;
         if (!isLandingCurrent()) return result_from_server;
-        const rowUnavailable = rowChoice?.status === "failed" || rowChoice?.status === "stale";
+        const rowUnavailable = ["failed", "stale", "not_found"].includes(rowChoice?.status);
         const articleDenied = rowChoice ? rowChoice.status === "denied"
             : Boolean(articlePresentation(requestedArticleView)) && !canOpenArticleView(requestedArticleView);
         const keepRowAddress = articleDenied || rowUnavailable;
@@ -283,6 +284,9 @@ export async function load_tables(options = {}) {
                 setChosenDatasetView(resolved_table_name, backingView);
                 initialParams.set("view", backingView);
             }
+            // An image-first article covers the whole list it opens over: the list's
+            // pictures and cover wait until it closes (background_media_hold.js).
+            releaseListMedia = opensImageFirst ? holdListingBehindLinkedArticle() : null;
             // The landing (or an access refresh) describes the entry the browser already shows: replace it, so Back
             // gains no extra step and the Forward entries survive (G5: Back to a dataset, then Forward).
             const navigation = await openNavTab(resolved_table_name, {
@@ -311,6 +315,8 @@ export async function load_tables(options = {}) {
     } finally {
         // An opened article owns its entry by being open; nothing else keeps the claim.
         releaseLanding?.();
+        // Without an open article nothing covers the list; an open one releases on close.
+        releaseListMedia?.();
         if (!awaitingRecovery) visit.abort();
     }
 }

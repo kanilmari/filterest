@@ -71,7 +71,17 @@ type searchDocument struct {
 // connection. It is never cached: hiding a field applies to the next search.
 func resolveSearchDocument(db dbutils.Querier, tableName string, reader searchReader) (searchDocument, error) {
 	if !reader.isCurrentAdministrator() {
-		return resolveDeliveredSearchDocument(db, tableName)
+		document, err := resolveDeliveredSearchDocument(db, tableName)
+		if err != nil || !isSignedOutReader(reader.userID) {
+			return document, err
+		}
+		// A signed-out visitor receives no creator or owner, so a search must not
+		// find, count or order rows by them either (signed_out_reader_columns.go).
+		actorColumns, err := readRowActorMarks(db, tableName)
+		if err != nil {
+			return searchDocument{}, fmt.Errorf("search document actor columns: %w", err)
+		}
+		return withoutRowActorSearchColumns(document, actorColumns), nil
 	}
 	columns, err := dbutils.GetQueryableColumns(tableName, db, false)
 	document := searchDocument{columns: columns, usesStoredVector: true}

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"easelect/backend/core_components/dataset_kinds"
+	"easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/row_mutation_policy"
 	dtt_models "easelect/backend/core_components/dynamic_table_tools/dtt_models"
 	"easelect/backend/core_components/system_config_cache"
 )
@@ -30,6 +31,7 @@ type schemaCacheEntry struct {
 	geomCols        []string
 	geomSrcs        []string
 	readPolicy      ReadRowPolicy
+	actorColumns    row_mutation_policy.RowActorColumns
 	cachedAt        time.Time
 }
 

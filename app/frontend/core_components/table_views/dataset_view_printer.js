@@ -15,6 +15,7 @@ import { saveColumnWidths } from "./table_view/table_structure_builder.js";
 import { discardInlineEditors } from '../general_tables/gt_1_row_crud/gt_1_3_row_update/inline_editor_state.js';
 import { disposeCardResources, notifyCardsMounted } from './card_view/card_resource_lifecycle.js';
 import { showDatasetResultBuildFailure } from './dataset_result_build_failure.js';
+import { showPendingRowNotFoundNotice } from './row_presentation/row_not_found_notice.js';
 // import { applySavedColumnVisibility } from '../general_tables/gt_toolbar/column_visibility_dropdown.js';
 import {
     initializeInfiniteScroll,
@@ -51,6 +52,8 @@ import {
 import { datasetSupportsTreeView } from "./dataset_tree_availability_checker.js";
 import { datasetSupportsChartView } from "./price_chart_view/price_chart_data_reader.js";
 import { createChartUnavailableNotice } from "./price_chart_view/chart_unavailable_notice.js";
+
+const ROW_ARTICLE_PENDING_CLASS = "tab_parts_container--row-article-pending";
 
 function isFilterbarVisible(tableName) {
     // Check unified panel
@@ -293,6 +296,11 @@ export async function generate_table(
             tab_parts_container,
             dataset_name
         );
+        // A linked article opens over this listing once the cards are built. Until
+        // then the section's hero stays hidden, as it is under an open article, so
+        // its cover image is not downloaded behind the article (filterbar_layout.css).
+        tab_parts_container.classList.toggle(ROW_ARTICLE_PENDING_CLASS, isArticleDatasetView(current_view)
+            && getUnifiedTableState(dataset_name)?.articleView?.expandedId != null);
         // contentArea.style.setProperty("--content-top-banner-height", "0px");
 
         // REMOVED: ensureContentTopBanner and renderContentTopBannerSearch
@@ -474,6 +482,8 @@ export async function generate_table(
         clearLoadedDatasetRows(scrollableContainer);
         disposeCardResources(scrollableContainer);
         scrollableContainer.replaceChildren(resultsSurface);
+        // The committed view's own article state (big-card-open) now owns the hero.
+        tab_parts_container.classList.remove(ROW_ARTICLE_PENDING_CLASS);
         restoreSelection?.();
         tab_parts_container.setAttribute("data-view", current_view);
         pendingView = null;
@@ -497,6 +507,7 @@ export async function generate_table(
         }
         // Always ensure it's at the right position: after hero, before view element
         resultsSurface.insertBefore(topControls, currentViewElement);
+        showPendingRowNotFoundNotice(dataset_name, resultsSurface);
         notifyCardsMounted(resultsSurface);
 
         let searchButton = topControls.querySelector(
@@ -563,6 +574,8 @@ export async function generate_table(
         return viewContainers[current_view];
     } catch (error) {
         if (!canCommit()) return null;
+        document.getElementById(`${dataset_name}_tab_parts_container`)
+            ?.classList.remove(ROW_ARTICLE_PENDING_CLASS);
         console.warn(`Error creating table ${dataset_name}:`, error);
         disconnectInfiniteScroll(dataset_name);
         showDatasetResultBuildFailure(dataset_name, replacementContainer, error);

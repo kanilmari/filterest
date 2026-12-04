@@ -20,6 +20,7 @@ import (
 	"time"
 
 	auth "easelect/backend/core_components/auth"
+	"easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/row_mutation_policy"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud/dtt_2_column_read"
 	dtt_models "easelect/backend/core_components/dynamic_table_tools/dtt_models"
 	e_sessions "easelect/backend/core_components/sessions"
@@ -220,6 +221,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 	var readPolicy ReadRowPolicy
 	var geomCols []string
 	var geomSrcs []string
+	var actorColumns row_mutation_policy.RowActorColumns
 
 	if cached := getCachedSchemaMetadata(currentDb, table_name); cached != nil {
 		column_data_types = cached.columnDataTypes
@@ -228,6 +230,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 		readPolicy = cached.readPolicy
 		geomCols = cached.geomCols
 		geomSrcs = cached.geomSrcs
+		actorColumns = cached.actorColumns
 	} else {
 		generation := schemaCacheGeneration(table_name)
 		column_data_types, err = getColumnDataTypesWithFK(table_name, metadataQuerier)
@@ -282,6 +285,12 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 			httpresponse.RespondWithError(response_writer, http.StatusInternalServerError, "error fetching geo sources")
 			return
 		}
+		actorColumns, err = readRowActorMarks(metadataQuerier, table_name)
+		if err != nil {
+			log.Printf("\033[31merror: %s\033[0m\n", middlewares.AppLogSearchError(err, "GetResults", table_name))
+			httpresponse.RespondWithError(response_writer, http.StatusInternalServerError, "error fetching row actor columns")
+			return
+		}
 
 		setCachedSchemaMetadataAtGeneration(currentDb, table_name, &schemaCacheEntry{
 			columnDataTypes: column_data_types,
@@ -290,9 +299,14 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 			readPolicy:      readPolicy,
 			geomCols:        geomCols,
 			geomSrcs:        geomSrcs,
+			actorColumns:    actorColumns,
 			cachedAt:        time.Now(),
 		}, generation)
 	}
+
+	// A signed-out visitor never receives a row's creator or owner, whatever the
+	// dataset's field sets say (signed_out_reader_columns.go).
+	userColumnSettings = omitRowActorColumnsForSignedOutReader(userID, actorColumns, allowedColumnsMap, userColumnSettings)
 
 	// The cache contains only client-deliverable geometry; response metadata and
 	// optional enrichment must also respect this reader's SELECT grants.

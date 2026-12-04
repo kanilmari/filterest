@@ -22,6 +22,10 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- A shared image-first article loads its own picture before the list pictures and cover behind it. The list loads those pictures when the reader closes the article.
+- A link to a missing article explains that it may have been removed or expired and shows the dataset listing. A failed load still gets the usual loading error.
+- Readers can skip to the main content or scroll long dialogs with the keyboard. Menu and history controls use the page language, and an open image-first article is the page's main heading.
+- Standard dataset results and searches no longer show or use row creator and owner fields for signed-out visitors.
 - The page-sized image-first article can browse all of the row’s pictures with arrows, a position indicator, arrow keys and horizontal swipes. All three article presentations use the same keyboard and swipe rules, so modified arrow keys, pinches and mostly vertical swipes leave the picture unchanged.
 - A card’s detail fields open the page-sized image-first article with Details in view when the reader has access. The description still behaves like the title.
 - The page-sized image-first article has its own toolbar for the menu, dataset name and icon, close and filters. It hides when scrolling down and returns when scrolling up. On phones the buttons use the full toolbar cells.

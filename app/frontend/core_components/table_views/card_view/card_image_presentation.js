@@ -32,7 +32,8 @@ export function resolveCardPhotoFrameRatio(width, height) {
 
 // Resolution-folder swaps retain the same stored file identity.
 function photoFileName(image) {
-    return (image.currentSrc || image.src).split(/[?#]/, 1)[0].split('/').pop();
+    // A list picture held behind a linked article has no src yet, only its intended file.
+    return (image.currentSrc || image.src || image.dataset?.heldSrc || '').split(/[?#]/, 1)[0].split('/').pop();
 }
 
 /** Dimensions belong to the displayed file, including after a resolution-folder swap. */

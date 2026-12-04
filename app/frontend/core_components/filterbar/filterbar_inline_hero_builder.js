@@ -13,6 +13,7 @@ import { createTemporaryFiltersToggleButton } from "./filters_opener_and_closer.
 import { clearAllFilters } from "./top_row_buttons/top_row_builder.js";
 import { mountDatasetCoverTestPalette } from "../admin_tools/dataset_cover_test_palette.js";
 import { appendHeroToolButtonIcon } from "./hero_tool_icon_builder.js";
+import { whenReleased as whenBackgroundMediaReleased } from "../../reusable_components/background_media_hold.js";
 
 export function buildSharedTopBarMenuButton() {
     const button = document.createElement("button");
@@ -65,10 +66,11 @@ export function createInlineHeroContent(tableName, {
     inlineHeroHost.appendChild(topRow);
 	if (coverImagePath) {
 		inlineHeroHost.classList.add("filterbar-inline-hero--has-cover");
-		inlineHeroHost.style.setProperty(
+		// The cover waits, like the list's pictures, while a linked article covers it.
+		whenBackgroundMediaReleased(() => inlineHeroHost.style.setProperty(
 			"--dataset-cover-image",
 			encodeCssUrlValue(resolveDatasetMediaDisplayPath(coverImagePath))
-		);
+		));
 	}
 
     const heroInner = document.createElement("div");

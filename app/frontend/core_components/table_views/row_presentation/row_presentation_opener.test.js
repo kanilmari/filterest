@@ -263,6 +263,14 @@ describe("permissions and failures", () => {
         expect(level).toBe("warning");
     });
 
+    test("a failed article response uses the existing generic failure once", async () => {
+        mountOpenArticle(3);
+        const openImageFirstView = vi.fn(async ({ onRowLoadFailed }) => { onRowLoadFailed(); return null; });
+        expect(await openWith("image_first_view", { openImageFirstView }).result).toEqual({ status: "failed", rowId: 3 });
+        expect(showToast).toHaveBeenCalledOnce();
+        expect(showToast.mock.calls[0][0].content.dataset.langKey).toBe("load_failed");
+    });
+
     test("a throwing opener or a failed listing request gives the same notice", async () => {
         const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
         mountOpenArticle(3);

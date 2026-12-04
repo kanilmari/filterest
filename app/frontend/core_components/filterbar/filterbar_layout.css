@@ -160,6 +160,13 @@
 .filterbar-panel--hidden {
   transform: translateX(100%);
   pointer-events: none;
+  /* Once the slide-out ends the closed panel is hidden for assistive technology
+     too. Opening drops the class, so the base rule shows it at once. */
+  visibility: hidden;
+  transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1),
+              height 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+              transform var(--filterbar-sidebar-transition-duration, 0.7s) cubic-bezier(0.4, 0, 0.2, 1),
+              visibility 0s linear var(--filterbar-sidebar-transition-duration, 0.7s);
 }
 
 .filterbar-panel--loading-preferences {
@@ -330,9 +337,19 @@
    Wide screens: pushes content; narrow: overlay.
    ============================================ */
 
-/* Hide inline hero in big card mode */
-.tab_parts_container:has(.card_view_wrapper.big-card-open) .filterbar-inline-hero {
+/* Hide inline hero in big card mode, and while a linked article is still being
+   opened over the listing (dataset_view_printer.js), so the hero's cover image
+   is not downloaded behind the article. */
+.tab_parts_container:has(.card_view_wrapper.big-card-open) .filterbar-inline-hero,
+.tab_parts_container--row-article-pending .filterbar-inline-hero {
   display: none !important;
+}
+
+/* An image-first article covers the listing: its title is then the page's only
+   main heading, so the hero behind it leaves the accessibility tree without
+   moving the listing (image_first_view_history.js). */
+.image-first-article-open .filterbar-inline-hero {
+  visibility: hidden;
 }
 
 /* Big-card mode uses its own full-height split layout, so the generic hero
@@ -357,6 +374,11 @@
   .filterbar-panel:not(.filterbar-panel--wide) {
     width: var(--compact-panel-width, min(92vw, 520px));
     max-width: var(--compact-panel-max-width, min(92vw, 520px));
+  }
+
+  /* Only the open overlay casts a shadow: a closed panel waits just past the right
+     edge, where its shadow showed as a grey strip down the whole page. */
+  .filterbar-panel:not(.filterbar-panel--wide, .filterbar-panel--hidden) {
     box-shadow: -4px 0 20px rgb(0 0 0 / 0.3);
   }
 

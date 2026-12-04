@@ -949,6 +949,29 @@ test("Forward fetches the row and metadata again and restores the selected image
     expect(document.querySelector('[data-testid="row-article-image-first-media"]').getAttribute("src")).toContain("second.png");
 });
 
+test.each([
+    [{ error: "server unavailable" }, "failed"],
+    [{}, "failed"],
+    [{ data: [] }, "unavailable"],
+])("distinguishes a missing image-first row from an incomplete read (%j)", async (response, outcome) => {
+    const { fetchDatasetData } = await import("../../endpoints/endpoint_data_fetcher.js");
+    const onRowUnavailable = vi.fn(), onRowLoadFailed = vi.fn();
+    fetchDatasetData.mockResolvedValueOnce(response);
+    expect(await openImageFirstView({ tableName: "examples", rowItem: { id: 3 },
+        presentationChoice: true, onRowUnavailable, onRowLoadFailed })).toBeNull();
+    expect(onRowUnavailable).toHaveBeenCalledTimes(outcome === "unavailable" ? 1 : 0);
+    expect(onRowLoadFailed).toHaveBeenCalledTimes(outcome === "failed" ? 1 : 0);
+});
+
+test("an unsuccessful image-first read never calls the missing-row callback by default", async () => {
+    const { fetchDatasetData } = await import("../../endpoints/endpoint_data_fetcher.js");
+    const onRowUnavailable = vi.fn();
+    fetchDatasetData.mockResolvedValueOnce({ error: "server unavailable" });
+    expect(await openImageFirstView({ tableName: "examples", rowItem: { id: 3 },
+        presentationChoice: true, onRowUnavailable })).toBeNull();
+    expect(onRowUnavailable).not.toHaveBeenCalled();
+});
+
 test("a denied Forward or a row removed by current permissions never opens stale content", async () => {
     const { runNavigationPipeline } = await import("../../pipeline/navigation_pipeline.js");
     const { fetchDatasetData } = await import("../../endpoints/endpoint_data_fetcher.js");

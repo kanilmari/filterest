@@ -38,11 +38,12 @@ vi.mock("../../front_page/front_page_navigation.js", () => ({
 
 // The claim is recorded here so a case can ask who owned the entry at each step.
 const ifav = vi.hoisted(() => {
-    const landing = { owned: false };
+    const landing = { owned: false, listingHeld: false };
     return {
         landing,
         restore: vi.fn(async () => true),
         claim: vi.fn(() => { landing.owned = true; return () => { landing.owned = false; }; }),
+        hold: vi.fn(() => { landing.listingHeld = true; return () => { landing.listingHeld = false; }; }),
     };
 });
 vi.mock("../../navigation/nav_engine/image_first_view_history.js", () => ({
@@ -50,6 +51,7 @@ vi.mock("../../navigation/nav_engine/image_first_view_history.js", () => ({
     getImageFirstViewBackingView: () => "card",
     handleImageFirstViewHistory: ifav.restore,
     claimImageFirstViewEntry: ifav.claim,
+    holdListingBehindLinkedArticle: ifav.hold,
 }));
 
 vi.mock("../../navigation/database_tree/nav_builder.js", () => ({
@@ -161,13 +163,17 @@ test("a plain row address its row opens image-first is claimed for the article w
     setRowPresentationChoice('dev_agent_tasks', 'image_first_page_view');
     history.replaceState({ someoneElses: 'state' }, '', '/dev_agent_tasks/853-a-shared-link?lang=fi#image=7_853_1.jpg');
     const seen = {};
-    const snapshot = () => ({ owned: ifav.landing.owned, address: location.pathname + location.search + location.hash });
+    const snapshot = () => ({ owned: ifav.landing.owned, held: ifav.landing.listingHeld,
+        address: location.pathname + location.search + location.hash });
     mocks.openNavTab.mockImplementationOnce(async () => { seen.whileListLoads = snapshot(); });
     ifav.restore.mockImplementationOnce(async () => { seen.whileArticleOpens = snapshot(); return true; });
     await load_tables();
     const requested = '/dev_agent_tasks/853-a-shared-link?lang=fi#image=7_853_1.jpg';
-    expect(seen.whileListLoads).toEqual({ owned: true, address: requested });
-    expect(seen.whileArticleOpens).toEqual({ owned: true, address: requested });
+    // The list behind the article builds, but its pictures wait (T1, Fintravel 2.12.2026).
+    expect(seen.whileListLoads).toEqual({ owned: true, held: true, address: requested });
+    expect(seen.whileArticleOpens).toEqual({ owned: true, held: true, address: requested });
+    // The landing's own release ran; an open article keeps the hold until it closes.
+    expect(ifav.landing.listingHeld).toBe(false);
     // An opened article owns its entry by being open; the landing keeps nothing.
     expect(ifav.landing.owned).toBe(false);
     expect(history.state.someoneElses).toBe('state');

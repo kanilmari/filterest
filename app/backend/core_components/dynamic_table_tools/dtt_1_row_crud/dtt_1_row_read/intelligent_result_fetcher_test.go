@@ -29,6 +29,8 @@ type intelligentFetcherTestState struct {
 	finalQuery                string
 	finalArgs                 []driver.NamedValue
 	requireNullVectorFallback bool
+	// actorMarks answers public.app_row_actor_column: {column, role} rows.
+	actorMarks [][]driver.Value
 }
 
 type intelligentFetcherTestDriver struct {
@@ -293,6 +295,7 @@ func openIntelligentFetcherTestDB(t *testing.T, state intelligentFetcherTestStat
 		vectorExists:              state.vectorExists,
 		queryableColumns:          append([]string(nil), state.queryableColumns...),
 		finalRows:                 cloneIntelligentFetcherRows(state.finalRows),
+		actorMarks:                cloneIntelligentFetcherRows(state.actorMarks),
 		finalColumns:              append([]string(nil), state.finalColumns...),
 		requireNullVectorFallback: state.requireNullVectorFallback,
 	}
@@ -327,6 +330,10 @@ func (*intelligentFetcherTestConn) Begin() (driver.Tx, error) {
 
 func (c *intelligentFetcherTestConn) QueryContext(_ context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
 	switch {
+	case strings.Contains(query, "to_regprocedure('public.app_row_actor_column"):
+		return newIntelligentFetcherRows([]string{"marked"}, [][]driver.Value{{true}}), nil
+	case strings.Contains(query, "public.app_row_actor_column"):
+		return newIntelligentFetcherRows([]string{"column_name", "actor_role"}, c.state.actorMarks), nil
 	case strings.Contains(query, "FROM pg_catalog.pg_index AS key"):
 		return newIntelligentFetcherRows([]string{"exists"}, [][]driver.Value{{!c.state.nonIntegerID}}), nil
 	case strings.Contains(query, "FROM information_schema.column_privileges"):

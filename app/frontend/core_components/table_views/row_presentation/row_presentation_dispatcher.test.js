@@ -212,6 +212,62 @@ describe("cold row opening", () => {
         expect(openClassic).not.toHaveBeenCalled();
     });
 
+    test("an incomplete lookup with appearance metadata is a failure, not a missing article", async () => {
+        fetchRows.mockResolvedValue({ dataset_appearance: snapshot(PAGE, null) });
+        expect(await openDefaultRowPresentation({ id: 24 }, "trips")).toMatchObject({ status: "failed" });
+        expect(failed).toHaveBeenCalledOnce();
+        expect(openImage).not.toHaveBeenCalled();
+    });
+
+    test("an answered lookup without the row is not_found, explained once and never opened", async () => {
+        fetchRows.mockResolvedValue({ data: [{ id: 999 }], dataset_appearance: snapshot(PAGE, null) });
+        const openClassic = vi.fn();
+        expect(await openDefaultRowPresentation({ id: 24 }, "trips", null, { openClassic })).toMatchObject({ status: "not_found" });
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(failed.mock.calls[0][0].content.dataset.langKey).toBe("row_article_not_found");
+        expect(openImage).not.toHaveBeenCalled();
+        expect(openClassic).not.toHaveBeenCalled();
+    });
+
+    test("a row address that names its view is still checked: a missing row is not_found, a present one opens", async () => {
+        fetchRows.mockResolvedValue({ data: [], dataset_appearance: snapshot(PAGE, null) });
+        expect(await resolveRowOpening("trips", { rowId: 999999, viewKey: PAGE, verifyRow: true }))
+            .toMatchObject({ status: "not_found" });
+        expect(fetchRows).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            dataset_name: "trips", filters: { id: 999999, limit: 1 }, callerName: "rowAddressCheck",
+        }));
+        fetchRows.mockResolvedValue({ data: [{ id: 24 }] });
+        expect(await resolveRowOpening("trips", { rowId: 24, viewKey: PAGE, verifyRow: true }))
+            .toMatchObject({ status: "resolved", viewKey: PAGE });
+        // An unanswered check leaves the decision to the opener rather than inventing a failure.
+        fetchRows.mockResolvedValue({ error: "unavailable" });
+        expect(await resolveRowOpening("trips", { rowId: 24, viewKey: PAGE, verifyRow: true }))
+            .toMatchObject({ status: "resolved", viewKey: PAGE });
+    });
+
+    test("a card whose row vanished before its image-first opening says it was not found", async () => {
+        appearance.accept("trips", snapshot(IFAV, null));
+        openImage.mockImplementation(async ({ onRowUnavailable }) => { onRowUnavailable(); return null; });
+        expect(await openDefaultRowPresentation({ id: 24 }, "trips")).toMatchObject({ status: "not_found" });
+        expect(failed).toHaveBeenCalledTimes(1);
+        expect(failed.mock.calls[0][0].content.dataset.langKey).toBe("row_article_not_found");
+    });
+
+    test("a failed image-first read gives the generic failure and not the missing-article notice", async () => {
+        appearance.accept("trips", snapshot(IFAV, null));
+        openImage.mockImplementation(async ({ onRowLoadFailed }) => { onRowLoadFailed(); return null; });
+        expect(await openDefaultRowPresentation({ id: 24 }, "trips")).toMatchObject({ status: "failed" });
+        expect(failed).toHaveBeenCalledOnce();
+        expect(failed.mock.calls[0][0].content?.dataset?.langKey).not.toBe("row_article_not_found");
+    });
+
+    test("an opening cancelled without a failed read stays silent", async () => {
+        appearance.accept("trips", snapshot(IFAV, null));
+        openImage.mockResolvedValue(null);
+        expect(await openDefaultRowPresentation({ id: 24 }, "trips")).toMatchObject({ status: "cancelled" });
+        expect(failed).not.toHaveBeenCalled();
+    });
+
     test("a navigation during the authorized metadata request cannot open or store its old result", async () => {
         let current = true;
         fetchRows.mockImplementation(async () => {

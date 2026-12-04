@@ -3,7 +3,7 @@
 // Connects first/last transitions to idempotent ownership cleanup.
 // Protects a mounted player from premature resumes and stale listeners.
 import { afterEach, expect, test, vi } from 'vitest';
-import { acquire, release, subscribe } from './background_media_hold.js';
+import { acquire, release, subscribe, whenReleased } from './background_media_hold.js';
 
 afterEach(() => {
     release('article');
@@ -39,4 +39,22 @@ test('late subscribers receive the held state and unsubscribe independently', ()
     stopSecond();
     acquire('other');
     expect(second).toHaveBeenCalledTimes(2);
+});
+
+test('held work waits for the last release and runs once; unheld work runs at once', () => {
+    const now = vi.fn();
+    whenReleased(now);
+    expect(now).toHaveBeenCalledTimes(1);
+
+    acquire('article');
+    acquire('other');
+    const later = vi.fn();
+    whenReleased(later);
+    release('article');
+    expect(later).not.toHaveBeenCalled();
+    release('other');
+    expect(later).toHaveBeenCalledTimes(1);
+    acquire('article');
+    release('article');
+    expect(later).toHaveBeenCalledTimes(1);
 });

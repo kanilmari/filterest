@@ -1,5 +1,5 @@
 // background_media_hold.js
-// Coordinates temporary holds on background playback without owning a player.
+// Coordinates temporary holds on background media without owning a player or a picture.
 // Connects article/navigation lifecycles to mounted media through boolean notifications.
 // Keeps overlapping reasons held until the last owner releases its key.
 
@@ -23,4 +23,20 @@ export function subscribe(listener) {
     listeners.add(listener);
     listener(holds.size > 0);
     return () => listeners.delete(listener);
+}
+
+/**
+ * Runs now, or once the last hold is released: a listing's pictures behind a
+ * linked article wait this way, so the article downloads first.
+ */
+export function whenReleased(callback) {
+    if (holds.size === 0) {
+        callback();
+        return;
+    }
+    const unsubscribe = subscribe(held => {
+        if (held) return;
+        unsubscribe();
+        callback();
+    });
 }

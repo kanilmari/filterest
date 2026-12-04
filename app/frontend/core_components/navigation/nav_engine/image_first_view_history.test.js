@@ -19,6 +19,7 @@ import {
     authorizeImageFirstView, beginImageFirstViewOpen, attachImageFirstView,
     imageFirstViewDidClose, updateImageFirstViewImage, handleImageFirstViewHistory,
     getImageFirstViewBackingView, claimImageFirstViewEntry, imageFirstViewOwnsEntry,
+    holdListingBehindLinkedArticle,
 } from "./image_first_view_history.js";
 import { clearDatasetAccessRegistry, beginDatasetAccessRefresh, primeDatasetAccessRegistry } from "./dataset_access_registry.js";
 import { HISTORY_ENTRY_ID } from "./history_entry_state.js";
@@ -353,6 +354,32 @@ describe('cifav background hold lifecycle', () => {
         const replace = vi.spyOn(history, 'replaceState');
         opened.modal.querySelector('.modal_body').dispatchEvent(new Event('scroll'));
         expect(replace).not.toHaveBeenCalled();
+    });
+
+    test('a linked landing holds the listing until its article closes, and hides the hero meanwhile', () => {
+        const root = document.createElement('div');
+        root.id = 'events_container';
+        document.body.appendChild(root);
+        const releaseLanding = holdListingBehindLinkedArticle();
+        expect(mocks.acquire).toHaveBeenCalledWith('linked_article_landing');
+        const intent = beginImageFirstViewOpen({ tableName: 'events', rowId: 185,
+            listPath: '/events', viewKey: 'image_first_page_view' });
+        const id = intent.commit('page.png');
+        expect(root.classList.contains('image-first-article-open')).toBe(true);
+        // The article is open: the landing's own release leaves the listing held.
+        releaseLanding();
+        expect(mocks.release).not.toHaveBeenCalledWith('linked_article_landing');
+        vi.spyOn(history, 'back').mockImplementation(() => {});
+        imageFirstViewDidClose(id);
+        expect(mocks.release.mock.calls.filter(([key]) => key === 'linked_article_landing')).toHaveLength(1);
+        expect(root.classList.contains('image-first-article-open')).toBe(false);
+    });
+
+    test('a linked landing whose article never opened releases the listing at once', () => {
+        const releaseLanding = holdListingBehindLinkedArticle();
+        releaseLanding();
+        releaseLanding();
+        expect(mocks.release.mock.calls.filter(([key]) => key === 'linked_article_landing')).toHaveLength(1);
     });
 
     test('a replacing cifav releases the old hold once and owns its own hold until close', () => {

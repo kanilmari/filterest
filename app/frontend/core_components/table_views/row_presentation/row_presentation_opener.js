@@ -97,7 +97,7 @@ export async function openChosenRowPresentation({
         return fail(target?.status === "unsupported" ? "unsupported" : target?.status || "failed");
     }
     let denied = false;
-    let rowUnavailable = false;
+    let rowReadFailure = null;
     try {
         const { openImageFirstView } = await loadOpener();
         if (!isCurrent()) return { status: "stale" };
@@ -111,13 +111,14 @@ export async function openChosenRowPresentation({
             isCurrent,
             // The opener already showed the shared route denial; never add a second notice.
             onAccessDenied: () => { denied = true; },
-            onRowUnavailable: () => { rowUnavailable = true; },
+            onRowUnavailable: () => { rowReadFailure = "unavailable"; },
+            onRowLoadFailed: () => { rowReadFailure = "failed"; },
         });
         if (result) {
             return { status: "opened", rowId: target.rowId };
         }
         if (denied) return { status: "denied", rowId: target.rowId };
-        if (rowUnavailable) return fail("unavailable", target.rowId);
+        if (rowReadFailure) return fail(rowReadFailure, target.rowId);
         // Superseded, or the navigation pipeline stopped it (for example the
         // person kept unsaved changes): both are silent.
         return { status: isCurrent() ? "cancelled" : "stale", rowId: target.rowId };

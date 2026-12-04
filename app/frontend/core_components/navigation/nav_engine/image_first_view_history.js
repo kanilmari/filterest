@@ -40,6 +40,31 @@ function identityMatches(identity) {
         && identity.entryId === (history.state?.[HISTORY_ENTRY_ID] ?? null);
 }
 
+// A link landing on an image-first article holds the listing's pictures and the
+// section cover behind it (background_media_hold.js) until the article closes.
+const LINKED_ARTICLE_LANDING_HOLD = "linked_article_landing";
+const IMAGE_FIRST_ARTICLE_OPEN_CLASS = "image-first-article-open";
+let landingHoldsListing = false;
+
+/**
+ * Holds the background media of the listing a linked image-first article opens over.
+ * Returns the landing's own release: it lets go only when no article ended up open,
+ * because an open one releases the hold as it closes.
+ */
+export function holdListingBehindLinkedArticle() {
+    acquire(LINKED_ARTICLE_LANDING_HOLD);
+    landingHoldsListing = true;
+    return () => {
+        if (!activeView) releaseLandingListingHold();
+    };
+}
+
+function releaseLandingListingHold() {
+    if (!landingHoldsListing) return;
+    landingHoldsListing = false;
+    release(LINKED_ARTICLE_LANDING_HOLD);
+}
+
 /**
  * Claims the entry an image-first article is about to open on, before the list
  * behind it loads. A row address need not name the view (a shared link, a search
@@ -190,6 +215,9 @@ export function beginImageFirstViewOpen({ tableName, rowId, listPath, restoring 
                 sourceArticle = activeView?.root === root && activeView?.origin?.entryId === origin.entryId
                     ? activeView.sourceArticle : root?.querySelector(".active_row_article");
             }
+            // The article's title is the page's only main heading while it covers
+            // the listing: the section hero behind it is hidden (filterbar_layout.css).
+            root?.classList.add(IMAGE_FIRST_ARTICLE_OPEN_CLASS);
             activeView = {
                 entryId, origin, tableName, root, sourceArticle,
                 close: null, modal: null,
@@ -197,6 +225,7 @@ export function beginImageFirstViewOpen({ tableName, rowId, listPath, restoring 
                 cleanup() {
                     if (cleaned) return;
                     cleaned = true;
+                    root?.classList.remove(IMAGE_FIRST_ARTICLE_OPEN_CLASS);
                     if (holdsBackground) release('cifav');
                 },
             };
@@ -271,6 +300,8 @@ export function updateImageFirstViewImage(entryId, image) {
  */
 export function imageFirstViewDidClose(entryId) {
     if (activeView?.entryId !== entryId) return false;
+    // The listing behind a linked article may show its pictures now.
+    releaseLandingListingHold();
     const closed = activeView;
     closed.cleanup?.();
     closingReturn = closed;
@@ -292,6 +323,7 @@ export function imageFirstViewDidClose(entryId) {
 }
 
 function closeForNavigation() {
+    releaseLandingListingHold();
     const previous = activeView || closingReturn;
     activeView = null;
     closingReturn = null;

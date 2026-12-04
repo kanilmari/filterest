@@ -6,10 +6,39 @@
 
 import { describe, expect, test } from 'vitest';
 
+import { acquire, release } from '../../../reusable_components/background_media_hold.js';
 import { createImageElement } from './card_avatar_builder.js';
 import { CARD_IMAGE_RENDER_SLOTS } from './card_image_render_options.js';
 
 describe('createImageElement', () => {
+    test('a list picture loads only near view, and waits while a linked article holds the listing', () => {
+        acquire('linked_article_landing');
+        const wrapper = createImageElement('/storage/10/7/1000/photo.jpg', true, {
+            tableName: 'travel_deals', renderSlot: CARD_IMAGE_RENDER_SLOTS.CARD_MEDIA, loadWhenVisible: true,
+        });
+        const image = wrapper.querySelector('img');
+        expect(image.getAttribute('loading')).toBe('lazy');
+        expect(image.hasAttribute('src')).toBe(false);
+        expect(image.dataset.heldSrc).toBe('/storage/10/7/1000/photo.jpg');
+        release('linked_article_landing');
+        expect(image.getAttribute('src')).toBe('/storage/10/7/1000/photo.jpg');
+        expect(image.dataset.heldSrc).toBeUndefined();
+
+        // A held photo keeps the frame shape its stored dimensions give (Codex review r1).
+        acquire('linked_article_landing');
+        const framed = createImageElement('/storage/10/8/1000/10_8_8.jpg', true, {
+            tableName: 'travel_deals', renderSlot: CARD_IMAGE_RENDER_SLOTS.CARD_MEDIA, loadWhenVisible: true,
+            imageMetadata: { displayed_image_size: { file: '10_8_8.jpg', width_px: 1600, height_px: 900 } },
+        });
+        release('linked_article_landing');
+        expect(framed.style.getPropertyValue('--card-photo-frame-ratio')).toBe(String(1600 / 900));
+
+        const article = createImageElement('/storage/10/7/original/photo.jpg', true, { tableName: 'travel_deals' })
+            .querySelector('img');
+        expect(article.hasAttribute('loading')).toBe(false);
+        expect(article.getAttribute('src')).toBe('/storage/10/7/original/photo.jpg');
+    });
+
     test('rounds and clips PNG images without adding non-PNG effects', () => {
         const wrapper = createImageElement('/storage/example.png', true, {
             tableName: 'app_service_catalog',

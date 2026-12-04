@@ -20,6 +20,7 @@ import { MAINTENANCE_ACTION_TRANSLATION_FALLBACKS } from '../admin_tools/mainten
 import { HOME_SEARCH_TRANSLATION_FALLBACKS } from '../front_page/front_page_search_copy.js';
 import { DATASET_SEARCH_NOTICE_FALLBACKS } from '../filterbar/text_search/dataset_search_notice_copy.js';
 import { TREE_NODE_RENAME_TRANSLATION_FALLBACKS } from '../vanilla_tree/van_tr_components/tree_node_rename_copy.js';
+import { READER_NAVIGATION_TRANSLATION_FALLBACKS } from '../navigation/reader_navigation_copy.js';
 
 import { VERIFICATION_SETUP_TRANSLATION_FALLBACKS } from '../auth/verification_setup_translation_fallbacks.js';
 import { SECOND_STEP_TRANSLATION_FALLBACKS } from '../auth/second_step_translation_fallbacks.js';
@@ -33,6 +34,7 @@ export const LOCAL_TRANSLATION_FALLBACKS = {
     ...HOME_SEARCH_TRANSLATION_FALLBACKS,
     ...DATASET_SEARCH_NOTICE_FALLBACKS,
     ...TREE_NODE_RENAME_TRANSLATION_FALLBACKS,
+    ...READER_NAVIGATION_TRANSLATION_FALLBACKS,
     delete_confirm_title: {
         fi: "Vahvista poisto",
         en: "Confirm deletion",

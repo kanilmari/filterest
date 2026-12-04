@@ -156,7 +156,7 @@ async function restoreHistoryEntryState(isCurrentNavigation, claimDatasetEntry) 
     const rowChoice = target?.deepLinkedRowId
         ? await resolveRowAddress(target.name, target.deepLinkedRowId, requestedView, isCurrentNavigation) : null;
     if (!isCurrentNavigation()) return;
-    if (rowChoice?.status === "failed" || rowChoice?.status === "stale") {
+    if (["failed", "stale", "not_found"].includes(rowChoice?.status)) {
         retainHistoryEntryAddress();
         // Dispose a previous modal without using the missing row as a fresh request.
         await handleImageFirstViewHistory({ tableName: target.name, rowId: null, isCurrentNavigation });

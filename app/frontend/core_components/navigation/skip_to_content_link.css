@@ -1,0 +1,29 @@
+/* skip_to_content_link.css
+   The page's first link, shown only while it has keyboard focus (skip_to_content_link.js).
+   It sits above every bar and dialog so a keyboard reader always sees where it leads. */
+
+.skip-to-content-link {
+    position: fixed;
+    top: 8px;
+    left: 8px;
+    z-index: 2147483000;
+    padding: 10px 16px;
+    color: var(--text_color);
+    background: var(--bg-surface);
+    border: 1px solid var(--border_color);
+    border-radius: 8px;
+    text-decoration: underline;
+    transform: translateY(calc(-100% - 16px));
+}
+
+.skip-to-content-link:focus,
+.skip-to-content-link:focus-visible {
+    transform: none;
+    outline: 3px solid var(--interaction-focus-ring, var(--fw-color-primary));
+    outline-offset: 2px;
+}
+
+/* The content region takes focus only from the link; it needs no ring of its own. */
+#tabs_container:focus {
+    outline: none;
+}

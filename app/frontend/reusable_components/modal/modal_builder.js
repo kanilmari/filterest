@@ -7,6 +7,7 @@
 
 import { setElementSvgContent } from "../../icons/icon_loader.js";
 import { bindModalBackdrop } from "./modal_backdrop.js";
+import { keepScrollableModalBodyKeyboardReachable } from "./modal_body_keyboard_scroll.js";
 
 let modal_previous_focus_element = null;
 let modal_current_cleanup_callback = null;
@@ -14,6 +15,7 @@ let modal_current_close_transition = null;
 let modal_pending_hide_timer = null;
 let modal_session_generation = 0;
 let modal_close_on_backdrop = true;
+let modal_body_keyboard_scroll = null;
 
 // Async content and queued focus belong to the dialog that started them.
 // Creation/replacement and every hide invalidate the same generation.
@@ -115,6 +117,12 @@ function getFocusableModalElements(modal) {
         if ("disabled" in element && element.disabled) return false;
         return isElementRendered(element);
     });
+}
+
+function releaseModalBodyKeyboardScroll() {
+    const watcher = modal_body_keyboard_scroll;
+    modal_body_keyboard_scroll = null;
+    watcher?.release();
 }
 
 function focusModalSurface(modal, isCurrent = () => true) {
@@ -400,6 +408,12 @@ export function createModal({
         );
     }
     modal.setAttribute('aria-describedby', body.id);
+    releaseModalBodyKeyboardScroll();
+    modal_body_keyboard_scroll = keepScrollableModalBodyKeyboardReachable(
+        body,
+        modalTitleId,
+        modal.getAttribute('aria-label') || 'Dialog',
+    );
 
     // Aseta modaalin oletusleveys. A feature's maxWidth and maxHeight go through
     // --modal-max-width and --modal-max-height, so modals.css still keeps every
@@ -434,6 +448,7 @@ export function showModal() {
         modal_overlay.style.display = 'flex';
         modal_overlay.removeAttribute('aria-busy');
         modal_overlay.setAttribute('aria-hidden', 'false');
+        modal_body_keyboard_scroll?.sync();
         focusModalSurface(document.getElementById('custom_modal'), captureModalSession());
     }
 }
@@ -561,6 +576,7 @@ export function createStackedModal({
     modal.setAttribute("aria-describedby", body.id);
     contentElements.forEach((element) => body.appendChild(element));
     modal.append(header, body);
+    const bodyKeyboardScroll = keepScrollableModalBodyKeyboardReachable(body, title.id, titlePlainText);
 
     if (Array.isArray(footerElements) && footerElements.length > 0) {
         const footer = document.createElement("div");
@@ -594,6 +610,7 @@ export function createStackedModal({
         if (!isOpen && !overlay.isConnected) return;
         isOpen = false;
         document.removeEventListener("keydown", handleKeyboardEvent, true);
+        bodyKeyboardScroll.release();
         overlay.remove();
         restoreUnderlyingModal();
         try {
@@ -645,6 +662,7 @@ export function createStackedModal({
         }
         overlay.style.display = "flex";
         overlay.setAttribute("aria-hidden", "false");
+        bodyKeyboardScroll.sync();
         document.addEventListener("keydown", handleKeyboardEvent, true);
         focusModalSurface(modal);
     };

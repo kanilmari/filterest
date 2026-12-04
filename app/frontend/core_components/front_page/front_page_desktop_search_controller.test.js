@@ -87,6 +87,8 @@ test('the field opens at two characters with exactly one shared runner and a pol
     expect(input.getAttribute('aria-label')).toBe('Haku');
     expect(input.getAttribute('aria-controls')).toBe(panel().id);
     expect(input.getAttribute('aria-expanded')).toBe('true');
+    // aria-expanded is allowed on the field only as a combobox (axe aria-allowed-attr).
+    expect(input.getAttribute('role')).toBe('combobox');
     expect(panel().querySelector('[role="status"]').getAttribute('aria-live')).toBe('polite');
     expect(mocks.create).toHaveBeenCalledExactlyOnceWith(input,
         panel().querySelector('.front-page-desktop-search-panel__results > div'), panel().querySelector('[role="status"]'));

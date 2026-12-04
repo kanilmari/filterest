@@ -6,6 +6,7 @@ import { hasRoutePermission } from "../../route_permission_checker.js";
 import { getDatasetViewPermissionRoute, isRenderableDatasetView, resolveDatasetViewSelectionTarget } from "../../table_views/dataset_view_registry.js";
 import { isRowPresentation, showRowPresentationFailed } from "../../table_views/row_presentation/row_presentation_choice.js";
 import { resolveRowOpening } from "../../table_views/row_presentation/row_presentation_dispatcher.js";
+import { rememberRowNotFoundNotice } from "../../table_views/row_presentation/row_not_found_notice.js";
 import { showArticleViewAccessDenied } from "../../table_views/card_view/article_view_access.js";
 
 export async function resolveRowAddress(tableName, rowId, requestedView, isCurrent) {
@@ -22,10 +23,13 @@ export async function resolveRowAddress(tableName, rowId, requestedView, isCurre
         }
     }
     const explicit = isRowPresentation(viewKey) ? viewKey : null;
-    const choice = await resolveRowOpening(tableName, { rowId, viewKey: explicit, isCurrent });
+    // An address that names its view still has to name an existing row (T4).
+    const choice = await resolveRowOpening(tableName, { rowId, viewKey: explicit, isCurrent, verifyRow: true });
     if (!isCurrent()) return { status: "stale" };
     if (choice.status === "denied") showArticleViewAccessDenied();
     if (choice.status === "failed" || choice.status === "stale") showRowPresentationFailed();
+    // A missing row is explained above the listing that replaces it, not as a loading failure.
+    if (choice.status === "not_found") rememberRowNotFoundNotice(tableName);
     return choice;
 }
 

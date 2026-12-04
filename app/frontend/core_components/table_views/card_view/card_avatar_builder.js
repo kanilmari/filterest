@@ -14,6 +14,7 @@ import { CARD_IMAGE_RENDER_SLOTS } from "./card_image_render_options.js";
 import { isCardStackViewport } from "../../../ui_config.js";
 import { appendImageWithSvgPresentation } from "./svg_image_presentation.js";
 import { prepareCardImagePresentation, prepareInlineArticlePhotoFrame } from "./card_image_presentation.js";
+import { whenReleased as whenBackgroundMediaReleased } from "../../../reusable_components/background_media_hold.js";
 
 const SERVICE_CATALOG_ICON_TYPE_ID = "1";
 const SERVICE_CATALOG_LEGACY_LOGO_PATTERN = /^service_catalog_logos\/([a-z0-9_-]+)\.svg$/i;
@@ -122,6 +123,7 @@ export function createImageElement(
         imageMimeType = "",
         cardImageOwn = undefined,
         cardImageUse = undefined,
+        loadWhenVisible = false,
     } = {}
 ) {
     const wrapper = document.createElement('div');
@@ -171,8 +173,25 @@ export function createImageElement(
         wrapper.style.webkitBackdropFilter = 'blur(10px)';
     }
 
-    // Näytettävä kuva
-    if (!cssOnlyServiceCatalogLogo) {
+    // A list image waits until it is about to scroll into view. One hidden under
+    // an open article (display: none) is not fetched at all, so a shared article
+    // link no longer downloads the whole list behind it. Set before src, or the
+    // browser has already started the request.
+    if (loadWhenVisible) {
+        foregroundImg.setAttribute('loading', 'lazy');
+        foregroundImg.setAttribute('decoding', 'async');
+    }
+    // Näytettävä kuva. A list picture also waits while background media is held,
+    // as under a linked article (background_media_hold.js); it has no src until then.
+    if (!cssOnlyServiceCatalogLogo && loadWhenVisible) {
+        // The intended file still names the photo's stored dimensions while it waits
+        // (card_image_presentation.js), so the card keeps its frame shape.
+        foregroundImg.dataset.heldSrc = image_src;
+        whenBackgroundMediaReleased(() => {
+            foregroundImg.src = image_src;
+            delete foregroundImg.dataset.heldSrc;
+        });
+    } else if (!cssOnlyServiceCatalogLogo) {
         foregroundImg.src = image_src;
     }
     foregroundImg.alt = altContext ? `Picture: ${altContext}` : 'Picture';

@@ -173,9 +173,20 @@ video, including both copies during a cross-fade. Close, navigation (including
 Back/Forward) and replacement release its hold once. Other hold reasons keep
 playback paused until the last release. Playback resumes only if it was playing
 when held (or Home mounted during the hold), remains mounted and reduced motion is
-off; an already paused video stays paused. IFAV and ordinary Article take no hold. The player unsubscribes
+off; an already paused video stays paused. IFAV and ordinary Article opened from the list take no hold. The player unsubscribes
 when Home is cleaned up. Focused media/history tests prove these exit paths;
 C26 uses the width-dependent contained-image limit for browser verification.
+
+The same hold keeps a listing's pictures back. List-card pictures and the
+section hero's cover load only while no hold is active, and list pictures load
+lazily near the viewport. A link that lands on an image-first article (either
+layout) takes a hold of its own, `linked_article_landing`, until that article
+closes or the reader navigates away, so a shared link downloads the article
+first, not the list behind it. A held picture keeps its intended file in
+`data-held-src`, so its stored dimensions still shape the card frame. A link
+landing on an ordinary Article needs no hold: the section hero stays hidden
+until the listing commits under the article, and the list's pictures are not
+displayed behind it.
 
 ## Choosing a presentation in the view picker
 

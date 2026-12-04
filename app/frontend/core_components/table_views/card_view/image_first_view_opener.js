@@ -272,7 +272,8 @@ export async function revealOpenedArticleBlock(shell, modalResult, openBlocks, {
  * (row_presentation/): only the row id is trusted, the permitted record and its
  * current fields are fetched again, and full IFAV opens as a text-only article
  * when that row has no permitted photo. Its history entry keeps the choice.
- * `onRowUnavailable` is called when that fresh fetch no longer returns the row.
+ * `onRowUnavailable` is called when an answered lookup has no matching row.
+ * `onRowLoadFailed` reports a failed or incomplete answer, not a missing article.
  * `openBlocks` names article blocks (contract `blocks`) that start open in this
  * opening only and are brought into view; stored defaults are not changed.
  */
@@ -291,6 +292,7 @@ export async function openImageFirstView({
     viewKey = IMAGE_FIRST_VIEW_KEY,
     presentationChoice = false,
     onRowUnavailable,
+    onRowLoadFailed,
     openBlocks = [],
 } = {}) {
     const presentation = articlePresentation(viewKey);
@@ -322,7 +324,11 @@ export async function openImageFirstView({
             view_key: presentation.projection_view_key, callerName: "openImageFirstView",
         });
         if (!intent.isCurrent()) return null;
-        rowItem = response?.data?.find(row => String(row.id) === String(rowItem.id));
+        if (response?.error || !Array.isArray(response?.data)) {
+            onRowLoadFailed?.();
+            return null;
+        }
+        rowItem = response.data.find(row => String(row.id) === String(rowItem.id));
         if (!rowItem) {
             // Deleted, filtered out or no longer readable: the caller may say it
             // did not open, without learning which.
