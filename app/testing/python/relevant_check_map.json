@@ -120,17 +120,25 @@
     {
       "area": "Row article presentation picker",
       "paths": [
+        "app/frontend/shared/article_presentations",
         "app/frontend/core_components/table_views/row_presentation",
         "app/frontend/reusable_components/action_menu",
         "app/frontend/core_components/filterbar/filterbar_outside_panel_close.js",
         "app/frontend/core_components/table_views/view_selector_printer.js",
         "app/frontend/core_components/table_views/card_view/image_first_view_opener.js",
+        "app/frontend/core_components/table_views/card_view/row_article_page_topbar.js",
         "app/frontend/core_components/admin_tools/admin_button_builder.js",
         "app/frontend/core_components/navigation/nav_engine/image_first_view_history.js",
+        "app/testing/e2e/helpers/article-disclosures.ts",
         "app/testing/e2e/C_card_view/C32_row_presentation_choice.spec.ts"
       ],
       "specs": [
-        "app/testing/e2e/C_card_view/C32_row_presentation_choice.spec.ts"
+        "app/testing/e2e/C_card_view/C10_image_first_article.spec.ts",
+        "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts",
+        "app/testing/e2e/C_card_view/C27_article_image_controls_idle.spec.ts",
+        "app/testing/e2e/C_card_view/C32_row_presentation_choice.spec.ts",
+        "app/testing/e2e/C_card_view/C34_visitor_row_address_image_first.spec.ts",
+        "app/testing/e2e/C_card_view/C35_card_links.spec.ts"
       ],
       "projects": [
         "desktop-card",
@@ -906,10 +914,10 @@
       "none": "Extension examples and cloud helpers have no maintained isolated browser specification."
     },
     {
-      "area": "Article presentation contract and compatibility export",
-      "paths": ["app/backend/reusable_components/article_presentation_report", "app/frontend/shared/article_presentations", "app/backend/tools"],
+      "area": "Article presentation compatibility export",
+      "paths": ["app/backend/reusable_components/article_presentation_report", "app/backend/tools"],
       "specs": [],
-      "none": "Shared vocabulary and offline read-only BEFORE/AFTER exports and approval comparison; no rendered UI or opener behavior changes. Go tests cover exact diffs and value-free lists; the disposable PostgreSQL proof runs migrations 10–12."
+      "none": "Offline read-only BEFORE/AFTER exports and approval comparison; no rendered UI or opener behavior changes. Go tests cover exact diffs and value-free lists; the disposable PostgreSQL proof runs migrations 10–12."
     },
     {
       "area": "Browser setup fixtures",

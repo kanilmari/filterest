@@ -43,7 +43,8 @@ test('Page contains a taller desktop image and keeps the original phone cap at t
 test('Page alone replaces stacked margins with one description gap and a separate image gap', () => {
     const root = parse(css);
     root.walkRules(rule => {
-        expect(rule.selector).toMatch(/^\.image_first_page_view(?: |\[)/);
+        // Page owns its view and, for its own top bar, its dialog (image_first_page_modal).
+        expect(rule.selector).toMatch(/^\.image_first_page_(?:view|modal)(?: |\[)/);
     });
     expect(css).toMatch(/\.image_first_page_view \.row_article_page_image\s*\{[^}]*margin-block-end: 24px;/s);
     expect(css).toMatch(/\.image_first_page_view \.big_card_header\s*\{\s*margin-block-end: 0;/);

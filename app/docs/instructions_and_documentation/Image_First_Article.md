@@ -65,13 +65,14 @@ activeClass)` in `card_view/image_controls_idle.js`: activity reveals controls,
 reveals them, pointerleave schedules hiding, and teardown clears listeners and
 timers. Classic's image arrows and position share its active class. Its record bar stays visible while the title is in view and scrolls with the article.
 IFAV's arrows and top record buttons share the modal active class. Page currently
-has a plain contained image and Close, with no image arrows or record bar; Close
-inherits the same modal idle lifecycle. Keyboard focus still reveals controls.
+has a plain contained image, with no image arrows or record bar; its own top bar
+replaces the dialog's Close and never fades (see Cifav top bar below). Keyboard
+focus still reveals controls.
 
 On `(hover: none), (pointer: coarse)` inputs, classic controls remain visible
 (including the image position). IFAV arrows, Close, record buttons and image
 position remain visible at idle, with the scroll hint still suppressed after
-70 px of scrolling. Page's Close stays visible on touch; it has no arrows or
+70 px of scrolling. Page's top bar stays visible on every input; it has no arrows or
 record bar. The shared timer still expires its active class on touch; CSS owns
 these visibility exceptions. Existing fades and reduced-motion rules are unchanged.
 
@@ -117,6 +118,36 @@ margin, leaving the description's existing 20 px top padding as the single gap
 before text. The first rich-text child's top margin is zero, whether it is a
 heading or paragraph. Later headings keep their normal section spacing. These
 overrides do not change ordinary Article or IFAV presentation.
+
+### Cifav top bar
+
+Cifav covers the whole application, its top bar included, so it has a bar of its
+own (owner K65, 2026-12-04): the menu button, the dataset's symbol and localized
+name, a close button and the filter bar button, in that order
+(`row_article_page_topbar.js`). The bar is composed of the application's own
+controls: the symbol is the dataset's `icon_key`, the one its navigation tab
+shows, and a dataset without one shows its name alone. The bar's close replaces
+the dialog's corner button; Escape still closes. The menu and filter buttons
+close cifav first and act only once it has closed and the dialog has returned
+focus: the menu opens the navbar, or leaves it open, and the filter button opens
+the dataset's filter bar. Over the dataset's own list its bar takes that request
+at once. Over another page, such as Home, the dataset's list opens with its
+filters, as Home's Filter results link does, and a request no bar takes ends
+there.
+
+The bar is the first child of the cifav shell and sticks to the top of the
+dialog's own scrolling sheet, so it takes its height once, at the top of the
+article. Scrolling down more than 8 px in one frame slides it up out of view and
+scrolling up as much brings it back; within one bar height of the top it always
+shows (owner K65b). Only a transform moves it, so the article never jumps.
+Keyboard focus in the bar keeps it in sight; the dialog's initial focus, which
+shows no focus ring, does not. Reduced motion swaps it without the slide. The
+sheet's scroll padding keeps keyboard focus from landing beneath the bar.
+
+Above 700 px the bar is 70 px high with the shared 44 px controls. At 700 px and
+below it follows the application's phone bar model (owner 2026-12-04): 48 px,
+the buttons edge-to-edge 52 px cells of the bar without margins, separated by
+thin dividers, and the article starts right below it without a gap.
 
 While cifav is open, a shared background-media hold pauses Home's background
 video, including both copies during a cross-fade. Close, navigation (including

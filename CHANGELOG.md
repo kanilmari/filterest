@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- A card’s detail fields open the page-sized image-first article with Details in view when the reader has access. The description still behaves like the title.
+- The page-sized image-first article has its own toolbar for the menu, dataset name and icon, close and filters. It hides when scrolling down and returns when scrolling up. On phones the buttons use the full toolbar cells.
 - Add selectable K and J site icons with matching light and dark Home variants.
 - Restores and start-up reviews require owner-only execution for the remaining legacy trigger function.
 - Use one complete, fixed lookup path in the article and row-access database functions.

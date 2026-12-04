@@ -311,6 +311,14 @@ export function toggleNavbarVisibility() {
 }
 
 /**
+ * Opens the shared navbar, or leaves it open: a control that asks for the menu
+ * from another surface (the Page article's own bar) never closes it by toggling.
+ */
+export function showNavbarVisibility() {
+  return navVisible || toggleNavbarVisibility();
+}
+
+/**
  * Reconciles the fixed fallback after a context topbar takes or releases menu ownership.
  * Between filterbar-owned menu buttons and the navbar's persistent fixed controls.
  * Exists to keep exactly one collapsed-state menu target interactive and reachable.

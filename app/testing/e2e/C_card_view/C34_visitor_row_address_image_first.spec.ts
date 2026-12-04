@@ -13,7 +13,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const FIRST = 'Aurora cabin';
 const SECOND = 'Birch sauna';
 const PAGE = '.image_first_page_view';
-const CLOSE = '.image_first_view_modal [data-testid="modal-close-button"]';
+// Page closes from its own top bar, which replaces the dialog's corner close (owner K65, 4.12.2026).
+const CLOSE = '.image_first_view_modal [data-testid="row-article-page-topbar-close"]';
 const PAGE_VIEW_RIGHT = '/ui/view/image_first_page_view';
 
 /** The open page-sized article shows this row, in the address as well as on screen. */

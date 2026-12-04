@@ -15,6 +15,11 @@ const LABELS = {
     'zh-HK': { menu: "顯示主選單", show: "顯示篩選工具列", hide: "隱藏篩選工具列" },
 };
 
+/** The corner controls' labels in the reading language, also for bars that reuse these controls elsewhere. */
+export function datasetCornerControlLabels() {
+    return LABELS[getLanguageWithBrowserFallback()] || LABELS.en;
+}
+
 function setButtonVisibility(button, visible) {
     button.setAttribute("aria-hidden", String(!visible));
     button.tabIndex = visible ? 0 : -1;
@@ -48,7 +53,7 @@ export function createDatasetCornerControls({
     let filterbarIsVisible = false;
     let navbarIsVisible = false;
     function refreshLabels() {
-        const labels = LABELS[getLanguageWithBrowserFallback()] || LABELS.en;
+        const labels = datasetCornerControlLabels();
         setLabel(topbarMenuButton, navbarIsVisible ? getTranslationForKey("close", { countUsage: false }) : labels.menu);
         setLabel(filterButton, filterbarIsVisible ? labels.hide : labels.show);
         setLabel(hideFilterButton, labels.hide);

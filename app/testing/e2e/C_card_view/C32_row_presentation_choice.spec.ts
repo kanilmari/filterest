@@ -18,7 +18,8 @@ const FIRST = 'Row presentation first';
 const SECOND = 'Row presentation second';
 const IFAV = '[data-testid="image-first-view"]';
 const PAGE = '.image_first_page_view';
-const CLOSE = '.image_first_view_modal [data-testid="modal-close-button"]';
+// IFAV closes from the dialog's corner close; Page from its own top bar, which replaces it (owner K65, 4.12.2026).
+const CLOSE = '.image_first_view_modal :is([data-testid="modal-close-button"], [data-testid="row-article-page-topbar-close"]):visible';
 const MENU = '[data-testid="row-presentation-menu"]';
 const option = (viewKey: string) => `[data-testid="row-presentation-menu-option-${viewKey}"]`;
 
@@ -399,7 +400,7 @@ test('R7 #997 card photo and Page chooser share the application blur from open t
         return { radius: style.getPropertyValue('--image-first-application-blur').trim(), filter: style.backdropFilter };
       })).toEqual({ radius: '48px', filter: 'blur(48px)' });
 
-      await press(overlay.getByTestId('modal-close-button'), touch);
+      await press(page.locator(CLOSE), touch);
       await expect(overlay).toBeHidden();
       await expect(overlay).toHaveCSS('backdrop-filter', 'none');
       await expect(page).toHaveURL(url => url.pathname === new URL(fixture.listURL).pathname && url.searchParams.get('view') === 'card');

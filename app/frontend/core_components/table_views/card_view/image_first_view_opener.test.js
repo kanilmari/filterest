@@ -23,6 +23,10 @@ vi.mock("../../disclosure/disclosure_state_controller.js", async importOriginal 
     ...await importOriginal(), holdDisclosureOpen: vi.fn(),
 }));
 
+vi.mock("../../navigation/menu_button/navbar_visibility_handler.js", async importOriginal => ({
+    ...await importOriginal(), showNavbarVisibility: vi.fn(),
+}));
+
 vi.mock("../../pipeline/navigation_pipeline.js", () => ({
     runNavigationPipeline: vi.fn(async context => context),
 }));
@@ -79,6 +83,7 @@ import { resolveRowArticleDataTypes } from "./row_article_data_types_resolver.js
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
 import { DEFAULT_DATASET_APPEARANCE } from '../../../shared/dataset_appearance/validator.js';
 import { setAllSpecs } from '../../state_stores/table_specs_reader.js';
+import { showNavbarVisibility } from "../../navigation/menu_button/navbar_visibility_handler.js";
 
 test.each(['ownership', 'mismatched snapshot'])('image-first history restore discards a late %s response', async reason => {
     const { fetchDatasetData } = await import('../../endpoints/endpoint_data_fetcher.js');
@@ -1144,6 +1149,76 @@ describe('opt-in Page layout', () => {
         await vi.waitFor(() => expect(buildContentMock).toHaveBeenCalledTimes(3));
         expect(buildContentMock.mock.calls[2][5].sectionDefaults).toEqual({ details: false });
         expect(holdDisclosureOpen).toHaveBeenLastCalledWith(expect.any(HTMLElement), []);
+    });
+
+    test.each([['image_first_page_view', true], ['image_first_view', false]])('%s has its own top bar: %s', async (viewKey, ownBar) => {
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey, imageRows: [{ filename: 'page.png' }] });
+        const shell = document.querySelector('.image_first_view');
+        // The bar comes first, so it sticks to the top of the sheet and takes its height only there.
+        expect(shell.firstElementChild?.classList.contains('row_article_page_topbar')).toBe(ownBar);
+        expect(shell.querySelectorAll('.row_article_page_topbar')).toHaveLength(ownBar ? 1 : 0);
+        // Its dialog class hides the corner close that the bar's own close replaces.
+        expect(openImageModalContentMock.mock.calls[0][0].classNames.includes('image_first_page_modal')).toBe(ownBar);
+    });
+
+    test("the bar's menu closes Page first and opens the menu only once Page has closed", async () => {
+        vi.mocked(showNavbarVisibility).mockClear();
+        let onClose;
+        const close = vi.fn(() => onClose());
+        openImageModalContentMock.mockReset().mockImplementation(({ contentElement, onClose: closed }) => {
+            onClose = closed;
+            const modal = document.createElement('div');
+            const sheet = document.createElement('div');
+            sheet.className = 'modal_body';
+            sheet.append(contentElement);
+            modal.append(sheet);
+            document.body.append(modal);
+            return { modal, close };
+        });
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' });
+        document.querySelector('[data-testid="row-article-page-topbar-menu"]').click();
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('.image_first_page_view')).toBeNull();
+        // After the dialog has returned focus (in a timer of its own) and the click is over.
+        expect(showNavbarVisibility).not.toHaveBeenCalled();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(showNavbarVisibility).not.toHaveBeenCalled();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(showNavbarVisibility).toHaveBeenCalledTimes(1);
+
+        // An ordinary close (its own button, Escape) opens nothing afterwards.
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' });
+        document.querySelector('[data-testid="row-article-page-topbar-close"]').click();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(close).toHaveBeenCalledTimes(2);
+        expect(showNavbarVisibility).toHaveBeenCalledTimes(1);
+    });
+
+    test("Back during Page's exit drops what its menu asked for", async () => {
+        vi.mocked(showNavbarVisibility).mockClear();
+        let onClose;
+        // The exit animation: only an immediate close finishes at once.
+        const close = vi.fn(options => { if (options?.immediate) onClose(); });
+        openImageModalContentMock.mockReset().mockImplementation(({ contentElement, onClose: closed }) => {
+            onClose = closed;
+            const modal = document.createElement('div');
+            const sheet = document.createElement('div');
+            sheet.className = 'modal_body';
+            sheet.append(contentElement);
+            modal.append(sheet);
+            document.body.append(modal);
+            return { modal, close };
+        });
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' });
+        document.querySelector('[data-testid="row-article-page-topbar-menu"]').click();
+        expect(close).toHaveBeenCalledExactlyOnceWith();
+        const { handleImageFirstViewHistory } = await import('../../navigation/nav_engine/image_first_view_history.js');
+        await handleImageFirstViewHistory({ tableName: 'examples', rowId: null });
+        expect(close).toHaveBeenLastCalledWith({ immediate: true });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(showNavbarVisibility).not.toHaveBeenCalled();
     });
 
     test('an ordinary Page opening keeps the stored defaults and does not scroll', async () => {

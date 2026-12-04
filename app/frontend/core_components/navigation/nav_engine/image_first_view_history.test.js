@@ -280,6 +280,40 @@ describe("who owns the history entry", () => {
     });
 });
 
+describe("whose close it was", () => {
+    beforeEach(() => {
+        clearDatasetAccessRegistry();
+        vi.restoreAllMocks();
+        mocks.route.mockReturnValue(true);
+        document.body.innerHTML = '<div id="events_container"><div class="tab_parts_container" data-view="table"></div></div>';
+        history.replaceState({}, "", "/events?view=table");
+    });
+
+    test("the view's own close says so once", () => {
+        const opened = openView();
+        vi.spyOn(history, "back").mockImplementation(() => {});
+        expect(imageFirstViewDidClose(opened.id)).toBe(true);
+        expect(imageFirstViewDidClose(opened.id)).toBe(false);
+    });
+
+    test("a close after the reader moved to another entry is not the view's own", () => {
+        const opened = openView();
+        // Back to an earlier entry whose restoration is still pending when the exit finishes.
+        moveTo(opened.origin);
+        const back = vi.spyOn(history, "back").mockImplementation(() => {});
+        expect(imageFirstViewDidClose(opened.id)).toBe(false);
+        expect(back).not.toHaveBeenCalled();
+    });
+
+    test("a close after a navigation took the view over is not the view's own", async () => {
+        const opened = openView();
+        // Back during the exit: the history handler closes the view for the navigation.
+        await handleImageFirstViewHistory({ tableName: "events", rowId: null });
+        expect(opened.close).toHaveBeenCalledWith({ immediate: true });
+        expect(opened.close.mock.results[0].value).toBe(false);
+    });
+});
+
 describe('cifav background hold lifecycle', () => {
     beforeEach(() => {
         clearDatasetAccessRegistry();

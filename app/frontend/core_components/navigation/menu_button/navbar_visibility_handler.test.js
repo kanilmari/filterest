@@ -115,6 +115,21 @@ describe("navbar_visibility_handler", () => {
         }
     });
 
+    test.each([390, 2000])("a menu asked for from elsewhere opens the navbar and never closes it at %ipx", async width => {
+        window.innerWidth = width;
+        localStorage.setItem("navVisibleWide", "false");
+        localStorage.setItem("navVisibleNarrow", "false");
+        const { initNavbar, showNavbarVisibility } = await loadModule();
+        initNavbar();
+        const navbar = document.getElementById("navbar");
+        expect(navbar.classList.contains("collapsed")).toBe(true);
+        expect(showNavbarVisibility()).toBe(true);
+        expect(navbar.classList.contains("collapsed")).toBe(false);
+        // A second request, such as the Page bar's menu with the navbar already open, keeps it open.
+        expect(showNavbarVisibility()).toBe(true);
+        expect(navbar.classList.contains("collapsed")).toBe(false);
+    });
+
     test("dispatches navbar visibility change events from each persistent navbar button", async () => {
         localStorage.setItem("navVisibleWide", "true");
         const { initNavbar, NAVBAR_VISIBILITY_CHANGED_EVENT } = await loadModule();

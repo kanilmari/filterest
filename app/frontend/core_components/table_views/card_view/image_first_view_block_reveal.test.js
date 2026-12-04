@@ -62,6 +62,15 @@ describe("a block asked open for one opening", () => {
         sheet.remove();
     });
 
+    test("keeps the block's top below a bar stuck to the sheet's top", async () => {
+        const { sheet } = placedBlock({ top: 300, bottom: 900 });
+        await revealOpenedArticleBlock(sheet.firstChild, {}, ['details'], { isWanted: () => true, reducedMotion: true,
+            topInset: () => 70 });
+        // A tall block starts 16 px below Page's 70 px bar instead of under it.
+        expect(sheet.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 214, behavior: 'auto' });
+        sheet.remove();
+    });
+
     test.each([
         ['scrolls the sheet', sheet => { sheet.scrollTop = 30; }],
         ['turns the wheel back to the same place', sheet => { sheet.dispatchEvent(new Event('wheel')); }],

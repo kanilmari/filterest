@@ -7,6 +7,7 @@ import { bindPageArticleReading } from "./row_article_page_reading.js";
 import { announceImageFirstArticle, markImageFirstArticle } from "../../navigation/nav_engine/image_first_article_presence.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
 import { buildRowArticlePageImage } from "./row_article_page_image.js";
+import { buildRowArticlePageTopBar } from "./row_article_page_topbar.js";
 import { articlePresentation } from "../../../shared/article_presentations/contract_reader.js";
 import { IMAGE_FIRST_VIEW_KEY } from "../dataset_view_registry.js";
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
@@ -230,9 +231,10 @@ function findOpenedBlock(shell, openBlocks) {
  * Details. A block taller than the sheet starts at its top. The list behind
  * keeps its place. A picture above the block is let appear first, as it would
  * push the block down. A reader who scrolls at any point from the opening on,
- * or closes the block, is left where they are.
+ * or closes the block, is left where they are. `topInset` is the height a bar
+ * stuck to the sheet's top covers, which the block's top stays below.
  */
-export async function revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted, reducedMotion }) {
+export async function revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted, reducedMotion, topInset = () => 0 }) {
     const sheet = findOpenedBlock(shell, openBlocks)?.closest(".modal_body");
     if (!sheet) return;
     const startScroll = sheet.scrollTop;
@@ -254,7 +256,8 @@ export async function revealOpenedArticleBlock(shell, modalResult, openBlocks, {
         || section.dataset.disclosureState !== "expanded") return;
     const sheetTop = sheet.getBoundingClientRect().top - sheet.scrollTop;
     const box = section.getBoundingClientRect();
-    const startAtTop = box.top - sheetTop - REVEALED_BLOCK_MARGIN_PX;
+    // A bar stuck to the sheet's top (Page's own bar) covers that much of it.
+    const startAtTop = box.top - sheetTop - REVEALED_BLOCK_MARGIN_PX - topInset();
     const endAtBottom = box.bottom - sheetTop + REVEALED_BLOCK_MARGIN_PX - sheet.clientHeight;
     const target = Math.max(0, Math.min(startAtTop, endAtBottom));
     if (target > sheet.scrollTop) sheet.scrollTo({ top: target, behavior: reducedMotion ? "auto" : "smooth" });
@@ -421,6 +424,11 @@ export async function openImageFirstView({
         onBackdropActivate: () => closeImageFirstView?.(),
     });
 
+    // Page's own top bar (row_article_page_topbar.js), and what its menu or filter
+    // button asks to happen once the Page has closed.
+    let pageTopBar = null;
+    let afterPageClose = null;
+
     const shell = document.createElement("div");
     shell.classList.add("image_first_view");
     datasetAppearanceState.bind(shell, tableName);
@@ -482,7 +490,15 @@ export async function openImageFirstView({
         if (!historyEntryId) return null;
         const onClose = () => {
             shell.remove();
-            imageFirstViewDidClose(historyEntryId);
+            pageTopBar?.destroy();
+            const ownClose = imageFirstViewDidClose(historyEntryId);
+            const action = afterPageClose;
+            afterPageClose = null;
+            // A navigation that took the view over (Back during the exit) decides
+            // where the reader goes; the bar's request is then dropped. The dialog
+            // returns focus in a timer queued after this callback, so the action
+            // waits one turn more and its own focus (the filters' heading) stays.
+            if (action && ownClose) setTimeout(() => setTimeout(action, 0), 0);
         };
         const modalResult = transitionImageFirstModalContent({
             contentElement: shell,
@@ -491,7 +507,7 @@ export async function openImageFirstView({
             onClose,
         }) || openImageModalContent({
             contentElement: shell,
-            classNames: ["image_first_view_modal"],
+            classNames: ["image_first_view_modal", ...(containedFigure ? ["image_first_page_modal"] : [])],
             overlayClassNames: ["image_first_view_overlay"],
             ariaLabel,
             topControlElements,
@@ -606,8 +622,16 @@ export async function openImageFirstView({
 
     if (containedFigure) {
         shell.classList.add("image_first_page_view");
+        pageTopBar = buildRowArticlePageTopBar({
+            tableName,
+            onClose: () => closeImageFirstView?.(),
+            onLeave: (action) => {
+                afterPageClose = action;
+                closeImageFirstView?.();
+            },
+        });
         if (stage) rowArticleContentElement.prepend(stage.element);
-        shell.append(rowArticleContentElement);
+        shell.append(pageTopBar.element, rowArticleContentElement);
     } else if (stage) {
         shell.append(stage.element, rowArticleContentElement);
     } else {
@@ -619,9 +643,14 @@ export async function openImageFirstView({
         activateImageFirstStageTransitionMedia(stage.element);
     }
     const modalResult = mount(currentImageRow?.filename || "");
-    if (!historyEntryId) return null;
+    if (!historyEntryId) {
+        pageTopBar?.destroy();
+        return null;
+    }
+    pageTopBar?.bindScroll(modalResult?.modal?.querySelector(":scope > .modal_body"));
     announceArticle();
-    void revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted: stillWanted, reducedMotion });
+    void revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted: stillWanted, reducedMotion,
+        topInset: () => pageTopBar?.element.offsetHeight || 0 });
     if (presentation.language_redraw && modalResult) {
         // The article is drawn again when the reading language changes; its heading may differ.
         void bindPageArticleReading(shell, rowArticleContentElement, article.buildContent, article.language, announceArticle);

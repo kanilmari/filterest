@@ -1,8 +1,9 @@
 // C27_article_image_controls_idle.spec.ts
 // Proves shared idle controls and disabled alpha using owned one/two-image rows.
-// Connects classic/IFAV controls and the Page pilot's existing close control.
+// Connects classic/IFAV controls and the Page own top bar, which replaces the dialog close and never fades.
 // Page currently has no gallery arrows or record bar; that matrix gap is explicit.
 import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 import { login, loadCredentials } from '../helpers/auth';
 import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest,
   fetchCsrfTokenForRequest, openTempDatasetRowArticle } from '../helpers/temp-dataset';
@@ -82,7 +83,10 @@ async function openSurface(page: Page, dataset: string, count: number, presentat
     return { root: media, image: media.locator('img').first() };
   }
   if (presentation === 'ifav') {
-    await article.locator('[data-testid="big-card-image-thumb-0"]').press('Enter');
+    await openArticleDisclosure(page, 'images');
+    const thumbnail = article.getByTestId('big-card-image-thumb-0');
+    await expect(thumbnail).toBeVisible();
+    await thumbnail.press('Enter');
   } else {
     const url = new URL(page.url());
     url.searchParams.set('view', 'image_first_page_view');
@@ -157,13 +161,16 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
           const previous = root.locator('[data-testid="row-article-image-previous"]');
           const next = root.locator('[data-testid="row-article-image-next"]');
           const navigation = root.locator('.row_article_row_navigation_button');
-          const controls = presentation === 'page'
-            ? [root.locator('[data-testid="modal-close-button"]')] : [previous, next, ...await navigation.all()];
+          // Page's own top bar (owner K65, 4.12.2026) replaces the dialog's corner close and never fades.
+          const barClose = root.locator('[data-testid="row-article-page-topbar-close"]');
+          const controls = presentation === 'page' ? [] : [previous, next, ...await navigation.all()];
           if (presentation === 'page') {
             info.annotations.push({ type: 'WO93 matrix gap',
               description: 'Page pilot omits image arrows and row navigation; owner decision required before adding visible controls.' });
             await expect(previous).toHaveCount(0); await expect(next).toHaveCount(0);
             await expect(navigation).toHaveCount(0);
+            await expect(root.locator('[data-testid="modal-close-button"]')).toBeHidden();
+            await expect(barClose).toBeVisible();
           } else {
             await expect(previous).toBeDisabled();
             if (count === 1) await expect(next).toBeDisabled(); else await expect(next).toBeEnabled();
@@ -195,6 +202,7 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
               expect(await effectiveOpacity(button)).toBeGreaterThan(0);
             }
           }
+          if (presentation === 'page') expect(await effectiveOpacity(barClose)).toBe(1);
           if (touch) {
             if (presentation !== 'page') await expect(previous).toHaveCSS('opacity', '0.28');
             for (const control of controls) expect(await effectiveOpacity(control)).toBeGreaterThan(0);
@@ -204,7 +212,7 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
             // Real hover on an existing actionable control holds the whole group.
             // A single-picture classic article has no actionable image arrow.
             const hold = presentation === 'classic' ? (count === 2 ? next : null)
-              : presentation === 'page' ? controls[0] : root.locator('.row_article_row_navigation_button:enabled').first();
+              : presentation === 'page' ? null : root.locator('.row_article_row_navigation_button:enabled').first();
             if (hold) {
               await expect(hold).toBeEnabled();
               await hold.hover();
@@ -214,7 +222,8 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
               await image.hover();
               await inactive(root, activeClass);
             }
-            await keyboardReveal(page, hold ?? root);
+            // Page has no fading control to hold; keyboard focus on its bar still reveals the dialog's controls.
+            await keyboardReveal(page, hold ?? (presentation === 'page' ? barClose : root));
             await expect(root).toHaveClass(new RegExp(activeClass));
             for (const control of controls) await expect.poll(() => effectiveOpacity(control)).toBeGreaterThan(0);
           }

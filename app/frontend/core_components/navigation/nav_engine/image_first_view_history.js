@@ -262,15 +262,21 @@ export function updateImageFirstViewImage(entryId, image) {
         { [IMAGE_FIRST_HISTORY_KEY]: { ...saved, image: image || "" } }, { replace: true });
 }
 
-/** Called after any user modal close (button, Escape or backdrop). */
+/**
+ * Called after any user modal close (button, Escape or backdrop). Says whether
+ * this was the view's own close: false when a navigation (Back, another record,
+ * access taken away) had already taken the view over and closed it, or when the
+ * reader has meanwhile moved to another history entry whose restoration is still
+ * pending (Back to an earlier row during the exit).
+ */
 export function imageFirstViewDidClose(entryId) {
-    if (activeView?.entryId !== entryId) return;
+    if (activeView?.entryId !== entryId) return false;
     const closed = activeView;
     closed.cleanup?.();
     closingReturn = closed;
     activeView = null;
     generation += 1;
-    if (history.state?.[HISTORY_ENTRY_ID] !== entryId || !isImageFirstViewURL()) return;
+    if (history.state?.[HISTORY_ENTRY_ID] !== entryId || !isImageFirstViewURL()) return false;
     if (closed.origin?.entryId) {
         history.back();
     } else {
@@ -282,6 +288,7 @@ export function imageFirstViewDidClose(entryId) {
         writeHistoryEntry(url.pathname + url.search, {}, { replace: true });
         window.dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
     }
+    return true;
 }
 
 function closeForNavigation() {

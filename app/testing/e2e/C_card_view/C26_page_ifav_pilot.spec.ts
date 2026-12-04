@@ -13,6 +13,7 @@ import { readDatasetIdentityFromRequest } from '../helpers/test-artifact-dataset
 import { acquireHomeWriter } from '../helpers/home-writer-lock';
 import { assertP7ReaderPrecondition } from '../helpers/c17-permission-cleanup';
 import { solidPng } from '../helpers/solid-png';
+import { closeActiveFilterbarIfOpen, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 
 type Configuration = { schema_version: number; placement: 'below_text' | 'top_row';
   items: Array<{ table_uid: number; row_id: string; enabled: boolean; view?: string }> };
@@ -21,6 +22,8 @@ type ArticleSettings = { article_buttons: Configuration; version: string;
 type Pilot = { dataset: string; uid: number; path: string; pageURL: string; noImageURL: string };
 const SETTINGS = '/api/admin/front-page/article-buttons';
 const PAGE = '.image_first_page_view';
+// Page closes from its own top bar, which replaces the dialog's corner close (owner K65, 4.12.2026).
+const PAGE_CLOSE = '.image_first_view_modal [data-testid="row-article-page-topbar-close"]';
 const restores: Array<() => Promise<void>> = [];
 
 async function read<T>(request: APIRequestContext, url: string): Promise<T> {
@@ -64,7 +67,7 @@ const test = base.extend<{ pilot: Pilot; homeButton: void }>({
   pilot: async ({ page }, use, info) => {
     const project = info.project.name;
     const enabled = info.title.startsWith('P3 ') ? project === 'mobile-card'
-      : info.title.startsWith('P6 ') ? ['desktop-card', 'mobile-card'].includes(project) : desktop(project);
+      : /^P[68] /.test(info.title) ? ['desktop-card', 'mobile-card'].includes(project) : desktop(project);
     test.skip(!enabled, 'Only the design’s requested projects create fixtures');
     await login(page, loadCredentials());
     const dataset = buildTempDatasetName('e2e_page_ifav');
@@ -209,7 +212,7 @@ test('P5 close, Back, Forward, reload and a new tab keep the row and origin', as
   try { await tab.goto(pilot.pageURL); await pageVisible(tab); } finally { await tab.close(); }
   await page.goBack(); await expect(page.locator(PAGE)).toHaveCount(0);
   await page.goForward(); await pageVisible(page);
-  await page.locator('.image_first_view_modal [data-testid="modal-close-button"]').click();
+  await page.locator(PAGE_CLOSE).click();
   await expect(page.locator(PAGE)).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
 });
@@ -230,7 +233,7 @@ test('P6 top-row Home Page button sits after tabs, opens Page, and returns Home'
   await page.goForward(); await pageVisible(page);
   await page.keyboard.press('Escape'); await expect(page).toHaveURL(/\/$/);
   await link.click(); await pageVisible(page);
-  await page.locator('.image_first_view_modal [data-testid="modal-close-button"]').click(); await expect(page).toHaveURL(/\/$/);
+  await page.locator(PAGE_CLOSE).click(); await expect(page).toHaveURL(/\/$/);
 });
 test('P7 an ungranted user sees no Home button and gets the IFAV denial notice', async ({ page, browser, pilot, homeButton: _homeButton }, info) => {
   test.skip(!desktop(info.project.name), 'Desktop permission proof');
@@ -271,4 +274,26 @@ test('P7 an ungranted user sees no Home button and gets the IFAV denial notice',
     }
     throw error;
   } finally { await context.close(); }
+});
+
+test('P8 an article opened from Home hands off to its own open filter bar', async ({ page, pilot, homeButton: _homeButton }) => {
+  const panel = page.locator(`[id="${pilot.dataset}_filterBar_panel"]`);
+  const hidden = /(?:^|\s)filterbar-panel--hidden(?:\s|$)/;
+  // A cold list may already show its filter bar on desktop. Close it before
+  // leaving so an unchanged or merely navigated list cannot satisfy the proof.
+  await page.goto(pilot.path, { waitUntil: 'domcontentloaded' });
+  await waitForActiveFilterbarLayout(page);
+  await closeActiveFilterbarIfOpen(page);
+  await expect(panel).toHaveClass(hidden);
+
+  await home(page);
+  const articleButton = page.locator(`.front-page-article-button[href="${pilot.pageURL}"]`);
+  await expect(articleButton).toHaveCount(1);
+  await articleButton.click();
+  await pageVisible(page);
+  await page.getByTestId('row-article-page-topbar-filters').click();
+  await expect(page.locator(PAGE)).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(pilot.path);
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toHaveClass(hidden);
 });
