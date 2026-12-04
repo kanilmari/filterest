@@ -24,11 +24,12 @@
     margin-block-end: 24px;
 }
 
-.image_first_page_view .row_article_page_image > img[hidden] {
+/* The picture sits in the ordinary article's carousel frame (owner K64): arrows, position, keys and swipes. */
+.image_first_page_view .row_article_page_image_frame > img[hidden] {
     display: none;
 }
 
-.image_first_page_view .row_article_page_image > img:not([hidden]) {
+.image_first_page_view .row_article_page_image_frame > img:not([hidden]) {
     display: block;
     width: 100%;
     height: auto;

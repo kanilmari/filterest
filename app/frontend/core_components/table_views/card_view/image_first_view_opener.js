@@ -609,7 +609,12 @@ export async function openImageFirstView({
     currentImageRow = pickShownRow(resolvedRows, cardPicture, openedImageChosen);
     imageEntries.push(...resolvedRows.map((row, index) => ({ row, index })));
     const stage = containedFigure ? buildRowArticlePageImage({
-        imageRow: currentImageRow, resolvePath: resolveImagePath, resolveAlt: resolveImageAltText,
+        imageRow: currentImageRow, imageRows: resolvedRows, resolvePath: resolveImagePath, resolveAlt: resolveImageAltText,
+        // Browsing replaces the entry's picture in the address; Back never steps through pictures.
+        onSelect: (row) => {
+            currentImageRow = row;
+            updateImageFirstViewImage(historyEntryId, row?.filename || "");
+        },
     }) : resolvedRows.length === 0 ? null : buildStage(article.recordTitle.text);
     if (!stage && photoRequired) {
         return null;

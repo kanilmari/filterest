@@ -1,7 +1,7 @@
 // C27_article_image_controls_idle.spec.ts
 // Proves shared idle controls and disabled alpha using owned one/two-image rows.
-// Connects classic/IFAV controls and the Page own top bar, which replaces the dialog close and never fades.
-// Page currently has no gallery arrows or record bar; that matrix gap is explicit.
+// Connects classic, IFAV and Page image arrows, and the Page own top bar, which replaces the dialog close and never fades.
+// Page browses its pictures like the article (owner K64) but has no record navigation; that matrix gap is explicit.
 import { test as base, expect, type APIRequestContext, type Locator, type Page } from '@playwright/test';
 import { openArticleDisclosure } from '../helpers/article-disclosures';
 import { login, loadCredentials } from '../helpers/auth';
@@ -163,34 +163,29 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
           const navigation = root.locator('.row_article_row_navigation_button');
           // Page's own top bar (owner K65, 4.12.2026) replaces the dialog's corner close and never fades.
           const barClose = root.locator('[data-testid="row-article-page-topbar-close"]');
-          const controls = presentation === 'page' ? [] : [previous, next, ...await navigation.all()];
+          const controls = [previous, next, ...await navigation.all()];
           if (presentation === 'page') {
             info.annotations.push({ type: 'WO93 matrix gap',
-              description: 'Page pilot omits image arrows and row navigation; owner decision required before adding visible controls.' });
-            await expect(previous).toHaveCount(0); await expect(next).toHaveCount(0);
-            await expect(navigation).toHaveCount(0);
+              description: 'Page has no record navigation (#188 E6, a separate owner decision).' });
             await expect(root.locator('[data-testid="modal-close-button"]')).toBeHidden();
             await expect(barClose).toBeVisible();
-          } else {
-            await expect(previous).toBeDisabled();
-            if (count === 1) await expect(next).toBeDisabled(); else await expect(next).toBeEnabled();
-            if (presentation === 'classic') {
-              await expect(navigation).toHaveCount(0);
-              await expect(page.getByTestId('row-article-record-bar').getByRole('button')).toHaveCount(3);
-            } else {
-              await expect(navigation).toHaveCount(2);
-            }
-            await expect(root.locator('[data-testid="row-article-image-position"]')).toHaveText(`1 / ${count}`);
           }
+          await expect(previous).toBeDisabled();
+          if (count === 1) await expect(next).toBeDisabled(); else await expect(next).toBeEnabled();
+          if (presentation === 'classic') {
+            await expect(navigation).toHaveCount(0);
+            await expect(page.getByTestId('row-article-record-bar').getByRole('button')).toHaveCount(3);
+          } else {
+            await expect(navigation).toHaveCount(presentation === 'page' ? 0 : 2);
+          }
+          await expect(root.locator('[data-testid="row-article-image-position"]')).toHaveText(`1 / ${count}`);
           // Remove opener focus so :focus-within does not intentionally hold classic controls.
           await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
           await image.hover();
           await expect(root).toHaveClass(new RegExp(activeClass));
           for (const control of controls) await expect.poll(() => effectiveOpacity(control)).toBeGreaterThan(0);
-          if (presentation !== 'page') {
-            await expect(previous).toHaveCSS('opacity', '0.28');
-            await expect(next).toHaveCSS('opacity', count === 1 ? '0.28' : '1');
-          }
+          await expect(previous).toHaveCSS('opacity', '0.28');
+          await expect(next).toHaveCSS('opacity', count === 1 ? '0.28' : '1');
           // The class deadline is exact even when touch CSS deliberately keeps controls visible.
           await image.hover({ position: { x: 1, y: 1 } });
           await Promise.all([
@@ -204,15 +199,15 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
           }
           if (presentation === 'page') expect(await effectiveOpacity(barClose)).toBe(1);
           if (touch) {
-            if (presentation !== 'page') await expect(previous).toHaveCSS('opacity', '0.28');
+            await expect(previous).toHaveCSS('opacity', '0.28');
             for (const control of controls) expect(await effectiveOpacity(control)).toBeGreaterThan(0);
           }
           if (!touch) {
             await image.hover();
             // Real hover on an existing actionable control holds the whole group.
             // A single-picture classic article has no actionable image arrow.
-            const hold = presentation === 'classic' ? (count === 2 ? next : null)
-              : presentation === 'page' ? null : root.locator('.row_article_row_navigation_button:enabled').first();
+            const hold = presentation !== 'ifav' ? (count === 2 ? next : null)
+              : root.locator('.row_article_row_navigation_button:enabled').first();
             if (hold) {
               await expect(hold).toBeEnabled();
               await hold.hover();
@@ -222,7 +217,7 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
               await image.hover();
               await inactive(root, activeClass);
             }
-            // Page has no fading control to hold; keyboard focus on its bar still reveals the dialog's controls.
+            // A single picture has no actionable arrow to hold; keyboard focus on Page's bar still reveals the controls.
             await keyboardReveal(page, hold ?? (presentation === 'page' ? barClose : root));
             await expect(root).toHaveClass(new RegExp(activeClass));
             for (const control of controls) await expect.poll(() => effectiveOpacity(control)).toBeGreaterThan(0);
@@ -235,4 +230,58 @@ for (const touch of [false, true]) test.describe(touch ? 'WO93 coarse pointer' :
         });
       });
   }
+});
+
+// Exercise actual Chromium TouchEvents and a deliberately stalled image response.
+test('K64 pinch leaves image selection alone and a slow replacement keeps the visible picture’s alt text', async ({ page, ownedImages }) => {
+  test.setTimeout(90_000);
+  const { root, image } = await openSurface(page, ownedImages.dataset, 2, 'page');
+  const frame = root.getByTestId('row-article-inline-media');
+  const position = frame.getByTestId('row-article-image-position');
+  await expect(position).toHaveText('1 / 2');
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const initial = await image.evaluate(node => {
+    const img = node as HTMLImageElement;
+    return { url: img.currentSrc, alt: img.alt };
+  });
+  let started = () => {};
+  let release = () => {};
+  const requestStarted = new Promise<void>(resolve => { started = resolve; });
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const firstUrl = new URL(initial.url);
+  await page.route(url => url.origin === firstUrl.origin
+      && url.pathname.startsWith(firstUrl.pathname.slice(0, firstUrl.pathname.lastIndexOf('/') + 1))
+      && url.pathname !== firstUrl.pathname, async route => {
+    if (route.request().resourceType() !== 'image') return route.continue();
+    started();
+    await held;
+    await route.continue();
+  });
+  try {
+    await frame.evaluate((target) => {
+      const touch = (identifier: number, x: number) => new Touch({ identifier, target, clientX: x, clientY: 100 });
+      const dispatch = (type: string, touches: Touch[], changedTouches: Touch[]) =>
+        target.dispatchEvent(new TouchEvent(type, { bubbles: true, touches, changedTouches }));
+      const a = touch(1, 150), b = touch(2, 200);
+      dispatch('touchstart', [a], [a]);
+      dispatch('touchstart', [a,b], [b]);
+      dispatch('touchend', [a], [touch(2,50)]);
+      dispatch('touchend', [], [a]);
+    });
+    await expect(position).toHaveText('1 / 2');
+    await frame.evaluate((target) => {
+      const start = new Touch({ identifier: 3, target, clientX: 220, clientY: 100 });
+      const end = new Touch({ identifier: 3, target, clientX: 120, clientY: 105 });
+      target.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [start], changedTouches: [start] }));
+      target.dispatchEvent(new TouchEvent('touchend', { bubbles: true, touches: [], changedTouches: [end] }));
+    });
+    await expect(position).toHaveText('2 / 2');
+    await Promise.race([requestStarted, new Promise((_, reject) => setTimeout(() => reject(new Error('No new image request')), 10_000))]);
+    expect(await image.evaluate(node => {
+      const img = node as HTMLImageElement;
+      return { url: img.currentSrc, alt: img.alt };
+    })).toEqual(initial);
+  } finally { release(); }
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).currentSrc)).not.toBe(initial.url);
+  await expect.poll(() => image.evaluate(node => (node as HTMLImageElement).alt)).not.toBe(initial.alt);
 });

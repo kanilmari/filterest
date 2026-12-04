@@ -64,16 +64,16 @@ activeClass)` in `card_view/image_controls_idle.js`: activity reveals controls,
 1200 ms of pointer inactivity hides them, hovering a control holds them, focus
 reveals them, pointerleave schedules hiding, and teardown clears listeners and
 timers. Classic's image arrows and position share its active class. Its record bar stays visible while the title is in view and scrolls with the article.
-IFAV's arrows and top record buttons share the modal active class. Page currently
-has a plain contained image, with no image arrows or record bar; its own top bar
+IFAV's arrows and top record buttons share the modal active class. Page's image
+arrows and position share it as well; Page has no record bar, and its own top bar
 replaces the dialog's Close and never fades (see Cifav top bar below). Keyboard
 focus still reveals controls.
 
 On `(hover: none), (pointer: coarse)` inputs, classic controls remain visible
 (including the image position). IFAV arrows, Close, record buttons and image
 position remain visible at idle, with the scroll hint still suppressed after
-70 px of scrolling. Page's top bar stays visible on every input; it has no arrows or
-record bar. The shared timer still expires its active class on touch; CSS owns
+70 px of scrolling. Page's arrows and image position remain visible at idle on
+touch like IFAV's, and its top bar stays visible on every input; it has no record bar. The shared timer still expires its active class on touch; CSS owns
 these visibility exceptions. Existing fades and reduced-motion rules are unchanged.
 
 Disabled `.row_article_image_first_arrow` and `.big_card_thumbnail_carousel_button`
@@ -100,6 +100,25 @@ the original `min(40dvh, 360px)` cap; the existing phone layout rules still appl
 The selected photo’s localized caption and photographer link follow the
 dataset’s caption position. Both placements use the displayed photo’s width,
 including when a portrait is narrower than the text column.
+
+Page browses the row's pictures with the ordinary article's carousel frame (owner
+K64, 2026-12-04; `row_article_page_image.js`): the arrows at the sides, the
+position ("2 / 4") in the top corner, the arrow keys and horizontal swipes. The
+whole picture stays contained as above, and its caption follows the picture shown.
+Browsing starts on the same picture as before, does not wrap around, and replaces
+the picture in the entry's address, so Back never steps through pictures. A single
+picture shows "1 / 1" with both arrows disabled, as the ordinary article does. A
+failed opening picture leaves no box; a picture that fails later keeps the frame
+and arrows so the reader can browse past it, but paints nothing. A language switch
+moves the picture element, so the chosen picture stays.
+
+The ordinary article's carousel, the IFAV stage and Page share one navigator,
+`row_article_image_navigator.js` (#188 E4): ArrowLeft and ArrowRight move one
+picture, except in links and fields or with Alt, Ctrl or Meta held. A swipe moves
+after 44 px of horizontal travel, unless it starts on a button or link or travels
+more vertically than horizontally. The article gallery and the stage pick their
+shown row with one comparison, `rowArticleImageRowsMatch` (stored rows by id,
+others by picture identity).
 
 Like the other article views and the [result cards](Card_Field_Presentation.md#reading-hyphenation),
 CIFAV hyphenates its reading title and description using the field's displayed

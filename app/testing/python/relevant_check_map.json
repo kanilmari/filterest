@@ -146,6 +146,27 @@
       ]
     },
     {
+      "area": "Article picture navigation",
+      "paths": [
+        "app/frontend/core_components/table_views/card_view/row_article_image_navigator.js",
+        "app/frontend/core_components/table_views/card_view/row_article_image_first_stage.js",
+        "app/frontend/core_components/table_views/card_view/row_article_inline_media.js",
+        "app/frontend/core_components/table_views/card_view/row_article_page_image.js"
+      ],
+      "specs": [
+        "app/testing/e2e/C_card_view/C10_image_first_article.spec.ts",
+        "app/testing/e2e/C_card_view/C22_article_image_arrows_probe.spec.ts",
+        "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts",
+        "app/testing/e2e/C_card_view/C27_article_image_controls_idle.spec.ts",
+        "app/testing/e2e/C_card_view/C32_row_presentation_choice.spec.ts",
+        "app/testing/e2e/C_card_view/C34_visitor_row_address_image_first.spec.ts"
+      ],
+      "projects": [
+        "desktop-card",
+        "mobile-card"
+      ]
+    },
+    {
       "area": "Card and dataset links",
       "paths": [
         "app/frontend/core_components/navigation/nav_engine/live_link_address.js",

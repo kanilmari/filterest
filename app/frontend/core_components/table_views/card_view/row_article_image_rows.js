@@ -33,6 +33,21 @@ export function resolveRowArticlePictureIdentity(value) {
 }
 
 /**
+ * Whether two image rows are the same picture: stored rows match by id, rows
+ * without one (a card-only picture) by picture identity. The article gallery and
+ * the image-first stage both pick their shown row with it (#188 E4).
+ */
+export function rowArticleImageRowsMatch(left, right) {
+    if (!left || !right) {
+        return false;
+    }
+    if (left.id != null || right.id != null) {
+        return String(left.id) === String(right.id);
+    }
+    return resolveRowArticlePictureIdentity(left.filename) === resolveRowArticlePictureIdentity(right.filename);
+}
+
+/**
  * Keeps image rows in the order given, dropping other assets, rows without a stored
  * name and later rows whose picture an earlier row already shows. The server orders
  * gallery rows itself (K120), so the browser never re-sorts them.

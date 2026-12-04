@@ -13,6 +13,7 @@ import {
 } from "./row_article_image_rows.js";
 import { syncRowArticleInlineImageCaptions } from "./row_article_image_caption.js";
 import { buildRowArticleImageArrow, buildRowArticleImagePosition } from "./row_article_image_controls.js";
+import { bindRowArticleImageNavigation } from "./row_article_image_navigator.js";
 import { syncRowArticleRecordBar, disposeRowArticleRecordBar } from "./row_article_record_bar.js";
 
 import { installImageControlsIdle } from "./image_controls_idle.js";
@@ -119,28 +120,7 @@ function buildInlineMedia(container, article, initialContext) {
     function browse(nextIndex) {
         if (select(nextIndex)) viewerChose = true;
     }
-    frame.addEventListener("keydown", event => {
-        if (!canInteract()) return;
-        if (event.target.closest("a, input, textarea, select") || event.altKey || event.ctrlKey || event.metaKey) return;
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-            event.preventDefault(); event.stopPropagation();
-            browse(index + (event.key === "ArrowLeft" ? -1 : 1));
-        }
-    }, { signal: events.signal });
-    let touchStart = null;
-    frame.addEventListener("touchstart", event => {
-        if (!canInteract()) return;
-        touchStart = event.target.closest("button, a") ? null : event.touches?.[0] || null;
-    }, { passive: true, signal: events.signal });
-    frame.addEventListener("touchend", event => {
-        const end = event.changedTouches?.[0], start = touchStart;
-        touchStart = null;
-        if (!canInteract() || !start || !end) return;
-        const delta = end.clientX - start.clientX;
-        if (Math.abs(delta) >= 44 && Math.abs(delta) > Math.abs(end.clientY - start.clientY)) {
-            browse(index + (delta > 0 ? -1 : 1));
-        }
-    }, { passive: true, signal: events.signal });
+    bindRowArticleImageNavigation(frame, { step: delta => browse(index + delta), canInteract, signal: events.signal });
     return { dispose() {
         disposed = true;
         teardownControls();

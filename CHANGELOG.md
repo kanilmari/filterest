@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- The page-sized image-first article can browse all of the row’s pictures with arrows, a position indicator, arrow keys and horizontal swipes. All three article presentations use the same keyboard and swipe rules, so modified arrow keys, pinches and mostly vertical swipes leave the picture unchanged.
 - A card’s detail fields open the page-sized image-first article with Details in view when the reader has access. The description still behaves like the title.
 - The page-sized image-first article has its own toolbar for the menu, dataset name and icon, close and filters. It hides when scrolling down and returns when scrolling up. On phones the buttons use the full toolbar cells.
 - Add selectable K and J site icons with matching light and dark Home variants.

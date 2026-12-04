@@ -1059,6 +1059,18 @@ describe('opt-in Page layout', () => {
         expect(link.rel).toBe('noopener noreferrer');
         expect(loadSession.fetchDynamicChildren).not.toHaveBeenCalled();
     });
+    test('browsing Page pictures replaces the picture in the address without adding Back steps', async () => {
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view',
+            imageRows: [{ filename: 'one.png' }, { filename: 'two.png' }] });
+        const shell = document.querySelector('.image_first_page_view');
+        expect(shell.querySelector('[data-testid="row-article-image-position"]').textContent).toBe('1 / 2');
+        const steps = history.length;
+        shell.querySelector('[data-testid="row-article-image-next"]').click();
+        expect(new URLSearchParams(location.hash.slice(1)).get('image')).toBe('two.png');
+        expect(new URL(location.href).searchParams.get('view')).toBe('image_first_page_view');
+        expect(history.length).toBe(steps);
+    });
+
     test('no image still opens the article and creates no image box or placeholder', async () => {
         expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' })).not.toBeNull();
         const shell = document.querySelector('.image_first_page_view');

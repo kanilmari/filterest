@@ -10,7 +10,7 @@ import {
     resolveImageAltText,
     resolveRowArticleImageRows,
     resolveRowArticleMainImageRow,
-    resolveRowArticlePictureIdentity,
+    rowArticleImageRowsMatch as imageRowsMatch,
 } from "./row_article_image_rows.js";
 import { createImageElement } from "./card_avatar_builder.js";
 import { CARD_IMAGE_RENDER_SLOTS } from "./card_image_render_options.js";
@@ -488,16 +488,6 @@ function buildDisabledThumbnailPlaceholder() {
     return placeholder;
 }
 
-// Stored rows match by id; rows without one, such as a card-only picture, by picture identity.
-function imageRowsMatch(left, right) {
-    if (!left || !right) {
-        return false;
-    }
-    if (left.id != null || right.id != null) {
-        return String(left.id) === String(right.id);
-    }
-    return resolveRowArticlePictureIdentity(left.filename) === resolveRowArticlePictureIdentity(right.filename);
-}
 
 function usesSharedAssetChildDataset(childTableData) {
     return String(childTableData?.relation_kind || "").trim().toLowerCase() === "shared_asset";

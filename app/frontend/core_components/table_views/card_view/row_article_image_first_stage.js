@@ -10,8 +10,9 @@ import { CARD_IMAGE_RENDER_SLOTS } from "./card_image_render_options.js";
 import { isSvgImageAsset } from "./svg_image_presentation.js";
 import { setRowArticleImageCaption } from "./row_article_image_caption.js";
 import { addCardResourceListener, disposeCardResources, registerCardResource } from "./card_resource_lifecycle.js";
+import { bindRowArticleImageNavigation } from "./row_article_image_navigator.js";
+import { rowArticleImageRowsMatch } from "./row_article_image_rows.js";
 
-const SWIPE_NAVIGATION_THRESHOLD_PX = 44;
 const SVG_BACKDROP_RASTER_MAX_EDGE_PX = 1024;
 const SVG_BACKDROP_IMAGE_READY_TIMEOUT_MS = 2000;
 const imageFirstStageTransitionMediaStates = new WeakMap();
@@ -207,16 +208,6 @@ function scrollToArticleContent(stage) {
     });
 }
 
-function rowsMatch(left, right) {
-    if (!left || !right) {
-        return false;
-    }
-    if (left.id != null || right.id != null) {
-        return String(left.id) === String(right.id);
-    }
-    return String(left.filename || "") === String(right.filename || "");
-}
-
 function isPointInsideContainedImage(event, image) {
     const bounds = image.getBoundingClientRect();
     const naturalWidth = Number(image.naturalWidth);
@@ -364,7 +355,7 @@ export function buildRowArticleImageFirstStage({
     revealCluster.appendChild(bottomControls);
 
     const activeIndex = () => {
-        const index = imageEntries.findIndex(({ row }) => rowsMatch(row, getActiveRow()));
+        const index = imageEntries.findIndex(({ row }) => rowArticleImageRowsMatch(row, getActiveRow()));
         return index >= 0 ? index : 0;
     };
 
@@ -470,16 +461,6 @@ export function buildRowArticleImageFirstStage({
         sync();
     }
 
-    stage.addEventListener("keydown", (event) => {
-        if (event.key === "ArrowLeft") {
-            event.preventDefault();
-            activateRelative(-1);
-        } else if (event.key === "ArrowRight") {
-            event.preventDefault();
-            activateRelative(1);
-        }
-    });
-
     addCardResourceListener(stage, "click", (event) => {
         if (isBackdropActivationTarget(event, stage, mediaElement)
             && typeof onBackdropActivate === "function") {
@@ -487,23 +468,9 @@ export function buildRowArticleImageFirstStage({
         }
     });
 
-    let touchStartX = null;
-    stage.addEventListener("touchstart", (event) => {
-        touchStartX = event.touches?.[0]?.clientX ?? null;
-    }, { passive: true });
-    stage.addEventListener("touchend", (event) => {
-        const touchEndX = event.changedTouches?.[0]?.clientX;
-        if (touchStartX == null || !Number.isFinite(touchEndX)) {
-            touchStartX = null;
-            return;
-        }
-        const deltaX = touchEndX - touchStartX;
-        touchStartX = null;
-        if (Math.abs(deltaX) < SWIPE_NAVIGATION_THRESHOLD_PX) {
-            return;
-        }
-        activateRelative(deltaX > 0 ? -1 : 1);
-    }, { passive: true });
+    // The same keys and swipes as the article's carousel: not in links or fields, not with
+    // modifier keys, not from a control and not on a mostly vertical swipe (#188 E4, V2).
+    bindRowArticleImageNavigation(stage, { step: activateRelative });
 
     stage.append(revealCluster, previousButton, nextButton, position);
     sync();

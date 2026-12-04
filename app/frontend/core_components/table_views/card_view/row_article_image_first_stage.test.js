@@ -22,7 +22,7 @@ import {
 import { disposeCardResources } from "./card_resource_lifecycle.js";
 
 function createStage(rows, options = {}) {
-    let activeRow = rows[0];
+    let activeRow = options.activeRow || rows[0];
     const selected = [];
     const onBackdropActivate = vi.fn();
     const result = buildRowArticleImageFirstStage({
@@ -178,16 +178,44 @@ describe("row article image-first stage", () => {
         }));
 
         const touchStart = new Event("touchstart", { bubbles: true });
-        Object.defineProperty(touchStart, "touches", { value: [{ clientX: 120 }] });
+        Object.defineProperty(touchStart, "touches", { value: [{ clientX: 120, clientY: 300 }] });
         element.dispatchEvent(touchStart);
         const touchEnd = new Event("touchend", { bubbles: true });
-        Object.defineProperty(touchEnd, "changedTouches", { value: [{ clientX: 190 }] });
+        Object.defineProperty(touchEnd, "changedTouches", { value: [{ clientX: 190, clientY: 305 }] });
         element.dispatchEvent(touchEnd);
 
         expect(selected).toEqual([2, 3, 2]);
         expect(element.querySelector("img").getAttribute("src")).toBe("/storage/two.jpg");
         expect(element.querySelector("[data-testid='row-article-image-previous']")
             .getAttribute("aria-label")).toBe("Previous image");
+    });
+
+    test("leaves modified arrow keys, diagonal swipes and swipes from its arrows alone (#188 E4)", () => {
+        const rows = [{ id: 1, filename: "one.jpg", alt: "One" }, { id: 2, filename: "two.jpg", alt: "Two" }];
+        const { element, selected } = createStage(rows);
+        const touch = (target, from, to) => {
+            const start = new Event("touchstart", { bubbles: true });
+            Object.defineProperty(start, "touches", { value: [from] });
+            target.dispatchEvent(start);
+            const end = new Event("touchend", { bubbles: true });
+            Object.defineProperty(end, "changedTouches", { value: [to] });
+            target.dispatchEvent(end);
+        };
+        const modified = new KeyboardEvent("keydown", { key: "ArrowRight", ctrlKey: true, bubbles: true, cancelable: true });
+        element.dispatchEvent(modified);
+        // Scrolling the article down with a slightly sideways finger.
+        touch(element, { clientX: 100, clientY: 400 }, { clientX: 170, clientY: 180 });
+        touch(element.querySelector("[data-testid='row-article-image-next']"), { clientX: 300, clientY: 400 }, { clientX: 200, clientY: 400 });
+        expect(selected).toEqual([]);
+        expect(modified.defaultPrevented).toBe(false);
+    });
+
+    test("finds the shown picture by its identity when the rows name it differently (#188 E4)", () => {
+        const rows = [{ filename: "one.jpg", alt: "One" }, { filename: "two.jpg", alt: "Two" }, { filename: "three.jpg", alt: "Three" }];
+        // The same picture by its full storage address, as an opened image arrives.
+        const { element } = createStage(rows, { activeRow: { filename: "/storage/two.jpg" } });
+        expect(element.querySelector("[aria-live='polite']").textContent).toBe("2 / 3");
+        expect(element.querySelector("img").getAttribute("src")).toBe("/storage/two.jpg");
     });
 
     test("shows the active image caption as an overlay and updates it with navigation", () => {

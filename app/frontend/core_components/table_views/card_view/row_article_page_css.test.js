@@ -18,7 +18,7 @@ const css = readFileSync(join(directory, 'row_article_page.css'), 'utf8');
 test('Page contains a taller desktop image and keeps the original phone cap at the end', () => {
     expect(withoutPhone(css)).toContain('--page-image-height-limit: 80dvh;');
     expect(withoutPhone(css)).toContain('width: min(100%, calc(var(--page-image-height-limit) * var(--page-image-ratio)));');
-    expect(withoutPhone(css)).toMatch(/\.image_first_page_view \.row_article_page_image > img:not\(\[hidden\]\)\s*\{[^}]*width: 100%;[^}]*height: auto;[^}]*max-height: var\(--page-image-height-limit\);[^}]*object-fit: contain;/s);
+    expect(withoutPhone(css)).toMatch(/\.image_first_page_view \.row_article_page_image_frame > img:not\(\[hidden\]\)\s*\{[^}]*width: 100%;[^}]*height: auto;[^}]*max-height: var\(--page-image-height-limit\);[^}]*object-fit: contain;/s);
     expect(withoutPhone(css)).not.toContain('min(40dvh, 360px)');
     expectPhoneRule(css, '.image_first_page_view .row_article_page_image', {
         '--page-image-height-limit': 'min(40dvh, 360px)',
