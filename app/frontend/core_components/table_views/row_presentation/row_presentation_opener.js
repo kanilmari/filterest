@@ -14,9 +14,8 @@ import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preferen
 import { getTranslationForKey } from "../../lang/translation_handler.js";
 import { showToast } from "../../../reusable_components/notifications/toast_notification_printer.js";
 import { showArticleViewAccessDenied } from "../card_view/article_view_access.js";
-import { IMAGE_FIRST_VIEW_KEY } from "../dataset_view_registry.js";
+import { articlePresentation } from "../../../shared/article_presentations/contract_reader.js";
 import {
-    IMAGE_FIRST_PAGE_VIEW_KEY,
     beginRowPresentationRequest,
     canChooseRowPresentation,
     showRowPresentationFailed,
@@ -57,7 +56,7 @@ export async function openChosenRowPresentation({
     notifyEmpty = showNoRowsNotice,
     notifyFailed = showRowPresentationFailed,
 } = {}) {
-    if (![IMAGE_FIRST_VIEW_KEY, IMAGE_FIRST_PAGE_VIEW_KEY].includes(viewKey) || !tableName) {
+    if (articlePresentation(viewKey)?.host !== "image_modal" || !tableName) {
         return { status: "unsupported" };
     }
     // A later activation (Article included), another dataset or any address
@@ -107,7 +106,7 @@ export async function openChosenRowPresentation({
         const result = await openImageFirstView({
             tableName,
             rowItem: { id: target.rowId },
-            layout: viewKey === IMAGE_FIRST_PAGE_VIEW_KEY ? "page" : "image_first",
+            viewKey,
             presentationChoice: true,
             isCurrent,
             // The opener already showed the shared route denial; never add a second notice.

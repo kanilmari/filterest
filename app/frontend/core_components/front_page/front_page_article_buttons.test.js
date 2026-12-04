@@ -202,7 +202,7 @@ test('only an unmodified Home Page click borrows the shared opener and preserves
     const click = new MouseEvent('click', { button: 0, bubbles: true, cancelable: true });
     link.dispatchEvent(click); expect(click.defaultPrevented).toBe(true);
     await vi.waitFor(() => expect(mocks.openPage).toHaveBeenCalledOnce());
-    expect(mocks.openPage).toHaveBeenCalledWith(expect.objectContaining({ tableName: 'system_about', rowItem: { id: '5' }, layout: 'page' }));
+    expect(mocks.openPage).toHaveBeenCalledWith(expect.objectContaining({ tableName: 'system_about', rowItem: { id: '5' }, viewKey: 'image_first_page_view' }));
     expect(link.getAttribute('href')).toBe('/contact/5?view=image_first_page_view');
 });
 

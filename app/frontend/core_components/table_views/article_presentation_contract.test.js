@@ -3,11 +3,13 @@
 // Connects registry, K379 access guard and legacy disclosure settings.
 // Prevents a future route split from silently changing today's compatibility gate.
 import { describe, expect, test } from 'vitest';
-import { ARTICLE_PRESENTATION_CONTRACT as contract, LEGACY_ARTICLE_BLOCKS } from '../../shared/article_presentations/contract_reader.js';
+import { ARTICLE_PRESENTATION_CONTRACT as contract, ARTICLE_PRESENTATIONS, articlePresentation } from '../../shared/article_presentations/contract_reader.js';
 import { ARTICLE_VIEW_KEY, IMAGE_FIRST_VIEW_KEY, DATASET_VIEW_DEFINITIONS,
     getDatasetViewDefinition, normalizeDatasetViewKey } from './dataset_view_registry.js';
 import { ARTICLE_VIEW_ROUTE } from './card_view/article_view_access.js';
 import { ROW_ARTICLE_VIEW_KEY } from './card_view/row_article_data_fetcher.js';
+import { ROW_PRESENTATIONS } from './row_presentation/row_presentation_choice.js';
+import { ARTICLE_BUTTON_VIEWS } from '../admin_tools/front_page_article_row_picker.js';
 
 import orderExamples from '../../../testing/shared_contracts/legacy_ifav_order_examples.json' with { type: 'json' };
 import { sortColumnsByRole } from './card_view/row_article_opener_helpers.js';
@@ -35,7 +37,8 @@ describe('article presentation contract drift', () => {
         expect(normalizeDatasetViewKey(nonStringKey)).toBe(nonStringKey);
     });
     test('owns supported blocks and every approved opener default as immutable data', () => {
-        expect(LEGACY_ARTICLE_BLOCKS).toEqual({ classic: contract.blocks, image_first: ['details'] });
+        expect(ARTICLE_PRESENTATIONS.map(({ section_key, blocks }) => [section_key, blocks])).toEqual([
+            ['classic', contract.blocks], ['image_first', ['details']], ['image_first_page_view', ['details']]]);
         expect(contract.absent_block_initial_open).toBe(false);
         expect(Object.keys(contract.opener_defaults).sort()).toEqual([
             'article-image', 'calendar-event', 'card-body', 'card-image', 'card-summary', 'card-title',
@@ -47,6 +50,37 @@ describe('article presentation contract drift', () => {
                 ? 'image_first_view' : 'article_view');
         }
         expect(Object.isFrozen(contract.presentations.article_view.blocks)).toBe(true);
+    });
+});
+
+describe('one descriptor per presentation', () => {
+    const policy = (host, projection_view_key, media_kind, flags) => ({ host, projection_view_key, media_kind,
+        ...Object.fromEntries(['record_navigation', 'editable', 'language_redraw', 'photo_required', 'instant_open',
+            'background_media_hold', 'home_button_view'].map(name => [name, flags.includes(name)])) });
+    test.each([
+        ['article_view', ['article', 'big_card', 'row_article'], policy('dataset_article', 'article_view', 'inline_carousel',
+            ['record_navigation', 'editable', 'language_redraw', 'home_button_view'])],
+        ['image_first_view', [], policy('image_modal', 'article_view', 'viewport_stage',
+            ['record_navigation', 'photo_required', 'instant_open'])],
+        ['image_first_page_view', [], policy('image_modal', 'image_first_page_view', 'contained_figure',
+            ['language_redraw', 'background_media_hold', 'home_button_view'])],
+    ])('%s', (key, aliases, expected) => {
+        const descriptor = articlePresentation(key);
+        expect(descriptor).toMatchObject({ ...contract.presentations[key], ...expected, key, aliases });
+        expect(Object.isFrozen(descriptor) && Object.isFrozen(descriptor.aliases)).toBe(true);
+        for (const alias of aliases) expect(articlePresentation(alias)).toBe(descriptor);
+    });
+    test('lists every presentation in menu order and recognizes nothing else', () => {
+        expect(ARTICLE_PRESENTATIONS.map(({ key }) => key)).toEqual(Object.keys(contract.presentations));
+        expect(ROW_PRESENTATIONS).toEqual([
+            { viewKey: 'article_view', langKey: 'view_article' },
+            { viewKey: 'image_first_view', langKey: 'view_image_first' },
+            { viewKey: 'image_first_page_view', langKey: 'article_presentations_page' },
+        ]);
+        expect(ARTICLE_BUTTON_VIEWS).toEqual(['article_view', 'image_first_page_view']);
+        for (const other of ['card', 'classic', 'image_first', 'page', 'toString', '__proto__', '', null, undefined, 3, ['article_view']]) {
+            expect(articlePresentation(other)).toBeNull();
+        }
     });
 });
 

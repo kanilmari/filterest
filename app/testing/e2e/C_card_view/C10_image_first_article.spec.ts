@@ -102,9 +102,9 @@ test.describe('C10 — Standalone Image-first View', () => {
         timeout: 15_000,
       });
       await expect(page.locator('[data-testid="row-article-image-first-stage"]')).toHaveCount(0);
-      await expect(page.locator('[data-testid="big-card-container"]')).not.toHaveAttribute(
+      await expect(page.locator('[data-testid="big-card-container"]')).toHaveAttribute(
         'data-article-presentation',
-        /.+/,
+        'article_view',
       );
 
       // Opening the same image from article view must retain the bounded

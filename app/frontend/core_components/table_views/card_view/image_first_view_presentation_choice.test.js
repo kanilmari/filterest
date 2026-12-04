@@ -156,7 +156,7 @@ describe("explicit Page choice", () => {
     test("opens Page without an image and without the Article route", async () => {
         grants.delete("/ui/view/article_view");
         vi.mocked(fetchDatasetData).mockResolvedValueOnce({ columns: ["title"], data: [{ id: 3, title: "Page" }], types: {} });
-        expect(await openImageFirstView({ tableName: "examples", rowItem: { id: 3 }, layout: "page",
+        expect(await openImageFirstView({ tableName: "examples", rowItem: { id: 3 }, viewKey: "image_first_page_view",
             presentationChoice: true })).not.toBeNull();
         expect(fetchDatasetData).toHaveBeenCalledWith(expect.objectContaining({ view_key: "image_first_page_view" }));
         const view = document.querySelector(".image_first_page_view");

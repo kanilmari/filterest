@@ -4,20 +4,19 @@
 // Exists because the viewer reuses the article content builder used by cards.
 
 import { applyArticleViewAffordance, canOpenArticleView, requireArticleViewAccess } from './article_view_access.js';
+import { IMAGE_FIRST_VIEW_KEY } from '../dataset_view_registry.js';
 import { PHONE_BREAKPOINT_PX } from '../../../ui_config.js';
 
 const imageFirstActivationBindings = new WeakMap();
 
-function imageViewKey(layout) {
-    return layout === "page" ? "image_first_page_view" : "image_first_view";
+/** A card list's photo opens Page on a phone; every other image opens IFAV. */
+function imageViewKey(cardListImage) {
+    if (cardListImage && window.innerWidth <= PHONE_BREAKPOINT_PX) return "image_first_page_view";
+    return IMAGE_FIRST_VIEW_KEY;
 }
 
-function imageLayout(cardListImage, layout) {
-    return cardListImage && window.innerWidth <= PHONE_BREAKPOINT_PX ? "page" : layout;
-}
-
-function applyImageAffordance(element, layout) {
-    const allowed = canOpenArticleView(imageViewKey(layout));
+function applyImageAffordance(element, viewKey) {
+    const allowed = canOpenArticleView(viewKey);
     if (element.dataset.articleAccess === (allowed ? "allowed" : "denied")) return;
     element.tabIndex = 0;
     element.setAttribute("role", "button");
@@ -28,11 +27,11 @@ function applyImageAffordance(element, layout) {
 
 // The existing card resize pass updates keyboard access when the presentation changes.
 export function refreshCardListImageAffordance(element) {
-    applyImageAffordance(element, imageLayout(true));
+    applyImageAffordance(element, imageViewKey(true));
 }
 
 export async function activateImageFirstView(options) {
-    if (!requireArticleViewAccess(imageViewKey(options.layout))) return null;
+    if (!requireArticleViewAccess(options.viewKey ?? IMAGE_FIRST_VIEW_KEY)) return null;
     const { openImageFirstView } = await import("./image_first_view_opener.js");
     return openImageFirstView(options);
 }
@@ -59,15 +58,14 @@ export function bindImageFirstViewActivation(
         element.removeEventListener("keydown", previousBinding.keydown);
     }
     const openImageView = (event) => {
-        const layout = imageLayout(cardListImage, options.layout);
-        if (!requireArticleViewAccess(imageViewKey(layout))) {
+        const viewKey = imageViewKey(cardListImage);
+        if (!requireArticleViewAccess(viewKey)) {
             event?.preventDefault();
             event?.stopPropagation();
             return;
         }
         // The clicked media lets the view grow at once from the photo already on screen.
-        const openOptions = { ...viewerOptions, sourceMedia: element };
-        void activate(layout ? { ...openOptions, layout } : openOptions).catch((error) => {
+        void activate({ ...viewerOptions, sourceMedia: element, viewKey }).catch((error) => {
             console.warn(
                 "image-first view could not be opened",
                 error?.message || error,
@@ -77,7 +75,7 @@ export function bindImageFirstViewActivation(
 
     element.dataset.imageFirstSrc = imageSrc;
     element.toggleAttribute("data-card-list-image", Boolean(cardListImage));
-    applyImageAffordance(element, imageLayout(cardListImage, options.layout));
+    applyImageAffordance(element, imageViewKey(cardListImage));
     const handleKeydown = (event) => {
         if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();

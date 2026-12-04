@@ -14,6 +14,7 @@ import { HISTORY_ENTRY_ID } from "../../navigation/nav_engine/history_entry_stat
 import { getApplicationAddressWriteRevision } from "../../navigation/nav_engine/address_write_revision.js";
 import { getSelectedDataset } from "../../state_stores/dataset_selection_saver.js";
 import { VIEW_DEACTIVATE_EVENT } from "../../../reusable_components/view_lifecycle_events.js";
+import { ARTICLE_PRESENTATIONS } from "../../../shared/article_presentations/contract_reader.js";
 import { canOpenArticleView } from "../card_view/article_view_access.js";
 import { getTranslationForKey } from "../../lang/translation_handler.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
@@ -23,7 +24,6 @@ import { readTabSessionValue, writeTabSessionValue, removeTabSessionValue } from
 import { showToast } from "../../../reusable_components/notifications/toast_notification_printer.js";
 import {
     ARTICLE_VIEW_KEY,
-    IMAGE_FIRST_VIEW_KEY,
     getDatasetViewLabelForLanguage,
 } from "../dataset_view_registry.js";
 
@@ -60,11 +60,8 @@ const MENU_COPY = Object.freeze({
 });
 
 /** The three presentations in menu order. */
-export const ROW_PRESENTATIONS = Object.freeze([
-    Object.freeze({ viewKey: ARTICLE_VIEW_KEY, langKey: "view_article" }),
-    Object.freeze({ viewKey: IMAGE_FIRST_VIEW_KEY, langKey: "view_image_first" }),
-    Object.freeze({ viewKey: IMAGE_FIRST_PAGE_VIEW_KEY, langKey: "article_presentations_page" }),
-]);
+export const ROW_PRESENTATIONS = Object.freeze(ARTICLE_PRESENTATIONS.map(
+    ({ key, picker_lang_key }) => Object.freeze({ viewKey: key, langKey: picker_lang_key })));
 
 function pickLocale(copy, language) {
     const normalized = String(language || "").trim().toLowerCase().replaceAll("_", "-");

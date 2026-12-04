@@ -11,14 +11,17 @@ import { resolveDatasetDisplayValue, bindDatasetLanguageRenderer } from '../tabl
 import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_reader.js';
 import { parseRoleString } from '../table_views/card_view/card_field_formatter.js';
 import { resolveRowOpening } from '../table_views/row_presentation/row_presentation_dispatcher.js';
+import { ARTICLE_PRESENTATIONS, articlePresentation } from '../../shared/article_presentations/contract_reader.js';
 import { articleButtonCopy as copy } from './front_page_article_buttons_copy.js';
 
 const INITIAL_PAGE_SIZE = 20;
-const EXPLICIT_VIEWS = ['article_view', 'image_first_page_view'];
+/** The presentations a Home button may store (front_page_article_buttons.go accepts the same). */
+export const ARTICLE_BUTTON_VIEWS = Object.freeze(
+    ARTICLE_PRESENTATIONS.filter(({ home_button_view }) => home_button_view).map(({ key }) => key));
 
 /** The stored setting: an explicit view, or undefined when the button inherits. */
 export function articleButtonSetting(value) {
-    return EXPLICIT_VIEWS.includes(value) ? value : undefined;
+    return ARTICLE_BUTTON_VIEWS.includes(value) ? value : undefined;
 }
 
 /**
@@ -29,7 +32,7 @@ export async function articleButtonProjection(dataset, view, rowId, isCurrent) {
     const decision = await resolveRowOpening(dataset, { rowId, viewKey: articleButtonSetting(view) ?? null,
         useTabChoice: false, isCurrent });
     if (decision.status !== 'resolved') return null;
-    return decision.viewKey === 'image_first_page_view' ? decision.viewKey : 'article_view';
+    return articlePresentation(decision.viewKey).projection_view_key;
 }
 
 /** Mirrors front_page_article_title_resolver.go using only the authorized projection. */

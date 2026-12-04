@@ -298,7 +298,7 @@ Shared asset-linking is now visible in multiple frontend surfaces, not only the 
 
 A row-specific `/<preferred-name>/<id>?view=image_first_page_view` address, a
 Home article button pinned to that view, or an ordinary row opening that resolves
-to Page opens the shared `openImageFirstView` with `layout: "page"`. For ordinary
+to Page opens the shared `openImageFirstView` with that view key. For ordinary
 rows the browser checks the person's choice for the target dataset in this tab,
 then the dataset override and the site default.
 See [Row presentation choice](Image_First_Article.md#choosing-a-presentation-in-the-view-picker).

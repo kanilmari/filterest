@@ -4,6 +4,7 @@
 // Exists to decouple history restoration logic from the main navigation entry point.
 
 import { resolveRowAddress, rowBackingCollection } from "./row_address_presentation.js";
+import { articlePresentation } from '../../../shared/article_presentations/contract_reader.js';
 import { requireArticleViewAccess } from '../../table_views/card_view/article_view_access.js';
 import { hasDatasetAccessSnapshot, subscribeDatasetAccessRegistry } from './dataset_access_registry.js';
 import { handleImageFirstViewHistory } from "./image_first_view_history.js";
@@ -173,7 +174,7 @@ async function restoreHistoryEntryState(isCurrentNavigation, claimDatasetEntry) 
         return { rowUnavailable: true };
     }
     if (rowChoice?.status === "denied"
-        || (!rowChoice && ['article_view', 'image_first_view', 'image_first_page_view'].includes(requestedView)
+        || (!rowChoice && articlePresentation(requestedView)
             && !requireArticleViewAccess(requestedView))) {
         retainHistoryEntryAddress();
         return { articleAccessDenied: true };

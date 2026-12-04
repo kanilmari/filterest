@@ -9,6 +9,7 @@ import { captureLoadedDatasetRows } from "../dataset_loaded_rows.js";
 
 import { loadRowArticleSectionDefaults } from "./row_article_section_defaults.js";
 
+import { articlePresentation } from "../../../shared/article_presentations/contract_reader.js";
 import { ARTICLE_VIEW_KEY, resolveDatasetViewSelectionTarget } from "../dataset_view_registry.js";
 import { captureCardArticleReturn, getCardArticleOriginEntry } from "../../navigation/nav_engine/card_article_return_state.js";
 import { isSwitchedArticleEntry, writeHistoryEntry } from "../../navigation/nav_engine/history_entry_state.js";
@@ -174,6 +175,7 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
         /* -------------------------------------------------- *
          * 2. MODAALIN RUNKO  (<article> for semantic SEO)
          * -------------------------------------------------- */
+        const presentation = articlePresentation(ARTICLE_VIEW_KEY);
         const rowArticleElement = document.createElement("article");
         rowArticleElement.classList.add(
             "article_view",
@@ -183,6 +185,7 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
             "active_row_article",
         );
         rowArticleElement.dataset.testid = 'big-card-container';
+        rowArticleElement.dataset.articlePresentation = presentation.key;
         datasetAppearanceState.bind(rowArticleElement, table_name);
         // Store data for dynamic language refresh
         rowArticleElement._row = row_item;
@@ -216,7 +219,7 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
             tableName: table_name, dataTypes: data_types, surface: 'article', currentUserID: current_user_id });
         const row_presentation_label = recordTitle.text;
         if (!canCommit()) return;
-        const sectionDefaults = await loadRowArticleSectionDefaults(table_name, "classic");
+        const sectionDefaults = await loadRowArticleSectionDefaults(table_name, presentation.section_key);
         if (!canCommit()) return;
         const { rowArticleContentElement } = await buildRowArticleContent(
             row_item,

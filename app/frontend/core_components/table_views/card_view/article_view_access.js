@@ -3,7 +3,7 @@
 // Connects authoritative route grants, card affordances and the shared notice component.
 // Preserves the classic/IFAV gate and supplies the explicit Page pilot its own route.
 
-import { ARTICLE_PRESENTATION_CONTRACT } from '../../../shared/article_presentations/contract_reader.js';
+import { articlePresentation } from '../../../shared/article_presentations/contract_reader.js';
 import { hasRoutePermission } from '../../route_permission_checker.js';
 import { getLanguageWithBrowserFallback } from '../../state_stores/lang_preference_reader.js';
 import { showToast } from '../../../reusable_components/notifications/toast_notification_printer.js';
@@ -19,9 +19,7 @@ const COPY = Object.freeze({
 });
 
 export function canOpenArticleView(viewKey = 'article_view') {
-    const route = viewKey === 'image_first_page_view'
-        ? ARTICLE_PRESENTATION_CONTRACT.presentations[viewKey].permission_route : ARTICLE_VIEW_ROUTE;
-    return hasRoutePermission(route);
+    return hasRoutePermission(articlePresentation(viewKey)?.current_permission_route ?? ARTICLE_VIEW_ROUTE);
 }
 
 /** Explains denial locally before any opener commits its view or address. */

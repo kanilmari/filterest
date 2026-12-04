@@ -514,7 +514,7 @@ test('Page keeps its key, restores with the shared opener and returns to its Hom
     expect(location.search).toBe('?view=image_first_page_view');
     expect(location.hash).toContain('next.png');
     expect(await handleImageFirstViewHistory({ tableName: 'events', rowId: '185' })).toBe(true);
-    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ layout: 'page', restoringHistory: true, rowItem: { id: '185' } }));
+    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ viewKey: 'image_first_page_view', restoringHistory: true, rowItem: { id: '185' } }));
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     imageFirstViewDidClose(entryId);
     expect(back).toHaveBeenCalledOnce(); back.mockRestore();

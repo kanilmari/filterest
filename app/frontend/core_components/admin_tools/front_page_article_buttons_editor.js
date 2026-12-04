@@ -11,7 +11,7 @@ import { fetchCurrentUserProfile } from '../user_tools/current_user_profile_fetc
 import { showConfirmModal } from '../../reusable_components/modal/confirm_modal_builder.js';
 import { frontPageText } from './front_page_settings_controls.js';
 import { articleButtonCopy as copy } from './front_page_article_buttons_copy.js';
-import { articleButtonProjection, articleButtonSetting, createArticleRowPicker, resolveArticleButtonLabel,
+import { ARTICLE_BUTTON_VIEWS, articleButtonProjection, articleButtonSetting, createArticleRowPicker, resolveArticleButtonLabel,
 } from './front_page_article_row_picker.js';
 
 const MAX_BUTTONS = 10;
@@ -27,7 +27,7 @@ export function validArticleButtonConfiguration(value) {
         const valid = Number.isSafeInteger(item.table_uid) && item.table_uid > 0
             && typeof item.row_id === 'string' && /^(0|[1-9]\d*)$/.test(item.row_id)
             && typeof item.enabled === 'boolean' && !seen.has(identity)
-            && (item.view === undefined || ['article_view', 'image_first_page_view'].includes(item.view));
+            && (item.view === undefined || ARTICLE_BUTTON_VIEWS.includes(item.view));
         seen.add(identity);
         return valid;
     });
@@ -64,7 +64,7 @@ export function createFrontPageArticleButtonsEditor({ onSaved, onChange = () => 
     // The empty option is inheritance: it is shown as "Use default" and never stored.
     function presentationSelect(view, changed) {
         const select = document.createElement('select');
-        for (const [key, value] of [['inherit', ''], ['article_view', 'article_view'], ['image_first_page_view', 'image_first_page_view']]) {
+        for (const [key, value] of [['inherit', ''], ...ARTICLE_BUTTON_VIEWS.map(key => [key, key])]) {
             const option = translated('option', key); option.value = value; select.append(option);
         }
         select.value = articleButtonSetting(view) || '';

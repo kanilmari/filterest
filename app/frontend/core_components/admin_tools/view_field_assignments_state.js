@@ -3,6 +3,8 @@
 // Bridges view-field-set API responses and deterministic save/readback decisions.
 // Exists so targeting and mixed-assignment safeguards stay testable without DOM state.
 
+import { ARTICLE_KEYS } from "./article_presentations_state.js";
+
 function positiveInteger(value) {
     const normalized = Number(value);
     return Number.isSafeInteger(normalized) && normalized > 0 ? normalized : null;
@@ -469,7 +471,7 @@ export function resetAssignmentMatches(response, target) {
         if (siteID === null) return true;
         // Storage requires an explicit Article site bundle. Restoring its
         // ordered projection to metadata is the same editor-visible default.
-        const article = ["article_view", "image_first_view", "image_first_page_view"].includes(response?.view_key);
+        const article = ARTICLE_KEYS.includes(response?.view_key);
         const site = sharedFieldSetByID(response, siteID);
         return article && Boolean(site) && Array.isArray(response?.metadata_visible_columns)
             && JSON.stringify(site.visible_columns) === JSON.stringify(response.metadata_visible_columns);

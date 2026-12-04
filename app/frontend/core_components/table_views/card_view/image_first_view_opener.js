@@ -7,6 +7,8 @@ import { bindPageArticleReading } from "./row_article_page_reading.js";
 import { announceImageFirstArticle, markImageFirstArticle } from "../../navigation/nav_engine/image_first_article_presence.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
 import { buildRowArticlePageImage } from "./row_article_page_image.js";
+import { articlePresentation } from "../../../shared/article_presentations/contract_reader.js";
+import { IMAGE_FIRST_VIEW_KEY } from "../dataset_view_registry.js";
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
 import { loadRowArticleSectionDefaults } from "./row_article_section_defaults.js";
 
@@ -187,6 +189,8 @@ function lockRowNavigation(navigation) {
 
 /**
  * Opens an always-available image-first view for one row and active image.
+ * `viewKey` names the presentation; what it fetches and shows comes from its
+ * descriptor (articlePresentation), and one that another host shows opens nothing.
  * Ordinary article state is neither read nor changed by this view.
  * `presentationChoice` is an explicit choice in the view picker's split button
  * (row_presentation/): only the row id is trusted, the permitted record and its
@@ -206,16 +210,16 @@ export async function openImageFirstView({
     search,
     isCurrent = () => true,
     onAccessDenied,
-    layout = "image_first",
+    viewKey = IMAGE_FIRST_VIEW_KEY,
     presentationChoice = false,
     onRowUnavailable,
 } = {}) {
-    if (!rowItem || typeof rowItem !== "object" || !tableName) {
+    const presentation = articlePresentation(viewKey);
+    if (!rowItem || typeof rowItem !== "object" || !tableName || presentation?.host !== "image_modal") {
         return null;
     }
 
-    const pageLayout = layout === "page";
-    const viewKey = pageLayout ? "image_first_page_view" : "image_first_view";
+    const containedFigure = presentation.media_kind === "contained_figure";
     const appearanceToken = datasetAppearanceState.capture(tableName);
     const callerIsCurrent = isCurrent;
     isCurrent = () => callerIsCurrent() && datasetAppearanceState.isCurrent(appearanceToken);
@@ -223,18 +227,18 @@ export async function openImageFirstView({
         tableName, rowId: rowItem.id, listPath: buildDatasetPath(tableName, DATASET_PREFIX || "/"),
         restoring: restoringHistory, isCurrent, viewKey, presentationChoice, search,
     });
-    // Restoring a chosen entry keeps its choice; Page never needs a photo.
-    const textOnlyAllowed = !pageLayout && intent.presentationChoice;
+    // An explicit choice, also a restored one, may show the article without a photo.
+    const photoRequired = presentation.photo_required && !intent.presentationChoice;
     if (!await authorizeImageFirstView(tableName, intent.isCurrent, onAccessDenied, viewKey)) return null;
     // The opened picture starts downloading now, not after the picture list arrives.
     void decodePicture(imageSrc);
     // Reopening history always obtains current row/column permissions. Its state
     // contains only identities, never a cached copy of protected article data.
     let dataTypes = resolveRowArticleDataTypes(tableName, selectedCard);
-    if (restoringHistory || pageLayout || presentationChoice) {
+    if (restoringHistory || !presentation.instant_open || presentationChoice) {
         const response = await fetchDatasetData({
             dataset_name: tableName, filters: { id: rowItem.id },
-            view_key: pageLayout ? viewKey : "article_view", callerName: "openImageFirstView",
+            view_key: presentation.projection_view_key, callerName: "openImageFirstView",
         });
         if (!intent.isCurrent()) return null;
         rowItem = response?.data?.find(row => String(row.id) === String(rowItem.id));
@@ -289,7 +293,7 @@ export async function openImageFirstView({
     const loadArticle = async () => {
         const [currentUserProfile, sectionDefaults] = await Promise.all([
             fetchCurrentUserProfile().catch(() => null),
-            loadRowArticleSectionDefaults(tableName, pageLayout ? viewKey : "image_first"),
+            loadRowArticleSectionDefaults(tableName, presentation.section_key),
         ]);
         if (!stillWanted()) return null;
         const recordTitle = resolveRecordTitle({ rowItem, columns: sortedColumns, tableName,
@@ -297,8 +301,8 @@ export async function openImageFirstView({
         const buildContent = async (chosenLanguage) => {
             const { rowArticleContentElement: content } = await buildRowArticleContent(
                 rowItem, tableName, dataTypes, sortedColumns, currentUserProfile?.user_id ?? null,
-                pageLayout ? { sectionDefaults, chosenLanguage, presentationKey: viewKey }
-                    : { sectionDefaults, presentationKey: viewKey },
+                { sectionDefaults, presentationKey: viewKey,
+                    ...(presentation.language_redraw ? { chosenLanguage } : {}) },
             );
             if (!content || !datasetAppearanceState.isCurrent(appearanceToken)) return null;
             content.querySelectorAll(":scope > .big_card_image").forEach(image => image.remove());
@@ -340,6 +344,7 @@ export async function openImageFirstView({
     shell.classList.add("image_first_view");
     datasetAppearanceState.bind(shell, tableName);
     shell.dataset.testid = "image-first-view";
+    shell.dataset.articlePresentation = viewKey;
     // The browser tab is named after the article on screen (image_first_article_presence.js).
     markImageFirstArticle(shell, tableName);
     const announceArticle = () => announceImageFirstArticle(tableName);
@@ -361,7 +366,7 @@ export async function openImageFirstView({
     });
 
     let rowNavigation = null;
-    if (!pageLayout && enable_experimental_row_article_row_navigation) {
+    if (presentation.record_navigation && enable_experimental_row_article_row_navigation) {
         const cardContainer = selectedCard?.closest?.(".card_container");
         rowNavigation = buildRowArticleRowNavigation({
             cardContainer,
@@ -374,6 +379,7 @@ export async function openImageFirstView({
                     rowItem: targetRow,
                     tableName,
                     selectedCard: targetCard,
+                    viewKey,
                     presentationChoice: intent.presentationChoice,
                 }).catch((error) => {
                     console.warn(
@@ -414,7 +420,7 @@ export async function openImageFirstView({
     // A fresh opening from a photo already on screen starts growing at once from
     // that photo. Records handed over inside an open view, restored or chosen
     // views, Page, galleries and non-photo media wait for their data as before.
-    const shownCardPhoto = !pageLayout && !restoringHistory && !presentationChoice
+    const shownCardPhoto = presentation.instant_open && !restoringHistory && !presentationChoice
         && !(Array.isArray(imageRows) && imageRows.length > 0)
         && !isImageFirstModalOpen()
         ? resolveShownCardPhoto(sourceMedia)
@@ -495,15 +501,15 @@ export async function openImageFirstView({
     const article = await articleRequest;
     if (!article || !stillWanted()) return null;
     const { rows: resolvedRows, cardPicture, openedImageChosen } = await imageRowsRequest;
-    if (!stillWanted() || (!pageLayout && resolvedRows.length === 0 && !textOnlyAllowed)) {
+    if (!stillWanted() || (photoRequired && resolvedRows.length === 0)) {
         return null;
     }
     currentImageRow = pickShownRow(resolvedRows, cardPicture, openedImageChosen);
     imageEntries.push(...resolvedRows.map((row, index) => ({ row, index })));
-    const stage = pageLayout ? buildRowArticlePageImage({
+    const stage = containedFigure ? buildRowArticlePageImage({
         imageRow: currentImageRow, resolvePath: resolveImagePath, resolveAlt: resolveImageAltText,
     }) : resolvedRows.length === 0 ? null : buildStage(article.recordTitle.text);
-    if (!stage && !pageLayout && !textOnlyAllowed) {
+    if (!stage && photoRequired) {
         return null;
     }
 
@@ -512,7 +518,7 @@ export async function openImageFirstView({
     ]);
     if (!rowArticleContentElement || !stillWanted()) return null;
 
-    if (pageLayout) {
+    if (containedFigure) {
         shell.classList.add("image_first_page_view");
         if (stage) rowArticleContentElement.prepend(stage.element);
         shell.append(rowArticleContentElement);
@@ -523,13 +529,13 @@ export async function openImageFirstView({
         shell.classList.add("image_first_view--text-only");
         shell.append(rowArticleContentElement);
     }
-    if (stage && !pageLayout && !reducedMotion) {
+    if (stage && !containedFigure && !reducedMotion) {
         activateImageFirstStageTransitionMedia(stage.element);
     }
     const modalResult = mount(currentImageRow?.filename || "");
     if (!historyEntryId) return null;
     announceArticle();
-    if (pageLayout && modalResult) {
+    if (presentation.language_redraw && modalResult) {
         // The article is drawn again when the reading language changes; its heading may differ.
         void bindPageArticleReading(shell, rowArticleContentElement, article.buildContent, article.language, announceArticle);
     }

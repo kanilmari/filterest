@@ -27,6 +27,7 @@ func TestResolveRowSupportRequest(t *testing.T) {
 		{"cloud_management", "cloud_management", false, false},
 		{"custom_view", "custom_view", false, false},
 		{"image_first_view", "image_first_view", false, false}, // Presentation uses an article projection.
+		{"image_first_page_view", "image_first_page_view", true, false},
 		{"card;drop", "table", false, false}, {"map/view", "table", false, false},
 	} {
 		for _, flags := range []struct {

@@ -17,16 +17,13 @@ import (
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/permissions"
 	"easelect/backend/pipeline/access_control"
+	contract "easelect/frontend/shared/article_presentations"
 )
 
 var resultsViewKeyPattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 
 func normalizeResultsViewKey(raw string) string {
-	viewKey := strings.ToLower(strings.TrimSpace(raw))
-	switch viewKey {
-	case "article", "big_card", "row_article":
-		viewKey = "article_view"
-	}
+	viewKey := contract.CanonicalKey(strings.ToLower(strings.TrimSpace(raw)))
 	if resultsViewKeyPattern.MatchString(viewKey) {
 		return viewKey
 	}
@@ -45,10 +42,13 @@ type rowSupportRequest struct {
 func resolveRowSupportRequest(params url.Values) rowSupportRequest {
 	support := rowSupportRequest{viewKey: normalizeResultsViewKey(params.Get("view_key"))}
 	switch support.viewKey {
-	case "card", "article_view", "product_card", "image_first_page_view":
+	case "card", "product_card":
 		support.includeCardSupport = true
 	case "map":
 		support.includeMapSupport = true
+	default:
+		// An article presentation's rows need the same enrichment as a card's.
+		support.includeCardSupport = contract.IsRowProjection(support.viewKey)
 	}
 	support.includeCardSupport = support.includeCardSupport || params.Get("include_card_support") == "1"
 	support.includeMapSupport = support.includeMapSupport || params.Get("include_map_support") == "1"

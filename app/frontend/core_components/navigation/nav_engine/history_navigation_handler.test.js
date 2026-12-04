@@ -549,4 +549,17 @@ describe('denied article address restoration', () => {
             expect(ifavHistory.handle).not.toHaveBeenCalled();
         }
     );
+    test.each([['article_view', 0], ['image_first_view', 0], ['image_first_page_view', 0], ['card', 1], ['unknown', 1]])(
+        'a %s address without a row needs the grant only for an article presentation', async (view, restored) => {
+            document.body.replaceChildren();
+            sessionStorage.setItem('user_permissions', '[]');
+            parseTableQueryStringMock.mockReturnValue({ filters: {}, sort: {}, offset: 0, view });
+            ifavHistory.handle.mockReset().mockResolvedValue(true);
+            const notices = () => document.querySelectorAll('[data-lang-key="article_view_permission_missing"]').length;
+            history.replaceState({}, '', '/events?view=' + view);
+            window.dispatchEvent(new PopStateEvent('popstate'));
+            await vi.waitFor(() => expect(notices() + ifavHistory.handle.mock.calls.length).toBe(1));
+            expect(notices()).toBe(1 - restored);
+        }
+    );
 });

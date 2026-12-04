@@ -10,7 +10,7 @@ const { openImageFirstViewMock } = vi.hoisted(() => ({
     openImageFirstViewMock: vi.fn(),
 }));
 
-import { bindImageFirstViewActivation } from "./image_first_view_activation.js";
+import { activateImageFirstView, bindImageFirstViewActivation } from "./image_first_view_activation.js";
 
 describe("bindImageFirstViewActivation", () => {
     beforeEach(() => {
@@ -50,7 +50,7 @@ describe("bindImageFirstViewActivation", () => {
             expect(openImageFirstViewMock).toHaveBeenCalledTimes(3);
         });
         // The clicked media travels along so the view can grow from the photo on screen.
-        expect(openImageFirstViewMock).toHaveBeenLastCalledWith({ ...options, sourceMedia: media });
+        expect(openImageFirstViewMock).toHaveBeenLastCalledWith({ ...options, sourceMedia: media, viewKey: "image_first_view" });
     });
 });
 
@@ -69,4 +69,34 @@ test.each(['click', 'Enter', ' '])('denied image %s has no opener semantics', ac
     else image.dispatchEvent(new KeyboardEvent('keydown', { key: activation }));
     expect(open).not.toHaveBeenCalled();
     expect(document.querySelector('[data-lang-key="article_view_permission_missing"]')).not.toBeNull();
+});
+
+// The gallery opens through this entry point, so it asks for the presentation's own route.
+test.each([
+    [undefined, '/ui/view/article_view'], ['image_first_view', '/ui/view/article_view'],
+    ['image_first_page_view', '/ui/view/image_first_page_view'],
+])('%s opens only with its route', async (viewKey, route) => {
+    vi.doMock('./image_first_view_opener.js', () => ({ openImageFirstView: openImageFirstViewMock }));
+    const options = { tableName: 'examples', rowItem: { id: 3 }, ...(viewKey ? { viewKey } : {}) };
+    for (const granted of ['/ui/view/article_view', '/ui/view/image_first_page_view']) {
+        openImageFirstViewMock.mockReset().mockResolvedValue('opened');
+        sessionStorage.setItem('user_permissions', JSON.stringify([granted]));
+        expect(await activateImageFirstView(options)).toBe(granted === route ? 'opened' : null);
+        if (granted === route) expect(openImageFirstViewMock).toHaveBeenCalledExactlyOnceWith(options);
+        else expect(openImageFirstViewMock).not.toHaveBeenCalled();
+    }
+    vi.doUnmock('./image_first_view_opener.js');
+});
+
+// The place of the image decides the presentation, whatever key its options carry.
+test.each([700, 701])('the binder owns the presentation at %i px', async width => {
+    vi.stubGlobal('innerWidth', width);
+    sessionStorage.setItem('user_permissions', JSON.stringify(['/ui/view/article_view', '/ui/view/image_first_page_view']));
+    const image = document.createElement('div');
+    const open = vi.fn().mockResolvedValue(null);
+    bindImageFirstViewActivation(image, { imageSrc: '/photo.jpg', cardListImage: true, viewKey: 'article_view' }, open);
+    image.click();
+    expect(open).toHaveBeenCalledExactlyOnceWith({ imageSrc: '/photo.jpg', sourceMedia: image,
+        viewKey: width === 700 ? 'image_first_page_view' : 'image_first_view' });
+    vi.unstubAllGlobals();
 });

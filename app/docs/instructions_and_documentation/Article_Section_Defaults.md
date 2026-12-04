@@ -120,6 +120,32 @@ presentation and shared row links can pin a presentation for one opening ([Image
 Page requests its canonical Details default; compatibility readers still request `classic` and `image_first`;
 `legacy_section_key` records that boundary. The combined editor uses canonical keys. Stored block keys are canonical.
 
+Each presentation's entry is also its **descriptor**: the one place that says what
+the presentation is and does. The browser asks `articlePresentation(viewKey)`,
+which accepts the canonical key or a compatibility alias and answers `null` for
+anything else; `ARTICLE_PRESENTATIONS` lists every descriptor in menu order. Go
+reads the same fields and asks `CanonicalKey` and `IsRowProjection`. Code must not
+repeat a list of presentation keys: `article_presentation_lists.test.js` fails on a
+new one in the browser source and `contract_reader_test.go` on a new server file.
+
+| Field | Meaning |
+|---|---|
+| `host` | `dataset_article` opens among the results, `image_modal` over the page |
+| `projection_view_key` | the view key its row is read with |
+| `media_kind` | `inline_carousel`, `viewport_stage` or `contained_figure` |
+| `record_navigation` | shows previous and next record, where that is enabled |
+| `editable` | offers editing to a person with the right |
+| `language_redraw` | is drawn again when the interface language changes |
+| `photo_required` | opens only with a picture, unless the person chose the presentation |
+| `instant_open` | an ordinary photo click may open from the listing's row and photo |
+| `background_media_hold` | pauses background media while open |
+| `home_button_view` | an administrator may pin a Home button to it |
+| `picker_lang_key` | the view picker's caption key |
+
+Every article root carries the key of its presentation in
+`data-article-presentation`. Route, stored keys, history and disclosure identities
+are unchanged by the descriptor.
+
 The role catalogue describes the later central opener policy. Ordinary image
 roles default to IFAV; body/title/summary, Home and field links default to
 Article. Product and free-layout media have distinct roles defaulting to

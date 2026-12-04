@@ -125,6 +125,7 @@ describe("openRowArticleView", () => {
         await openRowArticleView(row, "events");
         await flushRowArticleHydration();
         expect(loadRowArticleSectionDefaults).toHaveBeenCalledExactlyOnceWith("events", "classic");
+        expect(document.querySelector(".active_row_article").dataset.articlePresentation).toBe("article_view");
         expect(buildRowArticleContent.mock.calls[0][5].sectionDefaults).toBe(defaults);
         const gallery = document.querySelector(".row_article_image_gallery_section");
         const attachments = document.querySelector(".row_article_attachment_list_section");

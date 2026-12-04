@@ -98,10 +98,10 @@ describe('card_element_builder image-first activation', () => {
     });
 
     test.each([
-        [700, 'card', '/ui/view/image_first_page_view', 'page'],
-        [701, 'card', '/ui/view/article_view', undefined],
-        [390, 'article_view', '/ui/view/article_view', undefined],
-    ])('at %i px, %s media opens its permitted view by click and keyboard', async (width, view, grant, layout) => {
+        [700, 'card', '/ui/view/image_first_page_view', 'image_first_page_view'],
+        [701, 'card', '/ui/view/article_view', 'image_first_view'],
+        [390, 'article_view', '/ui/view/article_view', 'image_first_view'],
+    ])('at %i px, %s media opens its permitted view by click and keyboard', async (width, view, grant, viewKey) => {
         vi.stubGlobal('innerWidth', width);
         sessionStorage.setItem('user_permissions', JSON.stringify([grant]));
         const card = document.createElement('article');
@@ -139,7 +139,7 @@ describe('card_element_builder image-first activation', () => {
         await vi.waitFor(() => {
             expect(openImageFirstViewMock).toHaveBeenCalledTimes(2);
         });
-        expect(openImageFirstViewMock.mock.lastCall[0].layout).toBe(layout);
+        expect(openImageFirstViewMock.mock.lastCall[0].viewKey).toBe(viewKey);
         expect(openImageFirstViewMock).toHaveBeenLastCalledWith(expect.objectContaining({
             rowItem,
             tableName: 'examples',
@@ -358,7 +358,7 @@ describe('classic article title and show-more access', () => {
         description.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledTimes(3));
         expect(openImageFirstViewMock).toHaveBeenLastCalledWith(expect.objectContaining({
-            layout: 'page', rowItem: row, selectedCard: card, tableName: 'news',
+            viewKey: 'image_first_page_view', rowItem: row, selectedCard: card, tableName: 'news',
         }));
         openImageFirstViewMock.mockClear();
         for (const tag of ['a', 'input']) {
@@ -388,7 +388,7 @@ describe('classic article title and show-more access', () => {
         openImageFirstViewMock.mockClear();
         link.click();
         await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledWith(expect.objectContaining({
-            layout: 'page', rowItem: { id: 7 }, tableName: 'news', presentationChoice: true,
+            viewKey: 'image_first_page_view', rowItem: { id: 7 }, tableName: 'news', presentationChoice: true,
         })));
     });
     test.each([false, true])('title keeps only permitted opening behavior, allowed=%s', async allowed => {

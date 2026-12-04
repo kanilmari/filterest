@@ -5,6 +5,7 @@
 
 import { resolveRowAddress, rowBackingCollection } from "../../navigation/nav_engine/row_address_presentation.js";
 import { recordApplicationAddressWrite, trackApplicationVisit } from "../../navigation/nav_engine/address_write_revision.js";
+import { articlePresentation } from '../../../shared/article_presentations/contract_reader.js';
 import { canOpenArticleView, requireArticleViewAccess } from '../../table_views/card_view/article_view_access.js';
 import { isRenderableDatasetView, resolveDatasetViewSelectionTarget } from "../../table_views/dataset_view_registry.js";
 import { claimImageFirstViewEntry, getImageFirstViewBackingView, handleImageFirstViewHistory } from "../../navigation/nav_engine/image_first_view_history.js";
@@ -213,7 +214,7 @@ export async function load_tables(options = {}) {
         if (!isLandingCurrent()) return result_from_server;
         const rowUnavailable = rowChoice?.status === "failed" || rowChoice?.status === "stale";
         const articleDenied = rowChoice ? rowChoice.status === "denied"
-            : ['article_view', 'image_first_view', 'image_first_page_view'].includes(requestedArticleView) && !canOpenArticleView(requestedArticleView);
+            : Boolean(articlePresentation(requestedArticleView)) && !canOpenArticleView(requestedArticleView);
         const keepRowAddress = articleDenied || rowUnavailable;
         if (keepRowAddress) {
             retainHistoryEntryAddress();
@@ -232,7 +233,7 @@ export async function load_tables(options = {}) {
             clearDatasetSelectionState();
         }
 
-        const opensImageFirst = Boolean(deepLinkedRowId) && ["image_first_view", "image_first_page_view"].includes(rowChoice?.viewKey);
+        const opensImageFirst = Boolean(deepLinkedRowId) && articlePresentation(rowChoice?.viewKey)?.host === "image_modal";
         const reloadedArticle = resolved_table_name && deepLinkedRowId && !opensImageFirst
             ? { datasetName: resolved_table_name, rowId: deepLinkedRowId }
             : null;

@@ -2,11 +2,16 @@
 // A configured presentation is never used to grant permission or substitute another row.
 import { datasetAppearanceState } from "../dataset_appearance_state.js";
 import { fetchDatasetData } from "../../endpoints/endpoint_data_fetcher.js";
+import { ARTICLE_PRESENTATIONS } from "../../../shared/article_presentations/contract_reader.js";
 import { showArticleViewAccessDenied } from "../card_view/article_view_access.js";
 import {
     beginRowPresentationRequest, canChooseRowPresentation, DEFAULT_ROW_PRESENTATION,
-    IMAGE_FIRST_PAGE_VIEW_KEY, listPermittedRowPresentations, readRowOpeningChoice, showRowPresentationFailed,
+    listPermittedRowPresentations, readRowOpeningChoice, showRowPresentationFailed,
 } from "./row_presentation_choice.js";
+
+// Full IFAV shares Article's projection. Page-only readers use their own route.
+const ROW_PROJECTIONS = ARTICLE_PRESENTATIONS.map(({ key }) => key)
+    .filter(key => ARTICLE_PRESENTATIONS.some(({ projection_view_key }) => projection_view_key === key));
 
 const outcome = status => ({ status, viewKey: null, source: null });
 
@@ -22,9 +27,8 @@ export async function resolveRowOpening(tableName, { rowId = null, viewKey = nul
 
     const token = datasetAppearanceState.capture(tableName);
     const permitted = allowed();
-    // Full IFAV shares Article's projection. Page-only readers use their own route.
-    const projection = permitted.includes(DEFAULT_ROW_PRESENTATION) ? DEFAULT_ROW_PRESENTATION : IMAGE_FIRST_PAGE_VIEW_KEY;
-    if (!permitted.includes(projection)) return outcome("denied");
+    const projection = ROW_PROJECTIONS.find(key => permitted.includes(key));
+    if (!projection) return outcome("denied");
     try {
         const response = await fetchDatasetData({
             dataset_name: tableName, view_key: projection, row_count: 0,
@@ -75,8 +79,7 @@ export async function openDefaultRowPresentation(rowItem, tableName, selectedCar
         let status = "cancelled";
         const opened = await openImageFirstView({
             tableName, rowItem: { id: rowItem.id }, selectedCard, presentationChoice: true,
-            layout: decision.viewKey === IMAGE_FIRST_PAGE_VIEW_KEY ? "page" : "image_first",
-            isCurrent, restoringHistory, search,
+            viewKey: decision.viewKey, isCurrent, restoringHistory, search,
             onAccessDenied: () => { status = "denied"; },
             onRowUnavailable: () => { status = "failed"; },
         });

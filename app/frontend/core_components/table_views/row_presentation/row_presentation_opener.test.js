@@ -70,7 +70,7 @@ describe("row target", () => {
         expect(await result).toEqual({ status: "opened", rowId: 7 });
         expect(fetchDatasetData).not.toHaveBeenCalled();
         expect(openImageFirstView).toHaveBeenCalledWith(expect.objectContaining({
-            tableName: "demo", rowItem: { id: 7 }, layout: "image_first", presentationChoice: true,
+            tableName: "demo", rowItem: { id: 7 }, viewKey: "image_first_view", presentationChoice: true,
         }));
         // Only the id travels: the opener fetches the permitted record itself.
         expect(Object.keys(openImageFirstView.mock.calls[0][0].rowItem)).toEqual(["id"]);
@@ -85,7 +85,7 @@ describe("row target", () => {
             dataset_name: "demo", offset: 0, sort_column: "title", sort_order: "ASC",
             filters: { status: "open", search: "needle", limit: 1 }, view_key: "table",
         }));
-        expect(openImageFirstView).toHaveBeenCalledWith(expect.objectContaining({ rowItem: { id: 42 }, layout: "page" }));
+        expect(openImageFirstView).toHaveBeenCalledWith(expect.objectContaining({ rowItem: { id: 42 }, viewKey: "image_first_page_view" }));
     });
 
     test("an empty listing opens nothing and says so", async () => {
@@ -246,7 +246,7 @@ describe("permissions and failures", () => {
         fetchDatasetData.mockResolvedValueOnce({ data: [{ id: 9 }] });
         const { result, openImageFirstView } = openWith("image_first_page_view");
         expect(await result).toEqual({ status: "opened", rowId: 9 });
-        expect(openImageFirstView).toHaveBeenCalledWith(expect.objectContaining({ layout: "page" }));
+        expect(openImageFirstView).toHaveBeenCalledWith(expect.objectContaining({ viewKey: "image_first_page_view" }));
         expect(showToast).not.toHaveBeenCalled();
         expect((await openWith("image_first_view").result).status).toBe("denied");
     });

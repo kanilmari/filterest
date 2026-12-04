@@ -3,6 +3,7 @@
 // Displays only server-supplied titles at enabled, usable destinations.
 // Inherited links stay off the page until their destination is known to be usable.
 import { getInternalDatasetName } from '../navigation/nav_engine/dataset_aliases.js';
+import { ARTICLE_PRESENTATIONS } from '../../shared/article_presentations/contract_reader.js';
 import { listPermittedRowPresentations } from '../table_views/row_presentation/row_presentation_choice.js';
 
 async function mountInheritedLinks(list, entries) {
@@ -12,7 +13,7 @@ async function mountInheritedLinks(list, entries) {
         await Promise.allSettled(entries.map(async ({ slot, link, dataset, rowId }) => {
             const permitted = listPermittedRowPresentations(dataset);
             if (!permitted.length) { slot.remove(); return; }
-            if (permitted.length < 3) {
+            if (permitted.length < ARTICLE_PRESENTATIONS.length) {
                 const { resolveRowOpening } = await import('../table_views/row_presentation/row_presentation_dispatcher.js');
                 const decision = await resolveRowOpening(dataset, { rowId, permitted, isCurrent: current });
                 if (!current() || decision.status !== 'resolved') { slot.remove(); return; }
@@ -62,7 +63,8 @@ export function createFrontPageArticleButtons(items) {
             inherited.push({slot, link, dataset, rowId: target[2]});
             continue;
         }
-        if (address.searchParams.get('view') === 'image_first_page_view') {
+        const viewKey = address.searchParams.get('view');
+        if (viewKey === 'image_first_page_view') {
             link.addEventListener('click', event => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 const target = address.pathname.match(/^\/([^/]+)\/(\d+)$/);
@@ -74,7 +76,7 @@ export function createFrontPageArticleButtons(items) {
                     import('../navigation/nav_engine/dataset_aliases.js'),
                 ]).then(([{ openImageFirstView }, { getInternalDatasetName }]) => openImageFirstView({
                     tableName: getInternalDatasetName(decodeURIComponent(target[1])),
-                    rowItem: { id: target[2] }, layout: 'page',
+                    rowItem: { id: target[2] }, viewKey,
                     isCurrent: () => location.href === origin && link.isConnected,
                 })).catch(error => console.warn('Home Page opening failed', error));
             });

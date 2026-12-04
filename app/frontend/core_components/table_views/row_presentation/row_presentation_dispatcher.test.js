@@ -164,15 +164,25 @@ describe("cold row opening", () => {
         }));
         expect(result).toMatchObject({ status: "opened", source: "site", viewKey: PAGE });
         expect(openImage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-            rowItem: { id: "81" }, tableName: "trips", layout: "page", presentationChoice: true, search: "?sort_order=DESC",
+            rowItem: { id: "81" }, tableName: "trips", viewKey: PAGE, presentationChoice: true, search: "?sort_order=DESC",
         }));
+    });
+
+    test.each([
+        [[ARTICLE, IFAV, PAGE], ARTICLE], [[ARTICLE, IFAV], ARTICLE], [[ARTICLE], ARTICLE], [[ARTICLE, PAGE], ARTICLE],
+        [[IFAV, PAGE], PAGE], [[PAGE], PAGE], [[IFAV], null],
+    ])("a cold lookup with %j reads the %s projection", async (permitted, projection) => {
+        fetchRows.mockResolvedValue({ data: [{ id: 24 }], dataset_appearance: snapshot(permitted[0], null) });
+        const result = await resolveRowOpening("trips", { rowId: 24, permitted });
+        expect(result.status).toBe(projection ? "resolved" : "denied");
+        expect(fetchRows.mock.calls.map(([request]) => request.view_key)).toEqual(projection ? [projection] : []);
     });
 
     test("an allowed explicit row mode bypasses a cold lookup and supports text-only IFAV", async () => {
         expect(await openDefaultRowPresentation({ id: 24 }, "trips", null, { viewKey: IFAV })).toMatchObject({ status: "opened" });
         expect(fetchRows).not.toHaveBeenCalled();
         expect(openImage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-            rowItem: { id: 24 }, layout: "image_first", presentationChoice: true,
+            rowItem: { id: 24 }, viewKey: IFAV, presentationChoice: true,
         }));
         expect(getStoredRowPresentation("trips")).toBeNull();
     });
@@ -277,7 +287,7 @@ describe("row choices across document loads", () => {
             .toMatchObject({ status: "opened", viewKey: fallback, source });
         expect(openClassic).toHaveBeenCalledOnce();
         expect(openImage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-            rowItem: { id: 24 }, layout: fallback === IFAV ? "image_first" : "page",
+            rowItem: { id: 24 }, viewKey: fallback,
         }));
         expect(sessionStorage.getItem("trips_row_presentation")).toBeNull();
     });

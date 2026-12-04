@@ -304,7 +304,9 @@ describe("view field assignment state", () => {
             metadata_visible_columns: ["summary", "id"],
             field_sets: [{ id: 20, scope: "shared", visible_columns: ["summary", "id"] }],
         });
-        expect(resetAssignmentMatches(readback, target)).toBe(true);
+        for (const view_key of ["article_view", "image_first_view", "image_first_page_view"]) {
+            expect(resetAssignmentMatches({ ...readback, view_key }, target)).toBe(true);
+        }
         expect(resetAssignmentMatches({ ...readback, metadata_visible_columns: ["id"] }, target)).toBe(false);
         expect(resetAssignmentMatches({ ...readback, metadata_visible_columns: ["id", "summary"] }, target)).toBe(false);
         expect(resetAssignmentMatches({ ...readback, field_sets: [] }, target)).toBe(false);

@@ -5,10 +5,12 @@
 package system_table_tools
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
 	store "easelect/backend/core_components/dataset_appearance_store"
+	config "easelect/backend/core_components/system_config_checks"
 	contract "easelect/frontend/shared/article_presentations"
 	appearance "easelect/frontend/shared/dataset_appearance"
 )
@@ -38,6 +40,10 @@ func TestArticlePresentationContractDrift(t *testing.T) {
 		}
 		if !reflect.DeepEqual(articleSupportedSections(key), presentation.Blocks) {
 			t.Fatalf("canonical block drift: %s", key)
+		}
+		button := `{"schema_version":1,"placement":"below_text","items":[{"table_uid":1,"row_id":"1","enabled":true,"view":%q}]}`
+		if _, err := config.ParseFrontPageArticleButtons([]byte(fmt.Sprintf(button, key))); (err == nil) != presentation.HomeButtonView {
+			t.Fatalf("Home button view drift: %s", key)
 		}
 	}
 }

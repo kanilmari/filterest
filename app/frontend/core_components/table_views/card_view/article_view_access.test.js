@@ -3,7 +3,7 @@
 // Connects the actual browser permission cache with click and keyboard activation.
 // Protects existing opener behavior and state from denied activations.
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { applyArticleViewAffordance, bindArticleViewActivation, createArticleOpenerElement } from './article_view_access.js';
+import { applyArticleViewAffordance, bindArticleViewActivation, canOpenArticleView, createArticleOpenerElement } from './article_view_access.js';
 
 vi.mock('../../lang/translation_handler.js', () => ({ getTranslationForKey: (_key, { fallback }) => fallback }));
 
@@ -39,6 +39,16 @@ describe.each(['login', 'logout'])('article access in %s mode', mode => {
         expect(open).toHaveBeenCalledOnce();
         expect(element.tagName).toBe('BUTTON');
     });
+});
+
+test.each([
+    ['/ui/view/article_view', true, false], ['/ui/view/image_first_page_view', false, true], ['/ui/view/image_first_view', false, false],
+])('%s alone opens only the presentations it gates', (route, article, page) => {
+    sessionStorage.setItem('user_permissions', JSON.stringify([route]));
+    for (const key of [undefined, 'article_view', 'article', 'big_card', 'image_first_view', 'card', 'toString', null]) {
+        expect(canOpenArticleView(key)).toBe(article);
+    }
+    expect(canOpenArticleView('image_first_page_view')).toBe(page);
 });
 
 test('an unavailable anchor has no link role or tab stop', () => {

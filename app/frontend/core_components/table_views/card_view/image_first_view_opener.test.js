@@ -192,8 +192,10 @@ describe("openImageFirstView", () => {
         loadSession.fetchDynamicChildren.mockReset();
     });
 
-    test.each(['image_first', 'page'])('mounts the shared heading DOM unchanged in %s', async layout => {
-        if (layout === 'page') {
+    test.each([
+        ['image_first_view', 'image_first'], ['image_first_page_view', 'image_first_page_view'],
+    ])('mounts the shared heading DOM unchanged in %s', async (viewKey, sectionKey) => {
+        if (viewKey === 'image_first_page_view') {
             const { hasRoutePermission } = await import('../../route_permission_checker.js');
             hasRoutePermission.mockReturnValueOnce(true);
             const { fetchDatasetData } = await import('../../endpoints/endpoint_data_fetcher.js');
@@ -205,11 +207,26 @@ describe("openImageFirstView", () => {
         content.innerHTML = '<h1 class="big_card_header">Contact</h1><h2 data-demoted-from="h1">Section</h2>';
         buildContentMock.mockResolvedValueOnce({ rowArticleContentElement: content });
         await openImageFirstView({ tableName: 'examples', rowItem: { id: 3, title: 'Contact' },
-            layout, imageRows: [{ filename: 'proof.png' }] });
+            viewKey, imageRows: [{ filename: 'proof.png' }] });
         expect(buildContentMock).toHaveBeenCalledOnce();
+        expect(buildContentMock.mock.calls[0][5]).toMatchObject({ presentationKey: viewKey });
+        // Only Page, redrawn on a language change, names the language it draws.
+        expect(Object.hasOwn(buildContentMock.mock.calls[0][5], 'chosenLanguage')).toBe(viewKey === 'image_first_page_view');
+        expect(loadRowArticleSectionDefaults).toHaveBeenCalledExactlyOnceWith('examples', sectionKey);
+        expect(document.querySelector('.image_first_view').dataset.articlePresentation).toBe(viewKey);
         expect(document.querySelector('.image_first_view .row_article_content')).toBe(content);
         expect(content.querySelectorAll('h1')).toHaveLength(1);
         expect(content.querySelector('h2').dataset.demotedFrom).toBe('h1');
+    });
+
+    test.each(['article_view', 'big_card', 'card', 'page', 'toString', '', null])('opens nothing for the key %s', async viewKey => {
+        const { fetchDatasetData } = await import('../../endpoints/endpoint_data_fetcher.js');
+        fetchDatasetData.mockClear();
+        expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey,
+            imageRows: [{ filename: 'proof.png' }] })).toBeNull();
+        expect(fetchDatasetData).not.toHaveBeenCalled();
+        expect(buildContentMock).not.toHaveBeenCalled();
+        expect(openImageModalContentMock).not.toHaveBeenCalled();
     });
 
     describe("instant opening from a photo on the card", () => {
@@ -969,7 +986,7 @@ describe('opt-in Page layout', () => {
     });
     test('fetches Page fields and places a contained image inside the text column without a full-height stage', async () => {
         const { fetchDatasetData } = await import('../../endpoints/endpoint_data_fetcher.js');
-        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, layout: 'page', imageRows: [{ filename: 'page.png' }] });
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view', imageRows: [{ filename: 'page.png' }] });
         const shell = document.querySelector('.image_first_page_view');
         expect(shell).not.toBeNull();
         expect(findImageFirstArticle('examples')).toBe(shell);
@@ -980,13 +997,37 @@ describe('opt-in Page layout', () => {
         expect(fetchDatasetData).toHaveBeenLastCalledWith(expect.objectContaining({ view_key: 'image_first_page_view' }));
         expect(new URL(location.href).searchParams.get('view')).toBe('image_first_page_view');
     });
+    test('a card photo opens Page only when its article is ready, and without record controls', async () => {
+        document.body.innerHTML = '<div id="examples_container"><div class="card_container">'
+            + [2, 3, 4].map(id => `<div class="card" data-id="${id}"></div>`).join('')
+            + '</div></div><div class="card_photo_presentation"><img src="/storage/cards/first.png"></div>';
+        const sourceMedia = document.querySelector('.card_photo_presentation');
+        Object.defineProperties(sourceMedia.firstChild, { complete: { value: true }, naturalWidth: { value: 1000 } });
+        let finish;
+        buildContentMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+        const opening = openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view',
+            imageSrc: '/storage/first.png', sourceMedia });
+        await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(openImageModalContentMock).not.toHaveBeenCalled();
+        finish({ rowArticleContentElement: buildArticleContent() });
+        expect(await opening).not.toBeNull();
+        expect(openImageModalContentMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ topControlElements: [] }));
+        expect(document.querySelector('.row_article_image_first_stage')).toBeNull();
+    });
+    test.each([['image_first_view', false], ['image_first_page_view', true]])('%s is drawn again on a language change: %s', async (viewKey, redrawn) => {
+        const { refreshLocalizedDatasetValues } = await import('../dataset_value_localizer.js');
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3, title: 'Page' }, viewKey, imageRows: [{ filename: 'page.png' }] });
+        for (const language of ['fi', 'en']) await refreshLocalizedDatasetValues(language);
+        expect(buildContentMock.mock.calls.length > 1).toBe(redrawn);
+    });
     test('Page credits the selected image with the localized photographer link', async () => {
         const { refreshLocalizedDatasetValues } = await import('../dataset_value_localizer.js');
         const url = 'https://unsplash.com/photos/vancouver-cityscape-with-convention-center-and-harbor-tower-GZRc_obGqE0';
         const selected = { id: 344, filename: 'vancouver.jpg', description: {
             fi: 'Kuvituskuva – [Anthony Maw](' + url + ')', en: 'Illustration – [Anthony Maw](' + url + ')',
         } };
-        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, layout: 'page',
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view',
             imageRows: [{ id: 343, filename: 'first.jpg', description: 'Other image' }, selected], activeImageRow: selected });
         const figure = document.querySelector('.row_article_page_image');
         const img = figure.querySelector('img');
@@ -1009,12 +1050,12 @@ describe('opt-in Page layout', () => {
         expect(loadSession.fetchDynamicChildren).not.toHaveBeenCalled();
     });
     test('no image still opens the article and creates no image box or placeholder', async () => {
-        expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, layout: 'page' })).not.toBeNull();
+        expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' })).not.toBeNull();
         const shell = document.querySelector('.image_first_page_view');
         expect(shell.querySelector('img, .row_article_page_image, .row_article_image_first_stage, .big_card_image')).toBeNull();
     });
     test('a failed image removes its complete box', async () => {
-        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, layout: 'page', imageRows: [{ filename: 'broken.png' }] });
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view', imageRows: [{ filename: 'broken.png' }] });
         const image = document.querySelector('.row_article_page_image img');
         expect(image.hidden).toBe(true);
         image.dispatchEvent(new Event('error'));
@@ -1024,7 +1065,7 @@ describe('opt-in Page layout', () => {
         const { hasRoutePermission } = await import('../../route_permission_checker.js');
         const { fetchDatasetData } = await import('../../endpoints/endpoint_data_fetcher.js');
         hasRoutePermission.mockImplementation(route => route === '/ui/view/article_view');
-        expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, layout: 'page' })).toBeNull();
+        expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' })).toBeNull();
         expect(hasRoutePermission).toHaveBeenCalledWith('/ui/view/image_first_page_view');
         expect(fetchDatasetData).not.toHaveBeenCalled();
     });

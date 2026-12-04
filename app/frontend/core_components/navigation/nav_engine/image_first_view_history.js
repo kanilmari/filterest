@@ -6,6 +6,7 @@
 import { recordApplicationAddressWrite } from "./address_write_revision.js";
 import { requireArticleViewAccess } from '../../table_views/card_view/article_view_access.js';
 import { HISTORY_ENTRY_ID, ensureHistoryEntryId, writeHistoryEntry, retainHistoryEntryAddress, isHistoryEntryAddressRetained } from "./history_entry_state.js";
+import { articlePresentation } from "../../../shared/article_presentations/contract_reader.js";
 import { IMAGE_FIRST_VIEW_KEY, CARD_VIEW_KEY, ARTICLE_VIEW_KEY, isRenderableDatasetView } from "../../table_views/dataset_view_registry.js";
 import { subscribeDatasetAccessRegistry, hasDatasetAccessSnapshot, canReadDatasetFromRegistry } from "./dataset_access_registry.js";
 import { acquire, release } from "../../../reusable_components/background_media_hold.js";
@@ -22,8 +23,12 @@ let closingReturn = null;
 let pendingTableName = null;
 let landingClaim = null;
 
+function opensInImageModal(viewKey) {
+    return articlePresentation(viewKey)?.host === "image_modal";
+}
+
 export function isImageFirstViewURL() {
-    return [IMAGE_FIRST_VIEW_KEY, "image_first_page_view"].includes(new URL(location.href).searchParams.get("view"));
+    return opensInImageModal(new URL(location.href).searchParams.get("view"));
 }
 
 function currentIdentity() {
@@ -78,7 +83,7 @@ function validOrigin(origin) {
 }
 
 function readTarget(tableName, rowId, viewKey) {
-    if (![IMAGE_FIRST_VIEW_KEY, "image_first_page_view"].includes(viewKey) || !tableName || !/^\d+$/.test(String(rowId))) return null;
+    if (!opensInImageModal(viewKey) || !tableName || !/^\d+$/.test(String(rowId))) return null;
     const saved = history.state?.[IMAGE_FIRST_HISTORY_KEY];
     const matches = saved?.dataset === tableName && String(saved.rowId) === String(rowId);
     return {
@@ -175,7 +180,7 @@ export function beginImageFirstViewOpen({ tableName, rowId, listPath, restoring 
             activeView?.cleanup?.();
             pendingTableName = null;
             closingReturn = null;
-            const holdsBackground = viewKey === 'image_first_page_view';
+            const holdsBackground = articlePresentation(viewKey)?.background_media_hold === true;
             let cleaned = false;
             if (holdsBackground) acquire('cifav');
             const root = document.getElementById(tableName + "_container");
@@ -344,7 +349,7 @@ export async function handleImageFirstViewHistory({ tableName, rowId, isCurrentN
         try {
             const opening = openImageFirstView({
                 tableName, rowItem: { id: target.rowId }, restoringHistory: true, isCurrent, presentationChoice: target.presentationChoice,
-                ...(viewKey === "image_first_page_view" ? { layout: "page" } : {}),
+                viewKey,
                 onAccessDenied: () => {
                     if (!isCurrent()) return;
                     articleAccessDenied = true;
