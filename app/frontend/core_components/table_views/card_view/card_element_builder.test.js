@@ -5,7 +5,10 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { setRowPresentationChoice } from '../row_presentation/row_presentation_choice.js';
+import { getStoredRowPresentation, setRowPresentationChoice } from '../row_presentation/row_presentation_choice.js';
+import { datasetAppearanceState } from '../dataset_appearance_state.js';
+import { DEFAULT_DATASET_APPEARANCE } from '../../../shared/dataset_appearance/validator.js';
+import { appearanceValuesForPlace } from '../../../shared/dataset_appearance/snapshot.js';
 
 const {
     createImageElementMock,
@@ -475,5 +478,112 @@ describe('classic article title and show-more access', () => {
         expect(openRowArticleView).not.toHaveBeenCalled();
         title.querySelector('.header_value').click();
         await vi.waitFor(() => expect(openRowArticleView).toHaveBeenCalledTimes(1));
+    });
+});
+
+describe("a card's details open the Page article with Details open", () => {
+    beforeEach(() => {
+        document.body.replaceChildren();
+        sessionStorage.clear();
+        openImageFirstViewMock.mockReset().mockResolvedValue({});
+    });
+
+    async function details(rowId = 5) {
+        const { bindCardDetailsActivation } = await import('./card_element_builder.js');
+        const card = document.createElement('div');
+        card.className = 'card';
+        const container = document.createElement('div');
+        container.className = 'card_details_kv';
+        const value = document.createElement('div');
+        value.className = 'kv-value';
+        value.textContent = 'Helus Pharma, SEC EDGAR, 2026-11-16: https://…';
+        container.append(value);
+        card.append(container);
+        document.body.append(card);
+        bindCardDetailsActivation(container, { id: rowId, title: 'Helus' }, 'news');
+        return { card, container, value };
+    }
+
+    test('a value, the area and Enter open Page with Details; links and text selection keep their own action', async () => {
+        sessionStorage.setItem('user_permissions', JSON.stringify(['/ui/view/article_view', '/ui/view/image_first_page_view']));
+        // The reader's own choice for the title is Article and stays so.
+        setRowPresentationChoice('news', 'article_view');
+        const { card, container, value } = await details();
+        expect(container.getAttribute('role')).toBe('link');
+        expect(container.tabIndex).toBe(0);
+        expect(container.dataset.articleAccess).toBe('allowed');
+        value.click();
+        await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledTimes(1));
+        container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledTimes(2));
+        expect(openImageFirstViewMock).toHaveBeenLastCalledWith(expect.objectContaining({
+            viewKey: 'image_first_page_view', openBlocks: ['details'], presentationChoice: true,
+            rowItem: { id: 5 }, selectedCard: card, tableName: 'news',
+        }));
+        expect(getStoredRowPresentation('news')).toBe('article_view');
+        openImageFirstViewMock.mockClear();
+        const link = document.createElement('a');
+        link.href = '#source';
+        value.append(link);
+        link.click();
+        const selection = window.getSelection();
+        selection.selectAllChildren(value);
+        value.click();
+        selection.removeAllRanges();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(openImageFirstViewMock).not.toHaveBeenCalled();
+    });
+
+    test.each(['article_view', 'image_first_view'])('without the Page right the details open what the title opens (%s)', async choice => {
+        sessionStorage.setItem('user_permissions', JSON.stringify(['/ui/view/article_view']));
+        setRowPresentationChoice('news', choice);
+        const { openRowArticleView } = await import('./row_article_opener.js');
+        vi.mocked(openRowArticleView).mockClear();
+        const { value } = await details(8);
+        value.click();
+        if (choice === 'article_view') {
+            await vi.waitFor(() => expect(openRowArticleView).toHaveBeenCalledTimes(1));
+            expect(openImageFirstViewMock).not.toHaveBeenCalled();
+        } else {
+            // An image-first view the reader may open still starts with its Details open.
+            await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                viewKey: 'image_first_view', openBlocks: ['details'], rowItem: { id: 8 },
+            })));
+            expect(openRowArticleView).not.toHaveBeenCalled();
+        }
+        expect(document.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    test('a Page-only reader opens Page from the details where the row opens as Article by default', async () => {
+        sessionStorage.setItem('user_permissions', JSON.stringify(['/ui/view/image_first_page_view']));
+        const config = structuredClone(DEFAULT_DATASET_APPEARANCE);
+        config.shared.row_article_default_presentation = 'article_view';
+        expect(datasetAppearanceState.accept('news', { dataset_uid: 7, schema_version: 2, version: '1', shared_version: 's1',
+            defaults: appearanceValuesForPlace(config, 'site_default'), site_values: appearanceValuesForPlace(config, 'site_only'),
+            tab_values: appearanceValuesForPlace(config, 'tab_only'), overrides: {} })).toBe(true);
+        const { canActivateRow } = await import('./default_row_affordance.js');
+        // The title cannot open this row for this reader.
+        expect(canActivateRow('news')).toBe(false);
+        const { container, value } = await details(9);
+        expect(container.dataset.articleAccess).toBe('allowed');
+        expect(container.getAttribute('role')).toBe('link');
+        value.click();
+        await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+            viewKey: 'image_first_page_view', openBlocks: ['details'], rowItem: { id: 9 },
+        })));
+        expect(document.querySelector('[role="alert"]')).toBeNull();
+        datasetAppearanceState.clear();
+    });
+
+    test('a reader who may open no article gets the explanation, and nothing opens', async () => {
+        sessionStorage.setItem('user_permissions', JSON.stringify([]));
+        const { container, value } = await details();
+        expect(container.dataset.articleAccess).toBe('denied');
+        expect(container.hasAttribute('role')).toBe(false);
+        expect(container.hasAttribute('tabindex')).toBe(false);
+        value.click();
+        expect(document.querySelector('[role="alert"]').textContent).toContain('do not have permission');
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(openImageFirstViewMock).not.toHaveBeenCalled();
     });
 });

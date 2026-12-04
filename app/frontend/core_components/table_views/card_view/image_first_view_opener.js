@@ -11,6 +11,7 @@ import { articlePresentation } from "../../../shared/article_presentations/contr
 import { IMAGE_FIRST_VIEW_KEY } from "../dataset_view_registry.js";
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
 import { loadRowArticleSectionDefaults } from "./row_article_section_defaults.js";
+import { holdDisclosureOpen } from "../../disclosure/disclosure_state_controller.js";
 
 import { buildDatasetPath } from "../../navigation/nav_engine/dataset_aliases.js";
 import { DATASET_PREFIX } from "../../navigation/nav_engine/query_params.js";
@@ -188,6 +189,78 @@ function lockRowNavigation(navigation) {
 }
 
 /**
+ * One opening's section defaults with the named blocks starting open, such as
+ * Details when a card's details were clicked. Only the presentation's own blocks
+ * can open, and nothing is saved: the dataset's stored defaults stay as they are.
+ */
+export function withArticleBlocksOpen(defaults, openBlocks = []) {
+    const opened = openBlocks.filter(key => Object.hasOwn(defaults || {}, key));
+    if (opened.length === 0) return defaults;
+    return Object.freeze({ ...defaults, ...Object.fromEntries(opened.map(key => [key, true])) });
+}
+
+// Room left between a revealed block and the sheet's edges.
+const REVEALED_BLOCK_MARGIN_PX = 16;
+// A picture above the block may take this long to appear before the view scrolls anyway.
+const REVEAL_PICTURE_WAIT_MS = 2000;
+
+function pictureSettled(image) {
+    if (image.complete) return Promise.resolve();
+    return new Promise((resolve) => {
+        const done = () => { clearTimeout(timer); resolve(); };
+        const timer = setTimeout(done, REVEAL_PICTURE_WAIT_MS);
+        image.addEventListener("load", done, { once: true });
+        image.addEventListener("error", done, { once: true });
+    });
+}
+
+// The reader's own scrolling: a wheel, a touch drag or a key such as Page Down.
+const READER_SCROLL_EVENTS = ["wheel", "touchmove", "keydown"];
+
+/** The first of the opening's blocks the view shows now; a language redraw replaces the article. */
+function findOpenedBlock(shell, openBlocks) {
+    const sections = [...shell.querySelectorAll("[data-article-disclosure-key]")];
+    return openBlocks.map(key => sections.find(item => item.dataset.articleDisclosureKey === key)).find(Boolean) || null;
+}
+
+/**
+ * Once the view has finished entering, scrolls the view's own sheet just far
+ * enough to show the first block this opening asked to start open, keeping as
+ * much of the article above it in sight: a click on a card's details lands on
+ * Details. A block taller than the sheet starts at its top. The list behind
+ * keeps its place. A picture above the block is let appear first, as it would
+ * push the block down. A reader who scrolls at any point from the opening on,
+ * or closes the block, is left where they are.
+ */
+export async function revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted, reducedMotion }) {
+    const sheet = findOpenedBlock(shell, openBlocks)?.closest(".modal_body");
+    if (!sheet) return;
+    const startScroll = sheet.scrollTop;
+    let readerScrolled = false;
+    const noteReader = () => { readerScrolled = true; };
+    READER_SCROLL_EVENTS.forEach(type => sheet.addEventListener(type, noteReader, { passive: true }));
+    try {
+        await modalResult?.whenReady;
+        const block = isWanted() ? findOpenedBlock(shell, openBlocks) : null;
+        if (!block) return;
+        await Promise.all([...shell.querySelectorAll("img")]
+            .filter(image => image.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING)
+            .map(pictureSettled));
+    } finally {
+        READER_SCROLL_EVENTS.forEach(type => sheet.removeEventListener(type, noteReader));
+    }
+    const section = findOpenedBlock(shell, openBlocks);
+    if (!isWanted() || readerScrolled || sheet.scrollTop !== startScroll || section?.closest(".modal_body") !== sheet
+        || section.dataset.disclosureState !== "expanded") return;
+    const sheetTop = sheet.getBoundingClientRect().top - sheet.scrollTop;
+    const box = section.getBoundingClientRect();
+    const startAtTop = box.top - sheetTop - REVEALED_BLOCK_MARGIN_PX;
+    const endAtBottom = box.bottom - sheetTop + REVEALED_BLOCK_MARGIN_PX - sheet.clientHeight;
+    const target = Math.max(0, Math.min(startAtTop, endAtBottom));
+    if (target > sheet.scrollTop) sheet.scrollTo({ top: target, behavior: reducedMotion ? "auto" : "smooth" });
+}
+
+/**
  * Opens an always-available image-first view for one row and active image.
  * `viewKey` names the presentation; what it fetches and shows comes from its
  * descriptor (articlePresentation), and one that another host shows opens nothing.
@@ -197,6 +270,8 @@ function lockRowNavigation(navigation) {
  * current fields are fetched again, and full IFAV opens as a text-only article
  * when that row has no permitted photo. Its history entry keeps the choice.
  * `onRowUnavailable` is called when that fresh fetch no longer returns the row.
+ * `openBlocks` names article blocks (contract `blocks`) that start open in this
+ * opening only and are brought into view; stored defaults are not changed.
  */
 export async function openImageFirstView({
     imageSrc = "",
@@ -213,6 +288,7 @@ export async function openImageFirstView({
     viewKey = IMAGE_FIRST_VIEW_KEY,
     presentationChoice = false,
     onRowUnavailable,
+    openBlocks = [],
 } = {}) {
     const presentation = articlePresentation(viewKey);
     if (!rowItem || typeof rowItem !== "object" || !tableName || presentation?.host !== "image_modal") {
@@ -220,6 +296,8 @@ export async function openImageFirstView({
     }
 
     const containedFigure = presentation.media_kind === "contained_figure";
+    // Blocks this opening keeps open until the reader toggles them (a card's details: Details).
+    let heldBlocks = openBlocks;
     const appearanceToken = datasetAppearanceState.capture(tableName);
     const callerIsCurrent = isCurrent;
     isCurrent = () => callerIsCurrent() && datasetAppearanceState.isCurrent(appearanceToken);
@@ -291,7 +369,7 @@ export async function openImageFirstView({
     // The article text does not depend on which pictures the view shows, so it is
     // built while the picture list and the opened picture are still loading.
     const loadArticle = async () => {
-        const [currentUserProfile, sectionDefaults] = await Promise.all([
+        const [currentUserProfile, storedDefaults] = await Promise.all([
             fetchCurrentUserProfile().catch(() => null),
             loadRowArticleSectionDefaults(tableName, presentation.section_key),
         ]);
@@ -299,6 +377,7 @@ export async function openImageFirstView({
         const recordTitle = resolveRecordTitle({ rowItem, columns: sortedColumns, tableName,
             dataTypes, surface: 'article', currentUserID: currentUserProfile?.user_id });
         const buildContent = async (chosenLanguage) => {
+            const sectionDefaults = withArticleBlocksOpen(storedDefaults, heldBlocks);
             const { rowArticleContentElement: content } = await buildRowArticleContent(
                 rowItem, tableName, dataTypes, sortedColumns, currentUserProfile?.user_id ?? null,
                 { sectionDefaults, presentationKey: viewKey,
@@ -308,6 +387,8 @@ export async function openImageFirstView({
             content.querySelectorAll(":scope > .big_card_image").forEach(image => image.remove());
             content.classList.add("image_first_view_article_content");
             placeRowArticleDetails(content, image_first_view_details_position);
+            // The site's default and the tab's remembered choice would otherwise close it again.
+            holdDisclosureOpen(content, heldBlocks);
             return content;
         };
         const language = getLanguageWithBrowserFallback();
@@ -345,6 +426,10 @@ export async function openImageFirstView({
     datasetAppearanceState.bind(shell, tableName);
     shell.dataset.testid = "image-first-view";
     shell.dataset.articlePresentation = viewKey;
+    // The reader's own toggle ends the hold, also for a redraw in another language.
+    shell.addEventListener("animated-disclosure-user-toggle", (event) => {
+        heldBlocks = heldBlocks.filter(key => key !== event.target?.dataset?.articleDisclosureKey);
+    });
     // The browser tab is named after the article on screen (image_first_article_presence.js).
     markImageFirstArticle(shell, tableName);
     const announceArticle = () => announceImageFirstArticle(tableName);
@@ -484,6 +569,7 @@ export async function openImageFirstView({
             stage.setRowLabel(article.recordTitle.text);
             shell.append(content);
             announceArticle();
+            void revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted: stillWanted, reducedMotion });
 
             if (fullPicture) {
                 await fullPicture;
@@ -535,6 +621,7 @@ export async function openImageFirstView({
     const modalResult = mount(currentImageRow?.filename || "");
     if (!historyEntryId) return null;
     announceArticle();
+    void revealOpenedArticleBlock(shell, modalResult, openBlocks, { isWanted: stillWanted, reducedMotion });
     if (presentation.language_redraw && modalResult) {
         // The article is drawn again when the reading language changes; its heading may differ.
         void bindPageArticleReading(shell, rowArticleContentElement, article.buildContent, article.language, announceArticle);

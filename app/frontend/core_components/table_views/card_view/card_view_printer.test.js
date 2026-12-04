@@ -44,6 +44,7 @@ vi.mock('./card_element_builder.js', () => ({
     }),
     addImageOrAvatar: vi.fn(),
     addDescriptionSection: vi.fn(),
+    bindCardDetailsActivation: vi.fn(),
     updateCardImageSources: vi.fn(),
 }));
 

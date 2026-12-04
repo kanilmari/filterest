@@ -10,7 +10,7 @@ import { create_seeded_avatar } from "./card_avatar_builder.js";
 import { canActivateRow, rowArticleLinkAddress } from "./default_row_affordance.js";
 import { addKeywordsSection } from "./card_keyword_builder.js";
 import { addCardResourceListener, disposeCardResources } from './card_resource_lifecycle.js';
-import { generateGoogleMapsEmbedSrcFromRow, addHeaderElement, addUsernameElement, addImageOrAvatar, addDescriptionSection, createShowMoreLink } from "./card_element_builder.js";
+import { generateGoogleMapsEmbedSrcFromRow, addHeaderElement, addUsernameElement, addImageOrAvatar, addDescriptionSection, bindCardDetailsActivation, createShowMoreLink } from "./card_element_builder.js";
 import { parseRoleString, createKeyValueElement, format_column_name, createTicketStatusBadge } from "./card_field_formatter.js";
 import { isTicketStatusField, resolveCardFieldDisplayValue } from "./card_field_formatter_helpers.js";
 import { expandForeignKeyDetailEntries } from "./relation_detail_helpers.js";
@@ -540,6 +540,7 @@ for (const role of baseRoles) {
                 const kvContainerDiv = document.createElement("div");
                 kvContainerDiv.classList.add("card_details_kv");
                 setFieldHideAttribute(kvContainerDiv);
+                bindCardDetailsActivation(kvContainerDiv, row_item, table_name);
                 cardInfoSectionContainer.appendChild(kvContainerDiv);
                 disposeDetails = renderCardDetailsSection(
                     kvContainerDiv, formattedDetailsEntries, data_types,

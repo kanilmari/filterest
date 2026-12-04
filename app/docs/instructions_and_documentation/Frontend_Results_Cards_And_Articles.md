@@ -354,6 +354,31 @@ is left to the browser (`asksBrowserToOpenElsewhere`).
   server's 200 without redirect, Ctrl+click in a new tab, an in-place click in
   the same document and `?lang=`.
 
+### Card details
+
+A click, or Enter, on a card's details (the fields with the details role, such
+as Sources, Created and an AI note; `.card_details_kv`, every card style) opens
+the row in the Page-sized image-first article (cifav) at every width, with its
+Details block open and brought into view (`bindCardDetailsActivation` in
+`card_element_builder.js`), so a value the card cuts short can be read whole.
+The title, description and Show more keep the row's ordinary opening.
+
+- **Rights.** Page needs its own right, and a reader who has it opens Page from
+  the details even where the title cannot open the row. A reader without it
+  gets what the title opens; Details start open there too when that is an
+  image-first view, while the classic Article keeps its stored defaults. A
+  reader who may open neither gets the usual explanation. A link inside a detail keeps its own
+  destination, and a drag that selects text opens nothing.
+- **One opening only.** Details are held open for that opening
+  (`openBlocks`, `holdDisclosureOpen`): nothing is saved, neither the dataset's
+  defaults nor the tab's remembered choice, and the reader's own toggle ends the
+  hold. A language redraw keeps it; Back, Forward and reload reopen the article
+  with the ordinary defaults. The view's own sheet scrolls just far enough to
+  show the whole block once the view and any picture above it have appeared
+  (at most 2 s). A reader who scrolls at any point from the opening on (wheel,
+  touch, keys or the scroll position) is left where they are, and a redraw
+  meanwhile is followed to its new Details.
+
 ### Card list edges and Show more
 
 Both result-card image sizes use square detail lists with no inline borders and

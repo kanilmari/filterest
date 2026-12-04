@@ -187,6 +187,21 @@ describe("cold row opening", () => {
         expect(getStoredRowPresentation("trips")).toBeNull();
     });
 
+    // A card's details ask for Details open; only the image-first opener draws blocks from that request.
+    test.each([PAGE, IFAV, ARTICLE])("blocks asked open reach the %s opening without becoming a stored choice", async viewKey => {
+        const openClassic = vi.fn();
+        await openDefaultRowPresentation({ id: 24 }, "trips", null, { viewKey, openClassic, openBlocks: ["details"] });
+        if (viewKey === ARTICLE) {
+            expect(openImage).not.toHaveBeenCalled();
+            expect(openClassic).toHaveBeenCalledExactlyOnceWith({ id: 24 }, "trips", null, expect.not.objectContaining({ openBlocks: expect.anything() }));
+        } else {
+            expect(openImage).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+                rowItem: { id: 24 }, viewKey, presentationChoice: true, openBlocks: ["details"],
+            }));
+        }
+        expect(getStoredRowPresentation("trips")).toBeNull();
+    });
+
     test.each([{}, { data: [{ id: 999 }] }, { error: "denied" }])("failed metadata/row lookup never retries another view", async response => {
         fetchRows.mockResolvedValue(response);
         const openClassic = vi.fn();

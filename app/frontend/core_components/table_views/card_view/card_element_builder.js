@@ -8,6 +8,8 @@ import { asksBrowserToOpenElsewhere } from "../../navigation/nav_engine/live_lin
 import { createImageElement, create_seeded_avatar, updateCardImageFrame } from "./card_avatar_builder.js";
 import { cardImageFrameFollowsStoredShape } from "./card_image_presentation.js";
 import { openDefaultRowPresentation } from "../row_presentation/row_presentation_dispatcher.js";
+import { canChooseRowPresentation, IMAGE_FIRST_PAGE_VIEW_KEY } from "../row_presentation/row_presentation_choice.js";
+import { bindArticleViewActivation } from "./article_view_access.js";
 import { bindImageFirstViewActivation, refreshCardListImageAffordance } from "./image_first_view_activation.js";
 import { setRowArticleImageCaption } from "./row_article_image_caption.js";
 import { createKeyValueElement } from "./card_field_formatter.js";
@@ -41,6 +43,39 @@ const NESTED_CONTROL_SELECTOR = 'a, button, input, select, textarea, [contentedi
 function isNestedControlEvent(event, container) {
     const nested = event.target?.closest?.(NESTED_CONTROL_SELECTOR);
     return Boolean(nested && nested !== container && container.contains(nested));
+}
+
+/** Card text that opens the row: its links and editors keep their action, and a drag selects text. */
+function ignoresTextActivation(container) {
+    return event => {
+        if (isNestedControlEvent(event, container)) return true;
+        if (event.type !== "click") return false;
+        const selection = window.getSelection();
+        return event.defaultPrevented || Boolean(selection?.rangeCount && !selection.isCollapsed
+            && selection.getRangeAt(0).intersectsNode(container));
+    };
+}
+
+/**
+ * A card's details (Sources, Created and the like) open the row's Page-sized
+ * image-first article with its Details block open and in view, so a value the
+ * card cuts short can be read whole. A reader without the Page right gets what
+ * the card's title opens; its Details start open there too when it is an
+ * image-first view. The dataset's stored defaults are not changed.
+ */
+function bindCardDetailsActivation(container, row_item, table_name) {
+    const canOpenPage = () => canChooseRowPresentation(table_name, IMAGE_FIRST_PAGE_VIEW_KEY);
+    container.tabIndex = 0;
+    container.setAttribute("role", "link");
+    // A Page-only reader may open the details even where the row's ordinary
+    // opening (Article, say) is not theirs to open.
+    bindArticleViewActivation(container, () => {
+        void openDefaultRowPresentation(row_item, table_name, container.closest(".card"), {
+            openBlocks: ["details"], ...(canOpenPage() ? { viewKey: IMAGE_FIRST_PAGE_VIEW_KEY } : {}),
+        });
+    }, { keyboard: true, ignoreEvent: ignoresTextActivation(container),
+        canOpen: () => canOpenPage() || canActivateRow(table_name) });
+    return container;
 }
 
 function addHeaderElement(
@@ -271,18 +306,11 @@ function addDescriptionSection(
     setFieldHideAttribute(desc_container);
 
     // Rich-text links and editors keep their own action. A drag selects text.
-    const ignoreEvent = event => {
-        if (isNestedControlEvent(event, desc_container)) return true;
-        if (event.type !== "click") return false;
-        const selection = window.getSelection();
-        return event.defaultPrevented || Boolean(selection?.rangeCount && !selection.isCollapsed
-            && selection.getRangeAt(0).intersectsNode(desc_container));
-    };
     desc_container.tabIndex = 0;
     desc_container.setAttribute("role", "link");
     bindRowActivation(desc_container, table_name, () => {
         openDefaultRowPresentation(row_item, table_name, container.closest(".card"));
-    }, { keyboard: true, ignoreEvent });
+    }, { keyboard: true, ignoreEvent: ignoresTextActivation(desc_container) });
 
     container.appendChild(desc_container);
 
@@ -386,6 +414,7 @@ export {
     addUsernameElement,
     addImageOrAvatar,
     addDescriptionSection,
+    bindCardDetailsActivation,
     createShowMoreLink,
     updateCardImageSources,
 };

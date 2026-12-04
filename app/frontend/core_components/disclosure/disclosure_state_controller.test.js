@@ -8,7 +8,7 @@ vi.mock('../auth/session_generation_store.js', () => ({
     subscribeToSessionGeneration: callback => { session.subscribers.add(callback); return () => session.subscribers.delete(callback); },
     revalidateSessionIdentity: (...args) => session.validate(...args),
 }));
-import { bindDisclosureSurface, disposeDisclosureSurface } from './disclosure_state_controller.js';
+import { bindDisclosureSurface, disposeDisclosureSurface, holdDisclosureOpen } from './disclosure_state_controller.js';
 import { readDisclosureChoice, clearDisclosureChoices } from '../state_stores/disclosure_choice_store.js';
 import { createDatasetAppearanceState } from '../table_views/dataset_appearance_state.js';
 import { DEFAULT_DATASET_APPEARANCE } from '../../shared/dataset_appearance/validator.js';
@@ -193,5 +193,38 @@ describe('private disclosure choices', () => {
         click(mounted.section, true); session.generation++; session.viewer = 7;
         disposeDisclosureSurface(mounted.root); resolve(); await tick();
         expect(mounted.choice()).toBeNull();
+    });
+});
+
+describe('a block held open for one opening', () => {
+    it("opens above the default and a remembered closed choice, remembers nothing, and ends with the reader's own toggle", async () => {
+        const mounted = make({ surface: 'image_first_page_view', block: 'details', fallback: false });
+        // The reader closed Details earlier in this tab.
+        click(mounted.section, true); click(mounted.section, false);
+        expect(mounted.choice()).toBe(false);
+        holdDisclosureOpen(mounted.root, ['details']);
+        expect(mounted.section.dataset.open).toBe('true');
+        // A later projection, such as a refreshed appearance, keeps it open.
+        mounted.root.__syncDisclosureState(structuredClone(mounted.config)); await tick();
+        expect(mounted.section.dataset.open).toBe('true');
+        expect(mounted.choice()).toBe(false);
+        click(mounted.section, false);
+        mounted.root.__syncDisclosureState(structuredClone(mounted.config)); await tick();
+        expect(mounted.section.dataset.open).toBe('false');
+        expect(mounted.choice()).toBe(false);
+    });
+    it('ends when the surface is reset and touches nothing else', async () => {
+        const mounted = make({ surface: 'image_first_page_view', block: 'details', fallback: false });
+        holdDisclosureOpen(mounted.root, ['details']);
+        expect(mounted.section.dataset.open).toBe('true');
+        expect(mounted.choice()).toBeNull();
+        mounted.root.__resetDisclosureState();
+        mounted.root.__syncDisclosureState(structuredClone(mounted.config)); await tick();
+        expect(mounted.section.dataset.open).toBe('false');
+        const other = make({ surface: 'image_first_page_view', block: 'details', fallback: false, uid: 32 });
+        expect(other.section.dataset.open).toBe('false');
+        expect(() => holdDisclosureOpen(document.createElement('div'), ['details'])).not.toThrow();
+        holdDisclosureOpen(other.root, []);
+        expect(other.section.dataset.open).toBe('false');
     });
 });

@@ -19,6 +19,10 @@ vi.mock("./row_article_section_defaults.js", () => ({
     loadRowArticleSectionDefaults: vi.fn(async () => ({})),
 }));
 
+vi.mock("../../disclosure/disclosure_state_controller.js", async importOriginal => ({
+    ...await importOriginal(), holdDisclosureOpen: vi.fn(),
+}));
+
 vi.mock("../../pipeline/navigation_pipeline.js", () => ({
     runNavigationPipeline: vi.fn(async context => context),
 }));
@@ -70,6 +74,7 @@ vi.mock("../../../ui_config.js", () => ({
 import { openImageFirstView } from "./image_first_view_opener.js";
 import { IMAGE_FIRST_ARTICLE_CHANGED, findImageFirstArticle } from "../../navigation/nav_engine/image_first_article_presence.js";
 import { loadRowArticleSectionDefaults } from "./row_article_section_defaults.js";
+import { holdDisclosureOpen } from "../../disclosure/disclosure_state_controller.js";
 import { resolveRowArticleDataTypes } from "./row_article_data_types_resolver.js";
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
 import { DEFAULT_DATASET_APPEARANCE } from '../../../shared/dataset_appearance/validator.js';
@@ -1068,5 +1073,86 @@ describe('opt-in Page layout', () => {
         expect(await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' })).toBeNull();
         expect(hasRoutePermission).toHaveBeenCalledWith('/ui/view/image_first_page_view');
         expect(fetchDatasetData).not.toHaveBeenCalled();
+    });
+
+    /** Mounts the view inside a scrolling sheet whose entrance the test finishes. */
+    function mountInSheet() {
+        const sheet = document.createElement('div');
+        sheet.className = 'modal_body';
+        sheet.scrollTo = vi.fn();
+        const entrance = {};
+        openImageModalContentMock.mockReset().mockImplementation(({ contentElement }) => {
+            sheet.append(contentElement); document.body.append(sheet);
+            return { modal: document.createElement('div'), close: vi.fn(),
+                whenReady: new Promise(resolve => { entrance.finish = resolve; }) };
+        });
+        buildContentMock.mockReset().mockImplementation(async (...args) => {
+            const content = buildArticleContent();
+            const details = content.querySelector('.row_article_details_section');
+            details.dataset.articleDisclosureKey = 'details';
+            details.dataset.disclosureState = args[5].sectionDefaults.details ? 'expanded' : 'collapsed';
+            return { rowArticleContentElement: content };
+        });
+        return { sheet, entrance };
+    }
+
+    test("a card's details open Page with Details open and scroll only the view to it", async () => {
+        const stored = Object.freeze({ details: false });
+        vi.mocked(loadRowArticleSectionDefaults).mockReset().mockResolvedValue(stored);
+        const { sheet, entrance } = mountInSheet();
+        // Where the sheet stands when the view mounts is not the reader's doing.
+        sheet.scrollTop = 40;
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view',
+            presentationChoice: true, openBlocks: ['details', 'images'] });
+        // Page has no Images block: only Details opens, and the stored defaults are not touched.
+        expect(loadRowArticleSectionDefaults).toHaveBeenCalledExactlyOnceWith('examples', 'image_first_page_view');
+        expect(buildContentMock.mock.calls[0][5].sectionDefaults).toEqual({ details: true });
+        expect(stored).toEqual({ details: false });
+        const details = sheet.querySelector('[data-article-disclosure-key="details"]');
+        expect(details.dataset.disclosureState).toBe('expanded');
+        // The view scrolls once it has finished entering, never before.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(sheet.scrollTo).not.toHaveBeenCalled();
+        // Just far enough that the whole block ends 16 px above the sheet's bottom edge.
+        details.getBoundingClientRect = () => ({ top: 900, bottom: 1100 });
+        sheet.getBoundingClientRect = () => ({ top: 100 });
+        Object.defineProperty(sheet, 'clientHeight', { value: 800 });
+        const windowScroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+        entrance.finish();
+        await vi.waitFor(() => expect(sheet.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 256, behavior: 'smooth' }));
+        expect(windowScroll).not.toHaveBeenCalled();
+        windowScroll.mockRestore();
+    });
+
+    test("Details stay held through a language redraw until the reader toggles them", async () => {
+        const { refreshLocalizedDatasetValues } = await import('../dataset_value_localizer.js');
+        vi.mocked(loadRowArticleSectionDefaults).mockReset().mockResolvedValue({ details: false });
+        vi.mocked(holdDisclosureOpen).mockClear();
+        mountInSheet();
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view', openBlocks: ['details'] });
+        const first = buildContentMock.mock.results[0].value;
+        expect(holdDisclosureOpen).toHaveBeenCalledExactlyOnceWith((await first).rowArticleContentElement, ['details']);
+        const { getLanguageWithBrowserFallback } = await import('../../state_stores/lang_preference_reader.js');
+        const [next, after] = getLanguageWithBrowserFallback() === 'fi' ? ['en', 'fi'] : ['fi', 'en'];
+        await refreshLocalizedDatasetValues(next);
+        await vi.waitFor(() => expect(buildContentMock).toHaveBeenCalledTimes(2));
+        expect(buildContentMock.mock.calls[1][5].sectionDefaults).toEqual({ details: true });
+        expect(holdDisclosureOpen).toHaveBeenLastCalledWith(expect.any(HTMLElement), ['details']);
+        const details = document.querySelector('.image_first_page_view [data-article-disclosure-key="details"]');
+        details.dispatchEvent(new CustomEvent('animated-disclosure-user-toggle', { bubbles: true, detail: { section: details, expanded: false } }));
+        await refreshLocalizedDatasetValues(after);
+        await vi.waitFor(() => expect(buildContentMock).toHaveBeenCalledTimes(3));
+        expect(buildContentMock.mock.calls[2][5].sectionDefaults).toEqual({ details: false });
+        expect(holdDisclosureOpen).toHaveBeenLastCalledWith(expect.any(HTMLElement), []);
+    });
+
+    test('an ordinary Page opening keeps the stored defaults and does not scroll', async () => {
+        vi.mocked(loadRowArticleSectionDefaults).mockReset().mockResolvedValue({ details: false });
+        const { sheet, entrance } = mountInSheet();
+        await openImageFirstView({ tableName: 'examples', rowItem: { id: 3 }, viewKey: 'image_first_page_view' });
+        expect(buildContentMock.mock.calls[0][5].sectionDefaults).toEqual({ details: false });
+        entrance.finish();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(sheet.scrollTo).not.toHaveBeenCalled();
     });
 });

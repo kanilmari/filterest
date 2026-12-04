@@ -50,9 +50,14 @@ export async function resolveRowOpening(tableName, { rowId = null, viewKey = nul
     }
 }
 
-/** Dispatch the exact row. Explicit links never write a tab preference. */
+/**
+ * Dispatch the exact row. Explicit links never write a tab preference.
+ * `openBlocks` (a card's details: ["details"]) start open in an image-first
+ * opening only; the classic Article keeps the dataset's own defaults.
+ */
 export async function openDefaultRowPresentation(rowItem, tableName, selectedCard = null, {
     viewKey = null, isCurrent: callerIsCurrent = () => true, restoringHistory = false, openClassic = null, search,
+    openBlocks,
 } = {}) {
     if (rowItem?.id == null || !tableName) return outcome("failed");
     const ticket = beginRowPresentationRequest(tableName);
@@ -79,7 +84,7 @@ export async function openDefaultRowPresentation(rowItem, tableName, selectedCar
         let status = "cancelled";
         const opened = await openImageFirstView({
             tableName, rowItem: { id: rowItem.id }, selectedCard, presentationChoice: true,
-            viewKey: decision.viewKey, isCurrent, restoringHistory, search,
+            viewKey: decision.viewKey, isCurrent, restoringHistory, search, openBlocks,
             onAccessDenied: () => { status = "denied"; },
             onRowUnavailable: () => { status = "failed"; },
         });

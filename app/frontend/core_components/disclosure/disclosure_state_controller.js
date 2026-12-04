@@ -45,8 +45,10 @@ function project(binding, viewerID) {
         const choice = readDisclosureChoice(choiceContext);
         const fallback = binding.config?.shared?.[choiceContext.key]
             ?? definition.shared_fields[choiceContext.key].default;
-        const expanded = choice ?? fallback;
-        const signature = JSON.stringify([choiceContext.datasetUID, viewerID, choice, fallback]);
+        // A block this opening asked to show (holdDisclosureOpen) stays open above both.
+        const held = binding.held.has(choiceContext.block);
+        const expanded = held || (choice ?? fallback);
+        const signature = JSON.stringify([choiceContext.datasetUID, viewerID, choice, fallback, held]);
         // A refresh/reorder must not undo a temporary programmatic reveal.
         if (binding.painted.get(section) === signature) continue;
         binding.painted.set(section, signature);
@@ -80,6 +82,8 @@ function rememberActivation(binding, event) {
         || typeof event.detail.expanded !== 'boolean'
         || section.dataset.filterbarTemporaryDisclosureOperation === 'true') return;
     const expanded = event.detail.expanded;
+    // The reader's own toggle ends an opening's hold on that block.
+    binding.held.delete(section.dataset.articleDisclosureKey || section.dataset.filterbarSectionKey);
     const generation = getSessionGeneration();
     const uid = binding.root.dataset.datasetAppearanceUid;
     const precedingViewer = binding.viewerID;
@@ -103,7 +107,7 @@ export function bindDisclosureSurface(root, surface) {
     root.dataset.disclosureSurface = surface;
     const abort = new AbortController();
     const binding = { root, surface, config: null, viewerID: null, disposed: false,
-        painted: new WeakMap(), abort, observer: null, ref: null };
+        painted: new WeakMap(), held: new Set(), abort, observer: null, ref: null };
     binding.ref = new WeakRef(root);
     active.add(binding.ref);
     bindings.set(root, binding);
@@ -111,7 +115,7 @@ export function bindDisclosureSurface(root, surface) {
     // Permission demotion clears the private projection, but the same surface
     // can become authorized again without being rebuilt. Keep its listener alive.
     root.__resetDisclosureState = () => {
-        binding.config = null; binding.viewerID = null; binding.painted = new WeakMap();
+        binding.config = null; binding.viewerID = null; binding.painted = new WeakMap(); binding.held = new Set();
         for (const section of appearanceScopeElements(root, SELECTOR)) {
             void section.collapse?.({ animate: false });
         }
@@ -127,6 +131,19 @@ export function bindDisclosureSurface(root, surface) {
     binding.observer.observe(root, { childList: true, subtree: true });
     root.__disclosureStateReady = Promise.resolve();
     return () => disposeDisclosureSurface(root);
+}
+
+/**
+ * Keeps the named blocks of one surface open for this opening only, above the
+ * appearance default and the tab's remembered choice, such as Details after a
+ * click on a card's details. Nothing is remembered or saved, and the reader's
+ * own toggle of a block ends its hold.
+ */
+export function holdDisclosureOpen(root, blocks) {
+    const binding = bindings.get(root);
+    if (!binding || !blocks?.length) return;
+    binding.held = new Set(blocks);
+    refresh(binding);
 }
 
 export function disposeDisclosureSurface(root) {
