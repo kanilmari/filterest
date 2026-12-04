@@ -318,20 +318,17 @@ func TestFailedLoginRateLimit(t *testing.T) {
 		}
 	})
 
-	t.Run("successful login clears only its own IP", func(t *testing.T) {
+	t.Run("a blocked address is told how long its window still runs", func(t *testing.T) {
 		resetLoginFailureLimiter()
 		ipA := "10.3.0.3"
 		ipB := "10.3.0.4"
 		recordLoginFailure(ipA)
-		recordLoginFailure(ipB)
 
-		clearLoginFailures(ipA)
-
-		if got := loginFailureCount(ipA); got != 0 {
-			t.Fatalf("cleared IP failure count = %d, want 0", got)
+		if got := loginFailureRetryAfter(ipA); got <= loginRateLimitWindow-time.Minute || got > loginRateLimitWindow {
+			t.Fatalf("remaining window = %s, want just under %s", got, loginRateLimitWindow)
 		}
-		if got := loginFailureCount(ipB); got != 1 {
-			t.Fatalf("other IP failure count = %d, want 1", got)
+		if got := loginFailureRetryAfter(ipB); got != 0 {
+			t.Fatalf("address without failures has a window of %s", got)
 		}
 	})
 

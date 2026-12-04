@@ -516,6 +516,7 @@ func TestHandleLoginOTPVerify_WrongFixedPINRecordsFailure(t *testing.T) {
 	t.Cleanup(func() { backend.DbConfidential = origConf })
 
 	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "true")
+	useMemoryLoginFactorAttempts(t, time.Now)
 	testStore := prepareLoginHandlerSessionStore(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/login", nil)
 	req.RemoteAddr = "10.20.0.4:1234"
@@ -553,6 +554,7 @@ func TestHandleLoginOTPVerify_WrongTOTPRecordsFailure(t *testing.T) {
 	t.Cleanup(func() { backend.DbConfidential = origConf })
 
 	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "true")
+	useMemoryLoginFactorAttempts(t, time.Now)
 	testStore := prepareLoginHandlerSessionStore(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/login", nil)
 	req.RemoteAddr = "10.20.0.6:1234"
@@ -573,7 +575,8 @@ func TestHandleLoginOTPVerify_WrongTOTPRecordsFailure(t *testing.T) {
 	}
 }
 
-func TestHandleLoginOTPVerify_CorrectFixedPINClearsFailures(t *testing.T) {
+// A completed sign-in leaves the address's failure window to expire with time.
+func TestHandleLoginOTPVerify_CorrectFixedPINKeepsAddressWindow(t *testing.T) {
 	resetLoginFailureLimiter()
 	pinHash, err := hashFixedPIN("2468")
 	if err != nil {
@@ -600,6 +603,7 @@ func TestHandleLoginOTPVerify_CorrectFixedPINClearsFailures(t *testing.T) {
 		recordLoginFailure(ip)
 	}
 	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "true")
+	useMemoryLoginFactorAttempts(t, time.Now)
 	testStore := prepareLoginHandlerSessionStore(t)
 	req := httptest.NewRequest(http.MethodPost, "/api/login", nil)
 	req.RemoteAddr = ip + ":1234"
@@ -618,12 +622,12 @@ func TestHandleLoginOTPVerify_CorrectFixedPINClearsFailures(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), `"user_id":42`) {
 		t.Fatal("sign-in did not return its proven numeric identity", rr.Body.String())
 	}
-	if got := loginFailureCount(ip); got != 0 {
-		t.Fatalf("completed fixed-PIN login failure count = %d, want 0", got)
+	if got := loginFailureCount(ip); got != loginRateLimitMax-1 {
+		t.Fatalf("completed fixed-PIN login failure count = %d, want unchanged %d", got, loginRateLimitMax-1)
 	}
 }
 
-func TestHandleLoginCredentials_CompleteSuccessClearsFailures(t *testing.T) {
+func TestHandleLoginCredentials_CompleteSuccessKeepsAddressWindow(t *testing.T) {
 	resetLoginFailureLimiter()
 	hashBytes, err := bcrypt.GenerateFromPassword([]byte("correct-password"), bcrypt.DefaultCost)
 	if err != nil {
@@ -675,7 +679,7 @@ func TestHandleLoginCredentials_CompleteSuccessClearsFailures(t *testing.T) {
 	if !strings.Contains(rr.Body.String(), `"user_id":42`) {
 		t.Fatal("sign-in did not return its proven numeric identity", rr.Body.String())
 	}
-	if got := loginFailureCount(ip); got != 0 {
-		t.Fatalf("completed login failure count = %d, want 0", got)
+	if got := loginFailureCount(ip); got != loginRateLimitMax-1 {
+		t.Fatalf("completed login failure count = %d, want unchanged %d", got, loginRateLimitMax-1)
 	}
 }

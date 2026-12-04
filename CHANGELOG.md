@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Sign-in: second-step PIN and authenticator codes are limited per account, the second step expires after ten minutes, and sign-in waits answer with a Retry-After time.
 - A shared image-first article loads its own picture before the list pictures and cover behind it. The list loads those pictures when the reader closes the article.
 - A link to a missing article explains that it may have been removed or expired and shows the dataset listing. A failed load still gets the usual loading error.
 - Readers can skip to the main content or scroll long dialogs with the keyboard. Menu and history controls use the page language, and an open image-first article is the page's main heading.

@@ -112,12 +112,16 @@ func recordLoginFailure(ip string) {
 	entry.count++
 }
 
-// clearLoginFailures removes the IP's rejected-login history after the complete
-// password-and-factor flow has produced a persisted authenticated session.
-func clearLoginFailures(ip string) {
+// loginFailureRetryAfter tells a blocked address how long its window still runs.
+// A completed sign-in never clears the window; it expires only with time.
+func loginFailureRetryAfter(ip string) time.Duration {
 	loginFailureRateLimiter.Lock()
-	delete(loginFailureRateLimiter.attempts, ip)
-	loginFailureRateLimiter.Unlock()
+	defer loginFailureRateLimiter.Unlock()
+	entry, exists := loginFailureRateLimiter.attempts[ip]
+	if !exists {
+		return 0
+	}
+	return max(entry.windowStart.Add(loginRateLimitWindow).Sub(time.Now()), 0)
 }
 
 func lockLoginIP(ip string) func() {

@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	backend "easelect/backend/core_components"
 	e_sessions "easelect/backend/core_components/sessions"
@@ -30,6 +31,7 @@ func TestAPreUpgradeCookieLosesItsNamesAtTheNextWrite(t *testing.T) {
 	t.Cleanup(func() { backend.DbConfidential = originalConfidential })
 
 	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "true")
+	useMemoryLoginFactorAttempts(t, time.Now)
 	testStore := prepareLoginHandlerSessionStore(t)
 
 	// A cookie from the earlier release, halfway through signing in: it holds the
@@ -79,7 +81,8 @@ func TestAPreUpgradeCookieLosesItsNamesAtTheNextWrite(t *testing.T) {
 				t.Fatalf("the failed-code write kept the retired key %q", key)
 			}
 		}
-		if decoded.Values["otp_pending_attempts"] != 1 || decoded.Values["otp_pending_user_id"] != 42 {
+		// Rejected codes are counted per account on the server, never in the cookie.
+		if _, counted := decoded.Values["otp_pending_attempts"]; counted || decoded.Values["otp_pending_user_id"] != 42 {
 			t.Fatalf("the failed-code write lost the pending sign-in: %#v", decoded.Values)
 		}
 		written = true

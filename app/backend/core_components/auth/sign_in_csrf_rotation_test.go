@@ -49,6 +49,7 @@ func TestEverySignInRotatesCSRFAndRejectsThePreviousToken(t *testing.T) {
 				cfg.verificationMethod = path
 			}
 			setupAdmissionFixture(t, cfg)
+			useMemoryLoginFactorAttempts(t, time.Now)
 			if path == "email" {
 				// The code was delivered before this request. Only its verification
 				// transaction needs an additional in-memory answer.

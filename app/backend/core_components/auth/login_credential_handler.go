@@ -6,6 +6,7 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -25,8 +26,6 @@ import (
 	"github.com/gorilla/sessions"
 	"golang.org/x/crypto/bcrypt"
 )
-
-const localLoginFactorMaxAttempts = 5
 
 func LoginAPIHandler(w http.ResponseWriter, r *http.Request) {
 
@@ -64,9 +63,7 @@ type loginJSONRequest struct {
 func handleLoginJSON(w http.ResponseWriter, r *http.Request) {
 	releaseLoginIP, blocked := beginFailedLoginAttempt(w, r)
 	if blocked {
-		respondJSON(w, http.StatusTooManyRequests, map[string]interface{}{
-			"error": loginRateLimitErrorMessage,
-		})
+		respondLoginWait(w, loginFailureRetryAfter(getClientIP(r)))
 		return
 	}
 	defer releaseLoginIP()
@@ -219,6 +216,17 @@ func handleLoginOTPVerify(w http.ResponseWriter, r *http.Request, session *sessi
 		respondJSON(w, http.StatusUnauthorized, map[string]interface{}{"error": "no_pending_otp"})
 		return
 	}
+	// The password step ends ten minutes after it began. Its start time is signed
+	// into the session and checked here on the server.
+	if !pendingLoginStateCurrent(session, signInNow()) {
+		clearPendingLoginState(session)
+		if saveErr := e_sessions.Save(w, r, session); saveErr != nil {
+			respondJSON(w, http.StatusInternalServerError, map[string]interface{}{"error": "session_error"})
+			return
+		}
+		respondJSON(w, http.StatusUnauthorized, map[string]interface{}{"error": "no_pending_otp"})
+		return
+	}
 	if !enforceLoginAccess(w, r, session, userID) {
 		return
 	}
@@ -249,23 +257,44 @@ func handleLoginOTPVerify(w http.ResponseWriter, r *http.Request, session *sessi
 	attemptsRemaining := -1
 	recordFactorFailure := false
 	switch verificationRecord.Method {
-	case verificationFixedPIN:
-		if _, hashErr := bcrypt.Cost([]byte(verificationRecord.PINHash)); hashErr != nil {
-			logging.Errorf("[login-json] stored fixed PIN hash is invalid for user %d: %v", userID, hashErr)
-			respondJSON(w, http.StatusInternalServerError, map[string]interface{}{"error": "verification_method_unavailable"})
-			return
-		}
-		verified = verifyFixedPIN(verificationRecord.PINHash, req.OTPCode)
-		attemptsRemaining = localLoginFactorAttemptsRemaining(session, verified)
-		recordFactorFailure = !verified
-	case verificationTOTP:
-		if _, secretErr := totpCodeForCounter(verificationRecord.TOTPSecret, uint64(time.Now().Unix()/totpPeriod)); secretErr != nil {
+	case verificationFixedPIN, verificationTOTP:
+		if verificationRecord.Method == verificationFixedPIN {
+			if _, hashErr := bcrypt.Cost([]byte(verificationRecord.PINHash)); hashErr != nil {
+				logging.Errorf("[login-json] stored fixed PIN hash is invalid for user %d: %v", userID, hashErr)
+				respondJSON(w, http.StatusInternalServerError, map[string]interface{}{"error": "verification_method_unavailable"})
+				return
+			}
+		} else if _, secretErr := totpCodeForCounter(verificationRecord.TOTPSecret, uint64(time.Now().Unix()/totpPeriod)); secretErr != nil {
 			logging.Errorf("[login-json] stored TOTP secret is invalid for user %d: %v", userID, secretErr)
 			respondJSON(w, http.StatusInternalServerError, map[string]interface{}{"error": "verification_method_unavailable"})
 			return
 		}
-		verified = verifyTOTPAt(verificationRecord.TOTPSecret, req.OTPCode, time.Now())
-		attemptsRemaining = localLoginFactorAttemptsRemaining(session, verified)
+		// Rejected codes are counted per account on the server, across every
+		// session and password step, and recorded before the code is checked.
+		reservation, reserveErr := loginFactorAttempts.reserve(r.Context(), userID, pendingGeneration)
+		if errors.Is(reserveErr, errLoginFactorGenerationChanged) {
+			clearPendingLoginState(session)
+			if saveErr := e_sessions.Save(w, r, session); saveErr != nil {
+				respondJSON(w, http.StatusInternalServerError, map[string]interface{}{"error": "session_error"})
+				return
+			}
+			respondJSON(w, http.StatusUnauthorized, map[string]interface{}{"error": "credentials_changed"})
+			return
+		}
+		if reserveErr != nil {
+			logging.Errorf("[login-json] sign-in code attempt could not be recorded for user %d: %v", userID, reserveErr)
+			respondJSON(w, http.StatusInternalServerError, map[string]interface{}{"error": "verification_method_unavailable"})
+			return
+		}
+		if !reservation.allowed {
+			respondLoginWait(w, reservation.retryAfter)
+			return
+		}
+		verified = checkLoginFactorCode(verificationRecord, req.OTPCode)
+		if verified {
+			clearLoginFactorFailures(userID, pendingGeneration)
+		}
+		attemptsRemaining = reservation.attemptsLeft
 		recordFactorFailure = !verified
 	case verificationEmail:
 		verification, err := otp.VerifyOTP(userID, otp.ProfileLogin, req.OTPCode)
@@ -364,7 +393,8 @@ func completeLoginJSON(w http.ResponseWriter, r *http.Request, session *sessions
 		return
 	}
 
-	clearLoginFailures(getClientIP(r))
+	// The address's failure window is not cleared here; it expires with time, so
+	// it counts the same however many accounts sign in from that address.
 	log.Printf("[login-json] user id=%d authenticated successfully 🎉", userID)
 	respondJSON(w, http.StatusOK, map[string]interface{}{
 		"authenticated": true,
@@ -373,32 +403,46 @@ func completeLoginJSON(w http.ResponseWriter, r *http.Request, session *sessions
 	})
 }
 
+// setPendingLoginState remembers who passed the password step and when. Rejected
+// codes are counted per account on the server.
 func setPendingLoginState(session *sessions.Session, userID int, fingerprint string, authenticationGeneration int64) {
+	delete(session.Values, "otp_pending_attempts")
 	session.Values["otp_pending_user_id"] = userID
 	session.Values["otp_pending_fingerprint"] = fingerprint
-	session.Values["otp_pending_attempts"] = 0
 	session.Values["otp_pending_authentication_generation"] = authenticationGeneration
+	session.Values["otp_pending_created_at"] = signInNow().Unix()
 }
 
 func clearPendingLoginState(session *sessions.Session) {
 	delete(session.Values, "otp_pending_user_id")
 	delete(session.Values, "otp_pending_fingerprint")
+	// A key that earlier releases wrote.
 	delete(session.Values, "otp_pending_attempts")
 	delete(session.Values, "otp_pending_authentication_generation")
+	delete(session.Values, "otp_pending_created_at")
 }
 
-func localLoginFactorAttemptsRemaining(session *sessions.Session, verified bool) int {
-	if verified {
-		return localLoginFactorMaxAttempts
+// pendingLoginStateCurrent accepts a password step for ten minutes. A session
+// without a start time comes from an earlier release and must sign in again.
+func pendingLoginStateCurrent(session *sessions.Session, now time.Time) bool {
+	createdAt, ok := session.Values["otp_pending_created_at"].(int64)
+	if !ok {
+		return false
 	}
-	attempts, _ := session.Values["otp_pending_attempts"].(int)
-	attempts++
-	session.Values["otp_pending_attempts"] = attempts
-	remaining := localLoginFactorMaxAttempts - attempts
-	if remaining < 0 {
-		return 0
+	age := now.Sub(time.Unix(createdAt, 0))
+	// A minute of tolerance covers clock differences between processes.
+	return age > -time.Minute && age < loginPendingFactorLifetime
+}
+
+// clearLoginFactorFailures forgives the account's rejected codes after a correct
+// one. It has its own deadline so a client that disconnects cannot prevent it;
+// if it still fails, the failures only expire later, which is the safe side.
+func clearLoginFactorFailures(userID int, generation int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := loginFactorAttempts.clear(ctx, userID, generation); err != nil {
+		logging.Errorf("[login-json] sign-in code failures could not be cleared for user %d: %v", userID, err)
 	}
-	return remaining
 }
 
 // respondJSON writes a JSON response with the given status code.

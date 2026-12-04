@@ -135,18 +135,3 @@ func TestAFailedSignInLeavesTheSessionExactlyAsItWas(t *testing.T) {
 			len(session.Values), len(before))
 	}
 }
-
-func TestLocalLoginFactorAttemptsAreEnvironmentIndependent(t *testing.T) {
-	t.Setenv("ENVIRONMENT_TYPE", "dev")
-	session := &sessions.Session{Values: map[interface{}]interface{}{}}
-	setPendingLoginState(session, 42, "fingerprint", 1)
-
-	for expected := 4; expected >= 0; expected-- {
-		if got := localLoginFactorAttemptsRemaining(session, false); got != expected {
-			t.Fatalf("attempts remaining = %d, want %d", got, expected)
-		}
-	}
-	if got := localLoginFactorAttemptsRemaining(session, false); got != 0 {
-		t.Fatalf("attempts remaining after lock = %d, want 0", got)
-	}
-}
