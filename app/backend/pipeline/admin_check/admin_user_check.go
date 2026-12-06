@@ -16,9 +16,15 @@ import (
 )
 
 // WithAdminUserCheck verifies the current session user can use admin-only routes.
-// It bridges session identity, system_users.admin_access_allowed, and downstream
-// admin handlers, seeding an admin request actor so the later transaction stage
-// uses the intended role-specific pool.
+// It bridges session identity, system_users.admin_access_allowed, the administrator
+// group membership that backend.ResolveUserRole reads, and downstream admin
+// handlers, seeding an admin request actor so the later transaction stage uses the
+// intended role-specific pool.
+//
+// Both authorities must agree. The flag alone used to admit the request, and a
+// resolver that disagreed, or failed, was overridden to the administrator role --
+// so a misconfigured account could pass a gate that every other administrator
+// check in the codebase decides from group membership.
 //
 // The two outcomes stay apart on purpose. An unusable session is an ended sign-in
 // and goes through session_expiry.RespondSignInNoLongerValid, which takes the
@@ -62,13 +68,19 @@ func WithAdminUserCheck(innerHandler http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
+		// The flag has been read; the group membership decides the rest. A
+		// resolver error refuses the request, because the alternative is to turn
+		// a database failure into administrator access.
 		actorRole, roleErr := backend.ResolveUserRole(userID)
 		if roleErr != nil {
-			log.Printf("\033[33m[WithAdminUserCheck] role resolution failed for user %d, using request-scoped admin fallback: %v\033[0m", userID, roleErr)
-			actorRole = "admin"
-		} else if actorRole != "admin" {
-			log.Printf("\033[33m[WithAdminUserCheck] user %d passed admin gate with non-admin session role %q, using request-scoped admin role\033[0m", userID, actorRole)
-			actorRole = "admin"
+			log.Printf("\033[31m[WithAdminUserCheck] role resolution failed for user %d: %v\033[0m", userID, roleErr)
+			httpresponse.RespondWithError(w, http.StatusForbidden, "403 - Forbidden")
+			return
+		}
+		if actorRole != "admin" {
+			log.Printf("\033[31m[WithAdminUserCheck] user %d blocked: admin_access_allowed is set but the administrator group membership is missing\033[0m", userID)
+			httpresponse.RespondWithError(w, http.StatusForbidden, "403 - Forbidden (admin access not allowed)")
+			return
 		}
 
 		actor := dbutils.NewRequestActorContext(userID, actorRole)

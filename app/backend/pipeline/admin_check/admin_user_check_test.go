@@ -75,9 +75,10 @@ func noopHandler(called *bool) http.HandlerFunc {
 }
 
 type mockConfig struct {
-	adminAllowed bool
-	adminMember  bool
-	queryErr     bool
+	adminAllowed  bool
+	adminMember   bool
+	queryErr      bool
+	membershipErr bool
 }
 
 type mockDriver struct{ cfg mockConfig }
@@ -132,7 +133,7 @@ func (c *mockConn) QueryContext(_ context.Context, query string, _ []driver.Name
 		return mockBoolRow("admin_access_allowed", c.cfg.adminAllowed), nil
 	}
 	if strings.Contains(query, "FROM system_user_group_memberships") {
-		if c.cfg.queryErr {
+		if c.cfg.queryErr || c.cfg.membershipErr {
 			return nil, fmt.Errorf("simulated DB error")
 		}
 		if !c.cfg.adminMember {
@@ -285,5 +286,53 @@ func TestWithAdminUserCheck_AdminAllowedCallsNextHandler(t *testing.T) {
 	}
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status: got %d, want %d", rr.Code, http.StatusOK)
+	}
+}
+
+// The flag and the group membership are two authorities, and the gate used to
+// admit the request on the flag alone -- then force the administrator role even
+// when the resolver disagreed. A set flag without the membership is a
+// misconfigured account, and it is refused like any other denial.
+func TestWithAdminUserCheck_FlagWithoutGroupMembershipIsRefused(t *testing.T) {
+	store := setupTestStore(t)
+	setupMockDB(t, mockConfig{adminAllowed: true, adminMember: false})
+	req := buildReq(t, store, "/api/admin", 7)
+	rr := httptest.NewRecorder()
+	called := false
+
+	WithAdminUserCheck(noopHandler(&called))(rr, req)
+
+	if called {
+		t.Error("handler must not be called when the administrator group membership is missing")
+	}
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status: got %d, want %d", rr.Code, http.StatusForbidden)
+	}
+	var body map[string]interface{}
+	if err := json.NewDecoder(rr.Body).Decode(&body); err != nil {
+		t.Fatalf("decode forbidden body: %v", err)
+	}
+	if body["error"] != "403 - Forbidden (admin access not allowed)" {
+		t.Fatalf("unexpected error body: %#v", body)
+	}
+}
+
+// A membership read that fails must refuse the request. It used to be answered
+// with a request-scoped administrator actor, so a database failure widened
+// access instead of closing it.
+func TestWithAdminUserCheck_UnreadableGroupMembershipIsRefused(t *testing.T) {
+	store := setupTestStore(t)
+	setupMockDB(t, mockConfig{adminAllowed: true, membershipErr: true})
+	req := buildReq(t, store, "/api/admin", 7)
+	rr := httptest.NewRecorder()
+	called := false
+
+	WithAdminUserCheck(noopHandler(&called))(rr, req)
+
+	if called {
+		t.Error("handler must not be called when the group membership cannot be read")
+	}
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status: got %d, want %d", rr.Code, http.StatusForbidden)
 	}
 }
