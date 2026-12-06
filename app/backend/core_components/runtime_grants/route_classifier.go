@@ -29,6 +29,7 @@ var metadataRoutes = map[string]bool{
 	"/api/admin/front-page":                                true,
 	"/api/admin/front-page/article-buttons":                true,
 	"/api/admin/front-page/background":                     true,
+	"/api/admin/front-page/share-image":                    true, // AdminProfile; the site link-preview image, no dataset grant.
 	"/api/favorites":                                       true, // AdminProfile; account-owned metadata, no generic dataset grant.
 	// filterbar_ai_facade_handler.go:240,335 separately authorizes the canonical
 	// read route. The facade right alone adds no dataset/label/embedding reads.

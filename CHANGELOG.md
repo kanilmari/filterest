@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- A site can set a share image in Home settings: a shared link to Home, a section or an article without its own picture previews it, cropped to 1200×630, instead of the small site icon. Without one, previews show the site icon as before (K68).
+
 ## [9.6.24] - 2026-12-07
 
 - Correct the administrator-membership setup in the opt-in PostgreSQL column-query tests. Application behavior remains as released in 9.6.23.

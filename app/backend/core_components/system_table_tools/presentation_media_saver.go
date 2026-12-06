@@ -1,7 +1,7 @@
 // presentation_media_saver.go
 // Saves validated dataset and site presentation images with shared display variants.
 // Connects multipart files, signature validation and the existing image variant writer.
-// Owns one saver so front page backgrounds do not grow a parallel upload implementation.
+// Owns one saver so front page backgrounds and share images do not grow a parallel upload implementation.
 package system_table_tools
 
 import (
@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	backend "easelect/backend/core_components"
 	create "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_create"
 	"easelect/backend/core_components/filevalidation"
 )
@@ -98,8 +99,17 @@ func createPresentationMediaDisplayVariants(storageDir, relativeRoot, filename, 
 	return nil
 }
 
+// createPresentationMediaShareVariant writes the one cropped link-preview image (K68)
+// beside its original; page heads and the storage route use only this variant.
+func createPresentationMediaShareVariant(storageDir, relativeRoot, filename string) error {
+	return create.CreateImageCoverVariant(
+		filepath.Join(storageDir, relativeRoot, "original", filename),
+		filepath.Join(storageDir, relativeRoot, backend.ShareImageVariant, filename),
+		backend.ShareImageWidth, backend.ShareImageHeight)
+}
+
 func removePresentationMediaFiles(storageDir, relativeRoot, filename string) {
-	for _, variant := range []string{"original", "300", "1000", "2160"} {
+	for _, variant := range []string{"original", "300", "1000", "2160", backend.ShareImageVariant} {
 		if err := os.Remove(filepath.Join(storageDir, relativeRoot, variant, filename)); err != nil && !os.IsNotExist(err) {
 			log.Printf("presentation media cleanup %s/%s: %v", relativeRoot, variant, err)
 		}

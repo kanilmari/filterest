@@ -50,7 +50,7 @@ func TestSitePreviewImageUsesTheResolved128PixelHeadIcon(t *testing.T) {
 			r.Header.Set("X-Forwarded-Proto", "https")
 			meta := resolvePageMetaForDataset(r, nil)
 			path := "/frontend/icons/site_favicons/" + tc.expected
-			if meta.OGImage != "https://travel.example"+path || meta.Favicon128Path != path || meta.OGImageSize != 128 {
+			if meta.OGImage != "https://travel.example"+path || meta.Favicon128Path != path || meta.OGImageWidth != 128 || meta.OGImageHeight != 128 || meta.TwitterCard != "summary" {
 				t.Fatalf("preview/head icon mismatch: %+v", meta)
 			}
 		})
@@ -69,7 +69,7 @@ func TestSitePreviewImageMissingVariantRetainsTheHeadResolverFallback(t *testing
 	}
 	r := httptest.NewRequest(http.MethodGet, "https://travel.example/", nil)
 	meta := resolvePageMetaForDataset(r, nil)
-	if meta.OGImage != "https://travel.example"+meta.FaviconPath || meta.Favicon128Path != meta.FaviconPath || meta.OGImageSize != 0 {
+	if meta.OGImage != "https://travel.example"+meta.FaviconPath || meta.Favicon128Path != meta.FaviconPath || meta.OGImageWidth != 0 || meta.OGImageHeight != 0 {
 		t.Fatalf("missing variant must retain the head icon without invented dimensions: %+v", meta)
 	}
 }
@@ -154,6 +154,7 @@ func TestSitePreviewRenderersUseTranslatedHomeCopyAndEscapeAttributes(t *testing
 					`<meta property="og:image" content="https://travel.example/frontend/icons/site_favicons/site-fintravel-ft-v1-128.png">`,
 					`<meta property="og:image:width" content="128">`,
 					`<meta property="og:image:height" content="128">`,
+					`<meta name="twitter:card" content="summary">`,
 					`<link rel="icon" type="image/png" sizes="128x128" href="/frontend/icons/site_favicons/site-fintravel-ft-v1-128.png"`,
 					`data-home-dark-href="/frontend/icons/site_favicons/site-fintravel-ft-v1-128-dark-v1.png"`,
 				} {

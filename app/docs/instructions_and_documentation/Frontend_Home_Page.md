@@ -249,7 +249,9 @@ requires an explicit reload before retrying. Reset and Copy common refresh the
 chosen user's inheritance and read-access warnings from the API. Settings,
 scope lists and staged background files/focal points save separately through the
 routed pipeline, with translated live feedback. The shared web-image picker
-supplies a local File to the same background upload flow. Deactivation releases
+supplies a local File to the same background upload flow. The share image section
+uploads or removes the picture shared links preview and shows its 1200×630 crop
+([Share image](Frontend_Site_Icons_And_Shared_Link_Metadata.md#share-image)). Deactivation releases
 previews and requests and empties the management form so returning fetches fresh
 settings. Both explicit themes use shared tokens; phones use one column and
 controls have 44 px targets.

@@ -33,6 +33,8 @@ var uploadHeavyHandlers = map[string]bool{
 	"system_table_tools.SaveDatasetHeaderConfigHandler": true,
 	// Home's background takes videos up to 50 MB, and images near 10 MB need room for the form around them.
 	"system_table_tools.FrontPageBackgroundHandler": true,
+	// The share image keeps the background's 10 MB image limit and needs the same room (K68).
+	"system_table_tools.SiteShareImageHandler": true,
 }
 
 // RegisterUploadHeavyHandler marks an optional handler as using the larger upload limit.

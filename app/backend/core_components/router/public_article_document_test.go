@@ -74,8 +74,8 @@ func TestArticleHeadNamesPictureTypeAndAbsoluteAddresses(t *testing.T) {
 		t.Fatalf("outcome = %v", document.outcome)
 	}
 	applyArticleHead(&meta, document, sitemapTestBaseURL)
-	if meta.OGType != "article" || meta.OGImage != sitemapTestBaseURL+"/storage/7/125/original/7_125_3.jpg" || meta.OGImageSize != 0 {
-		t.Fatalf("article preview: type %q image %q size %d", meta.OGType, meta.OGImage, meta.OGImageSize)
+	if meta.OGType != "article" || meta.OGImage != sitemapTestBaseURL+"/storage/7/125/original/7_125_3.jpg" || meta.OGImageWidth != 0 || meta.OGImageHeight != 0 {
+		t.Fatalf("article preview: type %q image %q size %dx%d", meta.OGType, meta.OGImage, meta.OGImageWidth, meta.OGImageHeight)
 	}
 	// A shared link keeps the address it was opened at; only the canonical names a language.
 	applyLanguageAddresses(&meta, request, document, document.pageLanguagesOf(request), sitemapTestBaseURL)

@@ -30,8 +30,8 @@
     <meta property="og:description" content="{{.OGDescription}}">
     <meta property="og:url" content="{{.OGURL}}">
     <meta property="og:image" content="{{.OGImage}}">
-    {{if .OGImageSize}}<meta property="og:image:width" content="{{.OGImageSize}}">
-    <meta property="og:image:height" content="{{.OGImageSize}}">{{end}}
+    {{if and .OGImageWidth .OGImageHeight}}<meta property="og:image:width" content="{{.OGImageWidth}}">
+    <meta property="og:image:height" content="{{.OGImageHeight}}">{{end}}
     <meta property="og:image:alt" content="{{.SiteName}}">
     <meta property="og:locale" content="{{.OGLocale}}">
     {{range .OGLocaleAlternates}}<meta property="og:locale:alternate" content="{{.}}">
@@ -39,7 +39,7 @@
     <meta property="og:site_name" content="{{.SiteName}}">
 
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary">
+    <meta name="twitter:card" content="{{if .TwitterCard}}{{.TwitterCard}}{{else}}summary{{end}}">
     <meta name="twitter:title" content="{{.OGTitle}}">
     <meta name="twitter:description" content="{{.OGDescription}}">
     <meta name="twitter:image" content="{{.OGImage}}">

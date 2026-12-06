@@ -210,6 +210,7 @@ func RegisterRoutes(frontendDir string, storagePath string) {
 	functionRegisterHandler("/api/admin/front-page", system_table_tools.AdminFrontPageHandler, "system_table_tools.AdminFrontPageHandler", http.MethodGet, http.MethodPost)
 	functionRegisterHandler("/api/admin/front-page/article-buttons", system_table_tools.AdminFrontPageArticleButtonsHandler, "system_table_tools.AdminFrontPageArticleButtonsHandler", http.MethodGet, http.MethodPost)
 	functionRegisterHandler("/api/admin/front-page/background", system_table_tools.FrontPageBackgroundHandler, "system_table_tools.FrontPageBackgroundHandler", http.MethodPost, http.MethodDelete)
+	functionRegisterHandler("/api/admin/front-page/share-image", system_table_tools.SiteShareImageHandler, "system_table_tools.SiteShareImageHandler", http.MethodPost, http.MethodDelete)
 	functionRegisterHandler("/api/favorites", favorites.FavoritesHandler, "favorites.FavoritesHandler", http.MethodGet, http.MethodPost, http.MethodDelete)
 	functionRegisterHandler("/api/user-visual-preference", auth.UserVisualPreferenceHandler, "auth.UserVisualPreferenceHandler", http.MethodGet, http.MethodPatch, http.MethodDelete)
 	functionRegisterHandler("/api/request-email-change-otp", auth.RequestEmailChangeOTPHandler, "auth.RequestEmailChangeOTPHandler", http.MethodPost)

@@ -844,6 +844,42 @@
       ]
     },
     {
+      "path_pattern": "/api/admin/front-page/share-image",
+      "match_type": "exact",
+      "handler_name": "system_table_tools.SiteShareImageHandler",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "method_source": "route_registration",
+      "scenarios": [
+        {
+          "name": "production",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "development",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "api_language",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "instance_info",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        }
+      ]
+    },
+    {
       "path_pattern": "/api/admin/image-dimensions-backfill",
       "match_type": "exact",
       "handler_name": "missing_media_check.AdminImageDimensionsBackfillHandler",

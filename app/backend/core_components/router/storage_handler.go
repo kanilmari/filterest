@@ -40,6 +40,7 @@ var protectedStorageVariants = map[string]struct{}{
 
 var storageFrontPageSettingsReader = backend.ReadFrontPageSettings
 var storageFrontPageBackgroundReader = backend.ReadFrontPageBackground
+var storageSiteShareImageReader = backend.ReadSiteShareImage
 
 var storageAuthorizeRead = dtt_1_row_read.AuthorizeStorageRead
 var storageAuthorizeDatasetMediaRead = dtt_1_row_read.AuthorizeDatasetMediaStorageRead
@@ -193,7 +194,22 @@ func ensureStorageGuestSession(w http.ResponseWriter, r *http.Request, session *
 
 var storageAuthorizeMediaRead = media_library.AuthorizeStorageRead
 
+// isSiteShareImageStoragePath names the folder of the site's link-preview image (K68).
+func isSiteShareImageStoragePath(cleanRel string) bool {
+	return strings.HasPrefix(filepath.ToSlash(cleanRel), "site_media/share/")
+}
+
 func authorizeStorageRequest(w http.ResponseWriter, r *http.Request, cleanRel string) storageAuthorizationDecision {
+	// The link-preview image is public like the site icon: preview services fetch it
+	// without a session, also from a site that requires signing in (K68). Only the
+	// configured image's cropped variant is reachable; its original stays private.
+	if isSiteShareImageStoragePath(cleanRel) {
+		image, err := storageSiteShareImageReader(r.Context(), backend.Db)
+		if err != nil || !backend.SiteShareImageMatches(image, filepath.ToSlash(cleanRel)) {
+			return storageAuthorizationNotFound
+		}
+		return storageAuthorizationAllowed
+	}
 	if strings.HasPrefix(cleanRel, "site_media/front_page/") {
 		_, decision := storageRequestActor(w, r)
 		if decision != storageAuthorizationAllowed {
@@ -467,6 +483,12 @@ func ServeStorage(w http.ResponseWriter, r *http.Request) {
 	if decision := authorizeStorageRequest(w, r, cleanRel); decision != storageAuthorizationAllowed {
 		respondToStorageAuthorization(w, decision)
 		return
+	}
+	if isSiteShareImageStoragePath(cleanRel) {
+		// Allowed only as the current public share image: shared caches may keep it
+		// but must revalidate, so a replaced or removed image is not served on.
+		w.Header().Set("Cache-Control", "public, no-cache")
+		w.Header().Del("Vary")
 	}
 
 	storageFile, err := openAuthorizedStorageFile(cleanRel)

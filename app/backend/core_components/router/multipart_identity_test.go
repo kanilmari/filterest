@@ -21,6 +21,7 @@ func TestEveryDatasetMultipartRouteUsesQueryIdentity(t *testing.T) {
 		"dtt_1_row_create.AddRowMultipartHandler":           "dtt_1_row_create.AddRowMultipartHandlerWrapper",
 		"system_table_tools.SaveDatasetHeaderConfigHandler": "system_table_tools.SaveDatasetHeaderConfigHandler",
 		"system_table_tools.FrontPageBackgroundHandler":     "system_table_tools.FrontPageBackgroundHandler",
+		"system_table_tools.SiteShareImageHandler":          "system_table_tools.SiteShareImageHandler",
 		"dtt_1_row_read.ChatAttachmentHandler":              "dtt_1_row_read.ChatAttachmentHandler",
 		"csrf_check.WithCSRFCheck":                          "",
 	}

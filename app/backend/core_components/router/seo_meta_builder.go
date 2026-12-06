@@ -1,6 +1,6 @@
 // seo_meta_builder.go
 // Helpers for generating SEO metadata (title, description, og: tags) for dynamic table and
-// app pages. Shares shell Home translations and the resolved site favicon.
+// app pages. Shares shell Home translations, the site's share image and the resolved site favicon.
 // Keeps previews aligned with site identity without reading row content; Home presentation selects the description policy.
 package router
 
@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode"
 
@@ -35,8 +36,10 @@ type pageMeta struct {
 	OGDescription                     string // og:description
 	OGType                            string // og:type  (website)
 	OGURL                             string // og:url
-	OGImage                           string // og:image (absolute URL)
-	OGImageSize                       int    // known square display variant; zero omits dimensions
+	OGImage                           string // og:image and twitter:image (absolute URL)
+	OGImageWidth                      int    // known pixel width of OGImage; zero omits both dimensions
+	OGImageHeight                     int    // known pixel height of OGImage
+	TwitterCard                       string // summary, or summary_large_image for a share image
 	SiteName                          string // og:site_name and title suffix
 	OGLocale                          string // og:locale (e.g. fi_FI, en_US)
 	LangCode                          string // negotiated language code for <html lang="">
@@ -142,6 +145,7 @@ func resolvePageMetaForDataset(r *http.Request, dataset *dataset_routes.DatasetN
 		OGType:                            "website",
 		OGURL:                             baseURL + canonicalPath,
 		OGImage:                           baseURL + favicon.Favicon128Path,
+		TwitterCard:                       "summary",
 		SiteName:                          siteName,
 		OGLocale:                          langToLocale(language),
 		LangCode:                          language,
@@ -149,8 +153,12 @@ func resolvePageMetaForDataset(r *http.Request, dataset *dataset_routes.DatasetN
 	// Missing variants retain the resolver's original image; do not claim 128 px
 	// dimensions for a 16 px or administrator-supplied PNG of unknown size.
 	if strings.HasSuffix(favicon.Favicon128Path, "-128.png") {
-		meta.OGImageSize = 128
+		meta.OGImageWidth, meta.OGImageHeight = 128, 128
 	}
+	// K68: the site's share image, when one is set, replaces the icon on every page
+	// that has no picture of its own. Without it, or when it cannot be read, previews
+	// keep the icon exactly as before.
+	applyShareImage(&meta, baseURL, backend.SiteShareImageVariantKey(readSiteShareImageForPage(r)))
 
 	if dataset == nil {
 		preset := "default"
@@ -230,8 +238,42 @@ func applyArticleHead(meta *pageMeta, document articleDocument, baseURL string) 
 	}
 	if image := absoluteSiteURL(baseURL, article.ImagePath); image != "" {
 		meta.OGImage = image
-		meta.OGImageSize = 0
+		meta.OGImageWidth, meta.OGImageHeight = 0, 0
+		// An article picture has no known frame, so its card stays the small one it always was.
+		meta.TwitterCard = "summary"
 	}
+}
+
+// siteShareImageReader is the settings read behind readSiteShareImageForPage, named
+// so a test can answer it without a database.
+var siteShareImageReader = backend.ReadSiteShareImage
+
+// readSiteShareImageForPage answers the site's share image, or nil when none is set
+// or the setting cannot be read: a page head never fails for it, and the Home
+// settings screen reports a malformed setting instead.
+func readSiteShareImageForPage(r *http.Request) *backend.SiteShareImage {
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	image, err := siteShareImageReader(ctx, backend.Db)
+	if err != nil {
+		return nil
+	}
+	return image
+}
+
+// applyShareImage points og:image and twitter:image at a cropped share image
+// (storage key of its 1200×630 variant) and states its frame. An empty key, or a crop
+// that is not on disk, changes nothing, so the head keeps the next picture in line
+// instead of advertising one storage would answer 404 for.
+func applyShareImage(meta *pageMeta, baseURL, variantKey string) {
+	if variantKey == "" || !shareImageStored(variantKey) {
+		return
+	}
+	meta.OGImage = baseURL + "/storage/" + variantKey
+	meta.OGImageWidth, meta.OGImageHeight = backend.ShareImageWidth, backend.ShareImageHeight
+	meta.TwitterCard = "summary_large_image"
 }
 
 // browserTabTitleSeparator joins the parts of the browser tab title.
@@ -593,4 +635,20 @@ func fetchDatasetDescription(tableUID int) string {
 		return strings.TrimSpace(desc.String)
 	}
 	return ""
+}
+
+// shareImageStored reports whether storage can deliver a share image's crop: it opens
+// the file the same contained way storage delivery does and needs a regular file. The
+// original is never a fallback.
+func shareImageStored(variantKey string) bool {
+	if localStorageDir == "" {
+		return false
+	}
+	file, err := openContainedStorageFile(localStorageDir, filepath.Clean(filepath.FromSlash(variantKey)))
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	return err == nil && info.Mode().IsRegular()
 }

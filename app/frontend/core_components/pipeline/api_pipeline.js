@@ -106,6 +106,7 @@ export const MANIFEST_BACKED_ENDPOINT_ROUTE_HANDLERS = Object.freeze({
     adminFrontPage: 'system_table_tools.AdminFrontPageHandler',
     adminFrontPageArticleButtons: 'system_table_tools.AdminFrontPageArticleButtonsHandler',
     adminFrontPageBackground: 'system_table_tools.FrontPageBackgroundHandler',
+    adminFrontPageShareImage: 'system_table_tools.SiteShareImageHandler',
     adminSitePresentationSettings: 'system_table_tools.AdminSitePresentationSettingsHandler',
     adminDatasetAppearance: 'system_table_tools.AdminDatasetAppearanceHandler',
     adminRowGroups: 'system_table_tools.AdminRowGroupsHandler',

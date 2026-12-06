@@ -205,7 +205,7 @@ export const SUPPORTING_ROUTE_GROUPS = Object.freeze({
 /** @type {Readonly<Record<string, readonly string[]>>} */
 export const DYNAMIC_ROUTE_GROUPS = Object.freeze({
     frontPageAdministration: Object.freeze([
-        'adminFrontPage', 'adminFrontPageBackground', 'adminFrontPageArticleButtons',
+        'adminFrontPage', 'adminFrontPageBackground', 'adminFrontPageShareImage', 'adminFrontPageArticleButtons',
     ]),
     mediaLibrary: Object.freeze([
         'mediaLibraryList', 'mediaLibraryAttach', 'mediaLibraryDetach',

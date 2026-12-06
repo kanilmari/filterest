@@ -124,6 +124,15 @@ func DeleteRowsHandler(w http.ResponseWriter, r *http.Request, table_name string
 		}
 		return
 	}
+	if err := system_config_checks.RefuseSiteShareImageDeletion(tx, table_name, request_data.IDs); err != nil {
+		var refusal *httpresponse.Refusal
+		if errors.As(err, &refusal) {
+			httpresponse.RespondWithRefusal(w, refusal)
+		} else {
+			httpresponse.RespondWithError(w, 500, "error checking the site share image setting")
+		}
+		return
+	}
 	if err := mutation.IncludeRows(r.Context(), table_name, intIDsToInt64(request_data.IDs)...); err != nil {
 		runtime_grant_mutations.RespondError(w, err)
 		return

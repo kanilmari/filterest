@@ -41,7 +41,8 @@ Maintenance links `/favicon.ico`; standalone registration, recovery and rate-lim
 HTML without icon links use that fallback, as do non-HTML responses (Markdown API
 catalogs, JSON, text, XML, images, PDFs and errors) and custom roots without links.
 Browser tab/cache behavior still needs native browser verification. Social previews
-use the site's normal resolved 128 px icon, as described below.
+use the site's share image when one is set, otherwise its normal resolved 128 px
+icon, as described below.
 
 ## Shared-link metadata
 
@@ -54,12 +55,44 @@ word is cut at a safe character boundary. Generic metadata uses the shell's enab
 `router/seo_meta_builder.go` shares the translation map already read for shell
 recovery. The existing presentation reader adds one settings read on generic
 shells to select the preset; a missing row means Default without an error.
-No Home dataset or row authorization is bypassed. The Open Graph and Twitter image is the absolute URL of
-the same resolved `Favicon128Path` as the document's 128 px icon link, with the
-same configured-file, initials and default fallback. Open Graph includes the
-site name as image alternative text and reports 128×128 only for that variant;
-a missing variant keeps the resolver's original icon without invented dimensions.
-All copy remains plain strings escaped by Go's `html/template`.
+No Home dataset or row authorization is bypassed. The Open Graph and Twitter image is chosen as
+described in [Share image](#share-image). Open Graph includes the site name as image
+alternative text in every language. All copy remains plain strings escaped by Go's
+`html/template`.
+
+### Share image
+
+The share image (K68, owner 2026-12-07) is the picture a shared link previews.
+Each page head takes the first of:
+
+1. a row address's own first picture ([Row addresses](#row-addresses));
+2. the site's share image, the same in every language;
+3. the absolute URL of the same resolved `Favicon128Path` as the document's
+   128 px icon link, with the same configured-file, initials and default
+   fallback, exactly as before the share image existed.
+
+An administrator sets the share image in Home settings (`/api/admin/front-page/share-image`,
+`system_table_tools/site_share_image.go`); the section stays usable with Home off,
+because every page head uses it. The upload takes one PNG or JPEG under 10 MiB of
+at least 600×315 px; WebP is refused because several preview services ignore it.
+The server crops it around its centre to exactly 1200×630 px
+(`dtt_1_row_create.CreateImageCoverVariant`), the 1.91:1 frame preview services
+recommend, so the editor's preview shows exactly what is shared. The original is
+stored under `site_media/share/original/` and the crop under
+`site_media/share/1200x630/`, both through the shared presentation media saver; the
+settings row `site_share_image` is written only by that API, and replaced files are
+removed after commit. `/storage/` serves the configured crop to anyone, also on a
+site that requires signing in, because preview services fetch without a session,
+with `Cache-Control: public, no-cache`; the original and every other file there
+answer 404.
+
+With the share image the head states `og:image:width` 1200, `og:image:height` 630
+and `twitter:card` `summary_large_image`. The icon keeps `summary` and states 128×128
+only for its 128 px variant; a missing variant keeps the resolver's original icon
+without invented dimensions. An article's own picture keeps `summary` and states no
+dimensions, as before. A share image setting that is missing, unreadable or points
+outside its folder leaves the icon in place, and Home settings reports a malformed
+one (`share_image_error`).
 
 Authorized dataset documents retain their own language resolver and description
 order: `search_slogan_<dataset>`, the accepted dataset UID's description, then
@@ -73,7 +106,7 @@ default).
 A row address (`/{dataset}/{id}-{words}`) on a site that allows public browsing
 carries the article's own head (WL175): its title first in the browser tab, a
 plain-text excerpt of its first description field, its first picture as
-`og:image`, `og:type` `article` and a canonical address
+`og:image` (without one, the [share image](#share-image) or icon), `og:type` `article` and a canonical address
 ([Language addresses](#language-addresses)). All of it is read only
 as the signed-out visitor, through the canonical row reader
 (`system_table_tools.ReadPublicArticle`), never with the requester's own rights

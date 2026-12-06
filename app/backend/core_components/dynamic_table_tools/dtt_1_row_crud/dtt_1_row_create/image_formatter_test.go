@@ -8,6 +8,7 @@ package dtt_1_row_create
 import (
 	"bytes"
 	"encoding/binary"
+	"errors"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -267,5 +268,127 @@ func TestResizeImageMaxDimensionEncodesJPEGBelowDefaultQuality(t *testing.T) {
 	}
 	if !fileLargerThan(defaultPath, variantPath) {
 		t.Fatal("display variant JPEG should be lighter than the imaging default quality")
+	}
+}
+
+// writeGradientImage writes a picture whose left half is red and right half blue, so a
+// centred crop can be told from a squeeze or an off-centre crop.
+func writeGradientImage(t *testing.T, path string, width, height int) {
+	t.Helper()
+	source := image.NewNRGBA(image.Rect(0, 0, width, height))
+	for y := 0; y < height; y++ {
+		for x := 0; x < width; x++ {
+			if x < width/2 {
+				source.Set(x, y, color.NRGBA{R: 255, A: 255})
+			} else {
+				source.Set(x, y, color.NRGBA{B: 255, A: 255})
+			}
+		}
+	}
+	if err := imaging.Save(source, path); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCreateImageCoverVariantCropsAroundTheCentreToTheExactFrame(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		width, height int
+		ext           string
+	}{
+		{"video frame 16:9 PNG", 1920, 1080, ".png"},
+		{"tall JPEG", 800, 1200, ".jpg"},
+		{"smallest accepted", 600, 315, ".png"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			source := filepath.Join(dir, "original"+tc.ext)
+			destination := filepath.Join(dir, "1200x630", "variant"+tc.ext)
+			writeGradientImage(t, source, tc.width, tc.height)
+			if err := CreateImageCoverVariant(source, destination, 1200, 630); err != nil {
+				t.Fatal(err)
+			}
+			result, err := imaging.Open(destination)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if bounds := result.Bounds(); bounds.Dx() != 1200 || bounds.Dy() != 630 {
+				t.Fatalf("variant is %dx%d, want 1200x630", bounds.Dx(), bounds.Dy())
+			}
+			// A centred crop keeps the red/blue boundary in the middle.
+			left, right := color.NRGBAModel.Convert(result.At(300, 315)).(color.NRGBA), color.NRGBAModel.Convert(result.At(900, 315)).(color.NRGBA)
+			if left.R < 200 || left.B > 50 || right.B < 200 || right.R > 50 {
+				t.Fatalf("crop is not centred: left %+v right %+v", left, right)
+			}
+			if strings.EqualFold(tc.ext, ".png") {
+				content, err := os.ReadFile(destination)
+				if err != nil || !bytes.HasPrefix(content, []byte("\x89PNG")) {
+					t.Fatalf("a PNG source must give a PNG variant: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestCreateImageCoverVariantRefusesPicturesSmallerThanHalfTheFrame(t *testing.T) {
+	for _, size := range [][2]int{{599, 400}, {800, 314}, {128, 128}} {
+		dir := t.TempDir()
+		source := filepath.Join(dir, "small.png")
+		destination := filepath.Join(dir, "1200x630", "small.png")
+		writeGradientImage(t, source, size[0], size[1])
+		err := CreateImageCoverVariant(source, destination, 1200, 630)
+		if !errors.Is(err, ErrImageTooSmallForFrame) {
+			t.Fatalf("%dx%d: err = %v, want ErrImageTooSmallForFrame", size[0], size[1], err)
+		}
+		if _, statErr := os.Stat(destination); !os.IsNotExist(statErr) {
+			t.Fatalf("%dx%d: a refused picture left a variant behind", size[0], size[1])
+		}
+	}
+}
+
+// writeOrientedJPEG writes the gradient picture as a JPEG whose EXIF orientation is 6
+// (shown rotated 90° clockwise), the way phones store portrait photos.
+func writeOrientedJPEG(t *testing.T, path string, width, height int) {
+	t.Helper()
+	plain := filepath.Join(t.TempDir(), "plain.jpg")
+	writeGradientImage(t, plain, width, height)
+	content, err := os.ReadFile(plain)
+	if err != nil || len(content) < 2 || content[0] != 0xFF || content[1] != 0xD8 {
+		t.Fatalf("plain JPEG: %v", err)
+	}
+	// TIFF header (big-endian), one IFD entry: Orientation (0x0112), SHORT, count 1, value 6.
+	tiff := []byte{'M', 'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0}
+	payload := append([]byte("Exif\x00\x00"), tiff...)
+	segment := []byte{0xFF, 0xE1, 0, 0}
+	binary.BigEndian.PutUint16(segment[2:], uint16(len(payload)+2))
+	oriented := append(append(append([]byte{0xFF, 0xD8}, segment...), payload...), content[2:]...)
+	if err := os.WriteFile(path, oriented, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCreateImageCoverVariantSharesAPhonePhotoUpright(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "phone.jpg")
+	destination := filepath.Join(dir, "1200x630", "phone.jpg")
+	// Stored 1300×620 with red left and blue right; shown 620×1300 with red on top.
+	writeOrientedJPEG(t, source, 1300, 620)
+	if err := CreateImageCoverVariant(source, destination, 1200, 630); err != nil {
+		t.Fatal(err)
+	}
+	result, err := imaging.Open(destination)
+	if err != nil {
+		t.Fatal(err)
+	}
+	top := color.NRGBAModel.Convert(result.At(600, 60)).(color.NRGBA)
+	bottom := color.NRGBAModel.Convert(result.At(600, 570)).(color.NRGBA)
+	if top.R < 200 || top.B > 50 || bottom.B < 200 || bottom.R > 50 {
+		t.Fatalf("the crop ignored the photo's orientation: top %+v bottom %+v", top, bottom)
+	}
+	// Shown 400×700, the same photo is too narrow even though it is stored 700×400.
+	small := filepath.Join(dir, "small.jpg")
+	writeOrientedJPEG(t, small, 700, 400)
+	if err := CreateImageCoverVariant(small, filepath.Join(dir, "1200x630", "small.jpg"), 1200, 630); !errors.Is(err, ErrImageTooSmallForFrame) {
+		t.Fatalf("the size check must use the shown orientation, err = %v", err)
 	}
 }

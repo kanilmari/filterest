@@ -97,6 +97,9 @@ func ValidateRow(table string, row map[string]interface{}) error {
 	if key == "dataset_cover_theme_config" {
 		return &httpresponse.Refusal{Status: 400, LangKey: "dataset_appearance_invalid", Message: "appearance settings require the revision-protected administrator API"}
 	}
+	if key == SiteShareImageKey {
+		return siteShareImageRefusal()
+	}
 	validate, registered := checks[key]
 	if !registered {
 		return nil
@@ -141,7 +144,8 @@ func ValidateUpdate(q RowQuerier, table string, id int64, changes map[string]int
 	if err := json.Unmarshal(raw, &row); err != nil {
 		return err
 	}
-	if row["key"] == "filterbar_section_layout" || row["key"] == "dataset_cover_theme_config" || row["key"] == FrontPageArticleButtonsKey {
+	if row["key"] == "filterbar_section_layout" || row["key"] == "dataset_cover_theme_config" || row["key"] == FrontPageArticleButtonsKey ||
+		row["key"] == SiteShareImageKey {
 		return ValidateRow(table, row)
 	}
 	for column, value := range changes {
@@ -188,7 +192,8 @@ func ValidateMatchingUpdate(q interface {
 		if err := json.Unmarshal(raw, &row); err != nil {
 			return err
 		}
-		if row["key"] == "filterbar_section_layout" || row["key"] == "dataset_cover_theme_config" || row["key"] == FrontPageArticleButtonsKey {
+		if row["key"] == "filterbar_section_layout" || row["key"] == "dataset_cover_theme_config" || row["key"] == FrontPageArticleButtonsKey ||
+			row["key"] == SiteShareImageKey {
 			return ValidateRow(table, row)
 		}
 		for column, value := range changes {

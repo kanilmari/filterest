@@ -59,7 +59,7 @@ type frontPageAdminRequest struct {
 var frontPageAdminSaver = saveFrontPageAdminRequest
 
 // AdminFrontPageHandler manages front page settings and scope lists.
-// GET ?user_id=42 returns settings, hero, background, background_error, scope, saved,
+// GET ?user_id=42 returns settings, hero, background, background_error, share_image, share_image_error, scope, saved,
 // inherits_common, source, version, blocks, diagnostics [{box_id,reason_key}], datasets (newest_capable, can_read),
 // and site_root {path,exists,ready,status_error} (administrator-only deployment status).
 // GET ?user_query=text returns at most 20 {user_id,display_name} accounts.
@@ -275,6 +275,7 @@ func getAdminFrontPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	background, backgroundErr := frontPageBackgroundReader(r.Context(), backend.Db)
+	shareImage, shareImageErr := siteShareImageReader(r.Context(), backend.Db)
 	hero, err := readFrontPageHeroForAdmin(backend.Db)
 	if err != nil {
 		httpresponse.RespondWithError(w, http.StatusInternalServerError, "home hero unavailable")
@@ -345,8 +346,14 @@ func getAdminFrontPage(w http.ResponseWriter, r *http.Request) {
 		backgroundError = "invalid front_page_background"
 		log.Printf("[AdminFrontPageHandler] %v", backgroundErr)
 	}
+	shareImageError := ""
+	if shareImageErr != nil {
+		shareImageError = "invalid " + backend.SiteShareImageConfigKey
+		log.Printf("[AdminFrontPageHandler] %v", shareImageErr)
+	}
 	httpresponse.RespondWithJSON(w, http.StatusOK, map[string]any{"settings": settings, "hero": hero, "background": background, "presentation": layout, "presentation_version": layoutVersion,
-		"background_error": backgroundError, "scope": map[string]any{"user_id": userID, "display_name": displayName},
+		"background_error": backgroundError, "share_image": shareImage, "share_image_error": shareImageError,
+		"scope": map[string]any{"user_id": userID, "display_name": displayName},
 		"saved": saved, "inherits_common": scope > 1 && !saved, "source": source, "version": version,
 		"blocks": blocks, "diagnostics": frontPageAdminDiagnostics(r, blocks, scope), "datasets": datasets, "site_root": backend.ReadSiteRootStatus(runtimepaths.Current().StorageRoot)})
 }

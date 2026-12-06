@@ -204,6 +204,7 @@ var RouteProfiles = map[string]RouteProfile{
 	"system_table_tools.AdminFrontPageHandler":               AdminProfile,
 	"system_table_tools.AdminFrontPageArticleButtonsHandler": AdminProfile,
 	"system_table_tools.FrontPageBackgroundHandler":          AdminProfile,
+	"system_table_tools.SiteShareImageHandler":               AdminProfile,
 
 	// Tab ordering
 	"system_table_tools.UpdateTabOrderHandler":    AdminProfile,

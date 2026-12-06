@@ -1,6 +1,6 @@
 // front_page_settings_view.js
 // Renders the administrator's common and personal Home configuration.
-// Bridges Site settings, display-name search and versioned scope/background APIs.
+// Bridges Site settings, display-name search and versioned scope, background and share image APIs.
 // Preserves drafts and refuses stale scope writes instead of overwriting another editor.
 
 import { endpoint_router } from '../endpoints/endpoint_router.js';
@@ -14,6 +14,7 @@ import { renderNavbarFrontPage } from '../front_page/navbar_front_page.js';
 import { refreshFrontPage } from '../front_page/front_page_printer.js';
 import { createLangKeyEditor, applyLangKeyConfig } from './lang_key_editor_builder.js';
 import { createFrontPageBackgroundControl } from './front_page_background_control.js';
+import { createFrontPageShareImageControl } from './front_page_share_image_control.js';
 import { createCustomRootSettingsControl } from './custom_root_settings_control.js';
 import { createFrontPageArticleButtonsEditor } from './front_page_article_buttons_editor.js';
 import {
@@ -139,10 +140,14 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         onChange: () => { if (ready) updateState(); }, report,
         isEnabled: isInternalFrontPageEnabled,
     });
+    // The share image applies to every page head, so it stays usable with Home off (K68).
+    const shareImage = createFrontPageShareImageControl({
+        onChange: () => { if (ready) updateState(); }, report,
+    });
     let articles = null;
     articles = createFrontPageArticleButtonsEditor({ onSaved, onChange: () => { if (ready) updateState(); } });
     container.append(...(modal ? [] : [heading]), toolbar, status, settingsSection, heroSection,
-        articles.element, scopeSection, background.element);
+        articles.element, scopeSection, background.element, shareImage.element);
 
     function settingsValue() {
         return { show_home_button_in_top_bar_on_wide_screens: topBarHomeInput.checked,
@@ -158,7 +163,9 @@ export async function generate_front_page_settings_view(container, { onSaved = r
     function heroDirty() { return JSON.stringify(heroValue()) !== heroBaseline; }
     function blocksDirty() { return scopeSignature(blocks) !== blockBaseline; }
     function settingsDirty() { return JSON.stringify(settingsValue()) !== settingsBaseline; }
-    function anyDirty() { return settingsDirty() || heroDirty() || blocksDirty() || background.dirty() || articles.dirty(); }
+    function anyDirty() {
+        return settingsDirty() || heroDirty() || blocksDirty() || background.dirty() || shareImage.dirty() || articles.dirty();
+    }
 
     function report(key) {
         if (!disposed) frontPageLabel(status, key);
@@ -166,7 +173,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
 
     function updateState() {
         topBarHomeInput.disabled = busy || !ready || (!enabledInput.checked && !customRoot.input.checked);
-        [settingsSection, heroSection, background.element].forEach(section => { section.disabled = busy || !ready; });
+        [settingsSection, heroSection, background.element, shareImage.element].forEach(section => { section.disabled = busy || !ready; });
         scopeSection.disabled = busy || !ready || !showBlocksInput.checked;
         scopeSection.classList.toggle('front-page-settings-section--disabled', !showBlocksInput.checked);
         heroSave.disabled = busy || !ready || !heroDirty();
@@ -183,6 +190,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         if (settingsDirty()) frontPageLabel(settingsStatus, 'unsaved_changes');
         else { settingsStatus.textContent = ''; delete settingsStatus.dataset.langKey; }
         background.saveButton.disabled = busy || !ready || !background.dirty();
+        shareImage.saveButton.disabled = busy || !ready || !shareImage.dirty();
         container.classList.toggle('front-page-settings-dirty', ready && anyDirty());
         updateAddChoices();
     }
@@ -323,6 +331,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
             heroBaseline = JSON.stringify(heroValue());
             settingsBaseline = JSON.stringify(settingsValue());
             background.setSnapshot(data.background, data.background_error);
+            shareImage.setSnapshot(data.share_image, data.share_image_error);
         }
         ready = true;
         renderBlocks();
@@ -423,6 +432,10 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         if (!background.dirty() || !background.validate()) return;
         void operate(() => background.save(lifetime.signal), 'front_page_background_save_failed');
     });
+    shareImage.saveButton.addEventListener('click', () => {
+        if (!shareImage.dirty()) return;
+        void operate(() => shareImage.save(lifetime.signal), 'front_page_share_image_save_failed');
+    });
 
     scopeSelect.addEventListener('change', async () => {
         const target = scopeSelect.value;
@@ -487,6 +500,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         lifetime.abort();
         searchController?.abort();
         background.destroy();
+        shareImage.destroy();
         articles.destroy();
         window.removeEventListener('beforeunload', beforeUnload);
         if (window.check_manage_permissions_dirty === checkDirty) delete window.check_manage_permissions_dirty;

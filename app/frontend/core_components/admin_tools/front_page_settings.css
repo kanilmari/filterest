@@ -162,6 +162,17 @@
     border-radius: var(--border_radius_small);
 }
 
+/* The 1200:630 frame of link previews; a centred cover fit matches the server's crop (K68). */
+.front-page-settings-share-preview {
+    width: 100%;
+    max-width: 600px;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    object-position: 50% 50%;
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_small);
+}
+
 .front-page-settings-view [hidden] {
     display: none !important;
 }

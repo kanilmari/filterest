@@ -1,11 +1,12 @@
 // image_formatter.go
-// Image processing utilities for resizing uploaded images proportionally.
+// Image processing utilities for resizing uploaded images proportionally or to a fixed frame.
 // Bridges the file upload path and the filesystem with format-aware scaling (WebP, JPEG, PNG).
 // Exists to enforce max-dimension constraints on uploaded images before storage.
 
 package dtt_1_row_create
 
 import (
+	"errors"
 	"fmt"
 	"image"
 	"io"
@@ -133,6 +134,63 @@ func ResizeImageMaxDimension(sourcePath, destinationPath string, maxDimension in
 		return fmt.Errorf("failed to save image: %w", err)
 	}
 	return nil
+}
+
+// ErrImageTooSmallForFrame reports a source smaller than half of the requested frame.
+var ErrImageTooSmallForFrame = errors.New("image is smaller than half of the requested frame")
+
+// CreateImageCoverVariant crops an image around its centre to exactly width × height.
+// Between: link-preview uploads (K68) and the one variant every page head points to.
+// Why: preview services show a fixed 1.91:1 frame. Cropping on the server lets the
+// administrator see exactly what each service will show, and the page head can state
+// the real dimensions. A source smaller than half the frame on either side is refused
+// with ErrImageTooSmallForFrame, so a tiny picture is never blown up into a blur.
+// The format follows destinationPath's extension (PNG or JPEG). A JPEG's orientation tag
+// is applied before measuring and cropping, as browsers show it, so a phone photo is
+// shared upright and the size check sees the picture the administrator saw.
+func CreateImageCoverVariant(sourcePath, destinationPath string, width, height int) error {
+	if width <= 0 || height <= 0 {
+		return fmt.Errorf("cover frame must be positive, got %dx%d", width, height)
+	}
+	if err := validateImageDecodeBudget(sourcePath); err != nil {
+		return err
+	}
+	sourceImage, err := decodeOrientedSourceImage(sourcePath)
+	if err != nil {
+		return err
+	}
+	if bounds := sourceImage.Bounds(); bounds.Dx()*2 < width || bounds.Dy()*2 < height {
+		return fmt.Errorf("%w: %dx%d for %dx%d", ErrImageTooSmallForFrame, bounds.Dx(), bounds.Dy(), width, height)
+	}
+	return publishDisplayVariantAtomically(destinationPath, func(temporaryPath string) error {
+		cropped := imaging.Fill(sourceImage, width, height, imaging.Center, imaging.Lanczos)
+		if err := imaging.Save(cropped, temporaryPath, imaging.JPEGQuality(displayVariantJPEGQuality)); err != nil {
+			return fmt.Errorf("failed to save cover variant: %w", err)
+		}
+		return nil
+	})
+}
+
+// decodeOrientedSourceImage is decodeSourceImage with a JPEG's orientation tag applied.
+// WebP keeps its own decoder; the formats a share image accepts are PNG and JPEG.
+func decodeOrientedSourceImage(sourcePath string) (image.Image, error) {
+	sourceFile, err := os.Open(sourcePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open source image %q: %w", sourcePath, err)
+	}
+	isWebP, err := readerHasWebPHeader(sourceFile)
+	sourceFile.Close()
+	if err != nil {
+		return nil, fmt.Errorf("failed to inspect source image %q: %w", sourcePath, err)
+	}
+	if isWebP {
+		return decodeSourceImage(sourcePath)
+	}
+	decodedImage, err := imaging.Open(sourcePath, imaging.AutoOrientation(true))
+	if err != nil {
+		return nil, fmt.Errorf("failed to open source image %q: %w", sourcePath, err)
+	}
+	return decodedImage, nil
 }
 
 // decodeSourceImage routes WebP input explicitly through x/image's patched decoder.

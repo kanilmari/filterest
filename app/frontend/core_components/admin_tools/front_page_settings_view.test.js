@@ -54,6 +54,7 @@ let target;
 let serial;
 const backgroundFixture = { storage_key: 'site_media/front_page/original/landscape.png',
     original_name: 'landscape.png', mime_type: 'image/png', focal_x: 0.5, focal_y: 0.5 };
+const shareImageFixture = { storage_key: 'site_media/share/original/frame.jpg', original_name: 'frame.jpg', mime_type: 'image/jpeg' };
 
 function fixture(overrides = {}) {
     return {
@@ -137,6 +138,11 @@ beforeEach(() => {
                 focal_y: Number(options.body_data.get('focal_y')) };
             common.background_error = '';
             return { background: structuredClone(common.background) };
+        }
+        if (name === 'adminFrontPageShareImage') {
+            common.share_image = options.method === 'DELETE' ? null : structuredClone(shareImageFixture);
+            common.share_image_error = '';
+            return { share_image: structuredClone(common.share_image) };
         }
         if (name !== 'adminFrontPage') throw new Error(`Unexpected route ${name}`);
         if (options.method === 'POST') {
@@ -509,7 +515,7 @@ describe('Background and editor lifecycle', () => {
         input(row('alpha').querySelector('input[type="number"]'), '13');
         const pending = deferred(); mocks.endpoint.mockReturnValueOnce(pending.promise);
         query('blocks-save').click();
-        expect(target.querySelectorAll('fieldset:disabled')).toHaveLength(4);
+        expect(target.querySelectorAll('fieldset:disabled')).toHaveLength(5);
         expect(query('reload').disabled).toBe(true);
         pending.reject(Object.assign(new Error('failed'), { status: 500 })); await settled();
         expect(query('status').textContent).toBe(mocks.copy.front_page_save_failed.fi);
@@ -522,7 +528,7 @@ describe('Background and editor lifecycle', () => {
         mocks.endpoint.mockRejectedValueOnce(new Error('offline'));
         await generate_front_page_settings_view(target);
         expect(query('status').textContent).toBe(mocks.copy.front_page_load_failed.fi);
-        expect(target.querySelectorAll('fieldset:disabled')).toHaveLength(4);
+        expect(target.querySelectorAll('fieldset:disabled')).toHaveLength(5);
         expect(query('reload').disabled).toBe(false);
         await click('reload');
         expect(row('alpha')).toBeDefined();
@@ -667,4 +673,79 @@ test.each(['fi', 'en'])('site-wide top-bar toggle sits immediately below Home, g
     await chooseUser();
     expect(toggle.checked).toBe(true);
     expect(toggle.closest('fieldset')).not.toBe(query('scope').closest('fieldset'));
+});
+
+describe('Share image (K68)', () => {
+    function setShareFile(file) {
+        Object.defineProperty(query('share-image-file'), 'files', { configurable: true, value: [file] });
+        query('share-image-file').dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    test('shows the saved crop, uploads a new file through its own route and removes it', async () => {
+        Object.assign(mocks.copy, {
+            front_page_share_image: { fi: 'Jakokuva', en: 'Share image' },
+            front_page_remove_share_image: { fi: 'Poista jakokuva', en: 'Remove share image' },
+        });
+        common.share_image = structuredClone(shareImageFixture);
+        await generate_front_page_settings_view(target);
+        const section = query('share-image');
+        expect(section.querySelector('legend').textContent).toBe('Jakokuva');
+        const preview = section.querySelector('img');
+        expect(preview.getAttribute('src')).toBe('/storage/site_media/share/1200x630/frame.jpg');
+        expect(section.textContent).toContain('frame.jpg');
+        expect(query('share-image-save').disabled).toBe(true);
+        // The share image stays editable with Home switched off: page heads use it everywhere.
+        input(query('enabled'), false, 'change');
+        expect(section.disabled).toBe(false);
+
+        setShareFile(new File(['png'], 'still.png', { type: 'image/png' }));
+        expect(preview.getAttribute('src')).toBe('blob:home-preview');
+        expect(query('share-image-save').disabled).toBe(false);
+        await click('share-image-save');
+        const upload = writes('adminFrontPageShareImage').at(-1)[1];
+        expect(upload.method).toBe('POST');
+        expect(upload.body_data.get('share_image').name).toBe('still.png');
+        expect(writes('adminFrontPage')).toHaveLength(0);
+        expect(query('share-image-save').disabled).toBe(true);
+
+        await click('share-image-remove');
+        await click('share-image-save');
+        expect(writes('adminFrontPageShareImage').at(-1)[1].method).toBe('DELETE');
+        expect(preview.hidden).toBe(true);
+        expect(query('share-image-remove').disabled).toBe(true);
+    });
+
+    test('refuses a WebP, an oversized or a too small picture before upload', async () => {
+        Object.assign(mocks.copy, { front_page_share_image_invalid: { fi: 'Valitse PNG- tai JPEG-kuva', en: 'Choose a PNG or JPEG' } });
+        await generate_front_page_settings_view(target);
+        setShareFile(new File(['webp'], 'frame.webp', { type: 'image/webp' }));
+        expect(query('status').textContent).toBe('Valitse PNG- tai JPEG-kuva');
+        expect(query('share-image-save').disabled).toBe(true);
+        const huge = new File(['x'], 'huge.jpg', { type: 'image/jpeg' });
+        Object.defineProperty(huge, 'size', { value: 10 * 1024 * 1024 + 1 });
+        setShareFile(huge);
+        expect(query('share-image-save').disabled).toBe(true);
+
+        setShareFile(new File(['png'], 'small.png', { type: 'image/png' }));
+        const preview = query('share-image').querySelector('img');
+        Object.defineProperty(preview, 'naturalWidth', { configurable: true, value: 599 });
+        Object.defineProperty(preview, 'naturalHeight', { configurable: true, value: 400 });
+        preview.dispatchEvent(new Event('load'));
+        expect(query('share-image-save').disabled).toBe(true);
+        expect(preview.hidden).toBe(true);
+        expect(writes('adminFrontPageShareImage')).toHaveLength(0);
+    });
+
+    test('renders share_image_error as repair guidance and allows removing the broken setting', async () => {
+        Object.assign(mocks.copy, { front_page_share_image_error: { fi: 'Jakokuva-asetus on virheellinen', en: 'Invalid share image setting' } });
+        common.share_image_error = 'invalid site_share_image';
+        await generate_front_page_settings_view(target);
+        expect(query('share-image-error').hidden).toBe(false);
+        expect(query('share-image-error').textContent).toBe('Jakokuva-asetus on virheellinen');
+        expect(query('share-image-remove').disabled).toBe(false);
+        await click('share-image-remove');
+        await click('share-image-save');
+        expect(writes('adminFrontPageShareImage').at(-1)[1].method).toBe('DELETE');
+        expect(query('share-image-error').hidden).toBe(true);
+    });
 });
