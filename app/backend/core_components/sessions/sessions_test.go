@@ -627,6 +627,79 @@ func TestResetSessionHandlerAllowsLocalViteOriginInDev(t *testing.T) {
 	}
 }
 
+// Neither header means nothing proves the request came from this site. The
+// check used to fall through in that case, so anything able to reach the route
+// could sign the person out.
+func TestResetSessionHandlerRejectsPostWithoutOriginOrReferer(t *testing.T) {
+	initSessionTestStore(t)
+	t.Setenv("ENVIRONMENT_TYPE", "prod")
+	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "false")
+
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/api/reset-session", nil)
+	req.Host = "example.com"
+	rec := httptest.NewRecorder()
+
+	ResetSessionHandler(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("headerless reset status = %d, want 403", rec.Code)
+	}
+}
+
+// Local test suites and tooling are not browsers and send no such header, so
+// development on this machine keeps working.
+func TestResetSessionHandlerAllowsHeaderlessLocalRequestInDev(t *testing.T) {
+	initSessionTestStore(t)
+	t.Setenv("ENVIRONMENT_TYPE", "dev")
+	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "false")
+
+	req := httptest.NewRequest(http.MethodPost, "https://localhost:8082/api/reset-session", nil)
+	req.Host = "localhost:8082"
+	rec := httptest.NewRecorder()
+
+	ResetSessionHandler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("headerless local reset status = %d, want 200 in dev", rec.Code)
+	}
+}
+
+// A development server reached over the network is refused exactly like a
+// deployed site: the exemption is for this machine, not for development mode.
+func TestResetSessionHandlerRejectsHeaderlessRemoteRequestInDev(t *testing.T) {
+	initSessionTestStore(t)
+	t.Setenv("ENVIRONMENT_TYPE", "dev")
+	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "false")
+
+	req := httptest.NewRequest(http.MethodPost, "https://filterest.example/api/reset-session", nil)
+	req.Host = "filterest.example"
+	rec := httptest.NewRecorder()
+
+	ResetSessionHandler(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("headerless remote reset status = %d, want 403", rec.Code)
+	}
+}
+
+// The Referer fallback stays in place for a request that carries no Origin.
+func TestResetSessionHandlerAcceptsMatchingRefererWithoutOrigin(t *testing.T) {
+	initSessionTestStore(t)
+	t.Setenv("ENVIRONMENT_TYPE", "prod")
+	t.Setenv("ALLOW_INSECURE_DEV_PROXY", "false")
+
+	req := httptest.NewRequest(http.MethodPost, "https://example.com/api/reset-session", nil)
+	req.Host = "example.com"
+	req.Header.Set("Referer", "https://example.com/some/page")
+	rec := httptest.NewRecorder()
+
+	ResetSessionHandler(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("matching referer status = %d, want 200", rec.Code)
+	}
+}
+
 func TestResetSessionHandlerRejectsLocalViteOriginOutsideDev(t *testing.T) {
 	initSessionTestStore(t)
 	t.Setenv("ENVIRONMENT_TYPE", "prod")

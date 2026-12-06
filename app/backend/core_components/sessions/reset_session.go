@@ -20,34 +20,38 @@ func ResetSessionHandler(w http.ResponseWriter, r *http.Request) {
 
 	// Basic CSRF protection: verify Origin or Referer matches our host.
 	// Cannot use session-based CSRF here since the session may be corrupted.
+	// The route is POST-only (see the router's method contract), and a browser
+	// always sends Origin on a POST, so a request carrying neither header comes
+	// from something other than a browser and proves nothing about its origin.
+	// It used to pass unchecked; it is now refused unless the local development
+	// exception applies.
 	origin := r.Header.Get("Origin")
 	referer := r.Header.Get("Referer")
 
-	if origin != "" {
+	switch {
+	case origin != "":
 		// If Origin is present, it must match the request host.
 		expectedOrigin := "https://" + r.Host
-		if origin != expectedOrigin {
-			if resetSessionAllowsCrossOriginDevRequest(r, origin) {
-				goto originValidated
-			}
+		if origin != expectedOrigin && !resetSessionAllowsCrossOriginDevRequest(r, origin) {
 			log.Printf("[ResetSessionHandler] CSRF: origin mismatch: got %s, expected %s", origin, expectedOrigin)
 			httpresponse.RespondWithError(w, http.StatusForbidden, "Origin mismatch")
 			return
 		}
-	} else if referer != "" {
+	case referer != "":
 		// Fallback to Referer check.
 		expectedPrefix := "https://" + r.Host
-		if !strings.HasPrefix(referer, expectedPrefix) {
-			if resetSessionAllowsCrossOriginDevRequest(r, referer) {
-				goto originValidated
-			}
+		if !strings.HasPrefix(referer, expectedPrefix) && !resetSessionAllowsCrossOriginDevRequest(r, referer) {
 			log.Printf("[ResetSessionHandler] CSRF: referer mismatch: %s", referer)
 			httpresponse.RespondWithError(w, http.StatusForbidden, "Referer mismatch")
 			return
 		}
+	default:
+		if !resetSessionAllowsHeaderlessDevRequest(r) {
+			log.Printf("[ResetSessionHandler] CSRF: neither Origin nor Referer present; refusing to clear cookies")
+			httpresponse.RespondWithError(w, http.StatusForbidden, "Origin mismatch")
+			return
+		}
 	}
-
-originValidated:
 
 	log.Println("[ResetSessionHandler] Clearing session and all auth cookies")
 
@@ -59,6 +63,21 @@ originValidated:
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(`{"success": true, "message": "Session and all auth cookies cleared"}`))
+}
+
+// resetSessionAllowsHeaderlessDevRequest reports whether a request that carries
+// neither Origin nor Referer may still clear this instance's cookies. Local test
+// suites and tooling are not browsers and send no such header, so they keep
+// working on the same terms as the cross-origin development exception below,
+// while a deployed site refuses the same request.
+func resetSessionAllowsHeaderlessDevRequest(r *http.Request) bool {
+	if AllowInsecureDevProxy() {
+		return true
+	}
+	if strings.ToLower(strings.TrimSpace(os.Getenv("ENVIRONMENT_TYPE"))) != "dev" {
+		return false
+	}
+	return isLoopbackResetSessionHost(requestHostWithoutPort(r.Host))
 }
 
 func resetSessionAllowsCrossOriginDevRequest(r *http.Request, rawOriginOrReferer string) bool {
