@@ -1,16 +1,16 @@
 // node.go
-// Defines the AppNode and DBNode types used throughout the cloud layer.
-// AppNode represents a backend HTTP application server; DBNode represents
-// a PostgreSQL instance (primary or read replica).
-// Bridges routing, drain state, health probes, and DB pool bookkeeping.
+// Defines the AppNode and DBNode types used throughout the clustering layer.
+// AppNode represents one application process; DBNode represents a PostgreSQL
+// instance (primary or read replica).
+// Bridges cutover state, health probes, and DB pool bookkeeping.
 // Exists to provide a shared, concurrency-safe node model without circular
-// imports.
-package cloud
+// imports. The edge that actually routes traffic is Nginx, which is told which
+// node may serve; it is not implemented here.
+package clustering
 
 import (
 	"fmt"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -52,15 +52,12 @@ const (
 	DBRoleReplica DBRole = "replica"
 )
 
-// AppNode is a backend HTTP application server registered with the load balancer.
+// AppNode is one application process this installation may serve from.
 type AppNode struct {
 	// ID is a human-readable unique identifier (e.g. "app-1").
 	ID string
 	// Address is the base URL of the server, e.g. "https://app1.internal:8082".
 	Address string
-	// Weight controls proportional traffic share in weighted round-robin.
-	// A weight of 0 is treated as 1.
-	Weight int
 	// DesiredState controls routing eligibility; empty means active.
 	DesiredState AppDesiredState
 
@@ -68,7 +65,6 @@ type AppNode struct {
 	status          NodeStatus
 	lastChecked     time.Time
 	consecutiveFail int
-	activeRequests  atomic.Int64
 }
 
 // Status returns the node's current health status (safe for concurrent use).
@@ -107,24 +103,18 @@ func (n *AppNode) LastChecked() time.Time {
 	return n.lastChecked
 }
 
-// ActiveRequests returns the number of in-flight proxied requests for this node.
-func (n *AppNode) ActiveRequests() int64 {
-	return n.activeRequests.Load()
-}
-
-// RouteEligible reports whether this node can receive a new ordinary request.
+// RouteEligible reports whether this node may receive a new ordinary request.
+// It answers what the edge needs to be told; the edge itself decides nothing.
 func (n *AppNode) RouteEligible() bool {
-	return routeEligible(n)
-}
-
-// beginRequest increments in-flight request accounting for operator visibility.
-func (n *AppNode) beginRequest() {
-	n.activeRequests.Add(1)
-}
-
-// endRequest decrements in-flight request accounting after proxying finishes.
-func (n *AppNode) endRequest() {
-	n.activeRequests.Add(-1)
+	if n == nil || n.Status() != NodeStatusHealthy {
+		return false
+	}
+	switch n.DesiredStateValue() {
+	case AppDesiredStateActive, AppDesiredStateStandby:
+		return true
+	default:
+		return false
+	}
 }
 
 // setStatus updates the node's health status and bookkeeping fields.
@@ -138,14 +128,6 @@ func (n *AppNode) setStatus(s NodeStatus, now time.Time) {
 	}
 	n.status = s
 	n.lastChecked = now
-}
-
-// effectiveWeight returns Weight, treating 0 as 1.
-func (n *AppNode) effectiveWeight() int {
-	if n.Weight <= 0 {
-		return 1
-	}
-	return n.Weight
 }
 
 // normalizeAppDesiredState keeps desired routing states bounded.

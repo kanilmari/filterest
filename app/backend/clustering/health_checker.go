@@ -1,12 +1,13 @@
 // health_checker.go
 // Implements a periodic health checker that probes registered AppNodes and
 // DBNodes and updates their status accordingly.
-// Bridges the node registry and the load balancer / DB pool: status changes
-// here are immediately visible to both routing components because they share
-// the same node pointers.
-// Exists to provide automatic failure detection and recovery for all nodes in
-// the cloud layer without requiring the calling application to manage it.
-package cloud
+// Bridges the node registry and the DB pool: status changes here are
+// immediately visible to every reader of a node because they share the same
+// node pointers.
+// Exists to provide automatic failure detection and recovery for the
+// installation's own nodes without requiring the calling application to manage
+// it. Nginx keeps its own passive checks on top of this.
+package clustering
 
 import (
 	"context"

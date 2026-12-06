@@ -7,7 +7,7 @@
 // Exists to hide multi-server DB topology from application code: callers
 // request a Primary() or Replica() connection and the pool selects the
 // appropriate healthy node transparently.
-package cloud
+package clustering
 
 import (
 	"database/sql"

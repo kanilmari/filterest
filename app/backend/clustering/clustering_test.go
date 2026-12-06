@@ -1,8 +1,8 @@
-// cloud_test.go
-// Unit tests for the cloud layer: load balancer, DB pool, and health checker.
+// clustering_test.go
+// Unit tests for the clustering layer: nodes, DB pool, and health checker.
 // All tests run without network I/O — HTTP servers and DB connections are
 // replaced with in-process fakes.
-package cloud
+package clustering
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 	"time"
 )
@@ -20,13 +19,8 @@ import (
 // Helpers
 // ---------------------------------------------------------------------------
 
-func makeAppNode(id, addr string, weight int) *AppNode {
-	return &AppNode{
-		ID:      id,
-		Address: addr,
-		Weight:  weight,
-		status:  NodeStatusHealthy,
-	}
+func makeAppNode(id, addr string) *AppNode {
+	return &AppNode{ID: id, Address: addr, status: NodeStatusHealthy}
 }
 
 func makeDBNode(id string, role DBRole) *DBNode {
@@ -54,13 +48,6 @@ func TestAppNodeSetStatusUnhealthyIncrementsFailCount(t *testing.T) {
 	n.setStatus(NodeStatusUnhealthy, time.Now())
 	if n.consecutiveFail != 2 {
 		t.Fatalf("expected consecutiveFail=2, got %d", n.consecutiveFail)
-	}
-}
-
-func TestAppNodeEffectiveWeightDefault(t *testing.T) {
-	n := &AppNode{ID: "n1", Weight: 0}
-	if w := n.effectiveWeight(); w != 1 {
-		t.Fatalf("effectiveWeight with Weight=0 should be 1, got %d", w)
 	}
 }
 
@@ -434,10 +421,10 @@ func TestNewHealthCheckerNilOpenFnDefaultsToSqlOpen(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Integration: load balancer + health checker cooperate
+// Integration: the health checker's verdict reaches route eligibility
 // ---------------------------------------------------------------------------
 
-func TestLoadBalancerHealthCheckerIntegration(t *testing.T) {
+func TestHealthCheckerDecidesRouteEligibility(t *testing.T) {
 	// One healthy server, one that always returns 500.
 	goodSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -449,15 +436,10 @@ func TestLoadBalancerHealthCheckerIntegration(t *testing.T) {
 	}))
 	defer badSrv.Close()
 
-	good := makeAppNode("good", goodSrv.URL, 1)
-	bad := makeAppNode("bad", badSrv.URL, 1)
+	good := makeAppNode("good", goodSrv.URL)
+	bad := makeAppNode("bad", badSrv.URL)
 	good.status = NodeStatusUnknown
 	bad.status = NodeStatusUnknown
-
-	lb, err := NewLoadBalancer([]*AppNode{good, bad})
-	if err != nil {
-		t.Fatalf("NewLoadBalancer: %v", err)
-	}
 
 	hc := NewHealthChecker(HealthCheckerConfig{
 		Interval:           50 * time.Millisecond,
@@ -486,18 +468,11 @@ func TestLoadBalancerHealthCheckerIntegration(t *testing.T) {
 		t.Fatalf("bad node should be unhealthy, got %q", bad.Status())
 	}
 
-	// Load balancer should now route all traffic to the good node.
-	for i := 0; i < 10; i++ {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		lb.ServeHTTP(rec, req)
-		if rec.Code == http.StatusServiceUnavailable {
-			t.Fatalf("request %d returned 503 — no healthy nodes selected", i)
-		}
-		// Verify the body does not contain the bad node's 500 (proxied as 502).
-		body := rec.Body.String()
-		if strings.Contains(body, "bad gateway") {
-			t.Fatalf("request %d routed to unhealthy node (502 body)", i)
-		}
+	// The edge may be told to serve from the good node only.
+	if !good.RouteEligible() {
+		t.Fatal("the healthy node should be route eligible")
+	}
+	if bad.RouteEligible() {
+		t.Fatal("the unhealthy node must not be route eligible")
 	}
 }
