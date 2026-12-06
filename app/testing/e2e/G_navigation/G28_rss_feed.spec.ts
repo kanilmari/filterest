@@ -32,14 +32,16 @@ async function feedIsExpected(page: Page): Promise<boolean> {
 }
 
 // Whether a menu dataset has a row the feed must be able to list: titled in the
-// feed's language and dated, read from the application's own data request.
+// feed's language and dated, read from the application's own data request. The
+// information pages (system_about) never join the site's feed (K73).
 async function hasDatedArticle(page: Page, language: string): Promise<boolean> {
     await page.goto('/');
     return page.evaluate(async wanted => {
         const { datasets } = await (await fetch('/api/datasets')).json() as { datasets: Array<{ dataset_name: string;
             is_top_level_in_current_project?: boolean; can_read_rows?: boolean }> };
         let translations: Record<string, string> | undefined;
-        for (const dataset of datasets.filter(candidate => candidate.is_top_level_in_current_project && candidate.can_read_rows)) {
+        for (const dataset of datasets.filter(candidate => candidate.is_top_level_in_current_project && candidate.can_read_rows
+            && candidate.dataset_name !== 'system_about')) {
             const query = new URLSearchParams({ dataset: dataset.dataset_name, row_count: '0', view_key: 'article_view', sort_column: '__newest', sort_order: 'DESC', lang: wanted });
             const answer = await fetch(`/api/get-results?${query}`);
             if (!answer.ok) continue;
@@ -150,4 +152,20 @@ test('each language and dataset has a feed of its own', async ({ page }) => {
     const own = await readFeed(page, `/rss.xml?dataset=${encodeURIComponent(dataset)}&lang=fi`);
     expect(own.items.map(item => item.guid)).toContain(finnish.items[0].guid);
     expect(own.items.every(item => new URL(item.link).pathname.startsWith(`/${dataset}/`))).toBe(true);
+});
+
+// Owner decision K73: the site's feed is its news, so the information pages
+// (About: the site, contact, cookies, the privacy notice) stay out of it. They
+// keep a feed of their own where their rows are dated.
+test('the site feed leaves out the information pages', async ({ page }) => {
+    test.skip(!await feedIsExpected(page), 'this installation keeps search engines out, so it has no feed');
+    const own = await page.request.get('/rss.xml?dataset=system_about');
+    test.skip(own.status() === 404, 'the information pages have no dated feed here');
+    const pages = await readFeed(page, '/rss.xml?dataset=system_about');
+    const site = await readFeed(page, '/rss.xml');
+    // Only a page dated within the site feed's span would have been listed before K73.
+    const oldest = site.items.length < 40 ? -Infinity : Math.min(...site.items.map(item => item.date));
+    test.skip(!pages.items.some(item => item.date >= oldest), 'no information page is new enough to be in the site feed here');
+    const listed = new Set(site.items.map(item => item.guid));
+    expect(pages.items.filter(item => listed.has(item.guid)).map(item => item.title)).toEqual([]);
 });

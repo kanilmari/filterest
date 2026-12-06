@@ -32,6 +32,7 @@ var (
 	publicFeedTestInfo  = system_table_tools.PublicArticleDataset{TableUID: 7, Name: "app_travel_info", PreferredName: "travel_info"}
 	publicFeedTestDeals = system_table_tools.PublicArticleDataset{TableUID: 8, Name: "app_travel_deals", PreferredName: "travel_deals"}
 	publicFeedTestAbout = system_table_tools.PublicArticleDataset{TableUID: 9, Name: "system_about", PreferredName: "about"}
+	publicFeedTestNotes = system_table_tools.PublicArticleDataset{TableUID: 10, Name: "app_travel_notes", PreferredName: "travel_notes"}
 )
 
 // publicFeedTestSite answers the visitor reads from lists, newest first, 20 rows a page as the reader does.
@@ -47,7 +48,7 @@ type publicFeedTestSite struct {
 func setupPublicFeed(t *testing.T) *publicFeedTestSite {
 	t.Helper()
 	setupSitemapSite(t, false)
-	site := &publicFeedTestSite{articles: map[string][]system_table_tools.PublicArticle{}, undated: map[string]bool{"system_about": true},
+	site := &publicFeedTestSite{articles: map[string][]system_table_tools.PublicArticle{}, undated: map[string]bool{"system_about": true, "app_travel_notes": true},
 		reads: map[string][]int{}, fails: map[string]error{}}
 	originalPage, originalNow, originalLanguages := publicFeedPageReader, publicFeedNow, publicFeedLanguagesReader
 	t.Cleanup(func() {
@@ -59,7 +60,7 @@ func setupPublicFeed(t *testing.T) *publicFeedTestSite {
 		return lang.PageLanguages{Enabled: []string{"en", "fi", "sv"}, Published: []string{"en", "fi"}, Default: "en"}, nil
 	}
 	publicArticlesDatasetsReader = func(context.Context) ([]system_table_tools.PublicArticleDataset, error) {
-		return []system_table_tools.PublicArticleDataset{publicFeedTestAbout, publicFeedTestDeals, publicFeedTestInfo}, nil
+		return []system_table_tools.PublicArticleDataset{publicFeedTestAbout, publicFeedTestDeals, publicFeedTestInfo, publicFeedTestNotes}, nil
 	}
 	publicFeedPageReader = func(_ context.Context, dataset system_table_tools.PublicArticleDataset, offset, size int, language string) (system_table_tools.PublicArticlesPage, error) {
 		site.reads[dataset.Name] = append(site.reads[dataset.Name], offset)
@@ -174,7 +175,7 @@ func TestPublicFeedMergesDatedDatasetsNewestFirst(t *testing.T) {
 	site := setupPublicFeed(t)
 	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{feedArticle(401, minutesAgo(10)), feedArticle(400, minutesAgo(30))}
 	site.articles["app_travel_deals"] = []system_table_tools.PublicArticle{feedArticle(386, minutesAgo(20)), feedArticle(385, minutesAgo(40))}
-	site.articles["system_about"] = []system_table_tools.PublicArticle{feedArticle(1, minutesAgo(1))}
+	site.articles["app_travel_notes"] = []system_table_tools.PublicArticle{feedArticle(1, minutesAgo(1))}
 
 	response := openFeed(t, "/rss.xml")
 	feed := parseFeed(t, response)
@@ -204,6 +205,28 @@ func TestPublicFeedMergesDatedDatasetsNewestFirst(t *testing.T) {
 	}
 }
 
+// The site's feed carries its articles, not its information pages (About: the
+// site, contact, cookies, the privacy notice), even when they are dated and newest
+// (owner decision K73). They keep their own feed, like every dated dataset.
+func TestPublicFeedLeavesOutTheSitesInformationPages(t *testing.T) {
+	site := setupPublicFeed(t)
+	site.undated["system_about"] = false
+	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{feedArticle(401, minutesAgo(10))}
+	site.articles["system_about"] = []system_table_tools.PublicArticle{feedArticle(3, minutesAgo(1)), feedArticle(2, minutesAgo(20))}
+
+	for _, target := range []string{"/rss.xml", "/rss.xml?lang=fi"} {
+		if got := feedIDs(parseFeed(t, openFeed(t, target))); len(got) != 1 || !strings.HasPrefix(got[0], "7/401") {
+			t.Errorf("%s items = %v, want only the article", target, got)
+		}
+	}
+	if reads := site.reads["system_about"]; len(reads) != 0 {
+		t.Errorf("the site's feed read the information pages at %v", reads)
+	}
+	if got := feedIDs(parseFeed(t, openFeed(t, "/rss.xml?dataset=about"))); !reflect.DeepEqual(got, []string{"9/3", "9/2"}) {
+		t.Errorf("the information pages' own feed = %v", got)
+	}
+}
+
 func TestPublicFeedEqualTimesKeepOneOrder(t *testing.T) {
 	site := setupPublicFeed(t)
 	same := minutesAgo(5)
@@ -225,7 +248,7 @@ func TestPublicFeedLimitsItemsAndReadsOnlyThePagesItNeeds(t *testing.T) {
 		t.Fatalf("%d items, first %v last %v", len(ids), ids[0], ids[len(ids)-1])
 	}
 	if !reflect.DeepEqual(site.reads["app_travel_info"], []int{0, 20}) || !reflect.DeepEqual(site.reads["app_travel_deals"], []int{0}) ||
-		!reflect.DeepEqual(site.reads["system_about"], []int{0}) {
+		!reflect.DeepEqual(site.reads["app_travel_notes"], []int{0}) || len(site.reads["system_about"]) != 0 {
 		t.Fatalf("reads = %v", site.reads)
 	}
 }

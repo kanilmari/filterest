@@ -120,7 +120,8 @@ func publicFeedAddressFor(datasetName, pageLanguage string, languages lang.PageL
 }
 
 // publicFeedHandler answers /rss.xml: the newest articles of every dated dataset
-// in the visitor's menu, or of the one ?dataset= names, in the language ?lang=
+// in the visitor's menu except the site's information pages (About, owner
+// decision K73), or of the one ?dataset= names, in the language ?lang=
 // names or else the site's default language. Cookies and the browser's language
 // never change an answer. Everything is read as the signed-out visitor on every
 // request and nothing is stored, so an article whose rights change is gone from
@@ -188,6 +189,9 @@ func publicFeedHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		only, datasets = &dataset, []system_table_tools.PublicArticleDataset{dataset}
+	} else {
+		// The site's feed is its news: the information pages stay out of it (K73).
+		datasets = slices.DeleteFunc(slices.Clone(datasets), system_table_tools.PublicArticleDataset.InformationPages)
 	}
 
 	feedLanguage := addressLanguage

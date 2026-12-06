@@ -48,6 +48,16 @@ type PublicArticleDataset struct {
 	PreferredName string // the name the dataset's addresses use
 }
 
+// aboutDatasetName is the dataset of the site's own information pages (About):
+// about the site, contact, cookies and the privacy notice.
+const aboutDatasetName = "system_about"
+
+// InformationPages reports whether the dataset holds the site's own information
+// pages (About) rather than its articles. An alias never changes this identity.
+func (dataset PublicArticleDataset) InformationPages() bool {
+	return dataset.Name == aboutDatasetName
+}
+
 // PublicArticleStatus says what a single-article read found.
 type PublicArticleStatus int
 
@@ -119,7 +129,7 @@ func PublicArticleDatasets(ctx context.Context) ([]PublicArticleDataset, error) 
 	}
 	rows, err := q.Query(`SELECT grouped.table_uid, grouped.table_name
 		FROM (` + buildGroupedTablesQuery("NULL::varchar AS icon_key") + `) grouped
-		WHERE (grouped.is_top_level_in_current_project OR grouped.table_name = 'system_about')
+		WHERE (grouped.is_top_level_in_current_project OR grouped.table_name = '` + aboutDatasetName + `')
 		  AND grouped.table_name <> 'system_users'
 		  AND NOT EXISTS (
 		      SELECT 1 FROM public.system_foreign_key_relations_1_m upload

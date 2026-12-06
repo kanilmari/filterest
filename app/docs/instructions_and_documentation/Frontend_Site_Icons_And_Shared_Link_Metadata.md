@@ -148,6 +148,9 @@ page owns its metadata separately.
 
 `/rss.xml` (`router/public_feed.go`) is an RSS 2.0 feed of the 40 newest
 articles in the visitor's menu, read as the signed-out visitor like the sitemap.
+The site's information pages (About: the site, contact, cookies, the privacy
+notice) are left out of it (owner decision K73); they keep their pages, their
+place in the sitemap and, where their rows are dated, a feed of their own.
 `?dataset=` names one dataset and `?lang=` a published language; without it the
 feed is in the site's default language, and neither cookies nor the browser's
 language change it. An item carries the title, the article's canonical address,
