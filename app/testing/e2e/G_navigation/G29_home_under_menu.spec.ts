@@ -1,8 +1,9 @@
 // G29_home_under_menu.spec.ts
 // Proves batch B of the top bars (#189): Home's desktop row and the menu's controls row are one top strip, and
 // beside the docked frosted menu Home's own picture or video reaches beneath it (Option 2, owner P1 28.11.2026).
-// The picture holds still while the menu slides, reaches nowhere else, and gives way to opaque bars for people
-// who ask for less transparency, more contrast or forced colours. Response-only fixtures; nothing is saved.
+// The picture holds still while the menu slides (or, with less motion requested, while Home jumps beside it: K32),
+// reaches nowhere else, and gives way to opaque bars for people who ask for less transparency, more contrast or
+// forced colours. Response-only fixtures; nothing is saved.
 import { test, expect, type Page } from '@playwright/test';
 import { installMediaTabFixture, openMediaTabView, type MediaTabPolicy } from '../helpers/media-tab-fixture';
 import { ensureNavbarVisible } from '../helpers/navbar';
@@ -102,33 +103,37 @@ for (const [width, theme, view] of [[2000, 'light', 'home'], [2000, 'dark', 'hom
     // Removing the probe moves the reach back on the shell's transition; let it finish before the menu slides.
     await settle(page);
 
-    // While the menu slides closed and open, the picture holds still and keeps spanning the shell.
-    await page.emulateMedia({ reducedMotion: 'no-preference' });
-    for (const button of ['#hideMenuButton', '#showMenuButton']) {
-      const samples = await page.evaluate(async (selector) => {
-        const layer = document.querySelector('.front-page-background')!;
-        const blur = Number.parseFloat(getComputedStyle(layer).getPropertyValue('--dataset-background-image-blur')) || 0;
-        const found: number[][] = [];
-        (document.querySelector(selector) as HTMLElement).click();
-        const start = performance.now();
-        while (performance.now() - start < 900) {
-          await new Promise(requestAnimationFrame);
-          const rect = layer.getBoundingClientRect();
-          found.push([Math.round(rect.left + blur), Math.round(rect.right - blur), Math.round(document.querySelector('.front-page')!.getBoundingClientRect().left)]);
+    // While the menu slides closed and open, the picture holds still and keeps spanning the shell. With less motion
+    // requested, Home jumps beside the menu at once instead (K32, theme_transition.css) and the picture still holds.
+    for (const motion of ['no-preference', 'reduce'] as const) {
+      await page.emulateMedia({ reducedMotion: motion });
+      for (const button of ['#hideMenuButton', '#showMenuButton']) {
+        const samples = await page.evaluate(async (selector) => {
+          const layer = document.querySelector('.front-page-background')!;
+          const blur = Number.parseFloat(getComputedStyle(layer).getPropertyValue('--dataset-background-image-blur')) || 0;
+          const found: number[][] = [];
+          (document.querySelector(selector) as HTMLElement).click();
+          const start = performance.now();
+          while (performance.now() - start < 900) {
+            await new Promise(requestAnimationFrame);
+            const rect = layer.getBoundingClientRect();
+            found.push([Math.round(rect.left + blur), Math.round(rect.right - blur), Math.round(document.querySelector('.front-page')!.getBoundingClientRect().left)]);
+          }
+          return found;
+        }, button);
+        const homePositions = new Set(samples.map(sample => sample[2])).size;
+        if (motion === 'reduce') expect(homePositions, `${button}, less motion: Home jumps beside the menu`).toBeLessThanOrEqual(2);
+        else expect(homePositions, `${button}: Home itself slides`).toBeGreaterThan(3);
+        for (const [left, right] of samples) {
+          expect(Math.abs(left - shape.shell.left), `${button}, ${motion}: picture left`).toBeLessThanOrEqual(2);
+          expect(Math.abs(right - shape.shell.right), `${button}, ${motion}: picture right`).toBeLessThanOrEqual(2);
         }
-        return found;
-      }, button);
-      expect(new Set(samples.map(sample => sample[2])).size, `${button}: Home itself slides`).toBeGreaterThan(3);
-      for (const [left, right] of samples) {
-        expect(Math.abs(left - shape.shell.left), `${button}: picture left`).toBeLessThanOrEqual(2);
-        expect(Math.abs(right - shape.shell.right), `${button}: picture right`).toBeLessThanOrEqual(2);
+        await settle(page);
+        shape = await geometry(page);
+        expectSpan(shape.picture, shape.shell, `after ${button}, ${motion}`);
+        expect(await escapingHome(page)).toEqual([]);
       }
-      await settle(page);
-      shape = await geometry(page);
-      expectSpan(shape.picture, shape.shell, `after ${button}`);
-      expect(await escapingHome(page)).toEqual([]);
     }
-    await page.emulateMedia({ reducedMotion: 'reduce' });
 
     // An open article keeps the menu solid; the reach stays, so closing it sweeps nothing in beneath the glass.
     await page.evaluate(() => document.body.append(Object.assign(document.createElement('div'), { className: 'image_first_view_overlay' })));

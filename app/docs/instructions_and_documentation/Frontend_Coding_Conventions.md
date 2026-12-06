@@ -206,6 +206,10 @@ When a band changes a property that transitions, give both sides values that can
 band's narrow side sets the content area (`#tabs_container`) to `width: 100%`, not `auto`, because `auto` cannot
 slide. With the menu open, the content then moves beside or under the menu as one piece when the window crosses
 1850 px, as it does when the menu opens; G25 holds its right edge still.
+Whatever slides with the menu (a rule under `.body_content.navbar-transitions-ready`) is also listed in the
+reduced-motion block of [theme_transition.css](../../frontend/styles/theme_transition.css), so with less motion
+requested it jumps into place in the same frame as the menu (K32);
+[reduced_motion_css.test.js](../../frontend/styles/reduced_motion_css.test.js) checks the list.
 Container queries size components intrinsically; they never replace the viewport phone gate.
 Keep one phone section at the end of each stylesheet, introduced by `/* Phone (≤ 700px, K444) */`.
 The phone query is outermost; hover, pointer, any-pointer, reduced-motion and color-scheme

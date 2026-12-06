@@ -213,7 +213,8 @@ for (const theme of ['light', 'dark'] as const) {
     const navbar = page.locator('#navbar'); await expect(navbar).not.toHaveClass(/\bcollapsed\b/);
     await expect(navbar).not.toHaveClass(/navbar-opening/);
     const menu = (await navbar.boundingBox())!;
-    // Docking slides #tabs_container (and Home inside it) by the menu width over a 0.7 s transition (base.css).
+    // Docking moves #tabs_container (and Home inside it) by the menu width (base.css): at once here, where less
+    // motion is requested (theme_transition.css, K32), and over a 0.7 s slide otherwise; the poll covers both.
     await expect.poll(async () => (await page.locator('#front_page_container').boundingBox())!.x,
       { message: 'Home settles beside the docked menu', timeout: 5000 }).toBeGreaterThanOrEqual(menu.x + menu.width - 1);
     await noTabOverlap(page);

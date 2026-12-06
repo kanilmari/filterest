@@ -91,12 +91,18 @@ body.login-page.theme-transitions-ready::before {
     transition-timing-function: var(--theme-transition-easing);
 }
 
+/* Less motion stops every transition of these surfaces, the menu's slide included. The content
+   beside the menu (#tabs_container, base.css) and Home's background layer that follows it
+   (front_page.css) are listed only here, not in the theme list above, so they jump into place
+   in the same frame as the menu (owner decision K32, 7.12.2026). */
 @media (prefers-reduced-motion: reduce) {
     body.theme-transitions-ready,
     body.theme-transitions-ready::before,
     body.theme-transitions-ready .body_wrapper,
     body.theme-transitions-ready .body_content,
     body.theme-transitions-ready #navbar,
+    body.theme-transitions-ready #tabs_container,
+    body.theme-transitions-ready .front-page-background,
     body.theme-transitions-ready .tab-content-area,
     body.theme-transitions-ready .content_div,
     body.theme-transitions-ready .filter-elements-container,

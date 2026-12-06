@@ -1,11 +1,13 @@
 // G25_home_tabs_hold_still.spec.ts
 // Proves Home's top-row dataset buttons never jump sideways for a frame while the side menu opens or closes, and that
 // the content area keeps its right edge in every frame while the window crosses the menu's 1850px breakpoint.
+// With less motion requested, the content moves beside the docked menu in the same frame as the menu, without sliding.
 // Connects the menu slot Home shows in one frame (front_page_top_row_builder.js) with the centring offset that
 // navigation_fit_controller.js must refit before the browser paints, at the narrowest, a drawer and a docked width,
 // and the shell's narrow-band width in styles/mobile_friendliness.css with the docked one in styles/base.css.
 // Exists because the buttons flicked about 27px and back on every menu toggle while dataset pages did not (owner, 21.11.2026),
 // and because crossing the breakpoint with the menu open made every view's right edge jump 300px and slide back (29.11.2026).
+// The reduced-motion case exists because the menu already jumped into place while the content still slid for 0.7s (K32, 7.12.2026).
 import { expect, test, type Page } from '@playwright/test';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { LAYOUT_BREAKPOINTS } from '../../../frontend/ui_config.js';
@@ -245,4 +247,67 @@ test('G25 crossing the menu breakpoint with the menu open: the content keeps its
     // Docked, the content starts at the menu's edge; as an overlay, the menu covers it from the window's edge.
     expect(Math.abs(last.left - (docked ? last.menuRight : last.shellLeft)), `left edge at ${width}px`).toBeLessThan(1);
   }
+});
+
+// Owner decision K32 (7.12.2026): when the person's system asks for less motion, the content moves beside the menu at
+// once. The menu already jumped into place through theme_transition.css's reduced-motion rule, but the content area
+// (and Home's background layer that follows it) still slid for 0.7s. The same rule now stops both.
+type Frame = { left: number; right: number; shellRight: number; menuRight: number };
+
+/** Toggles the menu and records the content area's edges, the shell's right edge and the menu's right edge in every
+ * frame for a second. */
+async function toggleAndTrace(page: Page): Promise<{ direction: string; frames: Frame[] }> {
+  const navbar = page.locator('#navbar');
+  const opening = await navbar.evaluate(element => element.classList.contains('collapsed'));
+  await page.evaluate(() => {
+    const frames: Frame[] = [];
+    let recording = true;
+    const sample = () => {
+      const content = document.getElementById('tabs_container')!.getBoundingClientRect();
+      frames.push({ left: content.left, right: content.right,
+        shellRight: document.querySelector('.body_content')!.getBoundingClientRect().right,
+        menuRight: document.getElementById('navbar')!.getBoundingClientRect().right });
+      if (recording) requestAnimationFrame(sample);
+    };
+    sample();
+    Object.assign(window, { __traceFrames: frames, __stopTrace: () => { recording = false; } });
+  });
+  await (opening ? page.locator('.front-page-top-row #showMenuButton') : page.locator('#hideMenuButton')).click();
+  await expect.poll(() => navbar.evaluate(element => element.classList.contains('collapsed'))).toBe(!opening);
+  // Longer than the 0.7s slide this test rules out, so a slide would be among the recorded frames.
+  await page.waitForTimeout(1000);
+  const frames = await page.evaluate(() => {
+    const state = window as unknown as { __traceFrames: Frame[]; __stopTrace: () => void };
+    state.__stopTrace();
+    return state.__traceFrames;
+  });
+  return { direction: opening ? 'opening' : 'closing', frames };
+}
+
+test.describe('with less motion requested', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('G25 docked menu with reduced motion: the content moves beside the menu in the same frame, without sliding', async ({ page }) => {
+    await openHome(page, LAYOUT_BREAKPOINTS.navbarCollapsed + 70);
+    // The shared rule applies once the first themed paint has landed (theme.js).
+    await expect(page.locator('body')).toHaveClass(/(?:^|\s)theme-transitions-ready(?:\s|$)/);
+    for (const round of [1, 2]) {
+      const { direction, frames } = await toggleAndTrace(page);
+      const label = `${direction} the menu (round ${round})`;
+      const start = frames[0].left;
+      const end = frames.at(-1)!.left;
+      expect(frames.length, `${label}: frames recorded`).toBeGreaterThan(10);
+      expect(Math.abs(end - start), `${label}: the content moved by the menu's width`).toBeGreaterThan(100);
+      const partWay = frames.filter(({ left }) => Math.abs(left - start) > 1 && Math.abs(left - end) > 1)
+        .map(({ left }) => left.toFixed(1));
+      expect(partWay, `${label}: frames with the content part-way`).toEqual([]);
+      const apart = frames.filter(({ left, menuRight }) => Math.abs(left - menuRight) > 1)
+        .map(({ left, menuRight }) => `content ${left.toFixed(1)} / menu ${menuRight.toFixed(1)}`);
+      expect(apart, `${label}: frames where the content does not start at the menu's edge`).toEqual([]);
+      // The width moves with the offset: a width still sliding behind a snapped offset would pull the right edge in.
+      const short = frames.filter(({ right, shellRight }) => Math.abs(right - shellRight) > 1)
+        .map(({ right, shellRight }) => `${(right - shellRight).toFixed(1)}px`);
+      expect(short, `${label}: frames whose right edge left the shell's`).toEqual([]);
+    }
+  });
 });
