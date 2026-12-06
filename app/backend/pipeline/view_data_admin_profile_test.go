@@ -49,13 +49,19 @@ func (c viewAdminConn) QueryContext(_ context.Context, query string, _ []driver.
 	switch {
 	case strings.Contains(query, "admin_access_allowed"):
 		return &viewAdminRows{columns: []string{"admin_access_allowed"}, values: []driver.Value{c.allowed}}, nil
+	case strings.Contains(query, "FROM system_user_group_memberships"):
+		// The gate requires the group membership as well as the flag, so this
+		// account is consistently an administrator or consistently not one.
+		if !c.allowed {
+			return &viewAdminRows{columns: []string{"?column?"}, done: true}, nil
+		}
+		return &viewAdminRows{columns: []string{"?column?"}, values: []driver.Value{int64(1)}}, nil
 	case strings.Contains(query, "information_schema.views"):
 		return &viewAdminRows{columns: []string{"exists"}, values: []driver.Value{true}}, nil
 	case strings.Contains(query, `SELECT * FROM "example_view" LIMIT 10000`):
 		return &viewAdminRows{columns: []string{"id", "title"}, values: []driver.Value{int64(7), "Visible view row"}}, nil
 	}
-	// The real middleware's existing role-lookup fallback is exercised too.
-	return nil, fmt.Errorf("role lookup unavailable")
+	return nil, fmt.Errorf("unexpected query: %s", query)
 }
 func (r *viewAdminRows) Columns() []string { return r.columns }
 func (*viewAdminRows) Close() error        { return nil }

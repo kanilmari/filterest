@@ -42,6 +42,14 @@ func AdminMembershipConfirmerRegistered() bool {
 	return adminMembershipConfirmer.confirm != nil
 }
 
+// CurrentAdminMembershipConfirmer returns the registered reader, so a test that
+// substitutes its own can put this one back when it is done.
+func CurrentAdminMembershipConfirmer() AdminMembershipConfirmer {
+	adminMembershipConfirmer.RLock()
+	defer adminMembershipConfirmer.RUnlock()
+	return adminMembershipConfirmer.confirm
+}
+
 func confirmAdminMembership(userID int) (AdminMembershipConfirmer, bool) {
 	adminMembershipConfirmer.RLock()
 	defer adminMembershipConfirmer.RUnlock()
