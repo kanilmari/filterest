@@ -5,7 +5,7 @@ import { fetchDatasetData } from "../../endpoints/endpoint_data_fetcher.js";
 import { ARTICLE_PRESENTATIONS } from "../../../shared/article_presentations/contract_reader.js";
 import { showArticleViewAccessDenied } from "../card_view/article_view_access.js";
 import {
-    beginRowPresentationRequest, canChooseRowPresentation, DEFAULT_ROW_PRESENTATION, IMAGE_FIRST_PAGE_VIEW_KEY,
+    beginRowPresentationRequest, canChooseRowPresentation, DEFAULT_ROW_PRESENTATION,
     listPermittedRowPresentations, readRowOpeningChoice, showRowPresentationFailed,
 } from "./row_presentation_choice.js";
 import { showRowNotFoundToast } from "./row_not_found_notice.js";
@@ -13,6 +13,9 @@ import { showRowNotFoundToast } from "./row_not_found_notice.js";
 // Full IFAV shares Article's projection. Page-only readers use their own route.
 const ROW_PROJECTIONS = ARTICLE_PRESENTATIONS.map(({ key }) => key)
     .filter(key => ARTICLE_PRESENTATIONS.some(({ projection_view_key }) => projection_view_key === key));
+
+/** The projection route a reader may ask for, in the contract's order; undefined when none is. */
+const readableProjection = keys => ROW_PROJECTIONS.find(key => keys.includes(key));
 
 const outcome = status => ({ status, viewKey: null, source: null });
 
@@ -52,15 +55,14 @@ export async function resolveRowOpening(tableName, { rowId = null, viewKey = nul
     const choose = () => readRowOpeningChoice(tableName, { viewKey, useTabChoice, permitted: allowed() });
     const decision = choose();
     if (decision.status === "resolved" && verifyRow && rowId != null) {
-        const readable = allowed();
-        const projection = readable.includes(DEFAULT_ROW_PRESENTATION) ? DEFAULT_ROW_PRESENTATION : IMAGE_FIRST_PAGE_VIEW_KEY;
-        return readable.includes(projection) ? confirmAddressedRow(tableName, rowId, decision, projection, isCurrent) : decision;
+        const projection = readableProjection(allowed());
+        return projection ? confirmAddressedRow(tableName, rowId, decision, projection, isCurrent) : decision;
     }
     if (decision.status !== "pending") return decision;
 
     const token = datasetAppearanceState.capture(tableName);
     const permitted = allowed();
-    const projection = ROW_PROJECTIONS.find(key => permitted.includes(key));
+    const projection = readableProjection(permitted);
     if (!projection) return outcome("denied");
     try {
         const response = await fetchDatasetData({
