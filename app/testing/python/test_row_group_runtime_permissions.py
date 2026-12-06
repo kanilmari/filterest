@@ -78,9 +78,11 @@ def test_row_group_runtime_permission_failure_stops_before_readiness() -> None:
         runner,
     )
     assert start_up
-    readiness = [runner.index("backend.EnableRuntimeDatabaseAdmission()")]
-    readiness += [listener.start() for listener in re.finditer("ListenAndServe", runner)]
-    assert start_up.end() < min(readiness)
+    # Browsing standby has a separate read-only admission path. The normal
+    # start-up branch must admit traffic only immediately after its fatal guard.
+    assert re.match(r"\s*\}\s*backend\.EnableRuntimeDatabaseAdmission\(\)", runner[start_up.end():])
+    listeners = [listener.start() for listener in re.finditer("ListenAndServe", runner)]
+    assert listeners and start_up.end() < min(listeners)
 
 
 # The bridge runs start-up's grant step as the required sequence calls it: inside the

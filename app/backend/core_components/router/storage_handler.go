@@ -171,7 +171,7 @@ func storageActorFromSession(session *sessions.Session, userID int) dbutils.Requ
 		return dbutils.NewRequestActorContext(userID, "guest")
 	}
 	userRole, _ := session.Values["user_role"].(string)
-	return dbutils.NewRequestActorContext(userID, userRole)
+	return dbutils.NewRequestActorContext(userID, dbutils.EffectiveUserRole(userID, userRole))
 }
 
 // ensureStorageGuestSession retains guest CSRF/language state without enrolling

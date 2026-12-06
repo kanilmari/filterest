@@ -18,6 +18,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/lib/pq"
 )
 
 // ConsistencyIssue kuvaa yhtä löydettyä epäyhtenäisyyttä
@@ -241,7 +243,7 @@ func fixIssue(q dbutils.Querier, id string, fixActions map[string]string) error 
 
 		switch action {
 		case "drop":
-			dropSQL := fmt.Sprintf(`DROP TABLE IF EXISTS "%s"."%s" CASCADE`, schemaName, identifier)
+			dropSQL := dropUnregisteredTableStatement(schemaName, identifier)
 			log.Printf("[FixDatabaseConsistency] dropping table: %s", dropSQL)
 			_, execErr := q.Exec(dropSQL)
 			return execErr
@@ -344,4 +346,17 @@ func fixIssue(q dbutils.Querier, id string, fixActions map[string]string) error 
 	default:
 		return fmt.Errorf("fix for category %d is not supported", category)
 	}
+}
+
+// dropUnregisteredTableStatement builds the repair action's DROP TABLE.
+// The identifiers are quoted by the driver rather than wrapped in hand-written
+// double quotes, so a name containing a quote cannot end the quoting and
+// continue the statement. The caller's own checks stay in place; this is the
+// same protection every other DROP TABLE in the codebase already uses.
+func dropUnregisteredTableStatement(schemaName, tableName string) string {
+	return fmt.Sprintf(
+		"DROP TABLE IF EXISTS %s.%s CASCADE",
+		pq.QuoteIdentifier(schemaName),
+		pq.QuoteIdentifier(tableName),
+	)
 }

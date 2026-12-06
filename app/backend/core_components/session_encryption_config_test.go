@@ -112,7 +112,7 @@ func validateSessionKeyConfig(t *testing.T, variable string) {
 					} else if err != nil {
 						t.Fatalf("startup validation failed: %v", err)
 					}
-					warning := "SESSION_SECRET_KEY not set — sessions will be stored unencrypted"
+					warning := "SESSION_SECRET_KEY not set — the session encryption key is derived from SESSION_KEY for this development run"
 					if variable == "SESSION_KEY" {
 						warning = "SESSION_KEY is a placeholder — using a temporary signing key for this process"
 					}

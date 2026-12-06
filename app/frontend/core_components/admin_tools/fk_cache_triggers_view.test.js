@@ -1,9 +1,11 @@
 // fk_cache_triggers_view.test.js
-// Verifies the FK cache maintenance view uses the stable endpoint wrappers for load and refresh.
+// Verifies stable load/refresh endpoints and safe qualified names in the FK cache view.
 // Bridges the rendered admin table, typed maintenance actions, and toast feedback under test control.
-// Exists to keep the Phase B pilot migration wired to the stable API island instead of the generic router.
+// Keeps maintenance actions on the stable API island and database names out of interpolated markup.
 
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, it, test, vi } from 'vitest';
+
+import { buildQualifiedNameCode } from './fk_cache_triggers_view.js';
 
 const fetchFKCacheTriggersMock = vi.fn();
 const refreshFKCacheTriggerMock = vi.fn();
@@ -92,5 +94,23 @@ describe('fk_cache_triggers_view', () => {
             level: 'success',
         });
         expect(fetchFKCacheTriggersMock).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('buildQualifiedNameCode', () => {
+    it('renders the qualified name inside a code element', () => {
+        const element = buildQualifiedNameCode('app_news', 'category_id');
+
+        expect(element.tagName).toBe('CODE');
+        expect(element.textContent).toBe('app_news.category_id');
+        expect(element.children).toHaveLength(0);
+    });
+
+    it('keeps markup in a name as text instead of building elements from it', () => {
+        const element = buildQualifiedNameCode('<img src=x onerror=alert(1)>', 'id');
+
+        expect(element.children).toHaveLength(0);
+        expect(element.querySelector('img')).toBeNull();
+        expect(element.textContent).toBe('<img src=x onerror=alert(1)>.id');
     });
 });

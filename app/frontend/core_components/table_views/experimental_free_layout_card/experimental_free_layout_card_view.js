@@ -189,6 +189,32 @@ function isPointerNearResizeCorner(blockElement, pointerEvent) {
     );
 }
 
+/**
+ * resolveCardLinkHref returns the address a details-link field may open, or
+ * null when the value is not one. The field holds a web address, and its value
+ * used to be assigned to the link as it stood, so a value spelled as a script
+ * URL would have run when the reader clicked it. Only http and https pass; any
+ * other value is shown as ordinary text instead of a link.
+ * @param {unknown} rawValue the field value as the card received it
+ * @returns {string|null} the address to open, or null when there is none
+ */
+export function resolveCardLinkHref(rawValue) {
+    const candidate = String(rawValue || "").trim();
+    if (!candidate) {
+        return null;
+    }
+    let parsed;
+    try {
+        parsed = new URL(candidate, window.location.href);
+    } catch {
+        return null;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return null;
+    }
+    return parsed.href;
+}
+
 function buildFieldValueElement(block) {
     if (block.type === "keywords") {
         return buildKeywords(block);
@@ -207,9 +233,10 @@ function buildFieldValueElement(block) {
         return localizedValue;
     }
 
-    if (block.isLink && String(block.displayValue || "").trim()) {
+    const linkHref = block.isLink ? resolveCardLinkHref(block.displayValue) : null;
+    if (linkHref) {
         const link = document.createElement("a");
-        link.href = String(block.displayValue || "").trim();
+        link.href = linkHref;
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         link.classList.add("experimental-free-layout-card__value");

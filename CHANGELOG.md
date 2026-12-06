@@ -22,6 +22,19 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+## [9.6.23] - 2026-12-06
+
+- Removing a person from the administrator group ends their administrator access on the next request, including in an open session. Administrator-only tools refuse access when membership cannot be confirmed.
+- Session-reset requests without origin information are refused, except for local development tools and explicitly enabled development proxies.
+- Development sessions encrypt their contents even when no separate encryption key is configured.
+- When no public site URL is configured, `TRUSTED_FORWARDED_HOSTS` selects which forwarded hosts may appear in search-engine and link-preview addresses. It is optional and empty by default; forwarded URL schemes must be HTTP or HTTPS.
+- The development-only experimental free-layout card view shows detail values with URL schemes other than HTTP or HTTPS as text instead of links.
+- Article opening checks that the requested row exists through a permitted article projection selected from the shared presentation contract.
+- There is no new database migration. The required database schema remains 9.13.12.
+- Development clustering health checks live in a dedicated package; unused product load-balancer scaffolding has been removed.
+
+## [9.6.22] - 2026-12-04
+
 - Sign-in: second-step PIN and authenticator codes are limited per account, the second step expires after ten minutes, and sign-in waits answer with a Retry-After time.
 - A shared image-first article loads its own picture before the list pictures and cover behind it. The list loads those pictures when the reader closes the article.
 - A link to a missing article explains that it may have been removed or expired and shows the dataset listing. A failed load still gets the usual loading error.
@@ -30,9 +43,16 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - The page-sized image-first article can browse all of the row’s pictures with arrows, a position indicator, arrow keys and horizontal swipes. All three article presentations use the same keyboard and swipe rules, so modified arrow keys, pinches and mostly vertical swipes leave the picture unchanged.
 - A card’s detail fields open the page-sized image-first article with Details in view when the reader has access. The description still behaves like the title.
 - The page-sized image-first article has its own toolbar for the menu, dataset name and icon, close and filters. It hides when scrolling down and returns when scrolling up. On phones the buttons use the full toolbar cells.
+
+## [9.6.21] - 2026-12-03
+
 - Add selectable K and J site icons with matching light and dark Home variants.
+
+## [9.6.20] - 2026-12-02
+
 - Restores and start-up reviews require owner-only execution for the remaining legacy trigger function.
 - Use one complete, fixed lookup path in the article and row-access database functions.
+
 ## [9.6.19] - 2026-12-01
 
 - During a coordinated Docker update, visitors can keep browsing while the backup is copied and its restoration is tested. Existing sign-ins keep their usual access. Saves pause until the update finishes. The operator prepares a temporary read-only database before the site stops accepting changes.

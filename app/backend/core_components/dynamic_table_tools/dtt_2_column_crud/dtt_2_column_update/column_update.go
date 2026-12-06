@@ -11,6 +11,7 @@ import (
 	"easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/row_mutation_policy"
 	dtt_2_column_crud "easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud"
 	"easelect/backend/core_components/lang"
+	"easelect/backend/core_components/security"
 	"errors"
 	"fmt"
 	"log"
@@ -366,6 +367,12 @@ func UpdateColumns(
 		newType := strings.ToUpper(mcol.DataType)
 		if newType == "VARCHAR" && mcol.Length != nil {
 			newType = fmt.Sprintf("VARCHAR(%d)", *mcol.Length)
+		}
+		// The type is the one part of this statement that is not an identifier,
+		// so it is checked against the shared allowlist here as well as in the
+		// handler: this is where the statement is assembled.
+		if !security.AllowedDataType(newType) {
+			return fmt.Errorf("column type not allowed for %s.%s: %s", sanitizedTableName, sNewName, newType)
 		}
 		alterTypeStmt := fmt.Sprintf("ALTER TABLE %s ALTER COLUMN %s TYPE %s",
 			sanitizedTableName, sNewName, newType)

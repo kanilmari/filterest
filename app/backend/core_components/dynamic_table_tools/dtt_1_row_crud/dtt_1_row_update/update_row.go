@@ -561,7 +561,8 @@ func getSessionUserRoleOrGuest(request *http.Request) string {
 	if strings.TrimSpace(userRole) == "" {
 		return "guest"
 	}
-	return userRole
+	userID, _ := session.Values["user_id"].(int)
+	return dbutils.EffectiveUserRole(userID, userRole)
 }
 
 // getTableUID hakee system_db_tables-taulusta table_uid:in

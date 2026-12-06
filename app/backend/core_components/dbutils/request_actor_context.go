@@ -61,7 +61,7 @@ func RequestActorContextFromRequest(r *http.Request) RequestActorContext {
 			userRole = role
 		}
 	}
-	return NewRequestActorContext(userID, userRole)
+	return NewRequestActorContext(userID, EffectiveUserRole(userID, userRole))
 }
 
 // SetRequestActorContext stores actor details in the request context for downstream readers.

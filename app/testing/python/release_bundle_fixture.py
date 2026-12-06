@@ -81,7 +81,10 @@ def bundle_go_tools(tmp_path_factory):
     source.write_text(SIGNER)
     signer = directory / "fixture-sign"
     for output, target in ((verifier, "./server_tools/release/manifest_verification"), (signer, str(source))):
-        result = subprocess.run(["go", "build", "-o", str(output), target], cwd=APP,
+        # These are disposable test drivers, not shipped release binaries. Go's
+        # VCS search can otherwise skip a worktree's .git file and stamp an
+        # unrelated enclosing repository; bundle source pins are tested below.
+        result = subprocess.run(["go", "build", "-buildvcs=false", "-o", str(output), target], cwd=APP,
                                 env=environment, capture_output=True, timeout=300)
         assert result.returncode == 0, result.stderr.decode()
     return verifier, signer

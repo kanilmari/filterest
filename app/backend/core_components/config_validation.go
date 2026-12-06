@@ -93,7 +93,7 @@ func ValidateConfig() error {
 		if EnvironmentType() != "dev" {
 			return fmt.Errorf("SESSION_SECRET_KEY is required outside dev; see app/docs/instructions_and_documentation/runtime_contract.md#session-encryption")
 		}
-		log.Println("⚠ SESSION_SECRET_KEY not set — sessions will be stored unencrypted")
+		log.Println("⚠ SESSION_SECRET_KEY not set — the session encryption key is derived from SESSION_KEY for this development run")
 	}
 	signingKey := os.Getenv("SESSION_KEY")
 	if e_sessions.IsMissingSessionKey(signingKey) && strings.TrimSpace(signingKey) != "" {

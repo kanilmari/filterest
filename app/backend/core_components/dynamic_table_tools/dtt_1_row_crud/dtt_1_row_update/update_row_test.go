@@ -81,6 +81,14 @@ func (c *updRowConn) QueryContext(_ context.Context, query string, args []driver
 	if strings.Contains(query, "system_db_table_aliases") {
 		return nil, &pq.Error{Code: "42P01"}
 	}
+	if strings.Contains(query, "FROM system_user_group_memberships") {
+		// A session's administrator claim is confirmed against the current group
+		// membership on every request that decides access from it, so the
+		// fixture's administrator answers as a member. This is handled before
+		// the scripted queue below, which belongs to the statements the test
+		// itself arranged.
+		return &updRowRows{cols: []string{"?column?"}, rows: [][]driver.Value{{int64(1)}}}, nil
+	}
 
 	c.state.mu.Lock()
 	defer c.state.mu.Unlock()
@@ -600,6 +608,9 @@ func buildUpdateRowSessionRequest(t *testing.T, method, target, body string) *ht
 
 func buildUpdateRowSessionRequestForActor(t *testing.T, method, target, body string, userID int, userRole string) *http.Request {
 	t.Helper()
+	if userRole == "admin" {
+		granttest.ConfirmAdministratorMembership(t)
+	}
 
 	origStore := e_sessions.Store
 	origName := e_sessions.SessionName

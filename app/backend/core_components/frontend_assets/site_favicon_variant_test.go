@@ -189,14 +189,14 @@ func readFaviconPNG(t *testing.T, path string) image.Image {
 }
 
 func TestCommittedDarkPixelsExchangeMaintainedSourceColours(t *testing.T) {
-	blue := color.NRGBA{55, 83, 121, 255}
 	white := color.NRGBA{255, 255, 255, 255}
 	sources, err := filepath.Glob("../../../frontend/icons/site_favicons/*-16.png")
-	if err != nil || len(sources) != 5 {
+	if err != nil || len(sources) == 0 {
 		t.Fatalf("maintained sources: %v %v", sources, err)
 	}
 	for _, source := range sources {
 		original := readFaviconPNG(t, source)
+		siteColour := maintainedSiteColour(t, original, source)
 		dark := readFaviconPNG(t, strings.TrimSuffix(source, "-16.png")+"-128-dark-v1.png")
 		if dark.Bounds().Size() != image.Pt(128, 128) {
 			t.Fatal(dark.Bounds())
@@ -206,10 +206,10 @@ func TestCommittedDarkPixelsExchangeMaintainedSourceColours(t *testing.T) {
 				want := faviconColourAt(original, x/8, y/8)
 				if want.A != 0 {
 					switch want {
-					case blue:
+					case siteColour:
 						want = white
 					case white:
-						want = blue
+						want = siteColour
 					default:
 						t.Fatalf("unexpected maintained colour %v", want)
 					}
@@ -225,4 +225,35 @@ func TestCommittedDarkPixelsExchangeMaintainedSourceColours(t *testing.T) {
 
 func faviconColourAt(img image.Image, x, y int) color.NRGBA {
 	return color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+}
+
+// maintainedSiteColour returns the one opaque colour a maintained favicon source
+// uses beside white. Each site chooses its own colour, so a dark variant's
+// exchange is checked against that site's colour instead of one shared value.
+// Exists so adding a site icon in another colour does not fail this check while
+// still requiring every source to keep to two colours.
+func maintainedSiteColour(t *testing.T, img image.Image, source string) color.NRGBA {
+	t.Helper()
+	white := color.NRGBA{255, 255, 255, 255}
+	var found color.NRGBA
+	bounds := img.Bounds()
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			colour := faviconColourAt(img, x, y)
+			if colour.A == 0 || colour == white {
+				continue
+			}
+			if found.A == 0 {
+				found = colour
+				continue
+			}
+			if colour != found {
+				t.Fatalf("%s keeps more than one colour beside white: %v and %v", source, found, colour)
+			}
+		}
+	}
+	if found.A == 0 {
+		t.Fatalf("%s keeps no colour beside white", source)
+	}
+	return found
 }

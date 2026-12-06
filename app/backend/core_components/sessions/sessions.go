@@ -99,17 +99,22 @@ func InitSessionStore() {
 			fmt.Printf("\033[33mwarning: SESSION_KEY is a placeholder — using a temporary signing key for this process\033[0m\n")
 		}
 
-		// Scope signing and optional encryption keys to this isolated instance or
+		// Scope the signing and encryption keys to this isolated instance or
 		// explicitly declared replica pool before constructing CookieStore.
 		scopedSigningKey := deriveScopedCookieKey(secretKey, "session-signing", config)
-		encKey := os.Getenv("SESSION_SECRET_KEY")
-		if IsMissingSessionKey(encKey) {
-			fmt.Printf("\033[33mwarning: SESSION_SECRET_KEY is not set — session data will be stored unencrypted\033[0m\n")
-			Store = sessions.NewCookieStore(scopedSigningKey)
-		} else {
-			derived := deriveScopedCookieKey(encKey, "session-encryption", config)
-			Store = sessions.NewCookieStore(scopedSigningKey, derived)
+		// Signing alone proves the payload was not tampered with, but leaves it
+		// readable by whoever holds the cookie, so the store encrypts it in every
+		// mode. Startup refuses a missing encryption key outside development, so
+		// only a developer's own machine derives one from the signing secret --
+		// there it costs nothing and needs no further configuration. A separate
+		// SESSION_SECRET_KEY stays preferable, because then the two keys do not
+		// share one secret.
+		encryptionSecret, encryptionScope := os.Getenv("SESSION_SECRET_KEY"), "session-encryption"
+		if IsMissingSessionKey(encryptionSecret) {
+			fmt.Printf("\033[33mwarning: SESSION_SECRET_KEY is not set — deriving the session encryption key from SESSION_KEY; set SESSION_SECRET_KEY to keep the two keys independent\033[0m\n")
+			encryptionSecret, encryptionScope = secretKey, "session-encryption-derived"
 		}
+		Store = sessions.NewCookieStore(scopedSigningKey, deriveScopedCookieKey(encryptionSecret, encryptionScope, config))
 	}
 
 	// Assigning Options alone would leave the signature's own age at the

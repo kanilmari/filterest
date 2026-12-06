@@ -16,6 +16,7 @@ import (
 
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
+	"easelect/backend/core_components/runtime_grants/granttest"
 	e_sessions "easelect/backend/core_components/sessions"
 	"github.com/gorilla/sessions"
 )
@@ -79,6 +80,9 @@ func commentTestDB(t *testing.T, readable, visible bool, owner int) *scriptedRea
 
 func commentTestRequest(t *testing.T, method, target, body string, user int, role string) *http.Request {
 	t.Helper()
+	if role == "admin" {
+		granttest.ConfirmAdministratorMembership(t)
+	}
 	oldStore, oldName := e_sessions.Store, e_sessions.SessionName
 	store := sessions.NewCookieStore([]byte("comment-test-signing-key-32-bytes!"))
 	e_sessions.Store, e_sessions.SessionName = store, "comment-test"

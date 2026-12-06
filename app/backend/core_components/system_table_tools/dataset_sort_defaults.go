@@ -86,6 +86,7 @@ func GetDatasetSortDefaultHandler(w http.ResponseWriter, r *http.Request) {
 	role := "guest"
 	if userID > 1 && sessionErr == nil {
 		role, _ = session.Values["user_role"].(string)
+		role = dbutils.EffectiveUserRole(userID, role)
 	}
 	r = r.WithContext(dbutils.SetRequestActorContext(r.Context(), dbutils.NewRequestActorContext(userID, role)))
 	if !permissions.RequireDatasetRead(w, r, backend.Db, dataset) {

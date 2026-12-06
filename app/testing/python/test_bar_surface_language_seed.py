@@ -41,7 +41,9 @@ def test_switch_label_seed_belongs_to_its_release_and_preserves_authored_copy():
     assert "WHEN NULLIF(btrim(existing.fi), '') IS NULL THEN EXCLUDED.fi ELSE existing.fi END" in sql
     record = (MIGRATION.parent / OWNER).read_text()
     assert "SELECT '9.13.9'" in record and "WHERE NOT EXISTS" in record
-    assert (APP / "VERSION_DB").read_text().strip() == "9.13.9"
+    # This migration remains part of every later release, not only its original one.
+    current_version = (APP / "VERSION_DB").read_text().strip()
+    assert tuple(map(int, current_version.split("."))) >= (9, 13, 9)
 
 
 def test_switch_label_is_embodied_and_hashed_in_fresh_bootstrap():
@@ -51,7 +53,7 @@ def test_switch_label_is_embodied_and_hashed_in_fresh_bootstrap():
     assert MIGRATION.name in re.search(r"language_seed_migrations = \((.*?)\n\)", generator, re.S)[1]
     assert OWNER in re.search(r"release_record_migrations = \((.*?)\n\)", generator, re.S)[1]
     manifest = json.loads((BOOTSTRAP / "manifest.json").read_text())
-    assert manifest["db_version"] == "9.13.9"
+    assert manifest["db_version"] == (APP / "VERSION_DB").read_text().strip()
     ledger = manifest["migration_ledger_baseline"]
     assert ledger.index(MIGRATION.name) < ledger.index(OWNER)
     evidence = manifest["source_files"]["filterest/app/server_tools/migrations/" + MIGRATION.name]

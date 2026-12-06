@@ -82,6 +82,22 @@ async function loadTriggers(resultsArea) {
  * @param {HTMLElement} container
  * @param {FKCacheTriggerInfo[]} triggers
  */
+/**
+ * buildQualifiedNameCode renders one dataset.column name as a code element.
+ * The names come from the database catalogue, and the page's content policy
+ * would stop an injected script, but the cells used to be filled with
+ * interpolated markup while every other cell in the table is built from
+ * elements and text. This keeps them all on the safe path.
+ * @param {string} datasetName dataset the trigger reads or writes
+ * @param {string} columnName column within that dataset
+ * @returns {HTMLElement} code element carrying the qualified name as text
+ */
+export function buildQualifiedNameCode(datasetName, columnName) {
+    const codeElement = document.createElement('code');
+    codeElement.textContent = `${datasetName}.${columnName}`;
+    return codeElement;
+}
+
 function renderTriggersTable(container, triggers) {
     const table = document.createElement('table');
     table.className = 'admin-tool-table';
@@ -140,13 +156,17 @@ function renderTriggersTable(container, triggers) {
         // Source (table.column)
         const sourceCell = document.createElement('td');
         sourceCell.style.padding = '8px 12px';
-        sourceCell.innerHTML = `<code>${trigger.source_table}.${trigger.source_column}</code>`;
+        sourceCell.appendChild(
+            buildQualifiedNameCode(trigger.source_table, trigger.source_column),
+        );
         row.appendChild(sourceCell);
 
         // Target (table.column)
         const targetCell = document.createElement('td');
         targetCell.style.padding = '8px 12px';
-        targetCell.innerHTML = `<code>${trigger.target_table}.${trigger.target_column}</code>`;
+        targetCell.appendChild(
+            buildQualifiedNameCode(trigger.target_table, trigger.target_column),
+        );
         row.appendChild(targetCell);
 
         // Events

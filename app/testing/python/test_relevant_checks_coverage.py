@@ -356,9 +356,17 @@ def original_planner():
     # one, so the replay sees only the component directories the baseline had.
     baseline_dirs = set(subprocess.run(["git", "ls-tree", "-r", "-d", "--name-only", baseline, "--", "app"], cwd=ROOT,
                                        capture_output=True, text=True, check=True).stdout.splitlines())
+    # Replay the frozen selector on today's source. The cloud helpers moved to
+    # clustering; translate that reviewed area rename instead of dropping its
+    # coverage or requiring the deleted directory to remain in the product.
+    relocated_areas = {"app/backend/cloud": "app/backend/clustering"}
+    baseline_dirs = {relocated_areas.get(path, path) for path in baseline_dirs}
+    policy = json.loads(original(MAP_PATH))
+    for area in policy["browser_areas"]:
+        area["paths"] = [relocated_areas.get(path, path) for path in area["paths"]]
     current_areas = module.component_areas
     module.component_areas = lambda root: {area for area in current_areas(root) if area in baseline_dirs}
-    return module, json.loads(original(MAP_PATH))
+    return module, policy
 
 
 def selection(plan):

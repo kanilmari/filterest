@@ -930,7 +930,7 @@
     },
     {
       "area": "Extension examples and cloud helpers",
-      "paths": ["app/frontend/custom_views", "app/backend/cloud"],
+      "paths": ["app/frontend/custom_views", "app/backend/clustering"],
       "specs": [],
       "none": "Extension examples and cloud helpers have no maintained isolated browser specification."
     },
