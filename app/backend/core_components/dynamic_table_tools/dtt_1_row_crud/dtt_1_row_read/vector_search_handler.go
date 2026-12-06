@@ -51,10 +51,7 @@ func GetResultsVector(response_writer http.ResponseWriter, request *http.Request
 		httpresponse.RespondWithError(response_writer, http.StatusInternalServerError, "error fetching session")
 		return
 	}
-	userRole, _ := session.Values["user_role"].(string)
-	if userRole == "" {
-		userRole = "guest"
-	}
+	userRole := dbutils.EffectiveSessionRole(session)
 	userID, _ := e_sessions.GetUserIDFromSession(request)
 	if userID <= 0 {
 		userID = 1

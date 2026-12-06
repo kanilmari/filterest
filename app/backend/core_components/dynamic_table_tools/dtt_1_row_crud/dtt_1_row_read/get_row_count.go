@@ -62,10 +62,7 @@ func GetRowCountHandlerWrapper(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RespondWithError(w, http.StatusInternalServerError, "error fetching session")
 		return
 	}
-	userRole, _ := session.Values["user_role"].(string)
-	if userRole == "" {
-		userRole = "guest"
-	}
+	userRole := dbutils.EffectiveSessionRole(session)
 
 	currentDb := auth.GetDBForRole(userRole)
 	readQuerier, err := getPilotReadQuerier(r.Context(), tableName, currentDb)

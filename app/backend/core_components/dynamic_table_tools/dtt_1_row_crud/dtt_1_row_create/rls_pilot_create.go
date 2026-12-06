@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"easelect/backend/core_components/dbutils"
 	dtt_models "easelect/backend/core_components/dynamic_table_tools/dtt_models"
 	e_sessions "easelect/backend/core_components/sessions"
 )
@@ -84,5 +85,6 @@ func getSessionUserRoleOrGuest(request *http.Request) string {
 	if strings.TrimSpace(userRole) == "" {
 		return "guest"
 	}
-	return userRole
+	userID, _ := session.Values["user_id"].(int)
+	return dbutils.EffectiveUserRole(userID, userRole)
 }

@@ -7,9 +7,21 @@ package backend
 import (
 	"database/sql"
 	"fmt"
+
+	"easelect/backend/core_components/dbutils"
 )
 
 const adminGroupID = 1
+
+// The request actor decides whether a request may act as an administrator, but
+// that decision lives in dbutils, which cannot read group memberships itself:
+// this package already imports it. Register the authoritative reader while the
+// program starts, so every request path confirms an administrator claim through
+// the one mapping below instead of trusting the role the session stored at
+// sign-in.
+func init() {
+	dbutils.SetAdminMembershipConfirmer(userHasAdminGroupMembership)
+}
 
 // ResolveUserRole maps a user id to the runtime role string used by request DB routing.
 func ResolveUserRole(userID int) (string, error) {

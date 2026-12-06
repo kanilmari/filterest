@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	auth "easelect/backend/core_components/auth"
+	"easelect/backend/core_components/dbutils"
 	dtt_2_column_read "easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud/dtt_2_column_read"
 	dtt_utils "easelect/backend/core_components/dynamic_table_tools/dtt_utils"
 	"easelect/backend/core_components/httpresponse"
@@ -73,10 +74,7 @@ func GetFilterOptionsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userRole, _ := session.Values["user_role"].(string)
-	if userRole == "" {
-		userRole = "guest"
-	}
+	userRole := dbutils.EffectiveSessionRole(session)
 
 	currentDb := auth.GetDBForRole(userRole)
 	readQuerier, err := getPilotReadQuerier(r.Context(), tableName, currentDb)

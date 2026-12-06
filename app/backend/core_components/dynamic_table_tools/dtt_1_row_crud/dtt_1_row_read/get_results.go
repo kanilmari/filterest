@@ -81,10 +81,7 @@ func GetResults(response_writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	userRole, _ := session.Values["user_role"].(string)
-	if userRole == "" {
-		userRole = "guest"
-	}
+	userRole := dbutils.EffectiveSessionRole(session)
 
 	// Valitaan oikea tietokantayhteys käyttäjän roolin perusteella
 	currentDb := auth.GetDBForRole(userRole)

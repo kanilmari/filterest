@@ -100,10 +100,7 @@ func queryIntelligentResultsStream(w http.ResponseWriter, r *http.Request) error
 	support := resolveRowSupportRequest(r.URL.Query())
 
 	session, _ := e_sessions.GetOrCreateSession(nil, r)
-	userRole, _ := session.Values["user_role"].(string)
-	if userRole == "" {
-		userRole = "guest"
-	}
+	userRole := dbutils.EffectiveSessionRole(session)
 	userID, _ := e_sessions.GetUserIDFromSession(r)
 	currentDb := auth.GetDBForRole(userRole)
 	readQuerier, err := getPilotReadQuerier(r.Context(), tableName, currentDb)
@@ -291,10 +288,7 @@ func queryIntelligentResults(w http.ResponseWriter, r *http.Request) error {
 	support := resolveRowSupportRequest(r.URL.Query())
 
 	session, _ := e_sessions.GetOrCreateSession(nil, r)
-	userRole, _ := session.Values["user_role"].(string)
-	if userRole == "" {
-		userRole = "guest"
-	}
+	userRole := dbutils.EffectiveSessionRole(session)
 	userID, _ := e_sessions.GetUserIDFromSession(r)
 	currentDb := auth.GetDBForRole(userRole)
 	readQuerier, err := getPilotReadQuerier(r.Context(), tableName, currentDb)

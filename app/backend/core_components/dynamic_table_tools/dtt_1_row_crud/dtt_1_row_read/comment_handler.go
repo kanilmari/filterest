@@ -8,6 +8,7 @@ package dtt_1_row_read
 import (
 	"database/sql"
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
 	e_sessions "easelect/backend/core_components/sessions"
 	"encoding/json"
@@ -224,6 +225,5 @@ func isAdminUser(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	role, ok := session.Values["user_role"].(string)
-	return ok && role == "admin"
+	return dbutils.EffectiveSessionRole(session) == "admin"
 }
