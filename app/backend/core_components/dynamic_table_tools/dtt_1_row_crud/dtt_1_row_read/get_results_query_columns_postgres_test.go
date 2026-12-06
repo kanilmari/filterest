@@ -20,6 +20,7 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud/dtt_2_column_read"
 	dtt_models "easelect/backend/core_components/dynamic_table_tools/dtt_models"
+	"easelect/backend/core_components/runtime_grants/granttest"
 	e_sessions "easelect/backend/core_components/sessions"
 	"easelect/backend/core_components/system_config_cache"
 	"github.com/gorilla/sessions"
@@ -61,6 +62,10 @@ REVOKE SELECT(x) ON b308_query_columns FROM wl58_reader;
 `)
 	oldDB, oldBasic, oldGuest, oldAdmin := backend.Db, backend.DbBasic, backend.DbGuest, backend.DbAdmin
 	backend.Db, backend.DbBasic, backend.DbGuest, backend.DbAdmin = owner, reader, reader, owner
+	// The admin session's claim is confirmed against group membership on every request. This fixture is about
+	// column grants and has no membership table, so the claim would fail closed and the admin cases would run
+	// as an ordinary user.
+	granttest.ConfirmAdministratorMembership(t)
 	oldStore, oldName := e_sessions.Store, e_sessions.SessionName
 	e_sessions.Store, e_sessions.SessionName = sessions.NewCookieStore([]byte("b308-disposable-session-fixture-32")), "b308-query-columns"
 	oldConfig := getCachedConfig("results_load_amount")
