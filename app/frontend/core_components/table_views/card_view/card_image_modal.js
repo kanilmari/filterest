@@ -17,6 +17,7 @@ import { disposeCardResources } from "./card_resource_lifecycle.js";
 
 const IMAGE_MODAL_SCROLL_HINT_HIDE_THRESHOLD_PX = 70;
 const IMAGE_FIRST_VIEW_CLOSE_DURATION_MS = 300;
+const IMAGE_FIRST_VIEW_CLOSING_CLASS = "image-first-view-closing";
 const imageModalCloseCallbacks = new WeakMap();
 const IMAGE_FIRST_RECORD_TRANSITION_DURATION_MS = 300;
 const imageFirstRecordTransitionStates = new WeakMap();
@@ -145,11 +146,28 @@ function findOpenImageFirstModal() {
         && outgoingView instanceof HTMLElement
         && modalOverlay.style.display !== "none"
         && modalOverlay.classList.contains("image_first_view_overlay")
-        && modal.classList.contains("image_first_view_modal");
+        && modal.classList.contains("image_first_view_modal")
+        // A view whose close has begun takes no record in; a new one opens instead.
+        && !modalOverlay.classList.contains(IMAGE_FIRST_VIEW_CLOSING_CLASS);
     return isOpenImageFirstView ? { modalOverlay, modal, modalBody, outgoingView } : null;
 }
 
-/** True while an image-first view is open, so a new record hands off instead of opening. */
+/**
+ * What an image-first opening gets back. `isClosing` says that the view's close
+ * has begun: the overlay stays on screen for its exit animation, and a record
+ * still loading must not be handed over into it (image_first_view_history.js).
+ */
+function imageFirstModalHandle(modalOverlay, modal) {
+    return {
+        modalOverlay, modal, close: hideModal,
+        isClosing: () => modalOverlay.classList.contains(IMAGE_FIRST_VIEW_CLOSING_CLASS),
+    };
+}
+
+/**
+ * True while an image-first view is open and not closing, so a new record hands
+ * off instead of opening.
+ */
 export function isImageFirstModalOpen() {
     return findOpenImageFirstModal() !== null;
 }
@@ -177,7 +195,7 @@ export function transitionImageFirstModalContent({
 
     const activeTransition = imageFirstRecordTransitionStates.get(modalOverlay);
     if (activeTransition) {
-        return { modalOverlay, modal, close: hideModal };
+        return imageFirstModalHandle(modalOverlay, modal);
     }
 
     const incomingView = contentElement;
@@ -215,7 +233,7 @@ export function transitionImageFirstModalContent({
 
     if (reduceMotion) {
         settleIncomingView();
-        return { modalOverlay, modal, close: hideModal };
+        return imageFirstModalHandle(modalOverlay, modal);
     }
 
     modalBody.setAttribute("aria-busy", "true");
@@ -252,7 +270,7 @@ export function transitionImageFirstModalContent({
         outgoingView,
         restoreIncomingControls,
     });
-    return { modalOverlay, modal, close: hideModal };
+    return imageFirstModalHandle(modalOverlay, modal);
 }
 
 /**
@@ -298,7 +316,7 @@ export function openImageModalContent({
         cleanupCallback: () => imageModalCleanup(),
         closeTransition: usesImageFirstCloseTransition
             ? {
-                className: "image-first-view-closing",
+                className: IMAGE_FIRST_VIEW_CLOSING_CLASS,
                 durationMs: IMAGE_FIRST_VIEW_CLOSE_DURATION_MS,
                 beforeStart: () => {
                     if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
@@ -343,6 +361,6 @@ export function openImageModalContent({
     };
     imageModalCloseCallbacks.set(modal_overlay, onClose);
     showModal();
-    return { modalOverlay: modal_overlay, modal, close: hideModal,
+    return { ...imageFirstModalHandle(modal_overlay, modal),
         whenReady: waitForImageModalEntrance(modal_overlay) };
 }

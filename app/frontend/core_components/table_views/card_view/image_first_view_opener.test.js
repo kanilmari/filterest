@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Proves that image-first is a standalone, always-available image modal view.
 
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 
 const {
     buildContentMock,
@@ -853,6 +853,51 @@ describe("openImageFirstView", () => {
         expect(modalOptions.contentElement.firstElementChild.classList)
             .toContain("row_article_image_first_stage");
     });
+    test("Escape while the next record loads closes the view without mounting that record", async () => {
+        const cardContainer = document.createElement("div");
+        cardContainer.className = "card_container";
+        const cards = [3, 4].map((id) => {
+            const card = document.createElement("div");
+            card.className = "card";
+            card.dataset.id = String(id);
+            card._row = { id, title: `Row ${id}` };
+            card.innerHTML = `<div class="card_image"><img src="/storage/row${id}.png"></div>`;
+            cardContainer.appendChild(card);
+            return card;
+        });
+        document.body.appendChild(cardContainer);
+        let closing = false;
+        // The view under test never finishes its close; later openings must not find it leaving.
+        onTestFinished(() => { closing = false; });
+        openImageModalContentMock.mockImplementation(({ contentElement }) => {
+            document.body.appendChild(contentElement);
+            return { modal: document.createElement("div"), close: vi.fn(), isClosing: () => closing };
+        });
+        await openImageFirstView({
+            imageSrc: "/storage/row3.png",
+            imageRows: [{ id: 11, asset_kind: "image", filename: "row3.png" }],
+            rowItem: { id: 3, title: "Example", description: "Body" },
+            tableName: "examples",
+            selectedCard: cards[0],
+        });
+        const shown = location.href;
+        transitionImageFirstModalContentMock.mockClear();
+        let finishLoading;
+        loadSession.fetchDynamicChildren.mockImplementationOnce(() => new Promise((resolve) => {
+            finishLoading = () => resolve(null);
+        }));
+        const navigation = openImageModalContentMock.mock.calls[0][0].topControlElements[0];
+        navigation.querySelector('[data-testid="row-article-next-row"]').click();
+        await vi.waitFor(() => expect(finishLoading).toBeTypeOf("function"));
+        // Escape: the exit animation has begun while the next record is still loading.
+        closing = true;
+        finishLoading();
+        await vi.waitFor(() => expect(navigation.hasAttribute("aria-busy")).toBe(false));
+        expect(transitionImageFirstModalContentMock).not.toHaveBeenCalled();
+        expect(openImageModalContentMock).toHaveBeenCalledOnce();
+        expect(location.href).toBe(shown);
+    });
+
     test("closes from the text gutter through the current modal close lifecycle", async () => {
         await openImageFirstView({
             imageSrc: "/storage/hero.png",

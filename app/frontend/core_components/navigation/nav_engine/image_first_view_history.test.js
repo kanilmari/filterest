@@ -25,7 +25,7 @@ import { clearDatasetAccessRegistry, beginDatasetAccessRefresh, primeDatasetAcce
 import { HISTORY_ENTRY_ID } from "./history_entry_state.js";
 import { IMAGE_FIRST_ARTICLE_CHANGED } from "./image_first_article_presence.js";
 
-function openView({ restoring = false, rowId = 185, ready, viewKey } = {}) {
+function openView({ restoring = false, rowId = 185, ready, viewKey, isClosing } = {}) {
     const intent = beginImageFirstViewOpen({ tableName: "events", rowId, listPath: "/events", restoring, viewKey });
     const origin = { url: location.href, state: history.state };
     const id = intent.commit("first.jpg");
@@ -37,7 +37,7 @@ function openView({ restoring = false, rowId = 185, ready, viewKey } = {}) {
     modal.innerHTML = '<div class="modal_body"><div class="image_first_view">protected</div></div>';
     document.body.append(modal);
     const close = vi.fn(() => imageFirstViewDidClose(id));
-    attachImageFirstView(id, { modal, close, whenReady: ready });
+    attachImageFirstView(id, { modal, close, whenReady: ready, isClosing });
     return { id, origin, close, modal };
 }
 function moveTo(entry) {
@@ -304,6 +304,47 @@ describe("whose close it was", () => {
         const back = vi.spyOn(history, "back").mockImplementation(() => {});
         expect(imageFirstViewDidClose(opened.id)).toBe(false);
         expect(back).not.toHaveBeenCalled();
+    });
+
+    test("a record change still loading when the close begins never takes the closing view over", () => {
+        let closing = false;
+        const opened = openView({ isClosing: () => closing });
+        const shown = location.href;
+        // Next: the following record is still loading.
+        const pending = beginImageFirstViewOpen({ tableName: "events", rowId: 186, listPath: "/events" });
+        // Escape: the exit animation runs, and the view stays on screen until it ends.
+        closing = true;
+        expect(pending.isCurrent()).toBe(false);
+        expect(pending.commit("second.jpg")).toBeNull();
+        // An opening that begins during the exit cannot take it over either.
+        const during = beginImageFirstViewOpen({ tableName: "events", rowId: 187, listPath: "/events" });
+        expect(during.commit("third.jpg")).toBeNull();
+        expect(location.href).toBe(shown);
+        expect(history.state.imageFirstView.rowId).toBe("185");
+        // The exit still ends as the view's own close, and nothing pending outlives it.
+        vi.spyOn(history, "back").mockImplementation(() => {});
+        expect(imageFirstViewDidClose(opened.id)).toBe(true);
+        closing = false;
+        expect(pending.commit("second.jpg")).toBeNull();
+        expect(during.commit("third.jpg")).toBeNull();
+    });
+
+    test("Back to an earlier article during the exit still opens that article", () => {
+        const earlier = openView();
+        const earlierEntry = { url: location.href, state: history.state };
+        history.pushState({}, "", "/events?view=table");
+        let closing = false;
+        const leaving = openView({ rowId: 186, isClosing: () => closing });
+        expect(leaving.id).not.toBe(earlier.id);
+        closing = true;
+        // Back to the earlier article's entry while the later one is still leaving.
+        moveTo(earlierEntry);
+        const restoring = beginImageFirstViewOpen({ tableName: "events", rowId: 185, listPath: "/events", restoring: true });
+        expect(restoring.isCurrent()).toBe(true);
+        expect(restoring.commit("first.jpg")).toBe(earlier.id);
+        expect(history.state.imageFirstView).toMatchObject({ dataset: "events", rowId: "185" });
+        // The leaving view's own close then ends as a navigation's, not as its own.
+        expect(imageFirstViewDidClose(leaving.id)).toBe(false);
     });
 
     test("a close after a navigation took the view over is not the view's own", async () => {

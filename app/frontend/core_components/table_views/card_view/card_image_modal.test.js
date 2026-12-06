@@ -322,3 +322,65 @@ test("Escape and close-button cleanup notify the current IFAV history owner exac
     expect(closed).toHaveBeenCalledOnce();
     vi.useRealTimers();
 });
+
+test("an image-first view, also after a record handoff, tells when its close has begun", async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = "";
+    const { openImageModalContent, transitionImageFirstModalContent } = await import("./card_image_modal.js");
+    const content = () => {
+        const shell = document.createElement("div");
+        shell.className = "image_first_view";
+        shell.innerHTML = '<div class="row_article_image_first_stage"></div>';
+        return shell;
+    };
+    const opened = openImageModalContent({ contentElement: content(), classNames: ["image_first_view_modal"],
+        overlayClassNames: ["image_first_view_overlay"] });
+    const handedOver = transitionImageFirstModalContent({ contentElement: content() });
+    await vi.advanceTimersByTimeAsync(350);
+    expect(opened.isClosing()).toBe(false);
+    expect(handedOver.isClosing()).toBe(false);
+    // Escape starts the exit; the view stays on screen until it ends.
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(document.getElementById("custom_modal_overlay").style.display).toBe("flex");
+    expect(opened.isClosing()).toBe(true);
+    expect(handedOver.isClosing()).toBe(true);
+    await vi.advanceTimersByTimeAsync(350);
+    expect(document.getElementById("custom_modal_overlay").style.display).toBe("none");
+    expect(handedOver.isClosing()).toBe(false);
+    vi.useRealTimers();
+});
+
+test("a closing image-first view takes no record in; a new view opens over its exit instead", async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = "";
+    const { openImageModalContent, transitionImageFirstModalContent, isImageFirstModalOpen } = await import("./card_image_modal.js");
+    const content = () => {
+        const shell = document.createElement("div");
+        shell.className = "image_first_view";
+        shell.innerHTML = '<div class="row_article_image_first_stage"></div>';
+        return shell;
+    };
+    const leavingClosed = vi.fn();
+    const leavingView = content();
+    openImageModalContent({ contentElement: leavingView, classNames: ["image_first_view_modal"],
+        overlayClassNames: ["image_first_view_overlay"], onClose: leavingClosed });
+    await vi.advanceTimersByTimeAsync(350);
+    expect(isImageFirstModalOpen()).toBe(true);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(isImageFirstModalOpen()).toBe(false);
+    const incoming = content();
+    expect(transitionImageFirstModalContent({ contentElement: incoming })).toBeNull();
+    expect(incoming.isConnected).toBe(false);
+    const overlay = document.getElementById("custom_modal_overlay");
+    expect(overlay.classList.contains("image-first-record-transitioning")).toBe(false);
+    // Back to an earlier article: it opens as a new view, and the exit ends at once.
+    const reopened = openImageModalContent({ contentElement: incoming, classNames: ["image_first_view_modal"],
+        overlayClassNames: ["image_first_view_overlay"] });
+    expect(leavingClosed).toHaveBeenCalledOnce();
+    expect(leavingView.isConnected).toBe(false);
+    expect(reopened.isClosing()).toBe(false);
+    await vi.advanceTimersByTimeAsync(350);
+    expect(overlay.style.display).toBe("flex");
+    expect(incoming.isConnected).toBe(true);
+    vi.useRealTimers();
+});

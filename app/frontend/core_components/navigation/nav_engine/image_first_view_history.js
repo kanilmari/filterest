@@ -168,7 +168,16 @@ export function beginImageFirstViewOpen({ tableName, rowId, listPath, restoring 
     const origin = restoring ? target?.origin : (isImageFirstViewURL()
         ? validOrigin(history.state?.[IMAGE_FIRST_HISTORY_KEY]?.origin)
         : captureOrigin(tableName));
-    const canCommit = () => generation === ownGeneration && identityMatches(initial) && isCurrent();
+    // Once the open view's close has begun, nothing begun on its own entry may take
+    // it over: a record still loading (Escape during Next) or one asked for during
+    // the exit would otherwise be handed over into a view that is leaving. The
+    // close's end then ends these openings for good (imageFirstViewDidClose). An
+    // opening on another entry (Back to an earlier article during the exit) is the
+    // reader's next step and still opens, as a fresh view (card_image_modal.js).
+    const takesOverClosingView = () => activeView?.isClosing?.() === true
+        && activeView.entryId === initial.entryId;
+    const canCommit = () => generation === ownGeneration && !takesOverClosingView()
+        && identityMatches(initial) && isCurrent();
     let committedView = null;
     return {
         isCurrent: canCommit,
@@ -239,6 +248,7 @@ export function attachImageFirstView(entryId, modalResult) {
     if (activeView?.entryId !== entryId) return;
     activeView.close = modalResult?.close;
     activeView.modal = modalResult?.modal;
+    activeView.isClosing = modalResult?.isClosing;
     const body = modalResult?.modal?.querySelector(":scope > .modal_body");
     if (!body) return;
     const savedScroll = history.state?.[IMAGE_FIRST_HISTORY_KEY]?.scroll || 0;
