@@ -34,6 +34,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - Correct the administrator-membership setup in the opt-in PostgreSQL column-query tests. Application behavior remains as released in 9.6.23.
 - Release operators can record explicit conditional chat authorization separately from the later binding to the final reviewed package.
 - The required database schema remains 9.13.12; there is no new database migration.
+- A site icon can carry hand-drawn home-screen sizes. Pages then offer the iPhone home-screen icon (180 px), sharper 32 and 48 px tab icons, and a web app manifest at `/manifest.webmanifest` with the Android icons (192 and 512 px, also maskable). Adding the site to a phone's home screen shows its own icon instead of a blurry enlargement, and the icon opens the page it was added from. On Android a home-screen shortcut opens in the browser, and installing the site as an app stays a separate choice in Chrome; Safari on iOS 26 opens home-screen sites as web apps unless the person switches that off when adding. Icons without these sizes keep their earlier links and have no manifest. Kotirobotti's K is the first icon with them.
 
 ## [9.6.23] - 2026-12-06
 

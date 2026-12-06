@@ -33,6 +33,10 @@
     {{end}}
     <link rel="icon" href="{{.FaviconPath}}" type="image/png" sizes="16x16">
     <link rel="icon" href="{{.Favicon128Path}}" type="image/png" sizes="128x128">
+    {{if .Favicon32Path}}<link rel="icon" type="image/png" sizes="32x32" href="{{.Favicon32Path}}">{{end}}
+    {{if .Favicon48Path}}<link rel="icon" type="image/png" sizes="48x48" href="{{.Favicon48Path}}">{{end}}
+    {{if .AppleTouchIconPath}}<link rel="apple-touch-icon" sizes="180x180" href="{{.AppleTouchIconPath}}">{{end}}
+    {{if .ManifestPath}}<link rel="manifest" href="{{.ManifestPath}}">{{end}}
     <meta name="login-tour-screenshots-enabled" content="{{if .ShowTourScreenshots}}true{{else}}false{{end}}">
     {{if not .UseMinifiedAssets}}
     <script async src="/frontend/core_components/auth/translation_prefetcher.js"></script>

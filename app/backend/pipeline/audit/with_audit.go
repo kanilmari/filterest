@@ -314,6 +314,7 @@ var lowSignalSuccessfulAuditHandlers = map[string]struct{}{
 	"lang.GetTranslationsHandler":         {},
 	"router.datasetsRedirectHandler":      {},
 	"router.faviconHandler":               {},
+	"router.siteManifestHandler":          {},
 	"router.handleApps":                   {},
 	"router.handleFrontend":               {},
 	"router.robotsHandler":                {},

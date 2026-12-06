@@ -402,6 +402,13 @@
     {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-16.png", "sha256": "52a34155df7f4adf7f288217581e4d0a7777726f9b16ee3765ec70a30030f06c", "source_detail": "Original hand-drawn two-colour letter on a 16 px grid, without font assets."},
     {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-128.png", "sha256": "9fbb8d0fdae2948671bd42925b3fe3d6759406c3ed5dc4be0576158ee5845e99", "source_detail": "Exact pixel replication of the maintained 16 px source."},
     {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-128-dark-v1.png", "sha256": "2cfe769ab63f2f4be5c4be4dd61afdf68ad075f78d932b421803754b0ffd49b9", "source_detail": "Offline two-colour endpoint swap of the maintained 16 px source; alpha preserved; exact 8x pixel replication."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-32.png", "sha256": "470b4d904e0b970b067fb0d47dffaa3b0342941f1017df44cb926beeda7c73a5", "source_detail": "Exact 2x pixel replication of the maintained 16 px source."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-48.png", "sha256": "ba8c1c4fe534951cb0ac2374a238442b2132ee72e4990f4b1d698e2a864829b1", "source_detail": "Exact 3x pixel replication of the maintained 16 px source."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-180.png", "sha256": "37a4514fb69162f5f2def4c87e31159b5d21b0d58a380bcfa79242e3a0635ca9", "source_detail": "Home-screen size of the maintained 16 px source: nearest-neighbour cells 12 px wide in the two outer rows and columns and 11 px elsewhere; no smoothing."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-192.png", "sha256": "535c3eb23765128c010c6936791eb5029bfdb7cb4c3ad07495633d551d6a5ce2", "source_detail": "Exact 12x pixel replication of the maintained 16 px source."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-512.png", "sha256": "d5cf05146d881e4426ee20f91754b8ec2ec9e1533a02b20904c3104f77d0cd40", "source_detail": "Exact 32x pixel replication of the maintained 16 px source."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-192-maskable.png", "sha256": "bb61a9c6cf11b06068a7a9d813a8610a74414d2ad1000006d2766baa2f9e41aa", "source_detail": "Maskable home-screen icon: the maintained 16 px source at 7 px cells, centred on a full plate of its background colour so the letter stays inside the launcher safe zone."},
+    {"component": "Filterest brand and fallback images", "kind": "asset", "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-512-maskable.png", "sha256": "7d3fe0e9cfdcf0e9cb32c3cce8135a54f045099f5574b9a3c96769afff79df8f", "source_detail": "Maskable home-screen icon: the maintained 16 px source at 20 px cells, centred on a full plate of its background colour so the letter stays inside the launcher safe zone."},
     {
       "component": "Filterest brand and fallback images",
       "kind": "asset",
@@ -840,7 +847,7 @@
       "component": "Google Material Icons and Symbols",
       "kind": "embedded-icon-source",
       "path": "app/frontend/templates/login.html",
-      "sha256": "c24b8ada7abffd758b5653d62c195dc1506be9374a2314d7fb98eb34965c23f3"
+      "sha256": "0a2be495f2f6b18a8f197d6cde27337327aad4bdcd4bd764e91bb194193d2ee0"
     },
     {
       "component": "Filterest demo placeholder images",

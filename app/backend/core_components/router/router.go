@@ -142,6 +142,8 @@ func RegisterRoutes(frontendDir string, storagePath string) {
 	functionRegisterHandler("/favicon.ico", faviconHandler, "router.faviconHandler", http.MethodGet)
 	// Keep the old root address as a site-icon alias; social images use /frontend/.
 	functionRegisterHandler("/favicon4S.png", faviconHandler, "router.faviconHandler", http.MethodGet)
+	// The home-screen icons a phone reads; pages link it only when it has an icon.
+	functionRegisterHandler(frontendassets.SiteManifestPath, siteManifestHandler, "router.siteManifestHandler", http.MethodGet)
 	functionRegisterHandler("/frontend/", handleFrontend, "router.handleFrontend", http.MethodGet)
 	functionRegisterHandler("/components/", handleComponents, "router.handleComponents", http.MethodGet)
 	functionRegisterHandler("/symbol-assets/", symbol_registry.AssetHandler, "symbol_registry.AssetHandler", http.MethodGet)

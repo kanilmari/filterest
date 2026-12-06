@@ -322,6 +322,12 @@ const KNOWN_DEFAULTS = {
   FaviconPath: DEV_FAVICON_PATH,
   Favicon128Path: DEV_FAVICON_128_PATH,
   Favicon128DarkPath: DEV_FAVICON_128_DARK_PATH,
+  // Optional tab and home-screen links stay out of the dev preview: their
+  // conditionals are false here, and the Go server renders them in production.
+  Favicon32Path: '',
+  Favicon48Path: '',
+  AppleTouchIconPath: '',
+  ManifestPath: '',
   FormAction: '/api/register',
   ImportsCSSPath: '/frontend/styles/imports.css',
   MainBundlePath: '/frontend/main.js',
@@ -346,6 +352,7 @@ const KNOWN_CONDITIONAL_VARS = new Set([
   'EmailVerificationAvailable',
   'SiteNameErr', 'UsernameErr', 'EmailErr', 'PasswordErr', 'GeneralErr',
   'EnvironmentErr', 'VerificationErr', 'FactorErr',
+  'Favicon32Path', 'Favicon48Path', 'AppleTouchIconPath', 'ManifestPath',
 ]);
 
 // ---------------------------------------------------------------------------

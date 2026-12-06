@@ -124,6 +124,7 @@ var RouteProfiles = map[string]RouteProfile{
 
 	// Static / navigation
 	"router.faviconHandler":                 PublicProfile,
+	"router.siteManifestHandler":            PublicProfile,
 	"router.robotsHandler":                  PublicProfile,
 	"router.publicArticlesHandler":          PublicProfile,
 	"router.healthHandler":                  PublicProfile,

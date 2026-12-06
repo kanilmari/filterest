@@ -92,7 +92,14 @@ func TestSiteFaviconHeadTemplatesOfferBothSizes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			tags := regexp.MustCompile(`<link\s+rel="icon"[^>]+>`).FindAllString(string(content), -1)
+			var tags []string
+			for _, tag := range regexp.MustCompile(`<link\s+rel="icon"[^>]+>`).FindAllString(string(content), -1) {
+				// The optional 32/48 px links sit inside conditionals and are
+				// covered by site_favicon_home_screen_test.go.
+				if !strings.Contains(tag, "Favicon32Path") && !strings.Contains(tag, "Favicon48Path") {
+					tags = append(tags, tag)
+				}
+			}
 			if len(tags) != 2 {
 				t.Fatalf("icon links = %d, want 2", len(tags))
 			}

@@ -9,7 +9,7 @@ Part of the [Frontend Guide](Frontend_Guide.md); the Home page itself is describ
 
 ## Site icons
 
-The five maintained 16 px icons have exact 8× normal and two-colour dark variants.
+Every maintained 16 px icon has exact 8× normal and two-colour dark variants.
 Run `go run app/server_tools/site_favicon_variants/main.go` offline from the root;
 refresh `server_tools/licenses/asset_provenance.json`. The pure helper ignores
 zero-alpha RGB and preserves alpha. Two opaque bases must each outnumber any
@@ -36,13 +36,45 @@ share the public frontend rate-limit exemption for repeated loads from one IP.
 `Cache-Control: public, no-cache` and content ETags return 304 for unchanged bytes
 and fresh content for changed selections/replacements even with matching dates.
 The compatibility address `/favicon4S.png` serves the same current site icon.
-Shell, login/OTP and first-run documents keep their existing 16/128 px icon links.
+Shell, login/OTP and first-run documents keep their existing 16/128 px icon links
+and add the optional home-screen links described below.
 Maintenance links `/favicon.ico`; standalone registration, recovery and rate-limit
 HTML without icon links use that fallback, as do non-HTML responses (Markdown API
 catalogs, JSON, text, XML, images, PDFs and errors) and custom roots without links.
 Browser tab/cache behavior still needs native browser verification. Social previews
 use the site's share image when one is set, otherwise its normal resolved 128 px
 icon, as described below.
+
+### Home-screen icons
+
+A maintained icon may also have hand-drawn siblings of its 16 px source:
+`-32.png` and `-48.png` for sharp tabs on dense screens, `-180.png` for the iPhone
+home screen (`apple-touch-icon`), and `-192.png`, `-512.png`, `-192-maskable.png`
+and `-512-maskable.png` for the Android home screen through the web app manifest.
+`frontend_assets/site_favicon.go` offers each one only when a safe regular sibling
+exists, and the shell, login/OTP and first-run heads then add its link. An icon
+without siblings keeps exactly its earlier head, and no page links a manifest. The
+Vite dev preview leaves these optional links out.
+
+`/manifest.webmanifest` (`router/site_manifest_handler.go`) holds the site name,
+`scope` `/`, `display: browser` and the existing manifest icons, resolved like
+`/favicon.ico` on every request. It names no `start_url`, so the added icon opens
+the page it was added from, as it did without a manifest. `display: browser` keeps
+an Android home-screen shortcut opening in the browser; installing the site as an
+app stays a separate choice in Chrome. Safari on iOS 26 ignores it and opens every home-screen site as a web app unless the person
+switches "Open as Web App" off when adding it. The manifest is public, because a
+browser fetches it without the visitor's cookies, carries no `Set-Cookie` even when
+debug request logging clears an invalid session cookie, revalidates by content ETag,
+stays available during backup browsing standby, and answers 404 with `no-store` for
+an icon without manifest sizes. Maintenance mode does not exempt it; the maintenance
+page links only `/favicon.ico`.
+
+The siblings are drawn offline, never enlarged at request time: exact 2×, 3×, 12× and
+32× enlargements, a 180 px grid of 11–12 px cells, and maskable plates whose letter
+stays inside the launcher's safe zone (a circle of 40 % of the size).
+`site_favicon_home_screen_test.go` checks the committed files against their source;
+record each in `server_tools/licenses/asset_provenance.json`. Kotirobotti's K is the
+first icon with them.
 
 ## Shared-link metadata
 
