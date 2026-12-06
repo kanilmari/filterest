@@ -22,6 +22,11 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+## [9.6.24] - 2026-12-07
+
+- Correct the administrator-membership setup in the opt-in PostgreSQL column-query tests. Application behavior remains as released in 9.6.23.
+- The required database schema remains 9.13.12; there is no new database migration.
+
 ## [9.6.23] - 2026-12-06
 
 - Removing a person from the administrator group ends their administrator access on the next request, including in an open session. Administrator-only tools refuse access when membership cannot be confirmed.
