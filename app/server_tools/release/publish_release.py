@@ -78,31 +78,30 @@ def audit_actions(github):
                                 required_repositories={details.repository})
 
 
-def read_owner_approval(path, commit, manifest_sha256, created_at):
-    """Record the agent's transcription of chat approval, bound to the reviewed bytes.
-
-    This is authorization evidence, not cryptographic publisher authentication.
-    Keep it outside the bundle so payloads cannot supply their own authorization.
-    """
+def owner_approval_bytes(path, maximum=64 << 10):
+    """Read operator-supplied authorization/evidence without following links."""
     from server_tools.release.bundle_contract import bounded_input_bytes
-
-    details = load_repository_details()
-
     if path is None:
         raise PublicationError("unsigned publication requires --owner-approval with the owner's chat approval")
     path = Path(path).absolute()
     if any(parent.is_symlink() for parent in (path, *path.parents)):
         raise PublicationError("owner approval path must not contain a symlink")
+    return bounded_input_bytes(path, maximum)
 
-    def unique_fields(pairs):
-        result = {}
-        for key, value in pairs:
-            if key in result:
-                raise PublicationError("owner approval contains duplicate fields")
-            result[key] = value
-        return result
 
-    approval = json.loads(bounded_input_bytes(path, 64 << 10), object_pairs_hook=unique_fields)
+def unique_approval_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise PublicationError("owner approval contains duplicate fields")
+        result[key] = value
+    return result
+
+
+def read_owner_approval(path, commit, manifest_sha256, created_at):
+    """Keep the ordinary seven-field, post-build owner approval contract."""
+    details = load_repository_details()
+    approval = json.loads(owner_approval_bytes(path), object_pairs_hook=unique_approval_fields)
     fields = {"schema_version", "approval_type", "owner", "approved_at", "wording",
               "published_commit", "manifest_sha256"}
     if (not isinstance(approval, dict) or set(approval) != fields
@@ -120,8 +119,87 @@ def read_owner_approval(path, commit, manifest_sha256, created_at):
     return approval
 
 
+def read_owner_advance_approval(path, commit, manifest_sha256, created_at, version):
+    """Separate conditional chat authorization from later, reviewed-byte binding.
+
+    Both are agent records, not signatures. A transcript date is deliberately
+    not promoted into an invented precise chat approval timestamp.
+    """
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    record = json.loads(owner_approval_bytes(path), object_pairs_hook=unique_approval_fields)
+    fields = {"schema_version", "approval_type", "owner", "authorization", "binding"}
+    if (not isinstance(record, dict) or set(record) != fields
+            or type(record["schema_version"]) is not int or record["schema_version"] != 1
+            or record["approval_type"] != "owner_chat_advance_approval"
+            or record["owner"] != load_repository_details().owner):
+        raise PublicationError("advance approval must identify the owner and explicit authorization/binding mode")
+    authorization, binding = record["authorization"], record["binding"]
+    auth_fields = {"chat_date", "chat_timezone", "recorded_at", "wording", "target_version"}
+    binding_fields = {"published_commit", "manifest_sha256", "bound_at", "review_completed_at",
+                      "review_file", "review_sha256"}
+    if (not isinstance(authorization, dict) or set(authorization) != auth_fields
+            or not isinstance(binding, dict) or set(binding) != binding_fields
+            or any(not isinstance(value, str) or not value.strip()
+                   for value in [*authorization.values(), *binding.values()])):
+        raise PublicationError("advance approval requires exact nonempty provenance and final-binding fields")
+    if (not re.fullmatch(r"\d+\.\d+\.\d+", authorization["target_version"])
+            or authorization["target_version"] != version
+            or not SHA.fullmatch(binding["published_commit"]) or binding["published_commit"] != commit
+            or not re.fullmatch(r"[0-9a-f]{64}", binding["manifest_sha256"])
+            or binding["manifest_sha256"] != manifest_sha256):
+        raise PublicationError("advance approval must bind the declared target version and exact reviewed commit/manifest")
+
+    def timestamp(value, label):
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", value):
+            raise PublicationError(label + " must be UTC YYYY-MM-DDTHH:MM:SSZ")
+        return dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", authorization["chat_date"]):
+        raise PublicationError("advance authorization chat_date must be the known local YYYY-MM-DD")
+    try:
+        chat_date = dt.date.fromisoformat(authorization["chat_date"])
+        timezone = ZoneInfo(authorization["chat_timezone"])
+    except (ValueError, ZoneInfoNotFoundError) as error:
+        raise PublicationError("advance authorization needs a real local chat date and IANA timezone") from error
+    recorded = timestamp(authorization["recorded_at"], "transcript recorded_at")
+    reviewed = timestamp(binding["review_completed_at"], "review_completed_at")
+    bound = timestamp(binding["bound_at"], "bound_at")
+    published = timestamp(created_at, "published identity created_at")
+    if (chat_date > recorded.astimezone(timezone).date() or recorded > reviewed
+            or not published <= reviewed <= bound <= dt.datetime.now(dt.timezone.utc)):
+        raise PublicationError("advance binding must follow the actual completed final review; provenance cannot be future-dated")
+
+    # Keep evidence next to the explicit operator record, outside the payload.
+    # Require the actual reviewer output to name the tuple, so an old PASS for
+    # another version/commit/bundle cannot be replayed as final-byte approval.
+    name = binding["review_file"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", name):
+        raise PublicationError("review_file must be a plain sibling evidence filename")
+    evidence = owner_approval_bytes(Path(path).absolute().parent / name, 1 << 20)
+    if (not re.fullmatch(r"[0-9a-f]{64}", binding["review_sha256"])
+            or hashlib.sha256(evidence).hexdigest() != binding["review_sha256"]):
+        raise PublicationError("advance review evidence bytes changed")
+    try:
+        report = evidence.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise PublicationError("advance review evidence must be valid UTF-8") from error
+    verdicts = [line.strip().strip("*").strip()
+                for line in re.findall(r"(?m)^[ \t]*(?:\*\*)?VERDICT:.*$", report)]
+    # A quoted, bulleted or differently cased contradictory verdict still
+    # makes the report ambiguous; accepting only its final-looking line would
+    # hide that contradiction. The accepted PASS itself stays a plain/bold line.
+    verdict_markers = re.findall(r"(?i)\bVERDICT(?:\*\*)?[ \t]*:", report)
+    limitations = re.search(r"(?m)^[ \t]*(?:\*\*)?Not verified(?:\*\*)?:(?:\*\*)?(?:[ \t].*)?$", report)
+    target = f"PUBLICATION_TARGET: {version} {commit} {manifest_sha256}"
+    targets = re.findall(r"(?m)^PUBLICATION_TARGET:.*$", report)
+    if len(verdict_markers) != 1 or verdicts != ["VERDICT: PASS"] or targets != [target] or not limitations:
+        raise PublicationError("advance approval needs one PASS review naming the exact final publication target and limitations")
+    return record
+
+
 def inspect_local(root, expected_commit, expected_version, assets_dir, trust_policy=None,
-                  minimum_trust_policy_revision=None, owner_approval=None):
+                  minimum_trust_policy_revision=None, owner_approval=None, owner_advance_approval=None):
     """Bind final release history and every distributed byte before network work."""
     from server_tools.release.bundle_contract import SIGNATURES_NAME
     from server_tools.release.bundle_verifier import verify_signed_bundle, verify_unsigned_bundle
@@ -153,20 +231,28 @@ def inspect_local(root, expected_commit, expected_version, assets_dir, trust_pol
     signatures = assets_dir / SIGNATURES_NAME
     signed = signatures.exists() or signatures.is_symlink() or trust_policy is not None or minimum_trust_policy_revision is not None
     approval = None
+    if owner_approval is not None and owner_advance_approval is not None:
+        raise PublicationError("select exactly one owner approval mode")
     if signed:
+        if owner_advance_approval is not None:
+            raise PublicationError("advance chat approval cannot replace selected signed verification")
         assets = verify_signed_bundle(root, assets_dir, expected_commit, trust_policy, minimum_trust_policy_revision,
                                       composition="filterest")
     else:
-        if owner_approval is None:
+        if owner_approval is None and owner_advance_approval is None:
             raise PublicationError("unsigned publication requires --owner-approval with the owner's chat approval")
-        approval_path = Path(owner_approval).resolve()
+        approval_path = Path(owner_approval or owner_advance_approval).resolve()
         if approval_path == assets_dir or assets_dir in approval_path.parents:
             raise PublicationError("owner approval must be outside the bundle directory")
         assets = verify_unsigned_bundle(root, assets_dir, expected_commit)
         if assets["composition"]["id"] != "filterest":
             raise PublicationError("public publication requires the Filterest-only composition")
-        approval = read_owner_approval(owner_approval, expected_commit, assets["manifest_sha256"],
-                                       history["published_identity"]["created_at"])
+        if owner_advance_approval is not None:
+            approval = read_owner_advance_approval(owner_advance_approval, expected_commit, assets["manifest_sha256"],
+                                                  history["published_identity"]["created_at"], expected_version)
+        else:
+            approval = read_owner_approval(owner_approval, expected_commit, assets["manifest_sha256"],
+                                           history["published_identity"]["created_at"])
     if assets.get("app_version") != version or assets.get("source_commit") != expected_commit:
         raise PublicationError("asset verification does not identify the final version and commit")
     notes = (root / "app/docs/publication/RELEASE_NOTES.md").read_text(encoding="utf-8")
@@ -280,7 +366,8 @@ def publish(args, github=None):
     policy = getattr(args, "trust_policy", None)
     revision = getattr(args, "minimum_trust_policy_revision", None)
     approval = getattr(args, "owner_approval", None)
-    local = inspect_local(root, args.published_commit, args.expect_version, assets_dir, policy, revision, approval)
+    advance = getattr(args, "owner_advance_approval", None)
+    local = inspect_local(root, args.published_commit, args.expect_version, assets_dir, policy, revision, approval, advance)
     remote = inspect_remote(root, local, github)
     report = {key: value for key, value in local.items() if key != "release_notes"}
     report.update({"mode": "plan", "remote": remote, "publication_verified": False})
@@ -290,7 +377,7 @@ def publish(args, github=None):
     state = {"phase": "preflight", "repository": details.repository, "tag": local["tag"],
              "published_commit": args.published_commit, "release_id": None}
     try:
-        refreshed = inspect_local(root, args.published_commit, args.expect_version, assets_dir, policy, revision, approval)
+        refreshed = inspect_local(root, args.published_commit, args.expect_version, assets_dir, policy, revision, approval, advance)
         if refreshed != local:
             raise PublicationError("local publication inputs changed after planning")
         remote = inspect_remote(root, local, github)
@@ -322,7 +409,7 @@ def publish(args, github=None):
         verify_release(github, release_id, local, draft=True)
         verify_refs(root, local)
         # Recheck final bytes and source before making the verified draft public.
-        if inspect_local(root, args.published_commit, args.expect_version, assets_dir, policy, revision, approval) != local:
+        if inspect_local(root, args.published_commit, args.expect_version, assets_dir, policy, revision, approval, advance) != local:
             raise PublicationError("local publication inputs changed during upload")
         audit_actions(github)
         state["phase"] = "publication_requested"
@@ -345,8 +432,11 @@ def parse_args(argv=None):
     parser.add_argument("--expect-version", required=True)
     parser.add_argument("--published-commit", required=True)
     parser.add_argument("--assets-dir", type=Path, required=True)
-    parser.add_argument("--owner-approval", type=Path,
+    authorization = parser.add_mutually_exclusive_group()
+    authorization.add_argument("--owner-approval", type=Path,
                         help="Agent-recorded owner chat approval JSON for unsigned publication, outside the bundle")
+    authorization.add_argument("--owner-advance-approval", type=Path,
+                        help="Explicit advance chat authorization and later final-review binding JSON, outside the bundle")
     parser.add_argument("--trust-policy", type=Path,
                         help="Protected independently provisioned policy outside source and bundle")
     parser.add_argument("--minimum-trust-policy-revision", type=int,

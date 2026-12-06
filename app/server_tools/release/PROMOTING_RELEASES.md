@@ -97,8 +97,9 @@ candidate rather than weakening this boundary.
 
 Candidate promotion retains its fourteen native deliverables. Final publication
 also requires the [source/image bundle](BUILDING_LINUX_ASSETS.md#final-unsigned-source-and-oci-bundle)
-and worker review/gate approval of final P and its bytes, followed by the owner's
-"ok" in chat recorded as described in [publication](PUBLISHING_RELEASES.md).
+and worker review/gate approval of final P and its bytes. Record the owner's
+actual authorization and final-byte binding using the selected
+[publication approval mode](PUBLISHING_RELEASES.md#review-and-owner-approval-in-chat).
 K343 permits publication recorded as `unsigned`, with no owner terminal signing.
 The canonical
 manifest preserves C as the build identity's source while binding final P and
@@ -106,8 +107,10 @@ every distributed byte; neither chat authorization nor optional signing relaxes
 candidate or final rebuild checks. Supplied signatures retain independent trust
 verification and cannot fall back to unsigned publication.
 
-The flow is build → worker reviews → owner's "ok" in chat → publication → site
-rehearsals with the owner's approval. Unsigned 9.4.0 (database 9.11.0) is deployed
+Build and review the final bytes before publication. Owner authorization may
+be for those bytes or explicitly conditional in advance, as defined in the
+publication guide; neither mode skips final-byte review and binding. Site
+rehearsals still need the owner's authorization. Unsigned 9.4.0 (database 9.11.0) is deployed
 like 9.3.23, site by site over SSH. `./filterest verify-update` still refuses
 unsigned managed OCI updates; one-click signed updates need signing/trust setup first.
 

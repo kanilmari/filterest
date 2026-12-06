@@ -121,6 +121,89 @@ agent-recorded authorization, not a signature or installation trust evidence.
 Retain the worker review/gate evidence with the approval and final readback receipt.
 Do not edit the immutable source ledger to insert a later chat approval.
 
+### Explicit conditional authorization recorded before the final build
+
+The seven-field `--owner-approval` mode above is unchanged: its real chat
+approval timestamp must follow the published identity. Do not substitute the
+agent's later recording time for that timestamp, or backdate the identity.
+When the owner explicitly authorizes publication after tests and review before
+the final bytes exist, a separate `--owner-advance-approval FILE` mode can record
+that conditional authorization honestly. This is an explicit mode choice, not
+an automatic fallback after ordinary approval fails. Select only one mode.
+
+The advance record has exactly the following shape. Values below are explanatory
+placeholders, not approval evidence:
+
+```json
+{
+  "schema_version": 1,
+  "approval_type": "owner_chat_advance_approval",
+  "owner": "<owner from repo_details.json>",
+  "authorization": {
+    "chat_date": "<known owner-local YYYY-MM-DD>",
+    "chat_timezone": "<known IANA timezone, e.g. Europe/Helsinki>",
+    "recorded_at": "<actual UTC time the agent recorded the transcript>",
+    "wording": "<owner's exact conditional publication authorization>",
+    "target_version": "<single declared version, matching --expect-version>"
+  },
+  "binding": {
+    "published_commit": "<full reviewed P commit>",
+    "manifest_sha256": "<SHA-256 of exact release_manifest.v1.json bytes>",
+    "bound_at": "<actual UTC time this final-byte binding was recorded>",
+    "review_completed_at": "<actual observed UTC completion time of the final review>",
+    "review_file": "<plain filename of the reviewer output next to this record>",
+    "review_sha256": "<SHA-256 of those exact reviewer-output bytes>"
+  }
+}
+```
+
+The known chat date and timezone describe the human message; `recorded_at`
+describes the agent's transcription, not the chat event. If the chat's precise
+timestamp is unavailable, do not invent one. The target version is the agent's
+declared scope for this one publication, not a claim that the owner typed its
+number. The agent must verify that the wording actually authorizes that scope
+after its conditions; a general permission unrelated to this task is insufficient.
+
+Build final P and its bundle, complete the applicable tests and independent
+review, then create the final binding. Its review file must contain exactly one
+`VERDICT: PASS` line (optional Markdown bold is accepted), a line beginning with
+the plain or bold `Not verified:` marker (limitations may follow on that line),
+and exactly this plain target line, filled with the reviewed tuple:
+
+```text
+PUBLICATION_TARGET: <version> <full P commit> <manifest SHA-256>
+```
+
+The published identity must precede the observed review completion; that
+completion must follow transcript recording and precede the binding. All UTC
+fields use `YYYY-MM-DDTHH:MM:SSZ` and none may be in the future. The known chat
+date cannot follow the local day of transcript recording. Evidence is a bounded,
+regular UTF-8 file next to the operator record; links and path traversal refuse.
+The complete record, review hash and exact target are checked again before the
+push and before making the draft public. Changed evidence, another target tuple,
+missing review, ambiguous verdicts or signed-path selection refuse; they never
+downgrade verification. Final source/binary/bundle checks, account policy, remote
+history and every asset readback remain unchanged.
+
+Other verdict occurrences, including bulleted, quoted or differently cased
+verdicts, make the report ambiguous. Keep the raw final report from the other
+model family's independent CLI review; do not edit a target line or remove an
+unwanted verdict. Retain the review's task/run reference alongside the receipt.
+The publisher checks the supplied bytes and markers, not how the file was
+produced; independent, unedited review provenance remains an agent/process duty.
+
+The receipt retains the distinct advance record under `owner_approval` so a
+reviewer can distinguish owner provenance from the later agent binding. Neither
+mode authenticates chat authorship cryptographically, proves a timestamp's
+truth, or replaces review of the authorization's actual meaning. Tuple/hash
+checks protect the final binding to its declared version/commit/bundle and
+review-file bytes. They do not prove that copied authorization wording covers
+a different declared version or scope. Determining the actual authorization's
+meaning and scope remains the agent's/process responsibility; a materially
+different scope requires its own authorization. There is no one-use
+authorization registry or automatic authorization age limit. Repeat publication
+of the same target is blocked by the existing remote tag/release checks.
+
 Release **9.4.0**, database **9.11.0** (K337), follows this unsigned path after the
 owner's main freeze on **14 October 2026** (K338). Like 9.3.23, deploy it site by
 site over SSH, with the owner's approval for each target and its rehearsal,

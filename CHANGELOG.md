@@ -25,6 +25,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 ## [9.6.24] - 2026-12-07
 
 - Correct the administrator-membership setup in the opt-in PostgreSQL column-query tests. Application behavior remains as released in 9.6.23.
+- Release operators can record explicit conditional chat authorization separately from the later binding to the final reviewed package.
 - The required database schema remains 9.13.12; there is no new database migration.
 
 ## [9.6.23] - 2026-12-06

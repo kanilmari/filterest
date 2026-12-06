@@ -12,6 +12,7 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -30,6 +31,233 @@ from release_bundle_fixture import (bundle_go_tools, local_contract_bridge, cand
 DETAILS = release.load_repository_details()
 
 P, C = "a" * 40, "b" * 40
+
+
+def advance_approval_record(path, commit=P, manifest="c" * 64):
+    """Record a prior conditional authorization separately from a later review."""
+    evidence = (f"PUBLICATION_TARGET: 1.2.4 {commit} {manifest}\n"
+                "VERDICT: PASS\nNot verified: production deployment.\n").encode()
+    (path.parent / "final-review.txt").write_bytes(evidence)
+    record = {"schema_version": 1, "approval_type": "owner_chat_advance_approval", "owner": DETAILS.owner,
+              "authorization": {"chat_date": "2026-09-10", "chat_timezone": "Europe/Helsinki",
+                                "recorded_at": "2026-09-10T12:00:00Z", "target_version": "1.2.4",
+                                "wording": "Korjaa, testaa ja katselmoi korjaus sekä julkaise korjattu versio."},
+              "binding": {"published_commit": commit, "manifest_sha256": manifest,
+                          "bound_at": "2026-09-11T02:01:00Z", "review_completed_at": "2026-09-11T02:00:00Z",
+                          "review_file": "final-review.txt", "review_sha256": hashlib.sha256(evidence).hexdigest()}}
+    path.write_text(json.dumps(record))
+    return record
+
+
+@pytest.mark.parametrize("style", ["plain", "bold_with_local_midnight", "bold_limits_inline", "bold_label_limits_inline"])
+def test_advance_approval_preserves_real_date_without_inventing_chat_timestamp(tmp_path, style):
+    path = tmp_path / "advance.json"
+    record = advance_approval_record(path)
+    if style != "plain":
+        report = tmp_path / "final-review.txt"
+        text = report.read_text()
+        if style == "bold_with_local_midnight":
+            record["authorization"].update(chat_date="2026-09-11", recorded_at="2026-09-10T22:30:00Z")
+            text = text.replace("VERDICT: PASS", "**VERDICT: PASS**")
+        if style == "bold_limits_inline": text = text.replace("Not verified:", "**Not verified:**")
+        if style == "bold_label_limits_inline": text = text.replace("Not verified:", "**Not verified**:")
+        report.write_text(text)
+        record["binding"]["review_sha256"] = hashlib.sha256(report.read_bytes()).hexdigest()
+        path.write_text(json.dumps(record))
+    assert release.read_owner_advance_approval(path, P, "c" * 64, "2026-09-11T01:00:00Z", "1.2.4") == record
+    assert "approved_at" not in record and "approved_at" not in record["authorization"]
+    # The normal mode still refuses advance provenance and still requires its
+    # genuine exact-bundle approval timestamp after the published identity.
+    with pytest.raises(release.PublicationError, match="owner approval must record the owner's chat wording and exact reviewed commit/manifest"):
+        release.read_owner_approval(path, P, "c" * 64, "2026-09-11T01:00:00Z")
+
+
+@pytest.mark.parametrize("failure", ["schema_bool", "wrong_owner", "wrong_type", "extra_field", "blank_wording",
+    "extra_auth_field", "wrong_version", "wrong_commit", "wrong_manifest", "invalid_date", "future_chat_date",
+    "invalid_timezone", "invalid_recorded", "future_recorded", "review_before_identity", "review_after_binding",
+    "future_binding", "duplicate", "record_symlink", "parent_symlink", "review_missing", "review_symlink",
+    "review_path_escape", "review_hash", "review_fail", "duplicate_verdict", "unknown_verdict", "wrong_review_target",
+    "missing_limits", "oversized_review", "review_fifo", "nontext_wording_null", "nontext_wording_bool",
+    "nontext_wording_list", "nontext_wording_dict", "nontext_wording_int", "nontext_recorded", "nontext_review_hash",
+    "auth_not_object", "binding_not_object", "root_not_object", "malformed_review_hash", "invalid_review_utf8",
+    "invalid_record_utf8", "recorded_after_review", "bulleted_fail", "quoted_fail", "lowercase_fail",
+    "bold_label_fail", "inline_limits", "quoted_limits"])
+def test_advance_approval_rejects_bad_provenance_binding_and_review(tmp_path, failure):
+    path = tmp_path / "advance.json"
+    record = advance_approval_record(path)
+    auth, binding = record["authorization"], record["binding"]
+    changes = {"schema_bool": (record, "schema_version", True), "wrong_owner": (record, "owner", "other"),
+        "wrong_type": (record, "approval_type", "owner_chat_approval"), "extra_field": (record, "approved_at", "invented"),
+        "blank_wording": (auth, "wording", " "), "extra_auth_field": (auth, "approved_at", "invented"),
+        "wrong_version": (auth, "target_version", "1.2.5"), "wrong_commit": (binding, "published_commit", "d" * 40),
+        "wrong_manifest": (binding, "manifest_sha256", "d" * 64), "invalid_date": (auth, "chat_date", "2026-02-30"),
+        "future_chat_date": (auth, "chat_date", "2999-01-01"), "invalid_timezone": (auth, "chat_timezone", "not/a-zone"),
+        "invalid_recorded": (auth, "recorded_at", "today"), "future_recorded": (auth, "recorded_at", "2999-01-01T00:00:00Z"),
+        "review_before_identity": (binding, "review_completed_at", "2026-09-10T23:59:59Z"),
+        "review_after_binding": (binding, "review_completed_at", "2026-09-11T02:01:01Z"),
+        "future_binding": (binding, "bound_at", "2999-01-01T00:00:00Z"),
+        "review_path_escape": (binding, "review_file", "../final-review.txt"),
+        "review_hash": (binding, "review_sha256", "0" * 64),
+        "malformed_review_hash": (binding, "review_sha256", "not-a-sha256"),
+        "nontext_wording_null": (auth, "wording", None), "nontext_wording_bool": (auth, "wording", False),
+        "nontext_wording_list": (auth, "wording", ["text"]), "nontext_wording_dict": (auth, "wording", {"text": "text"}),
+        "nontext_wording_int": (auth, "wording", 1), "nontext_recorded": (auth, "recorded_at", 1),
+        "nontext_review_hash": (binding, "review_sha256", False),
+        "auth_not_object": (record, "authorization", []), "binding_not_object": (record, "binding", None),
+        "recorded_after_review": (auth, "recorded_at", "2026-09-11T02:00:01Z")}
+    if failure in changes:
+        obj, key, value = changes[failure]
+        obj[key] = value
+    review = tmp_path / "final-review.txt"
+    if failure in {"review_fail", "duplicate_verdict", "unknown_verdict", "wrong_review_target", "missing_limits", "oversized_review",
+                   "bulleted_fail", "quoted_fail", "lowercase_fail", "bold_label_fail", "inline_limits", "quoted_limits"}:
+        report = review.read_text()
+        if failure == "review_fail": report = report.replace("VERDICT: PASS", "VERDICT: FAIL")
+        if failure == "duplicate_verdict": report += "VERDICT: PASS\n"
+        if failure == "unknown_verdict": report += "VERDICT: APPROVED\n"
+        if failure == "wrong_review_target": report = report.replace("PUBLICATION_TARGET: 1.2.4", "PUBLICATION_TARGET: 1.2.5")
+        if failure == "missing_limits": report = report.replace("Not verified:", "Limitations:")
+        if failure == "bulleted_fail": report += "- VERDICT: FAIL\n"
+        if failure == "quoted_fail": report += "> VERDICT: FAIL\n"
+        if failure == "lowercase_fail": report += "verdict: fail\n"
+        if failure == "bold_label_fail": report += "- **VERDICT**: FAIL\n"
+        if failure == "inline_limits": report = report.replace("Not verified:", "The reviewer wrote Not verified:")
+        if failure == "quoted_limits": report = report.replace("Not verified:", "> Not verified:")
+        if failure == "oversized_review": report += "x" * (1 << 20)
+        review.write_text(report)
+        binding["review_sha256"] = hashlib.sha256(review.read_bytes()).hexdigest()
+    if failure == "invalid_review_utf8":
+        review.write_bytes(b"\xff invalid UTF-8")
+        binding["review_sha256"] = hashlib.sha256(review.read_bytes()).hexdigest()
+    if failure == "root_not_object": record = []
+    path.write_text(json.dumps(record))
+    if failure == "invalid_record_utf8": path.write_bytes(b"\xff invalid UTF-8")
+    if failure == "duplicate": path.write_text(path.read_text().replace('"schema_version": 1', '"schema_version": 1, "schema_version": 1'))
+    if failure == "record_symlink":
+        linked = tmp_path / "linked.json"
+        linked.symlink_to(path)
+        path = linked
+    if failure == "parent_symlink":
+        linked = tmp_path / "linked-dir"
+        linked.symlink_to(tmp_path, target_is_directory=True)
+        path = linked / path.name
+    if failure == "review_missing": review.unlink()
+    if failure == "review_symlink":
+        actual = tmp_path / "actual-review.txt"
+        review.rename(actual)
+        review.symlink_to(actual)
+    if failure == "review_fifo":
+        import os
+        review.unlink()
+        os.mkfifo(review)
+    expected = {
+        **dict.fromkeys(["schema_bool", "wrong_owner", "wrong_type", "extra_field", "root_not_object"],
+                        (release.PublicationError, "advance approval must identify the owner and explicit authorization/binding mode")),
+        **dict.fromkeys(["blank_wording", "extra_auth_field", "nontext_wording_null", "nontext_wording_bool",
+                         "nontext_wording_list", "nontext_wording_dict", "nontext_wording_int", "nontext_recorded",
+                         "nontext_review_hash", "auth_not_object", "binding_not_object"],
+                        (release.PublicationError, "advance approval requires exact nonempty provenance and final-binding fields")),
+        **dict.fromkeys(["wrong_version", "wrong_commit", "wrong_manifest"],
+                        (release.PublicationError, "advance approval must bind the declared target version and exact reviewed commit/manifest")),
+        **dict.fromkeys(["invalid_date", "invalid_timezone"],
+                        (release.PublicationError, "advance authorization needs a real local chat date and IANA timezone")),
+        "invalid_recorded": (release.PublicationError, "transcript recorded_at must be UTC YYYY-MM-DDTHH:MM:SSZ"),
+        **dict.fromkeys(["future_chat_date", "future_recorded", "recorded_after_review", "review_before_identity",
+                         "review_after_binding", "future_binding"],
+                        (release.PublicationError, "advance binding must follow the actual completed final review; provenance cannot be future-dated")),
+        "duplicate": (release.PublicationError, "owner approval contains duplicate fields"),
+        **dict.fromkeys(["record_symlink", "parent_symlink", "review_symlink"],
+                        (release.PublicationError, "owner approval path must not contain a symlink")),
+        "review_missing": (FileNotFoundError, "final-review.txt"),
+        "review_path_escape": (release.PublicationError, "review_file must be a plain sibling evidence filename"),
+        **dict.fromkeys(["review_hash", "malformed_review_hash"],
+                        (release.PublicationError, "advance review evidence bytes changed")),
+        "invalid_review_utf8": (release.PublicationError, "advance review evidence must be valid UTF-8"),
+        "invalid_record_utf8": (UnicodeDecodeError, "utf-8"),
+        **dict.fromkeys(["review_fail", "duplicate_verdict", "unknown_verdict", "wrong_review_target", "missing_limits",
+                         "bulleted_fail", "quoted_fail", "lowercase_fail", "bold_label_fail", "inline_limits", "quoted_limits"],
+                        (release.PublicationError, "advance approval needs one PASS review naming the exact final publication target and limitations")),
+        **dict.fromkeys(["oversized_review", "review_fifo"],
+                        (bundle_contract.BundleError, "release input is not a regular bounded file"))}
+    expected_type, message = expected[failure]
+    with pytest.raises(expected_type, match=re.escape(message)):
+        release.read_owner_advance_approval(path, P, "c" * 64, "2026-09-11T01:00:00Z", "1.2.4")
+
+
+def use_advance_approval(args):
+    path = args.owner_approval
+    old = json.loads(path.read_bytes())
+    record = advance_approval_record(path, old["published_commit"], old["manifest_sha256"])
+    args.owner_approval, args.owner_advance_approval = None, path
+    return record
+
+
+def test_advance_publication_preserves_exact_bundle_readback(unsigned_publication):
+    args, github, _ = unsigned_publication
+    record = use_advance_approval(args)
+    result = release.publish(args, github)
+    assert result["publication_verified"] and result["owner_approval"] == record
+    assert len(result["readback"]["asset_sha256"]) == 19
+    assert len([event for event in github.events if event[0] == "DOWNLOAD"]) == 38
+
+
+def test_bad_advance_binding_refuses_before_remote_reads(unsigned_publication):
+    args, github, operations = unsigned_publication
+    record = use_advance_approval(args)
+    record["binding"]["manifest_sha256"] = "0" * 64
+    args.owner_advance_approval.write_text(json.dumps(record))
+    with pytest.raises(release.PublicationError, match="exact reviewed"):
+        release.publish(args, github)
+    assert not github.events and not any("push" in operation for operation in operations)
+
+
+@pytest.mark.parametrize("failure", ["extra_payload", "dirty_source", "inside_bundle", "signed_entry", "explicit_trust", "both_modes"])
+def test_advance_mode_preserves_existing_publication_guards(unsigned_publication, failure):
+    args, github, operations = unsigned_publication
+    use_advance_approval(args)
+    if failure == "extra_payload": (args.assets_dir / "extra").write_text("unexpected")
+    if failure == "dirty_source": (args.target / "app/VERSION_APP").write_text("1.2.5\n")
+    if failure == "inside_bundle":
+        inside = args.assets_dir / "advance.json"
+        inside.write_bytes(args.owner_advance_approval.read_bytes())
+        args.owner_advance_approval = inside
+    if failure == "signed_entry": (args.assets_dir / bundle_contract.SIGNATURES_NAME).write_text("invalid")
+    if failure == "explicit_trust": args.minimum_trust_policy_revision = 1
+    if failure == "both_modes": args.owner_approval = args.owner_advance_approval
+    from server_tools.release.promote_release import PromotionError
+    expected = {"extra_payload": (bundle_contract.BundleError, "bundle must contain exactly its manifest inventory and detached metadata"),
+                "dirty_source": (PromotionError, "published source must be clean at the requested final commit"),
+                "inside_bundle": (release.PublicationError, "owner approval must be outside the bundle directory"),
+                "signed_entry": (release.PublicationError, "advance chat approval cannot replace selected signed verification"),
+                "explicit_trust": (release.PublicationError, "advance chat approval cannot replace selected signed verification"),
+                "both_modes": (release.PublicationError, "select exactly one owner approval mode")}
+    expected_type, message = expected[failure]
+    with pytest.raises(expected_type, match=re.escape(message)):
+        release.publish(args, github)
+    assert not github.events and not any("push" in operation for operation in operations)
+
+
+def test_advance_evidence_changed_during_upload_keeps_draft_private(unsigned_publication):
+    args, github, _ = unsigned_publication
+    use_advance_approval(args)
+    upload = github.upload
+    def changed(*arguments):
+        upload(*arguments)
+        (args.owner_advance_approval.parent / "final-review.txt").write_text("changed")
+    github.upload = changed
+    with pytest.raises(release.PublicationError, match="evidence bytes changed"):
+        release.publish(args, github)
+    assert github.draft["draft"] is True
+    assert not any(event[0] == "PATCH" for event in github.events)
+
+
+def test_advance_cli_is_explicit_and_exclusive(capsys):
+    arguments = ["--expect-version", "1.2.4", "--published-commit", P, "--assets-dir", "/tmp/assets"]
+    args = release.parse_args(arguments + ["--owner-advance-approval", "/tmp/advance.json"])
+    assert args.owner_advance_approval == Path("/tmp/advance.json") and args.owner_approval is None
+    with pytest.raises(SystemExit) as denied:
+        release.parse_args(arguments + ["--owner-advance-approval", "/tmp/advance.json", "--owner-approval", "/tmp/normal.json"])
+    assert denied.value.code == 2 and "not allowed with argument" in capsys.readouterr().err
 
 
 class FakeGitHub:

@@ -51,9 +51,11 @@ new source mirror, a disposable clone, or a private parent repository.
   Package the exact source tree, migration inventory and prebuilt OCI image with
   exact sizes/hashes and manifest/config digests. Do not substitute reviewed bytes.
 - Have workers review and release gates approve final P and the complete bundle.
-  For unsigned publication, record the owner's "ok" in chat with its actual UTC
-  timestamp and wording, bound to P and the manifest digest, as required by the
+  For unsigned publication, record the owner's actual named-release authorization
+  using the exact-package or explicitly conditional advance mode in the
   [publication guide](../../server_tools/release/PUBLISHING_RELEASES.md).
+  Bind final P, the manifest digest and the applicable review evidence without
+  inventing a chat timestamp or repeating an already-authorized decision.
 - Optional signing uses the owner's terminal and workstation encrypted container;
   retain separately protected offline recovery copies. Never put a passphrase in
   agent tools, arguments, environment, stdin, files, logs or session recordings.
