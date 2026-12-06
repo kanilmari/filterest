@@ -12,10 +12,15 @@
 // easelect package. It is wired up by the caller and must not be connected to
 // the running application until a batch explicitly integrates it.
 //
+// Connecting to a database is likewise not this package's work. The running
+// application already reaches a primary or a standby through
+// core_components/browsing_mode, and PgBouncer or a multi-host connection
+// string routes reads where a deployment wants them. This package only names
+// which node holds which role and whether it answers.
+//
 // Core components:
 //
 //	AppNode / DBNode — the installation's nodes, their roles and health.
-//	DBPool           — read-replica-aware *sql.DB router over DBNodes.
 //	HealthChecker    — periodic prober that updates NodeStatus on all nodes.
 //
 // Quick-start:
@@ -28,8 +33,6 @@
 //	    {ID: "db-primary",   DSN: "host=db1 ...", Role: clustering.DBRolePrimary},
 //	    {ID: "db-replica-1", DSN: "host=db2 ...", Role: clustering.DBRoleReplica},
 //	}
-//
-//	pool, _ := clustering.NewDBPool(dbNodes, nil)
 //
 //	hc := clustering.NewHealthChecker(clustering.HealthCheckerConfig{}, appNodes, dbNodes, nil)
 //	hc.Start(ctx)

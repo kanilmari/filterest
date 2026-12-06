@@ -1,9 +1,9 @@
 // health_checker.go
 // Implements a periodic health checker that probes registered AppNodes and
 // DBNodes and updates their status accordingly.
-// Bridges the node registry and the DB pool: status changes here are
-// immediately visible to every reader of a node because they share the same
-// node pointers.
+// Bridges the node registry and every reader of a node's status: a change here
+// is immediately visible to all of them because they share the same node
+// pointers.
 // Exists to provide automatic failure detection and recovery for the
 // installation's own nodes without requiring the calling application to manage
 // it. Nginx keeps its own passive checks on top of this.
@@ -17,7 +17,13 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	_ "github.com/lib/pq" // PostgreSQL driver — blank import for side-effects
 )
+
+// OpenFunc opens one database handle. It matches sql.Open so that a test can
+// pass a fake driver in its place.
+type OpenFunc func(driverName, dataSourceName string) (*sql.DB, error)
 
 // HealthCheckerConfig holds tuning parameters for the HealthChecker.
 type HealthCheckerConfig struct {

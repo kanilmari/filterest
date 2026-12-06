@@ -83,7 +83,7 @@ func TestDBNodeHealthCheckQueryCustom(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// db_pool.go — fake driver
+// fake PostgreSQL driver for the health probes
 // ---------------------------------------------------------------------------
 
 // fakeDriver is a minimal database/sql driver that succeeds on Open and
@@ -119,153 +119,9 @@ func init() {
 	sql.Register("fakedb", fakeDriver{})
 }
 
-// fakeOpen replaces sql.Open in DB pool tests.
+// fakeOpen replaces sql.Open in the DB health-probe tests.
 func fakeOpen(driverName, dsn string) (*sql.DB, error) {
 	return sql.Open("fakedb", dsn)
-}
-
-// ---------------------------------------------------------------------------
-// db_pool.go tests
-// ---------------------------------------------------------------------------
-
-func TestNewDBPoolRequiresPrimary(t *testing.T) {
-	_, err := NewDBPool([]*DBNode{
-		makeDBNode("r1", DBRoleReplica),
-	}, fakeOpen)
-	if err == nil {
-		t.Fatal("expected error when no primary node provided")
-	}
-}
-
-func TestNewDBPoolRejectsMultiplePrimaries(t *testing.T) {
-	_, err := NewDBPool([]*DBNode{
-		makeDBNode("p1", DBRolePrimary),
-		makeDBNode("p2", DBRolePrimary),
-	}, fakeOpen)
-	if err == nil {
-		t.Fatal("expected error for duplicate primary nodes")
-	}
-}
-
-func TestNewDBPoolRejectsUnknownRole(t *testing.T) {
-	n := makeDBNode("bad", "")
-	n.Role = DBRole("unknown-role")
-	_, err := NewDBPool([]*DBNode{n}, fakeOpen)
-	if err == nil {
-		t.Fatal("expected error for unknown DB role")
-	}
-}
-
-func TestDBPoolPrimaryReturnsPrimary(t *testing.T) {
-	pool, err := NewDBPool([]*DBNode{makeDBNode("p", DBRolePrimary)}, fakeOpen)
-	if err != nil {
-		t.Fatalf("NewDBPool: %v", err)
-	}
-	defer pool.Close()
-
-	db, err := pool.Primary()
-	if err != nil {
-		t.Fatalf("Primary(): %v", err)
-	}
-	if db == nil {
-		t.Fatal("Primary() returned nil")
-	}
-}
-
-func TestDBPoolPrimaryErrorsWhenUnhealthy(t *testing.T) {
-	n := makeDBNode("p", DBRolePrimary)
-	n.status = NodeStatusUnhealthy
-
-	pool, err := NewDBPool([]*DBNode{n}, fakeOpen)
-	if err != nil {
-		t.Fatalf("NewDBPool: %v", err)
-	}
-	defer pool.Close()
-
-	_, err = pool.Primary()
-	if err == nil {
-		t.Fatal("expected error when primary is unhealthy")
-	}
-}
-
-func TestDBPoolReplicaFallsBackToPrimaryWhenNoReplicas(t *testing.T) {
-	pool, err := NewDBPool([]*DBNode{makeDBNode("p", DBRolePrimary)}, fakeOpen)
-	if err != nil {
-		t.Fatalf("NewDBPool: %v", err)
-	}
-	defer pool.Close()
-
-	// No replicas registered — Replica() must fall back to primary.
-	db, err := pool.Replica()
-	if err != nil {
-		t.Fatalf("Replica() fallback to primary failed: %v", err)
-	}
-	if db == nil {
-		t.Fatal("Replica() returned nil")
-	}
-}
-
-func TestDBPoolReplicaFallsBackToPrimaryWhenAllUnhealthy(t *testing.T) {
-	r := makeDBNode("r1", DBRoleReplica)
-	r.status = NodeStatusUnhealthy
-
-	pool, err := NewDBPool([]*DBNode{
-		makeDBNode("p", DBRolePrimary),
-		r,
-	}, fakeOpen)
-	if err != nil {
-		t.Fatalf("NewDBPool: %v", err)
-	}
-	defer pool.Close()
-
-	db, err := pool.Replica()
-	if err != nil {
-		t.Fatalf("Replica() fallback to primary failed: %v", err)
-	}
-	if db == nil {
-		t.Fatal("Replica() returned nil")
-	}
-}
-
-func TestDBPoolReplicaRoundRobin(t *testing.T) {
-	pool, err := NewDBPool([]*DBNode{
-		makeDBNode("p", DBRolePrimary),
-		makeDBNode("r1", DBRoleReplica),
-		makeDBNode("r2", DBRoleReplica),
-	}, fakeOpen)
-	if err != nil {
-		t.Fatalf("NewDBPool: %v", err)
-	}
-	defer pool.Close()
-
-	// With 2 replicas, 4 calls should alternate between them.
-	seen := map[*sql.DB]int{}
-	for i := 0; i < 4; i++ {
-		db, err := pool.Replica()
-		if err != nil {
-			t.Fatalf("Replica() call %d: %v", i, err)
-		}
-		seen[db]++
-	}
-	if len(seen) != 2 {
-		t.Fatalf("expected 2 distinct replica connections, got %d", len(seen))
-	}
-}
-
-func TestDBPoolNodes(t *testing.T) {
-	pool, err := NewDBPool([]*DBNode{
-		makeDBNode("p", DBRolePrimary),
-		makeDBNode("r1", DBRoleReplica),
-	}, fakeOpen)
-	if err != nil {
-		t.Fatalf("NewDBPool: %v", err)
-	}
-	defer pool.Close()
-
-	nodes := pool.Nodes()
-	if len(nodes) != 2 {
-		t.Fatalf("expected 2 nodes, got %d", len(nodes))
-	}
 }
 
 // ---------------------------------------------------------------------------
