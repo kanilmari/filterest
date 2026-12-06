@@ -23,6 +23,10 @@ import (
 func setupSitePreviewIdentity(t *testing.T, siteName, faviconFile string) {
 	t.Helper()
 	t.Setenv("BASE_URL", "")
+	// These cases cover the preview icon, not host trust, and they reach the
+	// builder through a proxy header, so the forwarded host they send is named
+	// as trusted here.
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "travel.example:443")
 	originalName, originalFavicon, originalFrontend := configuredSiteNameReader, configuredFaviconReader, localFrontendDir
 	configuredSiteNameReader = func(context.Context, *sql.DB) string { return siteName }
 	configuredFaviconReader = func(context.Context, *sql.DB) string { return faviconFile }

@@ -77,9 +77,72 @@ func TestGetSiteNameFallsBackToCheckoutProductIdentity(t *testing.T) {
 }
 
 func TestResolveBaseURLStripsDefaultForwardedPort(t *testing.T) {
+	t.Setenv("BASE_URL", "")
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "filterest.com:443")
 	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/", nil)
 	req.Header.Set("X-Forwarded-Proto", "https")
 	req.Header.Set("X-Forwarded-Host", "filterest.com:443")
+
+	if got := resolveBaseURL(req); got != "https://filterest.com" {
+		t.Fatalf("resolveBaseURL() = %q, want %q", got, "https://filterest.com")
+	}
+}
+
+// Without BASE_URL the request decides the address this page publishes, and
+// the forwarded host used to decide it with no check at all.
+func TestResolveBaseURLIgnoresAnUntrustedForwardedHost(t *testing.T) {
+	t.Setenv("BASE_URL", "")
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "")
+	req := httptest.NewRequest(http.MethodGet, "https://filterest.com/", nil)
+	req.Host = "filterest.com"
+	req.Header.Set("X-Forwarded-Host", "attacker.example")
+
+	if got := resolveBaseURL(req); got != "https://filterest.com" {
+		t.Fatalf("resolveBaseURL() = %q, want %q", got, "https://filterest.com")
+	}
+}
+
+func TestResolveBaseURLIgnoresAForwardedHostOutsideTheTrustedList(t *testing.T) {
+	t.Setenv("BASE_URL", "")
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "filterest.com, serlog.com")
+	req := httptest.NewRequest(http.MethodGet, "https://filterest.com/", nil)
+	req.Host = "filterest.com"
+	req.Header.Set("X-Forwarded-Host", "attacker.example")
+
+	if got := resolveBaseURL(req); got != "https://filterest.com" {
+		t.Fatalf("resolveBaseURL() = %q, want %q", got, "https://filterest.com")
+	}
+}
+
+func TestResolveBaseURLIgnoresANonsenseForwardedScheme(t *testing.T) {
+	t.Setenv("BASE_URL", "")
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "")
+	req := httptest.NewRequest(http.MethodGet, "http://filterest.com/", nil)
+	req.Host = "filterest.com"
+	req.Header.Set("X-Forwarded-Proto", "javascript:alert(1)")
+
+	if got := resolveBaseURL(req); got != "http://filterest.com" {
+		t.Fatalf("resolveBaseURL() = %q, want %q", got, "http://filterest.com")
+	}
+}
+
+func TestResolveBaseURLTakesTheFirstForwardedSchemeOfAChain(t *testing.T) {
+	t.Setenv("BASE_URL", "")
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "")
+	req := httptest.NewRequest(http.MethodGet, "http://filterest.com/", nil)
+	req.Host = "filterest.com"
+	req.Header.Set("X-Forwarded-Proto", "https, http")
+
+	if got := resolveBaseURL(req); got != "https://filterest.com" {
+		t.Fatalf("resolveBaseURL() = %q, want %q", got, "https://filterest.com")
+	}
+}
+
+func TestResolveBaseURLPrefersTheConfiguredBaseURL(t *testing.T) {
+	t.Setenv("BASE_URL", "https://filterest.com/")
+	t.Setenv("TRUSTED_FORWARDED_HOSTS", "attacker.example")
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/", nil)
+	req.Header.Set("X-Forwarded-Host", "attacker.example")
 
 	if got := resolveBaseURL(req); got != "https://filterest.com" {
 		t.Fatalf("resolveBaseURL() = %q, want %q", got, "https://filterest.com")

@@ -438,7 +438,16 @@ func langToLocale(lang string) string {
 	}
 }
 
-// resolveBaseURL builds the scheme+host from the request or env var.
+// resolveBaseURL builds the scheme+host for canonical URLs and preview links.
+//
+// BASE_URL decides when it is set, and a deployed site sets it. Without it the
+// request decides, and then a forwarded header is only as trustworthy as
+// whoever can send it: a request that reaches the application directly, or
+// through a proxy that passes the header on unchanged, used to choose the host
+// this page advertises to search engines and link previews. So the scheme must
+// be one of the two it can be, and a forwarded host is honoured only when the
+// installation names it in TRUSTED_FORWARDED_HOSTS. A proxy that rewrites the
+// Host header needs BASE_URL, or that setting.
 func resolveBaseURL(r *http.Request) string {
 	// Allow override via environment variable (useful for canonical URLs)
 	if base := os.Getenv("BASE_URL"); base != "" {
@@ -448,22 +457,62 @@ func resolveBaseURL(r *http.Request) string {
 	scheme := "https"
 	if r.TLS == nil {
 		// Check X-Forwarded-Proto (behind reverse proxy like Traefik)
-		if proto := r.Header.Get("X-Forwarded-Proto"); proto != "" {
-			scheme = proto
-		} else {
-			scheme = "http"
+		scheme = "http"
+		if forwardedScheme := forwardedRequestScheme(r.Header.Get("X-Forwarded-Proto")); forwardedScheme != "" {
+			scheme = forwardedScheme
 		}
 	}
 
 	host := r.Host
-	if fwdHost := r.Header.Get("X-Forwarded-Host"); fwdHost != "" {
-		host = fwdHost
+	if trustedHost := trustedForwardedHost(r.Header.Get("X-Forwarded-Host")); trustedHost != "" {
+		host = trustedHost
 	}
 	if normalizedHost := normalizeCanonicalHost(host, scheme); normalizedHost != "" {
 		host = normalizedHost
 	}
 
 	return scheme + "://" + host
+}
+
+// forwardedRequestScheme returns http or https from a forwarded scheme header,
+// and an empty string for anything else, so a crafted value cannot be pasted
+// into the address this page publishes. A proxy chain sends a list, whose first
+// entry is the client's own.
+func forwardedRequestScheme(rawScheme string) string {
+	candidate := rawScheme
+	if firstScheme, _, found := strings.Cut(candidate, ","); found {
+		candidate = firstScheme
+	}
+	switch strings.ToLower(strings.TrimSpace(candidate)) {
+	case "http":
+		return "http"
+	case "https":
+		return "https"
+	}
+	return ""
+}
+
+// trustedForwardedHost returns the forwarded host only when the installation
+// has named it in TRUSTED_FORWARDED_HOSTS, a comma-separated list written
+// exactly as the proxy forwards it, port included. An unset or empty setting
+// trusts no forwarded host, which is the safe default: the request's own Host
+// header is used instead.
+func trustedForwardedHost(rawHost string) string {
+	candidate := rawHost
+	if firstHost, _, found := strings.Cut(candidate, ","); found {
+		candidate = firstHost
+	}
+	candidate = strings.TrimSpace(candidate)
+	if candidate == "" {
+		return ""
+	}
+	for _, trustedHost := range strings.Split(os.Getenv("TRUSTED_FORWARDED_HOSTS"), ",") {
+		trustedHost = strings.TrimSpace(trustedHost)
+		if trustedHost != "" && strings.EqualFold(trustedHost, candidate) {
+			return candidate
+		}
+	}
+	return ""
 }
 
 // normalizeCanonicalHost formats host headers for canonical URLs and OG links.
