@@ -111,6 +111,10 @@ with `replace-me`, including the template placeholder, counts as missing.
 whitespace) fail in every mode, and placeholders fail outside exact `dev`.
 Development warns for a placeholder signing key and uses a temporary key that
 changes on restart. Real keys have no startup length rule and retain their bytes.
+A development run without `SESSION_SECRET_KEY` warns and derives its session
+encryption key from the signing secret, so the session payload is encrypted in
+every mode; the two keys then share one secret, which is why a deployment
+configures `SESSION_SECRET_KEY` of its own.
 
 The environment loader trims surrounding whitespace from `ENVIRONMENT_TYPE`
 and defaults an unset or empty value to `prod`. Only the exact lowercase value
@@ -118,9 +122,9 @@ and defaults an unset or empty value to `prod`. Only the exact lowercase value
 uppercase variants and all other values require encryption. A production build
 always uses `prod`, even when runtime settings request development.
 
-In `dev`, a missing encryption key still only warns and sessions remain signed
-but unencrypted. The existing replica-pool requirement for an encryption key
-also applies in development.
+In `dev`, a missing encryption key still only warns, and the session stays
+signed and encrypted with a key derived from the signing secret. The existing
+replica-pool requirement for an encryption key also applies in development.
 
 ## Lifecycle and live health
 

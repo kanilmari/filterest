@@ -81,7 +81,7 @@ func TestSessionEncryptionStartup(t *testing.T) {
 			if scenario.refused {
 				if !strings.Contains(text, "Configuration validation failed:") ||
 					!strings.Contains(text, scenario.variable) || !strings.Contains(text, "runtime_contract.md#session-encryption") ||
-					strings.Contains(text, "error opening") || strings.Contains(text, "session data will be stored unencrypted") ||
+					strings.Contains(text, "error opening") || strings.Contains(text, "the session encryption key is derived from SESSION_KEY") ||
 					strings.Contains(text, "using a temporary signing key") {
 					t.Fatal("startup did not refuse the session key before session/database initialization")
 				}
@@ -91,7 +91,7 @@ func TestSessionEncryptionStartup(t *testing.T) {
 					t.Fatal("startup did not pass configuration validation and reach database configuration")
 				}
 				if scenario.mode == "dev" {
-					warning := "SESSION_SECRET_KEY not set — sessions will be stored unencrypted"
+					warning := "SESSION_SECRET_KEY not set — the session encryption key is derived from SESSION_KEY for this development run"
 					if scenario.variable == "SESSION_KEY" {
 						warning = "SESSION_KEY is a placeholder — using a temporary signing key for this process"
 					}

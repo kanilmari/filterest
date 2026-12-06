@@ -104,8 +104,15 @@ func InitSessionStore() {
 		scopedSigningKey := deriveScopedCookieKey(secretKey, "session-signing", config)
 		encKey := os.Getenv("SESSION_SECRET_KEY")
 		if IsMissingSessionKey(encKey) {
-			fmt.Printf("\033[33mwarning: SESSION_SECRET_KEY is not set — session data will be stored unencrypted\033[0m\n")
-			Store = sessions.NewCookieStore(scopedSigningKey)
+			// Signing alone proves the payload was not tampered with, but leaves
+			// it readable by whoever holds the cookie. Startup refuses a missing
+			// encryption key outside development, so only a developer's own
+			// machine reaches this branch -- and there a second, independent key
+			// derived from the signing secret costs nothing and needs no further
+			// configuration. A separate SESSION_SECRET_KEY stays preferable,
+			// because then the two keys do not share one secret.
+			fmt.Printf("\033[33mwarning: SESSION_SECRET_KEY is not set — deriving the session encryption key from SESSION_KEY; set SESSION_SECRET_KEY to keep the two keys independent\033[0m\n")
+			Store = sessions.NewCookieStore(scopedSigningKey, deriveScopedCookieKey(secretKey, "session-encryption-derived", config))
 		} else {
 			derived := deriveScopedCookieKey(encKey, "session-encryption", config)
 			Store = sessions.NewCookieStore(scopedSigningKey, derived)

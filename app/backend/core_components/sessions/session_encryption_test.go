@@ -69,7 +69,7 @@ func TestInitSessionStoreWarnsForMissingEncryptionKey(t *testing.T) {
 			t.Setenv("SESSION_SECRET_KEY", key.value)
 			output := captureSessionStoreOutput(t, InitSessionStore)
 			assertSessionKeyDiagnosticsPrivate(t, output, key.value)
-			warned := strings.Contains(output, "SESSION_SECRET_KEY is not set — session data will be stored unencrypted")
+			warned := strings.Contains(output, "SESSION_SECRET_KEY is not set — deriving the session encryption key from SESSION_KEY")
 			if Store == nil || warned != key.missing {
 				t.Fatal("encryption warning must match the shared missing-key rule")
 			}
@@ -81,10 +81,19 @@ func TestInitSessionStoreWarnsForMissingEncryptionKey(t *testing.T) {
 				t.Fatal(err)
 			}
 			signing := deriveScopedCookieKey(testSessionKey, "session-signing", config)
+			// The payload is encrypted in every mode: without a configured
+			// encryption key the store derives one from the signing secret, so a
+			// signature alone never opens the cookie.
 			signedOnly := sessions.NewCookieStore(signing)
-			decoded, err := signedOnly.New(request, SessionName)
-			if (err == nil) != key.missing || (key.missing && decoded.Values["user_id"] != 42) {
-				t.Fatal("cookie must be signed but unencrypted exactly when the warning says so")
+			if _, err := signedOnly.New(request, SessionName); err == nil {
+				t.Fatal("the session payload was readable with the signing key alone")
+			}
+			if key.missing {
+				derivedStore := sessions.NewCookieStore(signing, deriveScopedCookieKey(testSessionKey, "session-encryption-derived", config))
+				decoded, err := derivedStore.New(request, SessionName)
+				if err != nil || decoded.Values["user_id"] != 42 {
+					t.Fatal("the derived encryption key does not open the cookie the store wrote")
+				}
 			}
 			if !key.missing {
 				// Real keys retain their original bytes, including boundary whitespace.
