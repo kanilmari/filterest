@@ -15,6 +15,7 @@ import (
 	"easelect/backend/core_components/dynamic_table_tools/dtt_2_column_crud/dtt_2_column_update"
 	"easelect/backend/core_components/dynamic_table_tools/dtt_3_table_crud/dtt_3_table_create"
 	dtt_crud_workflows "easelect/backend/core_components/dynamic_table_tools/dtt_crud_workflows"
+	"easelect/backend/core_components/security"
 )
 
 // EnsureSharedAssetRelation finds or creates the canonical <parent>_assets relation row.
@@ -171,17 +172,23 @@ func ensureCardImageStorage(q dbutils.Querier, childTable string) error {
 }
 
 // EnsureCachedImageColumn keeps the image preview cache available on the parent table.
+// The dataset name is sanitised here, where the ALTER TABLE is assembled, so a
+// caller that passes an unchecked name fails instead of composing SQL from it.
 func EnsureCachedImageColumn(tx dbutils.Querier, parentTable string) error {
+	sanitizedParentTable, err := security.SanitizeIdentifier(parentTable)
+	if err != nil {
+		return err
+	}
 	var cachedColumnExists int
 	if err := tx.QueryRow(
 		`SELECT COUNT(*) FROM information_schema.columns
 		 WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'cached_image'`,
-		parentTable,
+		sanitizedParentTable,
 	).Scan(&cachedColumnExists); err != nil {
 		return err
 	}
 	if cachedColumnExists == 0 {
-		if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN cached_image TEXT", parentTable)); err != nil {
+		if _, err := tx.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN cached_image TEXT", sanitizedParentTable)); err != nil {
 			return err
 		}
 		if err := refreshAssetLinkingCatalogMetadata(tx); err != nil {
@@ -189,7 +196,7 @@ func EnsureCachedImageColumn(tx dbutils.Querier, parentTable string) error {
 		}
 	}
 
-	return setCachedImageCardElement(tx, parentTable)
+	return setCachedImageCardElement(tx, sanitizedParentTable)
 }
 
 // setCachedImageCardElement keeps the image cache out of ordinary text/card

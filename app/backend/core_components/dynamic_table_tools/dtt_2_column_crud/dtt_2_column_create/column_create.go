@@ -16,6 +16,14 @@ import (
 
 func AddNewColumns(tx *sql.Tx, sanitizedTableName string, addedCols []dtt_2_column_crud.ModifiedCol) error {
 	fmt.Println("Adding new columns (if any):", addedCols)
+	// The parameter name promises a sanitised table name, and the handler does
+	// sanitise it. The promise is checked here as well, because this function
+	// assembles the statement: a later caller that forgets must fail, not
+	// compose SQL from whatever it was given.
+	sTableName, err := security.SanitizeIdentifier(sanitizedTableName)
+	if err != nil {
+		return err
+	}
 	addedColumnNames := make([]string, 0, len(addedCols))
 	for _, acol := range addedCols {
 		fmt.Println("Adding column:", acol)
@@ -28,9 +36,15 @@ func AddNewColumns(tx *sql.Tx, sanitizedTableName string, addedCols []dtt_2_colu
 		if newType == "VARCHAR" && acol.Length != nil {
 			newType = fmt.Sprintf("VARCHAR(%d)", *acol.Length)
 		}
+		// The column type is the one part of this statement that is not an
+		// identifier, so it is checked against the shared allowlist here rather
+		// than only in the handler above.
+		if !security.AllowedDataType(newType) {
+			return fmt.Errorf("column type not allowed for %s.%s: %s", sTableName, sNewName, newType)
+		}
 
 		addStmt := fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s",
-			sanitizedTableName, sNewName, newType)
+			sTableName, sNewName, newType)
 
 		fmt.Println("Executing:", addStmt)
 		_, err2 = tx.Exec(addStmt)
@@ -40,5 +54,5 @@ func AddNewColumns(tx *sql.Tx, sanitizedTableName string, addedCols []dtt_2_colu
 		}
 		addedColumnNames = append(addedColumnNames, sNewName)
 	}
-	return lang.EnsureColumnInterfaceLabels(tx, sanitizedTableName, addedColumnNames)
+	return lang.EnsureColumnInterfaceLabels(tx, sTableName, addedColumnNames)
 }
