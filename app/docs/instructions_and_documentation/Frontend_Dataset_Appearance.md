@@ -349,7 +349,7 @@ test target with the command below; it creates and removes its own 60-row datase
 
 When the full navigation row fits, its visible destinations center on the toolbar. Each edge control group keeps at least 20 px of space. If an edge needs more room, the row moves just far enough to clear it. When destinations no longer fit, the existing whole-button and compact Home rules take over. A row resize is refitted in the resize callback itself, before the browser paints, not one frame later: Home's menu slot appears or disappears in a single frame, and a later refit painted the buttons 27 px off for that frame (`G25_home_tabs_hold_still.spec.ts`).
 
-The card listing and the single-column article balance a classic scrollbar on tablet and desktop. In a two-column article the record selector keeps its width, and the reading column uses the available outer margin to approach the toolbar's center.
+The card listing and the single-column article balance a classic scrollbar on tablet and desktop. In a two-column article (windows wider than 1200 px) the 320 px record selector and the reading column, at most 840 px wide (about 90 characters per line), are centered together with equal empty space on both sides (owner decision K104). When the content area is narrower than that block, the reading column narrows first and the selector keeps its width. The image-first article views keep their own layout.
 
 The dataset hero tools keep K465's one `--search_tools_radius` (variables.css)
 across search, sorting, actions, category headings and their panel. A themed border before

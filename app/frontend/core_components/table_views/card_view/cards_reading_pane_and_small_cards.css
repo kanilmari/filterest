@@ -6,11 +6,13 @@
  * Exists as the final part of the former single cards.css; imports.css loads the four in order.
  */
 
-/* Fill the grid so the record selector and the reading pane keep their widths. */
+/* Fill the grid so the record selector and the reading pane keep their widths.
+ * Automatic inline margins center the selector and the reading pane together,
+ * leaving equal empty space on both sides (owner decision K104). */
 .scrollable_content:has(.card_view_wrapper.big-card-open) > .dataset-results-surface > .card_view_wrapper.big-card-open {
     grid-row: 1;
     width: 100%;
-    --big-card-layout-max-width: calc(var(--big-card-sidebar-width) + var(--big-card-layout-gap) + 1200px + 40px);
+    --big-card-layout-max-width: calc(var(--big-card-sidebar-width) + var(--big-card-layout-gap) + var(--big-card-article-max-width) + 40px);
     max-width: var(--big-card-layout-max-width);
     margin-inline: auto;
     /* The shared top bar owns the horizontal divider. Pull the article grid
@@ -28,6 +30,8 @@
 .card_view_wrapper.big-card-open {
     --big-card-sidebar-width: 320px;
     --big-card-layout-gap: 20px;
+    /* The reading pane's widest size, about 90 characters per line (K104). */
+    --big-card-article-max-width: 840px;
     display: grid;
     grid-template-columns: var(--big-card-sidebar-width) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -126,7 +130,7 @@
     min-height: 0;
     height: 100%;
     width: 100%;
-    max-width: 1200px;
+    max-width: var(--big-card-article-max-width);
     overflow: hidden;
     position: relative;
     top: auto;

@@ -522,7 +522,7 @@ test('#1017: dataset navigation centers on the toolbar and clears either limitin
   }
 });
 
-nativeScroll('#1017: cards and the article reading column follow the toolbar center', async ({ page, longDataset }, info) => {
+nativeScroll('#1017, K104: cards, the single-column article and the list-plus-article block follow the toolbar center', async ({ page, longDataset }, info) => {
   test.skip(info.project.metadata.screenWidth !== 'desktop' || info.project.metadata.cardView === 'big', 'Single-column and two-column reading layouts.');
   await page.addInitScript(name => {
     localStorage.setItem('navVisibleNarrow', 'false');
@@ -549,13 +549,28 @@ nativeScroll('#1017: cards and the article reading column follow the toolbar cen
   await expect(article.locator('.big_card_header_value')).toBeVisible();
   const description = article.locator('.big_description_value').first();
   const text = await description.count() ? description : article.locator('.big_card_header');
-  for (const width of [1098, 2048]) {
+  const selector = parts.locator('.card_view_wrapper.big-card-open .card_sidebar_panel');
+  const pane = parts.locator('.card_view_wrapper.big-card-open .big_card_placeholder');
+  const edges = (locator: typeof pane) => locator.evaluate(el => {
+    const { left, right } = el.getBoundingClientRect(); return { left, right };
+  });
+  for (const width of [1098, 1580, 2048]) {
     await page.setViewportSize({ width, height: 850 });
-    const selector = parts.locator('.card_view_wrapper.big-card-open .card_sidebar_panel');
-    if (width === 2048) await expect(selector).toBeVisible();
-    else await expect(selector).toBeHidden();
-    await expect.poll(async () => Math.abs(await text.evaluate(el => {
-      const { left, right } = el.getBoundingClientRect(); return (left + right) / 2;
-    }) - await center())).toBeLessThan(1);
+    if (width === 1098) {
+      // The single-column article centers its text, balancing a classic scrollbar.
+      await expect(selector).toBeHidden();
+      await expect.poll(async () => Math.abs(await text.evaluate(el => {
+        const { left, right } = el.getBoundingClientRect(); return (left + right) / 2;
+      }) - await center())).toBeLessThan(1);
+      continue;
+    }
+    // K104: the selector and the reading pane center together, and the pane is at most 840 px wide.
+    await expect(selector).toBeVisible();
+    await expect.poll(async () => {
+      const [list, article] = await Promise.all([edges(selector), edges(pane)]);
+      return Math.abs((list.left + article.right) / 2 - await center());
+    }).toBeLessThan(1);
+    const article = await edges(pane);
+    expect(Math.abs(article.right - article.left - 840)).toBeLessThan(1);
   }
 });

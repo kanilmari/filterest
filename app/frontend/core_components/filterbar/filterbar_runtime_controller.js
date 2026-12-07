@@ -38,14 +38,6 @@ export function wireFilterbarRuntime({
     let panelManuallyHidden = initialResponsivePanelState.panelManuallyHidden;
     let bigCardOpen = false;
     let activeScrollable = null;
-    let articleScroller = null;
-    const articleGutterObserver = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
-        if (!articleScroller) return;
-        // The ordinary article scrolls inside its borderless content element.
-        // Classic scrollbars displace its reading column; overlay scrollbars do not.
-        const gutter = articleScroller.offsetWidth - articleScroller.clientWidth;
-        tablePartsContainer.style.setProperty("--article-scrollbar-gutter", `${gutter}px`);
-    }) : null;
     let cleanupScrollListener = null;
     let scrollSyncRaf = 0;
     let wideModeInsetPx = 0;
@@ -356,13 +348,6 @@ export function wireFilterbarRuntime({
             ".scrollable_content:not([style*='display: none'])"
         );
         if (!nextScrollable) return;
-        const nextArticle = nextScrollable.querySelector(".active_row_article > .row_article_content");
-        if (articleScroller !== nextArticle) {
-            articleGutterObserver?.disconnect();
-            articleScroller = nextArticle;
-            if (articleScroller) articleGutterObserver?.observe(articleScroller);
-            else tablePartsContainer.style.removeProperty("--article-scrollbar-gutter");
-        }
 
         const scrollableChanged = nextScrollable !== activeScrollable;
 
@@ -590,8 +575,6 @@ export function wireFilterbarRuntime({
         destroySharedTopBarController();
         clearCompactBodyHideTimer();
         removalObserver.disconnect();
-        articleGutterObserver?.disconnect();
-        tablePartsContainer.style.removeProperty("--article-scrollbar-gutter");
         viewObserver.disconnect();
         sharedTopBarHostObserver?.disconnect();
         cleanupScrollListener?.();
