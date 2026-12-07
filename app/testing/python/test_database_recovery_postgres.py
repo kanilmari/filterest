@@ -109,7 +109,7 @@ def restore(site, *arguments):
 @pytest.mark.parametrize('site', ['native', 'docker'], indirect=True)
 def test_replacement_preserves_original_data_and_backup_database_properties_and_role_scope(site):
     sql = site['cluster']
-    before = sql((recovery.LIBRARY / 'instance_restore_properties.sql').read_text() + "SELECT pg_temp.database_snapshot('site');").stdout.strip()
+    before = sql((recovery.LIBRARY / 'instance_restore_properties.sql').read_text().replace(":'snapshot_database_name'", "'site'")).stdout.strip()
     unrelated = sql("SELECT rolpassword FROM pg_authid WHERE rolname='unrelated_app'").stdout
     bootstrap = sql("SELECT to_jsonb(r) FROM pg_authid r WHERE oid=10").stdout
     site['backup']()
@@ -124,7 +124,7 @@ def test_replacement_preserves_original_data_and_backup_database_properties_and_
     result = restore(site)
     assert result.returncode == 0, result.stdout + result.stderr
     assert sql('SELECT value FROM payload', 'site').stdout.strip() == 'backup'
-    after = sql((recovery.LIBRARY / 'instance_restore_properties.sql').read_text() + "SELECT pg_temp.database_snapshot('site');").stdout.strip()
+    after = sql((recovery.LIBRARY / 'instance_restore_properties.sql').read_text().replace(":'snapshot_database_name'", "'site'")).stdout.strip()
     assert json.loads(after) == json.loads(before)
     kept = sql("SELECT datname FROM pg_database WHERE datname LIKE 'site_before_restore_%'").stdout.strip()
     assert kept and kept in result.stdout and 'dropdb --force' in result.stdout
@@ -271,9 +271,13 @@ def test_database_acl_replay_accepts_a_raw_name_requiring_quotes(site):
     def names(source):
         return source.replace(":'target'", "'site'").replace(":'replacement'", "'Site Restore'")
     sql(names((recovery.LIBRARY / 'instance_restore_create.sql').read_text()))
-    sql('BEGIN;\n' + (recovery.LIBRARY / 'instance_restore_properties.sql').read_text()
+    snapshot = (recovery.LIBRARY / 'instance_restore_properties.sql').read_text()
+    sql('BEGIN;\nCREATE TEMP TABLE restore_database_source AS ' + snapshot.replace(":'snapshot_database_name'", "'site'")
+        + 'CREATE TEMP TABLE restore_database_existing AS ' + snapshot.replace(":'snapshot_database_name'", "'Site Restore'")
         + (recovery.LIBRARY / 'instance_restore_acl.sql').read_text()
-        + names((recovery.LIBRARY / 'instance_restore_settings.sql').read_text()) + '\nCOMMIT;')
+        + names((recovery.LIBRARY / 'instance_restore_settings.sql').read_text())
+        + 'CREATE TEMP TABLE restore_database_actual AS ' + snapshot.replace(":'snapshot_database_name'", "'Site Restore'")
+        + (recovery.LIBRARY / 'instance_restore_settings_verify.sql').read_text() + '\nCOMMIT;')
     assert sql("SELECT has_database_privilege('site_reader','Site Restore','CONNECT')").stdout.strip() == 't'
     assert sql("SELECT datconnlimit FROM pg_database WHERE datname='Site Restore'").stdout.strip() == '0'
 
@@ -406,3 +410,79 @@ def test_lifecycle_root_links_refuse_before_shutdown_with_real_database_unchange
     assert 'Traceback' not in result.stderr and not (root / 'stop.log').exists()
     assert sql('SELECT value FROM payload', 'site').stdout.strip() == 'must-survive'
     assert sql("SELECT count(*) FROM pg_database WHERE datname LIKE 'site_restore_%'").stdout.strip() == '0'
+
+
+def property_query(cluster, name, query=None):
+    """Use psql's literal-variable binding, including names with quotes/spaces."""
+    captured = inspect.getclosurevars(cluster).nonlocals
+    return subprocess.run([str(captured['pg_bin'] / 'psql'), '-X', '-qAt', '-v', 'ON_ERROR_STOP=1',
+        '-h', str(captured['socket']), '-p', captured['port'], '-U', 'test_owner', '-d', 'postgres',
+        '-v', 'snapshot_database_name=' + name],
+        input=query or (recovery.LIBRARY / 'instance_restore_properties.sql').read_text(),
+        capture_output=True, text=True)
+
+
+def test_read_only_properties_preserve_old_json_and_do_not_insert_wal(site):
+    sql = site['cluster']
+    query = (recovery.LIBRARY / 'instance_restore_properties.sql').read_text()
+    # The former function form wraps the SAME maintained SELECT body: no copy
+    # of the catalogue/ACL/settings decision lives in this test.
+    legacy = ('CREATE FUNCTION pg_temp.database_snapshot(database_name text) RETURNS jsonb LANGUAGE sql AS $$\n'
+              + query.replace(":'snapshot_database_name'", 'database_name') + '\n$$;\n'
+              + "SELECT pg_temp.database_snapshot(:'snapshot_database_name');")
+    expected = property_query(sql, 'site', legacy)
+    assert expected.returncode == 0, expected.stderr
+    before = sql('SELECT pg_current_wal_insert_lsn();').stdout.strip()
+    actual = property_query(sql, 'site')
+    after = sql('SELECT pg_current_wal_insert_lsn();').stdout.strip()
+    assert actual.returncode == 0, actual.stderr
+    value = json.loads(actual.stdout)
+    assert value == json.loads(expected.stdout)
+    assert value['owner'] == 'site_owner' and value['acl'] and len(value['settings']) == 2
+    assert value['properties']['datconnlimit'] == 35 and before == after
+
+
+def test_properties_bind_quoted_database_name_and_missing_name_cannot_be_a_snapshot(site):
+    sql = site['cluster']
+    quoted = "Site O'Quoted"
+    sql('CREATE DATABASE "Site O\'Quoted" OWNER site_owner;')
+    actual = property_query(sql, quoted)
+    assert actual.returncode == 0 and json.loads(actual.stdout)['owner'] == 'site_owner'
+    missing = property_query(sql, "missing'; DROP DATABASE site; --")
+    assert missing.returncode == 0 and not missing.stdout.strip()
+    with pytest.raises(json.JSONDecodeError):json.loads(missing.stdout)
+    assert sql("SELECT count(*) FROM pg_database WHERE datname='site'").stdout.strip() == '1'
+
+
+def test_native_backup_packet_export_does_not_insert_wal(site):
+    sql = site['cluster']
+    before = sql('SELECT pg_current_wal_insert_lsn();').stdout.strip()
+    site['backup']()
+    after = sql('SELECT pg_current_wal_insert_lsn();').stdout.strip()
+    assert before == after
+
+
+def test_shell_restore_settings_uses_shared_read_only_snapshots_and_safe_names(site, tmp_path):
+    sql = site['cluster'];captured = inspect.getclosurevars(sql).nonlocals
+    replacement = "Site O'Restore"
+    sql('CREATE DATABASE "Site O\'Restore" OWNER site_admin CONNECTION LIMIT 0;')
+    tools = tmp_path / 'shell-transport';tools.mkdir()
+    docker = tools / 'docker'
+    docker.write_text('#!/bin/sh\n[ "$1" = exec ] && [ "$2" = -i ] || exit 91\nshift 3\nexec "$@"\n');docker.chmod(0o700)
+    environment = dict(os.environ, PATH=str(tools)+':'+str(captured['pg_bin'])+':/usr/bin:/bin',
+                       PGHOST=str(captured['socket']),PGPORT=captured['port'])
+    script = '''filterest_recovery_utility() { shift; "$@"; }
+filterest_recovery_output() { shift; "$@"; }
+source "$1"
+_restore_copy_database_settings fixture test_owner postgres "$2" "$3"
+'''
+    def run(target):
+        return subprocess.run(['bash','-c',script,'snapshot-test',str(recovery.LIBRARY / 'instance_restore_security.sh'),target,replacement],
+                               env=environment,capture_output=True,text=True)
+    result=run('site');assert result.returncode == 0,result.stderr
+    source=json.loads(property_query(sql,'site').stdout);actual=json.loads(property_query(sql,replacement).stdout)
+    source['properties']['datconnlimit']=0
+    assert actual == source
+    # A missing original rolls back rather than silently accepting an empty row.
+    assert run("missing'quoted").returncode != 0
+    assert json.loads(property_query(sql,replacement).stdout) == source

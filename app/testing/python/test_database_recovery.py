@@ -78,7 +78,7 @@ elif tool == 'psql':
         print(json.dumps({'roles':['site_admin','readeronly','limited_user','basic_user','guest_user'], 'bootstrap':'cluster_bootstrap'}))
     elif phase == 'settings':
         pathlib.Path(os.environ['RECOVERY_TEST_SETTINGS_IMPORT']).write_bytes(source)
-    elif "SELECT pg_temp.database_snapshot(:'target')" in sql:
+    elif "d.datname=:'snapshot_database_name'" in sql:
         print(json.dumps({'properties':{'datconnlimit':-1,'datallowconn':True}, 'owner':'site_admin', 'tablespace':'pg_default', 'acl':[],
             'settings':[{'role':None,'values':['filterest.restore_probe=private-setting-value']}]}))
     elif "SELECT jsonb_build_object('relations'" in sql:
@@ -372,7 +372,7 @@ if name == 'pg_dump': print('PGDMP fixture')
 elif name == 'pg_dumpall': print('CREATE ROLE container_owner;\n-- PostgreSQL database cluster dump complete')
 elif name == 'psql':
     if 'WITH RECURSIVE roots' in sql: print(json.dumps({'roles':['container_owner'], 'bootstrap':'cluster_bootstrap'}))
-    elif "SELECT pg_temp.database_snapshot(:'target')" in sql: print('{"properties":{"datconnlimit":-1,"datallowconn":true},"owner":"docker_owner","tablespace":"pg_default","settings":[],"acl":[]}')
+    elif "d.datname=:'snapshot_database_name'" in sql: print('{"properties":{"datconnlimit":-1,"datallowconn":true},"owner":"docker_owner","tablespace":"pg_default","settings":[],"acl":[]}')
     elif "SELECT jsonb_build_object('relations'" in sql: print('{"relations":5,"functions":0}')
 '''
         for name in ("pg_dump", "pg_dumpall", "psql", "pg_restore"):
@@ -695,3 +695,28 @@ def test_recovery_subprocess_refuses_key_bearing_arguments_before_launch(monkeyp
     monkeypatch.setattr(transports.subprocess, 'Popen', forbidden_launch)
     with pytest.raises(recovery.RecoveryError, match='authentication key'):
         transports.checked_tool_streams(['stat', '--', '--' + form_value(representation)], {}, None, None, KEY)
+
+
+@pytest.mark.parametrize('damage', ['missing', 'directory', 'symlink', 'key_bytes'])
+def test_settings_verification_sql_is_checked_before_application_shutdown(packet, tmp_path, monkeypatch, damage):
+    from types import SimpleNamespace
+    create_packet(packet)
+    library = tmp_path / 'restore-sql'
+    shutil.copytree(recovery.LIBRARY, library)
+    path = library / 'instance_restore_settings_verify.sql'
+    if damage == 'key_bytes':
+        path.write_bytes((packet['root'] / 'keys' / recovery.KEY).read_bytes())
+    else:
+        path.unlink()
+        if damage == 'directory':path.mkdir()
+        elif damage == 'symlink':path.symlink_to(library / 'instance_restore_verify.sql')
+    monkeypatch.setattr(recovery, 'LIBRARY', library)
+    def forbidden(*args, **kwargs):pytest.fail('malformed SQL reached a database tool or application shutdown')
+    monkeypatch.setattr(recovery.Database, 'stop_application', forbidden)
+    monkeypatch.setattr(recovery.Database, 'list_dump', forbidden)
+    outcome = SimpleNamespace(step=lambda fn,*a,**kw:fn(*a,**kw),finish=forbidden)
+    args = SimpleNamespace(backup=str(packet['backup']),profile='native',legacy=False,
+                           allow_unauthenticated_restore=False,yes=True)
+    with pytest.raises(recovery.RecoveryError):
+        recovery.restore_backup(args,packet['root'],[packet['settings']],outcome)
+    assert not packet['imports'].exists()

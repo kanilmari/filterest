@@ -1055,6 +1055,10 @@
   ],
   "python_guards": [
     {
+      "paths": ["app/server_tools/lib/database_recovery.py", "app/server_tools/ctl/lib/instance_restore_properties.sql", "app/server_tools/ctl/lib/instance_restore_security.sh", "app/server_tools/ctl/lib/instance_restore_settings.sql", "app/server_tools/ctl/lib/instance_restore_settings_verify.sql"],
+      "tests": ["app/testing/python/test_database_recovery.py", "app/testing/python/test_database_recovery_postgres.py"]
+    },
+    {
       "paths": ["app/server_tools/lib/update_handoff.py", "app/server_tools/run_filterest_docker.sh"],
       "tests": ["app/testing/python/test_update_handoff.py"]
     },

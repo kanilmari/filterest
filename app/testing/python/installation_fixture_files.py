@@ -107,6 +107,7 @@ _LISTED_LIBRARY_FILES = (
     "server_tools/ctl/lib/instance_restore_properties.sql",
     "server_tools/ctl/lib/instance_restore_verify.sql",
     "server_tools/ctl/lib/instance_restore_settings.sql",
+    "server_tools/ctl/lib/instance_restore_settings_verify.sql",
     "server_tools/ctl/lib/instance_restore_acl.sql",
     "server_tools/ctl/lib/instance_restore_swap.sql",
     "server_tools/lib/docker_deployment_settings.sh",
@@ -130,7 +131,7 @@ import json, sys
 sql = sys.stdin.read()
 if 'WITH RECURSIVE roots' in sql:
     print(json.dumps({'roles':['native_admin','docker_owner','container_owner'], 'bootstrap':'cluster_bootstrap'}))
-elif "SELECT pg_temp.database_snapshot(:'target')" in sql:
+elif "d.datname=:'snapshot_database_name'" in sql:
     print('{"properties":{"datconnlimit":-1,"datallowconn":true},"owner":"native_admin","tablespace":"pg_default","settings":[],"acl":[]}')
 elif "SELECT jsonb_build_object('relations'" in sql:
     print('{"relations":5,"functions":0}')

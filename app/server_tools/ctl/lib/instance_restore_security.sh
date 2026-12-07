@@ -56,14 +56,19 @@ restore_copy_database_settings() {
 _restore_copy_database_settings() {
     local instance="$1" administrator="$2" maintenance="$3" target="$4" replacement="$5" library
     library="${BASH_SOURCE[0]%/*}"
-    [[ -r "${library}/instance_restore_acl.sql" && -r "${library}/instance_restore_settings.sql" ]] || return 1
+    [[ -r "${library}/instance_restore_properties.sql" && -r "${library}/instance_restore_acl.sql" && -r "${library}/instance_restore_settings.sql" && -r "${library}/instance_restore_settings_verify.sql" ]] || return 1
     (
       set -o pipefail
       {
         printf 'BEGIN;\n'
+        printf 'CREATE TEMP TABLE restore_database_source AS '
+        filterest_recovery_utility "${PROJECT_ROOT:-.}" cat -- "${library}/instance_restore_properties.sql" || exit 1
+        printf '\n\\set snapshot_database_name :replacement\nCREATE TEMP TABLE restore_database_existing AS '
         filterest_recovery_utility "${PROJECT_ROOT:-.}" cat -- "${library}/instance_restore_properties.sql" "${library}/instance_restore_acl.sql" "${library}/instance_restore_settings.sql" || exit 1
+        printf 'CREATE TEMP TABLE restore_database_actual AS '
+        filterest_recovery_utility "${PROJECT_ROOT:-.}" cat -- "${library}/instance_restore_properties.sql" "${library}/instance_restore_settings_verify.sql" || exit 1
         printf 'COMMIT;\n'
     } | filterest_recovery_output "${PROJECT_ROOT:-.}" docker exec -i "easelect-${instance}-db" psql -X -v ON_ERROR_STOP=1 -U "$administrator" -d "$maintenance" \
-            -v target="$target" -v replacement="$replacement"
+            -v target="$target" -v replacement="$replacement" -v snapshot_database_name="$target"
     )
 }

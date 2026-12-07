@@ -491,8 +491,8 @@ def create_backup(args, root: Path, paths: list[Path], outcome: Outcome) -> None
                 database.run(database.command("pg_dump", *args.dump_options), destination=destination)
             regular_file(stage / target.name, protected=True)
             database.list_dump(stage / target.name)
-            properties = json.loads(database.sql((LIBRARY / "instance_restore_properties.sql").read_text() +
-                "\nSELECT pg_temp.database_snapshot(:'target');", database=database.name, variables={"target": database.name}, sensitive=True))
+            properties = json.loads(database.sql((LIBRARY / "instance_restore_properties.sql").read_text(),
+                database=database.name, variables={"snapshot_database_name": database.name}, sensitive=True))
             counts = json.loads(database.sql(COUNTS_SQL, database=database.name))
             with private_file(stage / PROPERTIES, key=key) as destination:
                 destination.write(canonical({"database": properties, "counts": counts}) + b"\n")
@@ -613,12 +613,19 @@ def restore_backup(args, root: Path, paths: list[Path], outcome: Outcome) -> Non
                     raise RecoveryError("Replacement object counts differ from the authenticated backup")
                 if counts["relations"] < 4:
                     raise RecoveryError("Replacement has too few Filterest catalogue objects")
-                sql = "BEGIN;\n" + (LIBRARY / "instance_restore_properties.sql").read_text() + (LIBRARY / "instance_restore_acl.sql").read_text()
+                snapshot_sql = (LIBRARY / "instance_restore_properties.sql").read_text()
+                sql = "BEGIN;\n"
+                variables["snapshot_database_name"] = database.name
                 if properties:
                     snapshot = canonical(properties["database"]).decode().replace("'", "''")
                     sql += "\nSET standard_conforming_strings=on;\nCREATE TEMP TABLE restore_database_source AS SELECT '" + snapshot + "'::jsonb AS info;\n"
                     variables["connection_limit"] = str(int(properties["database"]["properties"]["datconnlimit"]))
-                sql += (LIBRARY / "instance_restore_settings.sql").read_text() + "\nCOMMIT;"
+                else:
+                    sql += "CREATE TEMP TABLE restore_database_source AS " + snapshot_sql
+                sql += "\n\\set snapshot_database_name :replacement\nCREATE TEMP TABLE restore_database_existing AS " + snapshot_sql
+                sql += (LIBRARY / "instance_restore_acl.sql").read_text() + (LIBRARY / "instance_restore_settings.sql").read_text()
+                sql += "CREATE TEMP TABLE restore_database_actual AS " + snapshot_sql
+                sql += (LIBRARY / "instance_restore_settings_verify.sql").read_text() + "\nCOMMIT;"
                 database.sql(sql, variables=variables, sensitive=True)
             outcome.step(verify_replacement)
             swapping = True

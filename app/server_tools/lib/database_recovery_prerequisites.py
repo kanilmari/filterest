@@ -15,7 +15,7 @@ else:
 
 
 def verify_restore_sql_inputs(key, library) -> None:
-    for filename in ("properties", "create", "verify", "settings", "acl", "swap", "preflight"):
+    for filename in ("properties", "create", "verify", "settings", "settings_verify", "acl", "swap", "preflight"):
         path = library / f"instance_restore_{filename}.sql"
         regular_file(path)
         with path.open("rb") as source:

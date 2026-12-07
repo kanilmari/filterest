@@ -88,7 +88,7 @@ def utility_sites():
 UTILITY_SITES = utility_sites()
 # Setup's original 17 sites remain covered: 12 in the entrypoint and 5 in the
 # sourced database steps, with the same commands, input forms and assertions.
-EXPECTED_SITE_COUNTS = (34, 44, 12, 5, 5, 1, 24, 14, 7)
+EXPECTED_SITE_COUNTS = (34, 44, 12, 5, 5, 1, 24, 16, 7)
 assert tuple(sum(row[0] == name for row in UTILITY_SITES) for name in SHELL_FILES) == EXPECTED_SITE_COUNTS, "A recovery utility site lost its regression boundary"
 
 
