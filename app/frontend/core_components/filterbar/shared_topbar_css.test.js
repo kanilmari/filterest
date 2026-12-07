@@ -70,13 +70,17 @@ test.each([390, 700, 701, 1200])('end cells resolve both stylesheets in shell or
     for (const theme of ['light', 'dark']) {
         document.body.className = `${theme}-mode`;
         for (const open of [false, true]) {
-            bar.dataset.topbarSearchMode = phone ? 'phone' : 'field';
+            bar.dataset.topbarSearchMode = phone ? 'phone' : 'button';
             bar.dataset.topbarSearchOpen = String(open);
             expect(getComputedStyle(end).gap).toBe(phone ? '0px' : '8px');
             expect(getComputedStyle(end.lastElementChild).right).toBe(phone
                 ? 'auto' : 'calc(12px - var(--dataset-shared-topbar-padding-inline, 12px))');
+            // K101: an open phone search hides the filter-bar toggle and takes its cell,
+            // like Home's bar; the measured button mode above phones keeps it.
+            expect(getComputedStyle(end.lastElementChild).display === 'none').toBe(phone && open);
             if (phone) {
-                expect(getComputedStyle(bar.firstElementChild).gridTemplateColumns).toBe('52px minmax(0, 1fr) 96px');
+                expect(getComputedStyle(bar.firstElementChild).gridTemplateColumns)
+                    .toBe(open ? '52px minmax(0, 1fr) 44px' : '52px minmax(0, 1fr) 96px');
                 expect(getComputedStyle(end.firstElementChild).width).toBe('44px');
                 expect(getComputedStyle(end.lastElementChild).width).toBe('52px');
                 expect(getComputedStyle(end.lastElementChild).flexBasis).toBe('52px');

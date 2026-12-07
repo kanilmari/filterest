@@ -13,15 +13,19 @@ At widths up to 700 px, Home's existing 44 px end slot contains a magnifier.
 Opening it places the single input and close control in that bar, over the
 site identity and magnifier. The identity stays in its grid cell to preserve
 geometry but is hidden visually and from assistive technology. The results
-sheet stays beneath the measured sticky bar, with 16 px side gutters and a
-maximum height of 80dvh. Controls and results belong to one labelled modal
+sheet stays beneath the measured sticky bar, at full width and a maximum
+height of 80dvh. Since K101 the results box carries the only side margin
+(16 px) and its dataset groups are not boxed again: one horizontal rule with
+equal space above and below separates them. Controls and results belong to one labelled modal
 subtree. The shared search input receives focus; input and close targets
 are 44 px. Home's scroller uses the drawer lock while its other content and
 the covered bar controls are inert.
 Tab and Shift+Tab loop through the dialog; an outside focus attempt returns to
 the input. Closing restores Home's position and focus to the magnifier.
 Explicit application theme tokens style both themes independently of OS theme.
-All sheet styles live in `front_page_search_sheet.css`.
+The sheet's own styles live in `front_page_search_sheet.css`; the results box,
+groups and slots use the shared surface in `site_search_panel.css`. The clear
+control is the one every dataset search field uses (`search_clear_button.js`).
 
 The phone layout mounts the search only after creating its end slot. Removal
 of that slot tears down the sheet, including on resize, navigation and session
@@ -58,7 +62,12 @@ inside both Home and the viewport. Resize, row/menu geometry changes and
 scroll remeasure it. Its results scroll within the smaller of 80% viewport
 height and the actual space below the trigger.
 
-Both desktop modes call the phone's `createFrontPageSearchRunner`, so copy,
+The field carries the shared clear control (`search_clear_button.js`) inside a
+`dataset-search-input-shell`; Tab reaches it before the panel's close button.
+The panel itself is the shared `createSiteSearchPanel`
+(`filterbar/text_search/site_search_panel.js`), which dataset fields also use;
+Home keeps its id `front-page-desktop-search-panel`, its triggers and its Tab
+order. The panel calls the phone's `createFrontPageSearchRunner`, so copy,
 300 ms pause, cancellation, request bounds, thumbnails, excerpts, grouped
 results and Show all navigation have one implementation. No new language
 keys or seed rows are required. The field is labelled and exposes dialog
@@ -75,11 +84,45 @@ Crossing a mode boundary closes the panel and transfers search focus to the
 new trigger. Back/Forward and teardown dispose it. Desktop neither pushes
 a history entry nor calls `history.back()`; phone history remains separate.
 
-Desktop controls, dialog, header and results use their own classes; the shared
+Desktop controls keep their own classes; the dialog, header and results use the
+shared `site-search-panel*` and `site-search-results` classes. The shared
 runner's placeholder slots are the only `front-page-search-sheet__*` classes
-inside the desktop panel. Scoped desktop rules own their placeholder height
-and busy border. Phone component rules stay independent at every width, and
-the shared `.dataset-search-panel` reset does not match this desktop surface.
+inside the panel, and the shared surface owns their placeholder height and busy
+border. Phone sheet component rules match nothing in the panel, and the shared
+`.dataset-search-panel` reset does not match this desktop surface.
+
+## Dataset pages (K101)
+
+A dataset page's own search fields open the same panel when two characters are
+typed or when they gain focus holding them, at every width: the top bar's field
+and the inline hero's field at the top of a listing
+(`dataset_site_search_binding.js`; the hero opts in through
+`dataset_search_component_builder.js`). Fields inside the filter panel keep
+their listing search alone, because that panel closes on taps outside it.
+Above 700 px the panel floats 8 px below the field, following its end edge
+(the top bar's measured button mode follows the start edge), clamped to the
+bar or viewport. At 700 px and below it takes Home's phone sheet geometry: full
+width over the same light backdrop, without the header, with the single-margin
+results box at its top. The top bar's sheet starts under the 48 px bar; another
+field's sheet starts directly under that field and follows it while scrolling.
+The search covers every accepted readable dataset, this one included, with the
+same requests as Home. Only content (`app_`) datasets offer it, the same scope
+the runner searches; system and administration datasets keep their listing
+search alone (`isSiteSearchDataset` in `site_search_scope.js`). Enter and the search button still filter this dataset;
+the committed search closes the panel so its listing replaces the results.
+
+Fewer than two characters close the panel; the field stays. Escape, the close
+button and a tap on the sheet's backdrop dismiss the results. In the top bar's
+phone and button modes, which toggle the field, dismissing or following a result
+also closes the field and returns focus to the toggle, as Home's phone sheet and
+button mode do; other fields keep focus in the field after Escape. An outside
+click never takes focus from what was clicked, such as a filter field. Tab runs
+from the field's search button into the results and from the last result on to
+the control after the field. Crossing a mode boundary (including the phone
+sheet/floating boundary), hiding the field, scrolling it out of view and Back
+dispose the panel and its runner; focus inside it lands on the first control
+still showing (the field, the toggle, then the dataset's other search field)
+without reopening results there.
 
 ## Search scope and bounds
 
@@ -136,6 +179,13 @@ The desktop controller tests cover 1201/1200 and 701/700, close/focus/history,
 viewport/docked bounds, keyboard/link activation, fitter space and delegation
 to the real phone runner. A computed-style regression checks both desktop modes
 with the phone's base-level component rules and shared search styles loaded.
+`mobile_topbar_search_results.test.js` covers the dataset bar's panel (sheet
+and floating placement, Enter, Escape, clearing, outside click, Tab, mode changes),
+`dataset_site_search_binding.test.js` the inline hero's field,
+`site_search_panel.test.js` the shared panel and `search_clear_button.test.js`
+the shared clear control. The K101 change was
+proved in an isolated guest app at 375, 412, 768, 1280 and 1920 px; no
+committed browser spec covers the dataset panel yet.
 `G19_home_desktop_search` covers both explicit themes
 against the opposite OS preference at 1440, 1201, 1200, 1000, 701, 700 and
 390 px, including response-only long site/tab labels and a docked menu.

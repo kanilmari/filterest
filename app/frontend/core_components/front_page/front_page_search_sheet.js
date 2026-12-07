@@ -8,6 +8,7 @@ import { bindDatasetLanguageRenderer } from '../table_views/dataset_value_locali
 import { createFrontPageSearchRunner } from './front_page_search_runner.js';
 import { openHomeSearchHistory } from './front_page_search_history.js';
 import { createMaskIconSpan } from '../../icons/icon_mask_builder.js';
+import { bindSearchClearButton, createSearchClearButton } from '../filterbar/text_search/search_clear_button.js';
 import { LAYOUT_BREAKPOINTS } from '../../ui_config.js';
 
 const SHEET_ID = 'front-page-search-sheet';
@@ -119,23 +120,10 @@ export function mountFrontPageSearchSheet(end, scroller) {
         input.value = draft;
         const inputShell = document.createElement('div');
         inputShell.className = 'dataset-search-input-shell';
-        const clear = document.createElement('button');
-        clear.type = 'button';
-        clear.className = 'dataset-search-clear-button';
-        clear.dataset.testid = 'dataset-search-clear';
-        const clearIcon = document.createElement('span');
-        clearIcon.className = 'dataset-search-clear-icon';
-        clearIcon.setAttribute('aria-hidden', 'true');
-        clearIcon.textContent = '⊗';
-        clear.append(clearIcon);
-        function syncDraft() { draft = input.value; clear.hidden = input.value.length === 0; }
-        syncDraft();
-        input.addEventListener('input', syncDraft);
-        clear.addEventListener('click', () => {
-            input.value = '';
-            input.dispatchEvent(new Event('input', { bubbles: true }));
-            input.focus({ preventScroll: true });
-        });
+        // The dataset search fields build the same control (K101).
+        const clear = createSearchClearButton();
+        input.addEventListener('input', () => { draft = input.value; });
+        bindSearchClearButton(clear, input);
         const submit = document.createElement('button');
         submit.type = 'button';
         submit.className = 'dataset-search-submit-button';
@@ -151,15 +139,14 @@ export function mountFrontPageSearchSheet(end, scroller) {
             dialog.setAttribute('aria-label', label);
             input.setAttribute('aria-label', label);
             input.placeholder = getTranslationForKey('search', { countUsage: false });
-            clear.title = getTranslationForKey('clear_text_search', { countUsage: false });
-            clear.setAttribute('aria-label', clear.title);
             submit.title = getTranslationForKey('search', { countUsage: false });
             submit.setAttribute('aria-label', submit.title);
         });
         inputShell.append(input, clear);
         field.append(inputShell, submit);
         const results = document.createElement('div');
-        results.className = 'front-page-search-sheet__results';
+        // The shared results surface (site_search_panel.css) owns its look.
+        results.className = 'front-page-search-sheet__results site-search-results';
         const status = document.createElement('p');
         status.setAttribute('role', 'status');
         status.setAttribute('aria-live', 'polite');

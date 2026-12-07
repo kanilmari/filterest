@@ -64,8 +64,10 @@ test('only bar fields override K465 and remove the decorative magnifier; the her
     expect(rule('text_search/text_search.css', '[data-topbar-search-mode="phone"] .dataset-search-input-row', true))
         .toMatchObject({ height: '47px', 'border-radius': '0' });
     expect(rule('shared_topbar.css', '.filterbar-inline-hero > .filter-content-inner > .dataset-search-panel', true)['--dataset-search-control-height']).toBe('44px');
-    expect(rule('filters_opener_and_closer.css', '[data-topbar-search-mode="phone"] .dataset-search-clear-button', true))
-        .toMatchObject({ width: '44px', height: '47px', 'min-height': '44px' });
+    // K101: one clear control everywhere; it fills the field's height, so no bar override remains.
+    expect(rule('filters_opener_and_closer.css', '.dataset-search-clear-button'))
+        .toMatchObject({ 'inset-block': '0', width: '44px', height: 'auto' });
+    expect(read('filters_opener_and_closer.css')).not.toContain('[data-topbar-search-mode="phone"] .dataset-search-clear-button');
 });
 
 test('an empty Home results box is hidden while its live status remains outside that box', () => {

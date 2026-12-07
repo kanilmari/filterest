@@ -1,6 +1,6 @@
 /* front_page_search_sheet.css
  * Opens phone Home search over its identity in the measured sticky bar.
- * Reuses the shared search field and compact dataset group surfaces.
+ * Reuses the shared search field and the shared results surface (site_search_panel.css).
  * Component rules use application theme tokens; the phone gate owns visibility.
  */
 .front-page-search-button {
@@ -37,7 +37,8 @@
   inset: 100% 0 auto;
   height: calc(100dvh - var(--home-phone-bar-size));
   box-sizing: border-box;
-  padding: 0 16px;
+  /* K101: no outer gutter; the shared results box carries the single margin. */
+  padding: 0;
   background: color-mix(in srgb, var(--bg_color_2) 30%, transparent);
 }
 
@@ -64,56 +65,19 @@
 .front-page-search-sheet .dataset-search-submit-button { width: 44px; padding: 0; }
 .front-page-search-sheet__results:not(:has(.supplemental-dataset-result)) { display: none; }
 
+/* The results box, its groups and slots are styled by the shared surface. */
 .front-page-search-sheet__results {
-  box-sizing: border-box;
   max-height: min(80dvh, calc(100dvh - var(--home-phone-bar-size)));
   min-height: 0;
-  padding: 12px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  color: var(--text_color);
-  background: var(--bg_color_2);
-  border: 1px solid var(--border_color);
-  border-radius: var(--search_tools_radius);
 }
 
 .front-page-search-layer > [role="status"]:empty { display: none; }
 
-.front-page-search-sheet .supplemental-dataset-group {
-  margin-block: 12px;
-  padding: 12px;
+/* With no outer gutter, the status line takes the results box's margin and surface. */
+.front-page-search-layer > [role="status"] {
+  margin: 0;
+  padding: 12px 16px;
   background: var(--bg_color_2);
-  border: 1px solid var(--border_color);
-  border-radius: var(--search_tools_radius);
-}
-
-.front-page-search-sheet .supplemental-dataset-show-all {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-}
-
-/* Match Home boxes' one-link row target without changing the shared renderer. */
-.front-page-search-sheet .supplemental-dataset-result { position: relative; }
-
-.front-page-search-sheet .supplemental-dataset-result-text > a::after {
-  position: absolute;
-  inset: 0;
-  content: "";
-}
-
-.front-page-search-sheet .supplemental-dataset-result-text > a:focus-visible::after {
-  outline: 2px solid var(--primary_color);
-  outline-offset: 3px;
-}
-
-/* Reserve each accepted tab's place until every reply has settled. */
-.front-page-search-sheet__slot:not(.front-page-search-sheet__slot--complete) {
-  min-height: calc(3 * (76px + 1.2rem) + 7rem);
-}
-
-.front-page-search-sheet__slot[aria-busy="true"] {
-  border-bottom: 1px solid var(--border_color);
 }
 
 /* Phone (≤ 700px, K444) */

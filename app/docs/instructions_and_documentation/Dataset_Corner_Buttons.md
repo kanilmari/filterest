@@ -26,7 +26,7 @@ control opens or closes its panel, focus follows the action to its new owner.
 | --- | --- |
 | Inline hero above 700px | The original hero top row moves into the centre, including its horizontal dataset navigation and actions. Whole tabs fit progressively. The hero displays the dataset title and search. |
 | Listing below the hero | The same toolbar displays the dataset title and search. The scroll container and toolbar retain their dimensions at the switch. |
-| Phone through 700px | Model D retains its 48px toolbar, 52px menu, site or article identity, 44px search toggle and 52px filter toggle. |
+| Phone through 700px | Model D retains its 48px toolbar, 52px menu, site or article identity, 44px search toggle and 52px filter toggle. While the search is open, the filter toggle steps aside and the field takes its cell, as wide as Home's (K101). |
 | Both vertical panels open in a listing | Each panel supplies its own closer. The original horizontal row returns to the hero. |
 | Selected article, including an empty result | The article toolbar stays visible and retains its existing close action. Its menu and filter controls follow the independent corner rules above. |
 | Inactive dataset or Home | The hidden dataset releases its controls to the active surface. |
@@ -109,8 +109,20 @@ field, using the existing `search` placeholder key and no leading decoration.
 K580's exception to K465 applies only to this phone bar field; the dataset's
 own search field under it retains its rounding. The field contains clear (⊗)
 and submit (magnifier); the adjacent crossed-out magnifier closes it without
-clearing the draft or committed search. Dataset/article clear visibility still
-comes from `hasCommittedDatasetSearch`.
+clearing the draft or committed search. While it is open, the filter-bar toggle
+is hidden (`data-topbar-search-open` with the phone mode,
+`dataset_corner_controls.css`) and returns when the search closes; the measured
+button mode above phones keeps it, because that cell feeds its width decision.
+
+K101 made the search the same on Home and dataset pages. One clear control
+(`search_clear_button.js`, styled in `filters_opener_and_closer.css`) serves
+every search field: a full-height 44px target at the field's end with a 22px
+circled cross drawn towards the search button. It shows whenever the field has
+text or a committed search remains, and clears through an ordinary input event,
+so a dataset field still drops its committed search exactly as erasing does.
+Typing two characters in the top bar's field, or in the inline hero's field at
+the top of a listing, opens Home's results panel (`site_search_panel.js`) at every width; see
+[Home search](Frontend_Home_Search.md#dataset-pages-k101).
 
 Home previously destroyed its typed draft on close and had no clear action.
 It now retains the draft for the mounted Home visit, has a clear action whenever

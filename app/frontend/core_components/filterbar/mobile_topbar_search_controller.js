@@ -1,11 +1,13 @@
 // mobile_topbar_search_controller.js
 // Toggles the existing dataset search field on phones and measured desktop button layouts.
-// Connects translated button state to shared search input and view lifetime.
+// Connects translated button state to shared search input, results panel and view lifetime.
 // Covers the name in the same row while keeping corner controls stationary.
 import { createMaskIconSpan } from '../../icons/icon_mask_builder.js';
 import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_reader.js';
 import { getTranslationForKey } from '../lang/translation_handler.js';
 import { syncMobileSiteIdentity } from './mobile_site_identity_builder.js';
+import { bindDatasetSiteSearch } from './text_search/dataset_site_search_binding.js';
+import { isSiteSearchDataset } from '../front_page/site_search_scope.js';
 
 export const SEARCH_FIELD_MIN_WIDTH = 280;
 
@@ -30,7 +32,10 @@ function setPropertyIfChanged(element, property, value) {
     if (element && element[property] !== value) element[property] = value;
 }
 
-/** The toggle controls visibility only; submission stays with the existing search component. */
+/**
+ * The toggle controls visibility only; submission stays with the existing search component.
+ * Typing two characters also opens Home's results panel below the field (K101), in every mode.
+ */
 export function createMobileTopbarSearchController(bar) {
     const search = bar.querySelector('.dataset-search-panel');
     const identity = bar.querySelector('.dataset-shared-topbar__site-identity');
@@ -57,6 +62,41 @@ export function createMobileTopbarSearchController(bar) {
     let open = false;
     let buttonMode = false;
     let destroyed = false;
+    let renderedMode = null;
+    let rendering = false;
+    const fieldRow = search.querySelector('.dataset-search-input-row');
+    const field = search.querySelector('.dataset-search-input');
+    const isToggled = () => phone || buttonMode;
+    // Every dataset field's results panel (dataset_site_search_binding.js); the bar
+    // adds Home's sheet geometry on phones and its toggled-field rules below.
+    const siteSearch = field && fieldRow && isSiteSearchDataset(bar.dataset.filterbarSharedTopbarFor) ? bindDatasetSiteSearch({
+        dataset: bar.dataset.filterbarSharedTopbarFor,
+        input: field,
+        row: fieldRow,
+        root: search,
+        id: `${bar.dataset.filterbarSharedTopbarFor}_site_search_panel`,
+        isAvailable: () => active && !search.hidden && search.isConnected,
+        isSheet: () => phone,
+        getSheetTop: () => bar.getBoundingClientRect().bottom,
+        getBounds: () => bar.getBoundingClientRect(),
+        getAlign: () => buttonMode ? 'start' : 'end',
+        contains: target => button.contains(target),
+        tabScope: bar,
+        onClose: onResultsClose,
+    }) : null;
+
+    // Dismissing the results of a toggled search, or following one of them, closes
+    // the field as well, as Home's phone sheet and button-mode field do. Fewer than
+    // two characters, a committed search or a field-mode bar keep the field.
+    function onResultsClose(restore, reason) {
+        const focusLeft = document.activeElement === document.body || search.contains(document.activeElement);
+        const closesField = ['dismiss', 'focus', 'link'].includes(reason) && isToggled() && open && !rendering;
+        if (!closesField) return false;
+        open = false;
+        render();
+        if (restore || focusLeft) button.focus({ preventScroll: true });
+        return true;
+    }
 
     // Read occupied controls, not a stretched grid track. Excluding the toggle
     // also excludes its gap, so entering button mode cannot change the decision.
@@ -94,6 +134,7 @@ export function createMobileTopbarSearchController(bar) {
             open = false;
         }
         render();
+        siteSearch?.panel.place();
     }
 
     function refreshCopy() {
@@ -111,6 +152,7 @@ export function createMobileTopbarSearchController(bar) {
         const toggled = phone || buttonMode;
         const mode = phone ? 'phone' : buttonMode ? 'button' : 'field';
         if (bar.dataset.topbarSearchMode !== mode) bar.dataset.topbarSearchMode = mode;
+        // On phones the open state also hides the filter-bar toggle (dataset_corner_controls.css).
         if (bar.dataset.topbarSearchOpen !== String(open)) bar.dataset.topbarSearchOpen = String(open);
         setPropertyIfChanged(button, 'hidden', hero || !toggled);
         setPropertyIfChanged(button, 'tabIndex', !hero && toggled && active ? 0 : -1);
@@ -118,6 +160,16 @@ export function createMobileTopbarSearchController(bar) {
         setAttributeIfChanged(button, 'aria-pressed', String(open));
         setAttributeIfChanged(button, 'aria-expanded', String(open));
         const visible = !hero && (!toggled || open);
+        // Crossing a mode boundary or hiding the field disposes its results, as on Home.
+        // Focus inside them moves to the control that now owns the search.
+        const results = siteSearch?.panel;
+        let focusInResults = false;
+        if (results?.isOpen() && (!visible || !active || mode !== renderedMode)) {
+            focusInResults = results.element.contains(document.activeElement);
+            rendering = true;
+            try { results.close(false, 'hidden'); } finally { rendering = false; }
+        }
+        renderedMode = mode;
         setPropertyIfChanged(search, 'hidden', !visible);
         setPropertyIfChanged(search, 'inert', !visible);
         setAttributeIfChanged(search, 'aria-hidden', String(!visible));
@@ -147,9 +199,9 @@ export function createMobileTopbarSearchController(bar) {
             setPropertyIfChanged(input, 'placeholder', placeholder);
             if (!phone) originalInputs.delete(input);
         }
-        const clearIcon = search.querySelector('.dataset-search-clear-icon');
-        setPropertyIfChanged(clearIcon, 'textContent', phone ? '⊗' : '×');
         refreshCopy();
+        // After the bar is updated: its field, its toggle, or the hero's field.
+        if (focusInResults) siteSearch.focusLanding([field, button]);
     }
 
     function close() {
@@ -175,6 +227,7 @@ export function createMobileTopbarSearchController(bar) {
         close();
     }, { signal: lifetime.signal });
     // Existing committed-search notification from text_search/dataset_search_clearer.js.
+    // The binding closes the results; the toggled field closes as before.
     window.addEventListener('dataset-committed-search-changed', event => {
         if (open && event.detail?.dataset === bar.dataset.filterbarSharedTopbarFor && event.detail.committed) close();
     }, { signal: lifetime.signal });
@@ -200,6 +253,7 @@ export function createMobileTopbarSearchController(bar) {
         },
         destroy() {
             destroyed = true;
+            siteSearch?.destroy();
             lifetime.abort(); languageObserver.disconnect(); titleObserver.disconnect();
             resizeObserver?.disconnect(); button.remove();
         },

@@ -5,24 +5,35 @@
  * Exists so temporary orchestration remains visually stable in every supported theme.
  */
 
+/* K101: one clear control for Home and every dataset search field
+   (search_clear_button.js). A full-height 44 px target at the field's end,
+   with its icon drawn towards the adjacent search button. */
 .dataset-search-clear-button {
   position: absolute;
   z-index: 3;
-  top: 50%;
-  right: 8px;
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  min-height: 28px;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 44px;
+  min-width: 44px;
+  height: auto;
+  min-height: 0;
   box-sizing: border-box;
+  margin: 0;
   padding: 0;
+  padding-inline-end: 4px;
   border: 0 !important;
-  border-radius: var(--fw-radius-sm);
+  border-radius: 0;
   color: var(--text_color);
   background: transparent;
   box-shadow: none;
-  transform: translateY(-50%);
+  cursor: pointer;
 }
+
+/* The flex display above would otherwise outrank the hidden attribute. */
+.dataset-search-clear-button[hidden] { display: none; }
 
 .dataset-search-clear-button:hover,
 .dataset-search-clear-button:focus-visible {
@@ -32,15 +43,29 @@
 }
 
 .dataset-search-clear-button:focus-visible {
-  outline-width: 2px;
-  outline-offset: 1px;
+  outline: 2px solid var(--primary_color);
+  outline-offset: -2px;
 }
 
+/* A circled cross (⊗) as large as the search icon beside it. The ring is the
+   element's border; the cross reuses the licensed close icon as a mask. */
 .dataset-search-clear-icon {
+  position: relative;
   display: block;
-  font-size: 1.15rem;
-  font-weight: 400;
-  line-height: 1;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+
+.dataset-search-clear-icon::before {
+  position: absolute;
+  inset: 1px;
+  content: "";
+  background-color: currentcolor;
+  mask: url("/frontend/icons/general/modal-close-icon.svg") center / contain no-repeat;
 }
 
 .filterbar-filters-toggle-button {
@@ -97,16 +122,5 @@
     animation: none;
     background: color-mix(in srgb, hsl(var(--brand-hue) 80% 56%) 14%, var(--bg_color_extreme));
     box-shadow: 0 0 0 1px hsl(var(--brand-hue) 80% 56% / 0.48);
-  }
-}
-
-@media (width <= 700px) {
-  [data-topbar-search-mode="phone"] .dataset-search-clear-button {
-    right: 0;
-    width: 44px;
-    min-width: 44px;
-    height: 47px;
-    min-height: 44px;
-    border-radius: 0;
   }
 }

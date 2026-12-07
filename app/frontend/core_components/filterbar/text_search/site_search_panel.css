@@ -1,0 +1,166 @@
+/* site_search_panel.css
+ * Styles the cross-dataset results surface shared by Home and dataset top-bar searches.
+ * Connects the floating panel, its phone sheet and Home's phone sheet results to one look.
+ * Theme variables resolve on the active application theme, independently of the OS.
+ */
+
+/* ============================================
+   NONMODAL PANEL (floating below the field)
+   ============================================ */
+
+.site-search-panel {
+  --dataset-search-control-height: 44px;
+
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--text_color);
+  background: var(--bg_color_2);
+  border: 1px solid var(--border_color);
+  border-radius: var(--search_tools_radius);
+  box-shadow: var(--fw-shadow-soft);
+}
+
+.site-search-panel [hidden] { display: none !important; }
+
+.site-search-panel__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+}
+
+.site-search-panel__title {
+  flex: 1;
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+
+.site-search-panel__close {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--text_color);
+  font-size: 1.5rem;
+  background: var(--bg_color_2);
+  border: 1px solid var(--border_color);
+  border-radius: var(--search_tools_radius);
+  cursor: pointer;
+}
+
+.site-search-panel__close:focus-visible {
+  outline: 2px solid var(--primary_color);
+  outline-offset: -3px;
+}
+
+.site-search-panel__results {
+  min-height: 0;
+  padding: 0 12px 12px;
+}
+
+/* On phones the panel takes Home's phone sheet geometry (site_search_panel.js
+   places it under the bar): a light backdrop with the results box at its top. */
+.site-search-panel--sheet {
+  background: color-mix(in srgb, var(--bg_color_2) 30%, transparent);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.site-search-panel--sheet .site-search-panel__header { display: none; }
+
+.site-search-panel--sheet .site-search-panel__results {
+  flex: 0 1 auto;
+  max-height: 80dvh;
+}
+
+/* Like Home's phone sheet, the box appears once there is something to show. */
+.site-search-panel--sheet .site-search-results:not(:has(.supplemental-dataset-result, [role="status"]:not(:empty))) {
+  display: none;
+}
+
+/* ============================================
+   RESULTS SURFACE (panel and Home's phone sheet)
+   ============================================ */
+
+.site-search-results {
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--text_color);
+}
+
+.site-search-results [role="status"]:empty { display: none; }
+
+.site-search-results .supplemental-dataset-group {
+  margin-block: 12px;
+  padding: 12px;
+  background: var(--bg_color_2);
+  border: 1px solid var(--border_color);
+  border-radius: var(--search_tools_radius);
+}
+
+.site-search-results .supplemental-dataset-show-all {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Match Home boxes' one-link row target without changing the shared renderer. */
+.site-search-results .supplemental-dataset-result { position: relative; }
+
+.site-search-results .supplemental-dataset-result-text > a::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.site-search-results .supplemental-dataset-result-text > a:focus-visible::after {
+  outline: 2px solid var(--primary_color);
+  outline-offset: 3px;
+}
+
+/* Reserve each accepted tab's place until every reply has settled. */
+.site-search-results .front-page-search-sheet__slot:not(.front-page-search-sheet__slot--complete) {
+  min-height: calc(3 * (76px + 1.2rem) + 7rem);
+}
+
+.site-search-results .front-page-search-sheet__slot[aria-busy="true"] {
+  border-bottom: 1px solid var(--border_color);
+}
+
+/* Phone (≤ 700px, K444) */
+@media (width <= 700px) {
+  /* K101: one side margin. The box itself carries the gutter; its groups are
+     not boxed again but separated by one rule with equal space on both sides. */
+  .site-search-results {
+    padding: 0 16px;
+    background: var(--bg_color_2);
+    border: 0;
+    border-bottom: 1px solid var(--border_color);
+    border-radius: 0;
+  }
+  /* The Show all target's own 44px box adds the rest of the space above the
+     rule; 12px/2px leaves equal visible space on both sides of it (17px). */
+  .site-search-results .supplemental-dataset-group {
+    margin: 0;
+    padding: 12px 0 2px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+  }
+  .site-search-results .front-page-search-sheet__slot:not([hidden]) ~ .front-page-search-sheet__slot:not([hidden]) > .supplemental-dataset-group {
+    border-top: 1px solid var(--border_color);
+  }
+}

@@ -68,7 +68,8 @@ test.each([390, 1200])('real search and inline-hero runtime settle at %ipx', asy
     const panel = create_filter_bar('demo', 'demo_uid', ['id'], { id: 'INTEGER' }, 1, false, 'card');
     const bar = document.querySelector('.dataset-shared-topbar');
     expect(document.querySelector('.filterbar-inline-hero')).not.toBeNull();
-    expect(bar.querySelector('.dataset-search-clear-icon').textContent).toBe(width <= 700 ? '⊗' : '×');
+    // K101: the shared clear control is the same at every width (drawn by CSS, no glyph).
+    expect(bar.querySelector('.dataset-search-clear-button .dataset-search-clear-icon').textContent).toBe('');
     expect(bar.querySelector('.dataset-search-submit-icon')).not.toBeNull();
     for (let attempt = 0; attempt < 12; attempt++) await frame();
     expect(renders.mock.calls.length).toBeGreaterThan(0);

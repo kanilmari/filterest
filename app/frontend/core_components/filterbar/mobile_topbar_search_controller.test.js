@@ -187,11 +187,13 @@ test('phone retains its own decision; crossing the boundary or deactivating clos
     expect(toggle.isConnected).toBe(false);
 });
 
-test('phone uses the short translated placeholder and circle clear, and restores wide field copy and icon', () => {
+test('phone uses the short translated placeholder, and restores wide field copy and icon; the clear stays one control', () => {
     const { input, bar, toggle } = fixture(true);
     expect(input.dataset.langKey).toBe('search');
     expect(input.placeholder).toBe('Search…');
-    expect(bar.querySelector('.dataset-search-clear-icon').textContent).toBe('⊗');
+    // K101: the shared clear control (search_clear_button.js) draws the same icon in every mode.
+    const clearIcon = bar.querySelector('.dataset-search-clear-icon');
+    const fixtureIcon = clearIcon.textContent;
     toggle.click();
     expect(toggle.firstElementChild.style.maskImage).toContain('dataset-search-off-icon.svg');
     toggle.click();
@@ -200,7 +202,9 @@ test('phone uses the short translated placeholder and circle clear, and restores
     controller.sync({ phone: false, active: true });
     expect(input.dataset.langKey).toBe('search_for_demo');
     expect(input.placeholder).toBe('Search for demo...');
-    expect(bar.querySelector('.dataset-search-clear-icon').textContent).toBe('×');
+    // The controller no longer rewrites it between modes.
+    expect(bar.querySelector('.dataset-search-clear-icon')).toBe(clearIcon);
+    expect(clearIcon.textContent).toBe(fixtureIcon);
     expect(toggle.firstElementChild.style.maskImage).toContain('dataset-search-icon.svg');
 });
 

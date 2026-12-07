@@ -32,7 +32,7 @@ import { LAYOUT_BREAKPOINTS } from '../../ui_config.js';
 const { phone, tablet } = LAYOUT_BREAKPOINTS;
 
 let mount, row, home, input, button, push, back;
-const panel = () => document.querySelector('.front-page-desktop-search-panel');
+const panel = () => document.querySelector('#front-page-desktop-search-panel');
 function resize(width) {
     Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
     window.dispatchEvent(new Event('resize'));
@@ -70,7 +70,7 @@ test.each([[tablet + 1, 'field'], [tablet, 'button'], [phone + 1, 'button'], [ph
         if (mode === 'phone') { expect(host).toBeNull(); expect(panel()).toBeNull(); return; }
         expect(host.dataset.mode).toBe(mode);
         expect(input.hidden).toBe(false);
-        expect(input.parentElement.hidden).toBe(mode !== 'field');
+        expect(input.closest('.dataset-search-input-row').hidden).toBe(mode !== 'field');
         expect(button.hidden).toBe(mode !== 'button');
         expect(host.previousElementSibling.className).toBe('hero-dataset-tabs');
         expect(host.nextElementSibling.className).toBe('filterbar-inline-hero__actions');
@@ -91,7 +91,7 @@ test('the field opens at two characters with exactly one shared runner and a pol
     expect(input.getAttribute('role')).toBe('combobox');
     expect(panel().querySelector('[role="status"]').getAttribute('aria-live')).toBe('polite');
     expect(mocks.create).toHaveBeenCalledExactlyOnceWith(input,
-        panel().querySelector('.front-page-desktop-search-panel__results > div'), panel().querySelector('[role="status"]'));
+        panel().querySelector('.site-search-panel__results > div'), panel().querySelector('[role="status"]'));
     type('hel'); expect(mocks.create).toHaveBeenCalledOnce(); expect(document.activeElement).toBe(input);
 });
 
@@ -123,13 +123,13 @@ test('button mode covers only the site name, keeps one field and restores the na
     const nameRect = vi.spyOn(name, 'getBoundingClientRect').mockReturnValue({ width: 310 });
     vi.spyOn(name, 'offsetLeft', 'get').mockReturnValue(54);
     vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({ right: 1000, bottom: 90 });
-    vi.spyOn(input.parentElement, 'getBoundingClientRect').mockReturnValue({ left: 304, right: 614, bottom: 55 });
+    vi.spyOn(input.closest('.dataset-search-input-row'), 'getBoundingClientRect').mockReturnValue({ left: 304, right: 614, bottom: 55 });
     const actions = row.lastElementChild;
     button.click();
     expect(name.getAttribute('aria-hidden')).toBe('true');
     expect(name.classList.contains('front-page-desktop-search__covered-name')).toBe(true);
-    expect(input.parentElement.style.left).toBe('54px');
-    expect(input.parentElement.style.width).toBe('310px');
+    expect(input.closest('.dataset-search-input-row').style.left).toBe('54px');
+    expect(input.closest('.dataset-search-input-row').style.width).toBe('310px');
     expect(panel().style.left).toBe('304px');
     expect(panel().style.top).toBe('63px');
     expect(row.querySelectorAll('input')).toHaveLength(1);
@@ -137,13 +137,13 @@ test('button mode covers only the site name, keeps one field and restores the na
     expect(document.activeElement).toBe(input);
     input.click(); expect(panel()).not.toBeNull();
     nameRect.mockReturnValue({ width: 290 }); home.dispatchEvent(new Event('scroll'));
-    expect(input.parentElement.style.width).toBe('290px');
+    expect(input.closest('.dataset-search-input-row').style.width).toBe('290px');
     button.click();
     expect(panel()).toBeNull(); expect(document.activeElement).toBe(button);
     expect(name.getAttribute('aria-hidden')).toBe('false');
     expect(name.classList.contains('front-page-desktop-search__covered-name')).toBe(false);
-    expect(input.parentElement.parentElement.className).toBe('front-page-desktop-search');
-    expect(input.parentElement.hidden).toBe(true); expect(input.parentElement.style.width).toBe('');
+    expect(input.closest('.dataset-search-input-row').parentElement.className).toBe('front-page-desktop-search');
+    expect(input.closest('.dataset-search-input-row').hidden).toBe(true); expect(input.closest('.dataset-search-input-row').style.width).toBe('');
     expect(row.lastElementChild).toBe(actions);
 });
 
@@ -173,7 +173,7 @@ test.each([
 ])('button mode at %i anchors results to the opened field within Home gutters (%i, %i)', (width, homeLeft, fieldLeft, left) => {
     start(width);
     vi.mocked(home.getBoundingClientRect).mockReturnValue({ left: homeLeft, right: width });
-    vi.spyOn(input.parentElement, 'getBoundingClientRect').mockReturnValue({ left: fieldLeft, right: fieldLeft + 386, bottom: 55 });
+    vi.spyOn(input.closest('.dataset-search-input-row'), 'getBoundingClientRect').mockReturnValue({ left: fieldLeft, right: fieldLeft + 386, bottom: 55 });
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ right: width - 100, bottom: 64 });
     vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({ bottom: 68 });
     button.click();
@@ -184,7 +184,7 @@ test.each([
 
 test.each([[1440, 760, 468], [tablet + 1, 545, 269]])('field mode at %i keeps right alignment and gutter bounds on resize/scroll', (width, left, dockedWidth) => {
     start(width);
-    const rect = vi.spyOn(input.parentElement, 'getBoundingClientRect').mockReturnValue({ right: 1400, bottom: 60 });
+    const rect = vi.spyOn(input.closest('.dataset-search-input-row'), 'getBoundingClientRect').mockReturnValue({ right: 1400, bottom: 60 });
     type('he');
     expect(panel().style.width).toBe('640px'); expect(panel().style.left).toBe(`${left}px`);
     expect(panel().style.top).toBe('68px'); expect(parseFloat(panel().style.maxHeight)).toBeLessThanOrEqual(innerHeight - 84);
@@ -211,13 +211,18 @@ test.each([1440, 1000])('portalled links at %i keep activation, ArrowDown and Ta
         + '<a href="/app_travel?search=he">All</a>';
     const close = panel().querySelector('button');
     const [heading, result, all] = groups.querySelectorAll('a[href]');
-    for (const node of [close, heading, result, all, input, button, row.querySelector('.filterbar-inline-hero__actions button')]) {
+    // K101: typed text shows the shared clear control, the field's last stop before the panel.
+    const clear = input.closest('.dataset-search-input-row').querySelector('.dataset-search-clear-button');
+    const fieldLast = clear.hidden ? input : clear;
+    expect(fieldLast).toBe(width > tablet ? clear : input);
+    for (const node of [close, heading, result, all, input, clear, button, row.querySelector('.filterbar-inline-hero__actions button')]) {
         vi.spyOn(node, 'getClientRects').mockReturnValue([{}]);
     }
-    input.focus(); input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    fieldLast.focus(); fieldLast.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(close);
     close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
-    expect(document.activeElement).toBe(input);
+    expect(document.activeElement).toBe(fieldLast);
+    input.focus();
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     expect(document.activeElement).toBe(result);
     all.focus(); all.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
@@ -327,7 +332,8 @@ test('the unchanged fitter measures the tabs after the CSS flex reservation, hid
 
 test.each([tablet + 1, tablet])('phone base rules and the shared panel reset leave desktop cascade intact at %i', width => {
     const directory = dirname(fileURLToPath(import.meta.url));
-    const paths = ['../filterbar/text_search/text_search.css', 'front_page_search_sheet.css', 'front_page_desktop_search.css'];
+    const paths = ['../filterbar/text_search/text_search.css', 'front_page_search_sheet.css',
+        '../filterbar/text_search/site_search_panel.css', 'front_page_desktop_search.css'];
     const imports = readFileSync(resolve(directory, '../../styles/imports.css'), 'utf8');
     const sheets = paths.map(path => {
         const style = document.createElement('style');
@@ -335,7 +341,8 @@ test.each([tablet + 1, tablet])('phone base rules and the shared panel reset lea
         document.head.append(style);
         return style;
     });
-    expect(imports.indexOf('text_search.css')).toBeLessThan(imports.indexOf('front_page_search_sheet.css'));
+    expect(imports.indexOf('text_search.css')).toBeLessThan(imports.indexOf('site_search_panel.css'));
+    expect(imports.indexOf('site_search_panel.css')).toBeLessThan(imports.indexOf('front_page_search_sheet.css'));
     expect(imports.indexOf('front_page_search_sheet.css')).toBeLessThan(imports.indexOf('front_page_desktop_search.css'));
     start(width);
     if (width > tablet) type('he'); else button.click();
@@ -343,15 +350,14 @@ test.each([tablet + 1, tablet])('phone base rules and the shared panel reset lea
     groups.innerHTML = '<div class="front-page-search-sheet__slot" aria-busy="true">'
         + '<section class="supplemental-dataset-group"><a class="supplemental-dataset-show-all" href="/app_travel">Näytä kaikki</a></section></div>';
     const host = row.querySelector('.front-page-desktop-search');
-    const field = input.parentElement;
+    const field = input.closest('.dataset-search-input-row');
     const nodes = [...new Set([host, ...host.querySelectorAll('*'), field, ...field.querySelectorAll('*'),
         panel(), ...panel().querySelectorAll('*')])];
-    // Phone component selectors must match only the shared runner's placeholder slot.
+    // Phone sheet component selectors match nothing here; the shared results
+    // surface (site_search_panel.css) owns the runner's placeholder slot instead.
     const rules = [...sheets[1].sheet.cssRules].filter(rule => rule.selectorText);
     for (const node of nodes) {
-        const matched = rules.filter(rule => node.matches(rule.selectorText));
-        if (node.classList.contains('front-page-search-sheet__slot')) expect(matched).toHaveLength(2);
-        else expect(matched).toHaveLength(0);
+        expect(rules.filter(rule => node.matches(rule.selectorText))).toHaveLength(0);
         expect(node.matches('.dataset-search-panel')).toBe(false);
     }
     expect(getComputedStyle(panel())).toMatchObject({ position: 'fixed', display: 'flex' });
@@ -359,19 +365,19 @@ test.each([tablet + 1, tablet])('phone base rules and the shared panel reset lea
         expect(getComputedStyle(field).getPropertyValue('--dataset-search-control-height')).toBe('44px');
         expect(getComputedStyle(field.querySelector('.dataset-search-submit-icon')).display).toBe('none');
     }
-    expect(getComputedStyle(panel().querySelector('.front-page-desktop-search-panel__close'))).toMatchObject({ display: 'grid', width: '44px' });
-    expect(getComputedStyle(panel().querySelector('.front-page-desktop-search-panel__results'))).toMatchObject({ padding: '0px 12px 12px', overflowY: 'auto' });
+    expect(getComputedStyle(panel().querySelector('.site-search-panel__close'))).toMatchObject({ display: 'grid', width: '44px' });
+    expect(getComputedStyle(panel().querySelector('.site-search-panel__results'))).toMatchObject({ padding: '0px 12px 12px', overflowY: 'auto' });
     const properties = ['display', 'position', 'width', 'height', 'min-height', 'padding', 'overflow-y', 'background', 'border'];
     const computed = () => nodes.map(node => properties.map(property => getComputedStyle(node).getPropertyValue(property)));
     const withPhone = computed();
     sheets[1].remove();
     expect(computed()).toEqual(withPhone);
-    // Desktop's more specific, later declarations win for the only shared classes.
-    const desktopRules = [...sheets[2].sheet.cssRules].filter(rule => rule.selectorText);
+    // The runner's slots take their reservation from the one shared results surface.
+    const sharedRules = [...sheets[2].sheet.cssRules].filter(rule => rule.selectorText);
     const slot = groups.firstElementChild;
     for (const property of ['min-height', 'border-bottom']) {
-        const winner = desktopRules.filter(rule => slot.matches(rule.selectorText) && rule.style.getPropertyValue(property)).at(-1);
-        expect(winner.selectorText).toContain('.front-page-desktop-search-panel .front-page-search-sheet__slot');
+        const winner = sharedRules.filter(rule => slot.matches(rule.selectorText) && rule.style.getPropertyValue(property)).at(-1);
+        expect(winner.selectorText).toContain('.site-search-results .front-page-search-sheet__slot');
     }
 });
 

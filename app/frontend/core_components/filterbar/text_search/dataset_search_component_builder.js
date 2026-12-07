@@ -33,6 +33,9 @@ import {
     hasCommittedDatasetSearch,
     notifyCommittedDatasetSearchChanged,
 } from "./dataset_search_clearer.js";
+import { bindSearchClearButton, createSearchClearButton } from "./search_clear_button.js";
+import { bindDatasetSiteSearch } from "./dataset_site_search_binding.js";
+import { isSiteSearchDataset } from "../../front_page/site_search_scope.js";
 
 export const DEFAULT_SEARCH_CLASSES = {
     wrapper: ["dataset-search-row"],
@@ -216,25 +219,14 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         globalSearchButton.append(buttonIcon, buttonLabel);
     }
 
-    const clearSearchButton = document.createElement("button");
-    clearSearchButton.type = "button";
-    // This control is positioned inside the input. It intentionally does not
-    // inherit a shared button primitive whose pressed-state transform could
-    // replace the translateY used for vertical centring.
-    clearSearchButton.classList.add("dataset-search-clear-button");
-    clearSearchButton.dataset.testid =
-        variant === "filterbar"
+    // Home's search builds the same control (K101): one look, beside the button.
+    const clearSearchButton = createSearchClearButton({
+        testid: variant === "filterbar"
             ? "dataset-search-clear"
-            : `dataset-search-clear-${variant}`;
-    clearSearchButton.dataset.titleLangKey = "clear_text_search";
-    clearSearchButton.dataset.ariaLabelLangKey = "clear_text_search";
-    clearSearchButton.title = "Clear text search";
-    clearSearchButton.setAttribute("aria-label", "Clear text search");
-    const clearSearchIcon = document.createElement("span");
-    clearSearchIcon.classList.add("dataset-search-clear-icon");
-    clearSearchIcon.setAttribute("aria-hidden", "true");
-    clearSearchIcon.textContent = "×";
-    clearSearchButton.appendChild(clearSearchIcon);
+            : `dataset-search-clear-${variant}`,
+    });
+    // Bound once the field has its seeded value; until then nothing can sync it.
+    let clearControl = null;
 
     inputShell.appendChild(clearSearchButton);
     searchRow.appendChild(globalSearchButton);
@@ -338,6 +330,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
                     animatePlaceholderFadeForSyncedValue();
                 }
                 globalSearchInput.value = nextValue;
+                syncCommittedSearchControls();
             }
         }
     );
@@ -396,8 +389,9 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         });
     }
 
+    // The clear control shows for typed text and for a committed search alike.
     function syncCommittedSearchControls() {
-        clearSearchButton.hidden = !hasCommittedDatasetSearch(tableName);
+        clearControl?.sync();
     }
 
     function clearCommittedSearch() {
@@ -465,7 +459,25 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     );
 
     addManagedListener(globalSearchButton, "click", commitSearch);
-    addManagedListener(clearSearchButton, "click", clearCommittedSearch);
+    // Clearing empties the field through an input event: handleInput above then
+    // drops a committed search, exactly as erasing the text by hand does.
+    clearControl = bindSearchClearButton(clearSearchButton, globalSearchInput, {
+        hasAppliedSearch: () => hasCommittedDatasetSearch(tableName),
+    });
+    listenerCleanups.push(() => clearControl.destroy());
+    // Home's cross-dataset results below the page's own search field (K101): the
+    // inline hero opts in here; the top bar binds its own, with Home's phone sheet
+    // and toggled field. Fields inside the filter panel keep their listing search.
+    if (options.siteSearch === true && isSiteSearchDataset(tableName)) {
+        const siteSearch = bindDatasetSiteSearch({
+            dataset: tableName,
+            input: globalSearchInput,
+            row: searchRow,
+            root: wrapper,
+            id: `${idPrefix}_site_search_panel`,
+        });
+        listenerCleanups.push(() => siteSearch.destroy());
+    }
     addManagedListener(globalSearchInput, "keypress", (e) => {
         if (e.key === "Enter") commitSearch();
     });

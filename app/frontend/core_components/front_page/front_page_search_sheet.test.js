@@ -155,7 +155,9 @@ test('Home keeps uncommitted text on toggle close and reopen; clear depends only
     expect(button.firstElementChild.style.maskImage).toContain('dataset-search-off-icon.svg');
     input.value = 'Helsingin kartat'; input.dispatchEvent(new Event('input'));
     expect(clear.hidden).toBe(false);
-    expect(clear.textContent).toBe('⊗');
+    // K101: the dataset fields' shared control, labelled through the page translator.
+    expect(clear.querySelector('.dataset-search-clear-icon')).not.toBeNull();
+    expect(clear.dataset.ariaLabelLangKey).toBe('clear_text_search');
     expect(dialog().querySelector('.front-page-search-sheet__close')).toBeNull();
     button.click();
     await vi.waitFor(() => expect(history.state?.homeSearch).not.toBe(true));

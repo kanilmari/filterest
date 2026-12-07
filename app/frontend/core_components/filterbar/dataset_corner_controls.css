@@ -20,6 +20,14 @@
 .tab_parts_container:has(.filterbar-fixed-toggle--hosted) .dataset-shared-topbar__article-close:not([hidden]) {
   margin-right: 0;
 }
+/* K101: an open phone search takes this toggle's cell, so its field is as wide
+   as Home's; the toggle returns when the search closes. The mode attribute is
+   the phone state set by mobile_topbar_search_controller.js, which never opens
+   the field in the measured button mode, where this cell feeds the width test. */
+.dataset-shared-topbar[data-topbar-search-mode="phone"][data-topbar-search-open="true"] .dataset-corner-controls-topbar-end > .filterbar-fixed-toggle--hosted {
+  display: none;
+}
+/* Phone (≤ 700px, K444) */
 @media (width <= 700px) {
   /* Loaded after shared_topbar.css: keep Model D's 44px + 52px cells adjacent. */
   .dataset-corner-controls-topbar-end { gap: 0; }

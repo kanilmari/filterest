@@ -378,6 +378,10 @@
     grid-template-rows: 47px;
     gap: 0;
   }
+  /* K101: with the filter-bar toggle hidden, only the 44px search toggle stays (as on Home). */
+  .dataset-shared-topbar[data-topbar-search-open="true"] .dataset-shared-topbar__inner {
+    grid-template-columns: 52px minmax(0, 1fr) 44px;
+  }
   .dataset-shared-topbar__slot--start { gap: 0; }
   .dataset-shared-topbar .dataset-shared-topbar__menu-slot {
     flex: 0 0 52px;

@@ -9,9 +9,9 @@ import { scheduleDatasetSearch } from '../filterbar/text_search/dataset_search_q
 import { readDatasetTextMatches, TEXT_MATCH_ROW_LIMIT } from '../filterbar/text_search/dataset_text_match_reader.js';
 import { bindDatasetLanguageRenderer } from '../table_views/dataset_value_localizer.js';
 import { getTranslationForKey } from '../lang/translation_handler.js';
+import { isSiteSearchDataset, SITE_SEARCH_MIN_CHARACTERS } from './site_search_scope.js';
 
 const DEBOUNCE_MS = 300;
-const MIN_CHARACTERS = 2;
 
 /** Bind one open sheet; teardown aborts transports and drops all viewer-owned results. */
 export function createFrontPageSearchRunner(input, groups, status) {
@@ -38,7 +38,7 @@ export function createFrontPageSearchRunner(input, groups, status) {
         const current = () => !destroyed && generation === expected && !signal.aborted;
         // The accepted list is the navbar/Home projection of this viewer's read rights.
         // Never discover extra datasets or reuse another viewer's search catalogue.
-        const tabs = getMainDatasetTabs().filter(tab => tab.dataset?.startsWith('app_')
+        const tabs = getMainDatasetTabs().filter(tab => isSiteSearchDataset(tab.dataset)
             && tab.id !== 'system_users' && tab.id !== 'system_about'
             && tab.can_read_rows !== false && !tab.is_about_table && !tab.is_users_table);
         const entries = tabs.map(tab => {
@@ -82,7 +82,7 @@ export function createFrontPageSearchRunner(input, groups, status) {
         stop();
         groups.replaceChildren();
         const query = input.value.trim();
-        if (Array.from(query).length < MIN_CHARACTERS) { setStatus(null); return; }
+        if (Array.from(query).length < SITE_SEARCH_MIN_CHARACTERS) { setStatus(null); return; }
         setStatus('front_page_search_searching');
         const expected = generation;
         if (immediate) void run(query, expected);

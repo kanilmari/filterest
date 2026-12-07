@@ -87,6 +87,8 @@ export function createInlineHeroContent(tableName, {
         variant: "content-hero",
         panelClasses: ["dataset-search-panel", "dataset-search-panel--content-hero"],
         placeholder,
+        // The top of a listing shows this field: it opens Home's results too (K101).
+        searchComponentOptions: { siteSearch: true },
     });
     heroInner.appendChild(searchPanel.element);
 

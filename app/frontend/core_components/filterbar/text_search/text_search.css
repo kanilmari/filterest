@@ -251,6 +251,12 @@
   padding-right: var(--dataset-search-input-end, 44px) !important;
 }
 
+/* Every shell carries the shared clear control (search_clear_button.js), so a
+   search-type field's own cancel button would be a second one. */
+.dataset-search-input-shell > .dataset-search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 /* ============================================
    SEARCH STAGE NOTICES
    Divs between first (text) and second (AI) result tables.

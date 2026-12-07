@@ -104,7 +104,11 @@ for (const theme of ['light', 'dark'] as const) {
     await expect.poll(() => page.evaluate(() => history.state?.homeSearch === true)).toBe(false);
     await button.click(); await page.keyboard.press('Escape'); await expect(sheet).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => history.state?.homeSearch === true)).toBe(false);
-    await button.click(); await page.locator('.front-page-search-layer').click({ position: { x: 2, y: 150 } });
+    // K101: the results box now spans the full width; its 80dvh cap leaves the layer's bottom edge as backdrop.
+    await button.click();
+    const layer = page.locator('.front-page-search-layer');
+    const layerBox = await layer.boundingBox();
+    await layer.click({ position: { x: 2, y: layerBox!.height - 4 } });
     await expect(sheet).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => history.state?.homeSearch === true)).toBe(false);
     await button.click();
