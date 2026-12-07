@@ -319,7 +319,7 @@
         },
         {
           "path": "app/frontend/templates/login.html",
-          "sha256": "0a2be495f2f6b18a8f197d6cde27337327aad4bdcd4bd764e91bb194193d2ee0"
+          "sha256": "79febb3ffbcefc42fa341079ad76863df3ac34d037edcb01f3df6a18e2581cdf"
         }
       ],
       "license": "Apache-2.0",
@@ -392,7 +392,7 @@
         },
         {
           "path": "app/frontend/core_components/table_views/card_view/row_article_ui_handler.js",
-          "sha256": "8d705b0ba4b04f65bd7472ead0fb68c2751eb593e88a1820b7659b5ad4c47b33"
+          "sha256": "1d5b846cc761e8460ca16224bbeead130a3c604b13dbe1dab5f9c4a34b40301d"
         },
         {
           "path": "app/frontend/reusable_components/key_value_container/kv_pair_builder.js",
@@ -410,7 +410,7 @@
   ],
   "asset_provenance": {
     "path": "app/server_tools/licenses/asset_provenance.json",
-    "sha256": "4c43f10947b5287bb42cad2326d4870649ff1262936c4013cd5e02e8cf2e1793"
+    "sha256": "57741de40c26762d77efbd17af7c4b0b4b75a50ead6f2bb2bd23eb7e3380a2b1"
   },
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
@@ -418,7 +418,7 @@
     "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
-  "database_version": "9.13.13",
+  "database_version": "9.13.17",
   "dependencies": [
     {
       "binary_targets": [
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.25",
+  "filterest_app_version": "9.6.26",
   "first_party_components": [
     {
       "assets": [
