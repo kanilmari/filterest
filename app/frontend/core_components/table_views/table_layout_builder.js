@@ -5,7 +5,6 @@
 
 import { makeColumnClass }      from "../filterbar/filter_list/column_visibility_handler.js";
 import { logAndCheckAccess }    from "../function_access_checker.js";
-import { count_this_function }  from "../dev_tools/function_counter.js";
 import { setLocalizedDatasetText } from "./dataset_value_localizer.js";
 /**
  * Sisältää funktiot erilaisten näkymien (normal, transposed, ticket) luomiseen.
@@ -125,7 +124,6 @@ export function generateTransposedTable(
     onReorderTransposed,
     dataTypes = {}
 ) {
-    count_this_function?.("generateTransposedTable");
 
     const table = document.createElement("div");
     table.className = "table";
@@ -215,7 +213,6 @@ export function generateTicketView(
     onSort,
     dataTypes = {}
 ) {
-    count_this_function?.("generateTicketView");
 
     const container = document.createElement("div");
     container.className = "ticket-container";

@@ -78,7 +78,6 @@ test('BODY already had focus before the swap, so restoration leaves it there', (
 });
 
 test('normal list identity uses shared header-adjusted coordinates and arrows moved during the fetch', async () => {
-    vi.doMock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
     vi.doMock('../../function_access_checker.js', () => ({ logAndCheckAccess: vi.fn() }));
     const { TableComponent } = await import('../table_component_builder.js');
     const root = mount();

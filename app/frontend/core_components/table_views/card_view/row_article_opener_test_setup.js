@@ -76,10 +76,6 @@ vi.mock("./row_article_asset_resolver.js", async (importOriginal) => ({
     resolveRowArticleSharedAssetChild: vi.fn(() => null),
 }));
 
-vi.mock("../../dev_tools/function_counter.js", () => ({
-    count_this_function: vi.fn(),
-}));
-
 vi.mock("../../state_stores/table_state_store.js", async (importOriginal) => {
     // The article's restore state compares rows, and names its reading-position
     // fields, the store's own way.

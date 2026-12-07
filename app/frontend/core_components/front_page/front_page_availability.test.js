@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({ request: vi.fn(), auth: vi.fn() }));
 vi.mock('../endpoints/endpoint_router.js', () => ({ endpoint_router: mocks.request }));
 vi.mock('../endpoints/stable_endpoint_router.js', () => ({ fetchAuthModes: mocks.auth, fetchUserPermissions: vi.fn() }));
 vi.mock('../theme.js', () => ({ synchronizeThemePreferenceForAuthState: vi.fn() }));
-vi.mock('../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 
 beforeEach(() => {
     setFrontPageAvailability({});

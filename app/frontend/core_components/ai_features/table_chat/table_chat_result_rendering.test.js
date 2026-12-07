@@ -129,7 +129,7 @@ describe("create_chat_ui", () => {
         });
         await vi.waitFor(() => {
             expect(
-                JSON.parse(localStorage.getItem("gptChatConversation_app_service_catalog"))
+                JSON.parse(sessionStorage.getItem("gptChatConversation_app_service_catalog"))
             ).toEqual({
                 messages: [
                     expect.objectContaining({

@@ -15,7 +15,6 @@ import {
     ensure_private_custom_views_loaded,
 } from '../../navigation/admin_and_user_tools/custom_view_reader.js';
 import { initTabs, openNavTab } from '../../navigation/main_tabs/main_tab_printer.js';
-import { count_this_function } from '../../dev_tools/function_counter.js';
 import { endpoint_router } from '../../endpoints/endpoint_router.js';
 import { DATASET_PREFIX, normalizePath } from '../../navigation/nav_engine/query_params.js';
 import {
@@ -116,7 +115,6 @@ export function resetEarlierVisitForgettingForTests() {
  * 3) Ellei kumpikaan tuota tulosta, avataan oletustaulu.
  */
 export async function load_tables(options = {}) {
-    count_this_function("load_tables");
     cancelPendingStart?.();
     const { forceReload = false, recoveredCatalogue } = options;
 

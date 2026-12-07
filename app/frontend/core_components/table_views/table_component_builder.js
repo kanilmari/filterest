@@ -23,7 +23,6 @@ import {
     generateTransposedTable,
     generateTicketView
 } from './table_layout_builder.js';
-import { count_this_function } from '../dev_tools/function_counter.js';
 import { makeColumnClass } from '../filterbar/filter_list/column_visibility_handler.js';
 import { getTranslationForKey } from '../lang/translation_handler.js';
 import { setLocalizedDatasetText } from './dataset_value_localizer.js';
@@ -149,7 +148,6 @@ export class TableComponent {
      */
 
     appendToNormalView(newData) {
-        count_this_function?.('TableComponent_appendToNormalView');
     
         const tableDiv = this.rootElement.querySelector('.table');
         if (!tableDiv) {
@@ -255,7 +253,6 @@ export class TableComponent {
      * Piirtää komponentin uudelleen nykyisten data-, filtteri- ja näkymäasetusten perusteella.
      */
     render() {
-        count_this_function?.('TableComponent_render');
     
         const menuRef = this.selectionMenu;
         discardInlineEditors(this.rootElement);

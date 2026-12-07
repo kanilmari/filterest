@@ -15,7 +15,6 @@ vi.mock("./dataset_aliases.js", () => ({
     buildDatasetPath: (dataset, prefix = "/") => `${prefix}${dataset}`,
     getInternalDatasetName: dataset => dataset,
 }));
-vi.mock("../../dev_tools/function_counter.js", () => ({ count_this_function: () => {} }));
 vi.mock("../../config_fetcher.js", () => ({ getDefaultViewSync: () => "card" }));
 vi.mock("../../state_stores/table_specs_reader.js", () => ({ getAllSpecs: () => ({}) }));
 vi.mock("../admin_and_user_tools/custom_view_reader.js", () => ({ custom_views: [] }));

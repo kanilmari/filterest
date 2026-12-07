@@ -52,9 +52,6 @@ vi.mock('./card_field_formatter.js', () => ({
     createKeyValueElement: vi.fn(() => document.createElement('div')),
 }));
 
-vi.mock('../../dev_tools/function_counter.js', () => ({
-    count_this_function: vi.fn(),
-}));
 
 vi.mock('../../../ui_config.js', () => ({
     show_more_button_on_cards: false,

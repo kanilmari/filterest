@@ -5,7 +5,7 @@
 // @vitest-environment jsdom
 
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test } from 'vitest';
 import { renderModernCardDetails } from './card_detail_tile_builder.js';
 import { renderSingleLineCardDetails } from './card_detail_single_line_helpers.js';
 import { decorateStandardCardDetailKey } from './card_detail_standard_key_decorator.js';
@@ -14,8 +14,6 @@ import { createRowArticleKeyValueElement, createRowArticleNavigableElement } fro
 import { createKvPairBuilders } from '../../../reusable_components/key_value_container/kv_pair_builder.js';
 import { applySiteLabelValueLayoutSetting } from '../../../reusable_components/key_value_container/label_value_layout.js';
 import { createExperimentalFreeLayoutCard } from '../experimental_free_layout_card/experimental_free_layout_card_view.js';
-
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 
 const builders = createKvPairBuilders({ translate: key => key, decorateKeyElement: decorateStandardCardDetailKey });
 const rendererCases = [

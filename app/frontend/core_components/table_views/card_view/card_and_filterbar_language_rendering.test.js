@@ -29,7 +29,6 @@ import { setResultsCount } from '../../../reusable_components/results_count/resu
 vi.mock('../../endpoints/endpoint_router.js', () => ({ endpoint_router: vi.fn(async () => ({})) }));
 vi.mock('./card_view_printer.js', () => ({ refreshCardLanguages: vi.fn() }));
 vi.mock('../../lang/dev_lang_key_editor.js', () => ({ initDevLangKeyEditor: vi.fn() }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('./row_article_presentation_settings.js', () => ({
     resolveRowArticleTimestampDisplayOptions: vi.fn(async () => ({ locale: 'fi' })),
 }));

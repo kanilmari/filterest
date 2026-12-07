@@ -12,7 +12,6 @@ vi.mock("./card_field_formatter.js", () => ({
 vi.mock("./card_element_builder.js", () => ({
     createShowMoreLink: vi.fn(() => document.createElement("a")),
 }));
-vi.mock("../../dev_tools/function_counter.js", () => ({ count_this_function: vi.fn() }));
 vi.mock("../../../ui_config.js", () => ({ show_more_button_on_cards: false }));
 
 import { addKeywordsSection } from "./card_keyword_builder.js";

@@ -65,6 +65,8 @@ beforeEach(() => {
     invalidateSessionGeneration({ revalidate: false });
     document.body.innerHTML = '<div id="tabs_container"></div>';
     localStorage.clear();
+    // K114: a tab's own sign-in record lives in its session storage; start each test without one.
+    sessionStorage.clear();
     localStorage.setItem('cross_tab_login_sync', 'false');
     mocks.selected = null;
     mocks.request.mockReset().mockResolvedValue(account(42, 'Account A blocks'));

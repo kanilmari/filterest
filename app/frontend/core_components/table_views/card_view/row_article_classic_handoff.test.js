@@ -29,7 +29,6 @@ vi.mock('../../route_permission_checker.js', () => ({
 }));
 vi.mock('../../navigation/root_redirect_handler.js', () => ({ redirectToRootInSpa: vi.fn() }));
 vi.mock('../../lang/translation_handler.js', () => ({ getTranslationForKey: key => key }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../article_view/article_language_editor.js', () => ({ createArticleLanguageEditor: () => null }));
 vi.mock('./row_article_section_defaults.js', () => ({ loadRowArticleSectionDefaults: async () => ({}) }));
 vi.mock('./card_field_formatter.js', () => ({ parseRoleString: () => ({ baseRoles: [] }),

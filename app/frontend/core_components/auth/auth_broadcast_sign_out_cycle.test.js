@@ -52,7 +52,6 @@ vi.mock("../navigation/database_tree/nav_builder.js", () => ({ create_navigation
 vi.mock("../navigation/admin_and_user_tools/custom_view_reader.js", () => ({
     custom_views: [], ensure_private_custom_views_loaded: vi.fn(async () => {}),
 }));
-vi.mock("../dev_tools/function_counter.js", () => ({ count_this_function: vi.fn() }));
 vi.mock("../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js", async () => {
     const store = await import("../state_stores/table_state_store.js");
     return { setUnifiedTableState: store.setUnifiedTableState };

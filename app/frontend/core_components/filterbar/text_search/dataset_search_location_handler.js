@@ -1,9 +1,10 @@
 // dataset_search_location_handler.js
 // Handles dataset-search geolocation helpers and location-row visibility toggles.
-// Bridges browser geolocation/localStorage with registered dataset-search components.
+// Bridges browser geolocation and the tab's session storage with registered dataset-search components.
 // Exists to keep location concerns separate from search rendering and streaming logic.
 import { datasetSearchRegistry } from "./dataset_search_state_reader.js";
 import { parseGpsCoordString } from "./dataset_search_location_handler_helpers.js";
+import { readTabSessionValue } from '../../state_stores/tab_session_storage.js';
 
 export function showLocationRow(tableName) {
     const components = datasetSearchRegistry.get(tableName);
@@ -29,6 +30,7 @@ export async function requestGpsPosition() {
 }
 
 export function getStoredGpsCoords(storageKey) {
-    const raw = localStorage.getItem(storageKey);
+    // K114: coordinates are kept only while the tab is open (browser_data_policy.js).
+    const raw = readTabSessionValue(storageKey);
     return parseGpsCoordString(raw);
 }

@@ -6,7 +6,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const editCellMock = vi.hoisted(() => vi.fn());
-vi.mock('../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../function_access_checker.js', () => ({ logAndCheckAccess: vi.fn() }));
 vi.mock('../lang/translation_handler.js', () => ({
     getTranslationForKey: key => ({

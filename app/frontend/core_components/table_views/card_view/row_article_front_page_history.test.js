@@ -76,9 +76,6 @@ vi.mock("./row_article_asset_resolver.js", async (importOriginal) => ({
     resolveRowArticleSharedAssetChild: vi.fn(() => null),
 }));
 
-vi.mock("../../dev_tools/function_counter.js", () => ({
-    count_this_function: vi.fn(),
-}));
 
 vi.mock("../../navigation/nav_engine/query_params.js", () => ({
     DATASET_PREFIX: "",

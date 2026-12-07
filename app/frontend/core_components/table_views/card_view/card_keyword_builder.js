@@ -5,7 +5,6 @@
 
 import { createKeyValueElement } from "./card_field_formatter.js";
 import { createShowMoreLink } from "./card_element_builder.js";
-import { count_this_function } from "../../dev_tools/function_counter.js";
 import { show_more_button_on_cards } from "../../../ui_config.js";
 import { splitKeywordRoleValue } from "./card_keyword_value_helpers.js";
 import { registerCardResource } from './card_resource_lifecycle.js';
@@ -42,7 +41,6 @@ function observeKeywordContainer(target, onResize) {
 }
 
 function addKeywordsSection(keywords_list, row_item, table_name, container, userOptions = {}) {
-    count_this_function("addKeywordsSection");
     const CARD_MOUNT_EVENT = "easelect:card-mounted";
 
     const { deferResponsiveLayoutMs = 0, rowAddress = null } = userOptions;

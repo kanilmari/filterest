@@ -28,7 +28,6 @@ import {
 } from "./card_field_formatter.js";
 import { resolveRowArticleDisplayedImageRows, resolveRowArticleImageGalleryChild, resolveRowArticleParentImageRows } from "./row_article_asset_resolver.js";
 import { syncRowArticleInlineMedia } from "./row_article_inline_media.js";
-import { count_this_function } from "../../dev_tools/function_counter.js";
 import { setUnifiedTableState } from "../../state_stores/table_state_store.js";
 import { getChosenDatasetView, setChosenDatasetView } from "../../state_stores/dataset_view_choice_saver.js";
 import { articleViewRestoreFieldsForRowChange } from "./row_article_view_restore_state.js";
@@ -105,7 +104,6 @@ export async function openRowArticleView(row_item, table_name, selectedCard = nu
         && (!committed || !document.getElementById(`${table_name}_container`)?.classList.contains('hidden'));
     const canCommit = () => isCurrent() && currentView();
     // Keep the legacy counter key stable until analytics naming is migrated separately.
-    count_this_function("open_big_card_view"); // 🔢
 
     try {
         const activeView = getChosenDatasetView(table_name) || "card";

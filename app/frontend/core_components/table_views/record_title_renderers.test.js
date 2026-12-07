@@ -5,7 +5,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 vi.mock('../endpoints/endpoint_router.js', () => ({ endpoint_router: vi.fn(async () => ({})) }));
 vi.mock('./card_view/card_view_printer.js', () => ({ refreshCardLanguages: vi.fn() }));
-vi.mock('../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('./card_view/row_article_opener.js', () => ({ openRowArticleView: vi.fn() }));
 vi.mock('./card_view/row_article_presentation_settings.js', () => ({
     resolveRowArticleTimestampDisplayOptions: vi.fn(async () => ({ locale: 'en' })),

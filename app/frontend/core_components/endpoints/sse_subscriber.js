@@ -19,6 +19,7 @@ import { hasOpenInlineEditor, getInlineEditorGeneration, setHeldInlineChange,
     subscribeToInlineEditorClose, discardInlineEditors } from '../general_tables/gt_1_row_crud/gt_1_3_row_update/inline_editor_state.js';
 import { preserveTableRefreshSelection } from '../table_views/table_view/table_refresh_selection.js';
 import { subscribeToSessionGeneration } from '../auth/session_generation_store.js';
+import { confirmSessionEndWithServer } from '../auth/session_end_reset.js';
 
 const RECONNECT_BASE_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 15000;
@@ -243,7 +244,10 @@ function handleRowChangeEvent(event) {
 
 function handleSessionEndedEvent() {
     // Stop this page's stream without changing the shared sign-in flow. The
-    // next request will meet the normal authentication boundary.
+    // next request will meet the normal authentication boundary. The stream
+    // also says this when a sign-in could not be confirmed for a moment, so
+    // the reader's data goes only once auth modes confirm the end (K114).
+    void confirmSessionEndWithServer();
     sessionEnded = true;
     cancelStatusProbe();
     cleanupReconnectTimer();

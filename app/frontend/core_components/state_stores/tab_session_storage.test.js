@@ -56,7 +56,6 @@ vi.mock("../config_fetcher.js", () => ({
     getDefaultDatasetSortSync: () => ({ column: "__newest", direction: "DESC" }),
     getDefaultViewSync: () => "table",
 }));
-vi.mock("../dev_tools/function_counter.js", () => ({ count_this_function: vi.fn() }));
 
 /** A browser whose session storage refuses every read and write. */
 function refuseSessionStorage() {

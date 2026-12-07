@@ -13,7 +13,6 @@ import { bindArticleViewActivation } from "./article_view_access.js";
 import { bindImageFirstViewActivation, refreshCardListImageAffordance } from "./image_first_view_activation.js";
 import { setRowArticleImageCaption } from "./row_article_image_caption.js";
 import { createKeyValueElement } from "./card_field_formatter.js";
-import { count_this_function } from "../../dev_tools/function_counter.js";
 import {
     show_more_button_on_cards,
     predictCardImageCssWidth,
@@ -32,7 +31,6 @@ import { removeHeadingsFromCardDescription } from "./card_description_heading_re
 /* ----------------------------------------------------------- */
 /** Palauttaa Google Maps -Embed-iframe-src-osoitteen. */
 function generateGoogleMapsEmbedSrcFromRow(rowItem) {
-    count_this_function("generateGoogleMapsEmbedSrcFromRow");
     return buildGoogleMapsEmbedUrl(rowItem);
 }
 
@@ -285,7 +283,6 @@ function addDescriptionSection(
     container,
     { rowAddress = null } = {}
 ) {
-    count_this_function("addDescriptionSection");
 
     if (description_entries.length === 0) return;
 

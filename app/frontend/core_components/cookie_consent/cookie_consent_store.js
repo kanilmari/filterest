@@ -3,8 +3,9 @@
 // Connects the banner, the settings links and consent-gated content such as embedded maps.
 // Keeps optional content off until the visitor allows it, and asks again after a year or a new category.
 
-// Storing the choice itself is necessary for honouring it, so it needs no consent.
-export const COOKIE_CONSENT_STORAGE_KEY = "filterest_cookie_consent_v1";
+// The storage key is a device setting that every sign-out and ended session keeps (K114).
+import { COOKIE_CONSENT_STORAGE_KEY } from "../state_stores/browser_data_policy.js";
+export { COOKIE_CONSENT_STORAGE_KEY };
 
 // Bump when an optional category is added or its meaning changes; every visitor is asked again.
 export const COOKIE_CONSENT_POLICY_VERSION = 1;

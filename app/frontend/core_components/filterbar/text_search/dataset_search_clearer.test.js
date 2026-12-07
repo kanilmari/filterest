@@ -115,7 +115,8 @@ describe("clearCommittedDatasetSearch", () => {
             "",
             "clear-committed-search"
         );
-        expect(localStorage.getItem("int_search_draft_tasks")).toBe("");
+        // K114: the unfinished search lives in the tab's session storage.
+        expect(sessionStorage.getItem("int_search_draft_tasks")).toBe("");
         expect(ongoingSearchResultsMock.tasks).toBeNull();
         expect(document.querySelector("#tasks_search_ai_table")).toBeNull();
         expect(document.querySelector("#tasks_search_ai_cards")).toBeNull();

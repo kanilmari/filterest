@@ -35,6 +35,10 @@ import {
 } from "./dataset_search_clearer.js";
 import { bindSearchClearButton, createSearchClearButton } from "./search_clear_button.js";
 import { bindDatasetSiteSearch } from "./dataset_site_search_binding.js";
+import {
+    BROWSER_DATA_CLEARED_EVENT, browserDataClearCount, TAB_ONLY_KEY_PREFIXES,
+} from "../../state_stores/browser_data_policy.js";
+import { readTabSessionValue, removeTabSessionValue, writeTabSessionValue } from "../../state_stores/tab_session_storage.js";
 import { isSiteSearchDataset } from "../../front_page/site_search_scope.js";
 
 export const DEFAULT_SEARCH_CLASSES = {
@@ -234,19 +238,20 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     leftColumn.appendChild(locationRow);
     wrapper.appendChild(leftColumn);
 
-    const STORAGE_KEY_HISTORY = `int_search_history_${tableName}`;
-    const STORAGE_KEY_DRAFT = `int_search_draft_${tableName}`;
-    const STORAGE_KEY_LOCATION = `int_search_use_location_${tableName}`;
-    const STORAGE_KEY_GPS = `int_search_gps_${tableName}`;
+    // K114: history, the unfinished search and location last only while the tab is open.
+    const STORAGE_KEY_HISTORY = `${TAB_ONLY_KEY_PREFIXES.searchHistory}${tableName}`;
+    const STORAGE_KEY_DRAFT = `${TAB_ONLY_KEY_PREFIXES.searchDraft}${tableName}`;
+    const STORAGE_KEY_LOCATION = `${TAB_ONLY_KEY_PREFIXES.searchLocationChoice}${tableName}`;
+    const STORAGE_KEY_GPS = `${TAB_ONLY_KEY_PREFIXES.searchLocation}${tableName}`;
     let history = [];
     let placeholderFadeTimer = 0;
     let placeholderFadeElement = null;
     try {
-        history = JSON.parse(localStorage.getItem(STORAGE_KEY_HISTORY)) || [];
+        history = JSON.parse(readTabSessionValue(STORAGE_KEY_HISTORY)) || [];
     } catch {
         history = [];
     }
-    const savedDraft = localStorage.getItem(STORAGE_KEY_DRAFT);
+    const savedDraft = readTabSessionValue(STORAGE_KEY_DRAFT);
     const urlParams = getParams(tableName);
     if (urlParams.search !== undefined) {
         globalSearchInput.value = urlParams.search;
@@ -262,10 +267,10 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     globalSearchInput.value = seededValue;
     if (
         useLocationCheckbox &&
-        localStorage.getItem(STORAGE_KEY_LOCATION) !== null
+        readTabSessionValue(STORAGE_KEY_LOCATION) !== null
     ) {
         useLocationCheckbox.checked =
-            localStorage.getItem(STORAGE_KEY_LOCATION) === "true";
+            readTabSessionValue(STORAGE_KEY_LOCATION) === "true";
     }
     const seededUseLocation = datasetSearchLocationState.initialize(
         tableName,
@@ -276,6 +281,18 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     }
     let historyIndex = null;
     let currentDraft = "";
+    // K114: after sign-out or an ended session the recalled searches are gone,
+    // so Arrow Up cannot write an earlier reader's term back as a draft.
+    addManagedListener(window, BROWSER_DATA_CLEARED_EVENT, () => {
+        history = [];
+        historyIndex = null;
+        currentDraft = "";
+        // The field's own text and the shared query it would submit are the
+        // earlier reader's too; neither the next edit nor Enter may save them.
+        globalSearchInput.value = "";
+        datasetSearchState.set(tableName, "", componentId);
+        clearControl?.sync();
+    });
 
     function clearPlaceholderFade() {
         clearTimeout(placeholderFadeTimer);
@@ -306,14 +323,17 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         if (!useLocationCheckbox.checked) return null;
         const cached = getStoredGpsCoords(STORAGE_KEY_GPS);
         if (cached) return cached;
+        const clearsBefore = browserDataClearCount();
         try {
             const { lat, lon } = await requestGpsPosition();
-            localStorage.setItem(STORAGE_KEY_GPS, `${lat},${lon}`);
+            // K114: an answer arriving after sign-out or an ended session is not written back.
+            if (destroyed || browserDataClearCount() !== clearsBefore) return null;
+            writeTabSessionValue(STORAGE_KEY_GPS, `${lat},${lon}`);
             return { lat, lon };
         } catch (err) {
             console.warn("GPS-kysely epäonnistui:", err);
             useLocationCheckbox.checked = false;
-            localStorage.setItem(STORAGE_KEY_LOCATION, "false");
+            writeTabSessionValue(STORAGE_KEY_LOCATION, "false");
             datasetSearchLocationState.set(tableName, false, componentId);
             return null;
         }
@@ -365,13 +385,14 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         const useLocation = hasDatasetAiSearchPermission() && useLocationCheckbox
             ? datasetSearchLocationState.get(tableName)
             : false;
+        const clearsBefore = browserDataClearCount();
         const gpsCoords = useLocation ? await ensureGpsIfNeeded() : null;
+        // K114: the reader's data was cleared while the location was awaited
+        // (sign-out or an ended session); this search no longer belongs to them.
+        if (destroyed || browserDataClearCount() !== clearsBefore) return;
         if (history[history.length - 1] !== query) history.push(query);
-        localStorage.setItem(
-            STORAGE_KEY_HISTORY,
-            JSON.stringify(history.slice(-50))
-        );
-        localStorage.removeItem(STORAGE_KEY_DRAFT);
+        writeTabSessionValue(STORAGE_KEY_HISTORY, JSON.stringify(history.slice(-50)));
+        removeTabSessionValue(STORAGE_KEY_DRAFT);
         historyIndex = null;
 
         const params = getParams(tableName);
@@ -407,7 +428,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
             globalSearchInput.value,
             componentId
         );
-        localStorage.setItem(STORAGE_KEY_DRAFT, globalSearchInput.value);
+        writeTabSessionValue(STORAGE_KEY_DRAFT, globalSearchInput.value);
         // Erasing the whole field expresses the same intent as the clear
         // button: the dataset returns to its ordinary results immediately,
         // instead of leaving the previous search's rows on screen.
@@ -423,10 +444,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     if (useLocationCheckbox) {
         addManagedListener(useLocationCheckbox, "change", async () => {
             const nextChecked = useLocationCheckbox.checked;
-            localStorage.setItem(
-                STORAGE_KEY_LOCATION,
-                nextChecked
-            );
+            writeTabSessionValue(STORAGE_KEY_LOCATION, nextChecked);
             datasetSearchLocationState.set(tableName, nextChecked, componentId);
             if (nextChecked) {
                 await ensureGpsIfNeeded();
@@ -441,9 +459,9 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         const newVal = params.search || "";
         datasetSearchState.set(tableName, newVal, "query-param-sync");
         if (newVal === "") {
-            localStorage.removeItem(STORAGE_KEY_DRAFT);
+            removeTabSessionValue(STORAGE_KEY_DRAFT);
         } else {
-            localStorage.setItem(STORAGE_KEY_DRAFT, newVal);
+            writeTabSessionValue(STORAGE_KEY_DRAFT, newVal);
         }
         syncCommittedSearchControls();
     }

@@ -14,7 +14,9 @@ export const SIDE_MENU_TAB_SHAPE_ATTRIBUTE = "data-side-menu-tab-shape";
 // initTabs marks the menu rendered for the current catalogue; until then its buttons do not decide.
 export const SIDE_MENU_RENDERED_ATTRIBUTE = "data-side-menu-rendered";
 // The browser's last decision: one rounded/box choice, no dataset names or rights (kept across sign-out).
-export const SIDE_MENU_TAB_SHAPE_STORAGE_KEY = "side_menu_tab_shape";
+// The key is a device setting every clear keeps; browser_data_policy.js names it.
+import { SIDE_MENU_TAB_SHAPE_STORAGE_KEY } from "../../state_stores/browser_data_policy.js";
+export { SIDE_MENU_TAB_SHAPE_STORAGE_KEY };
 const STORAGE_KEY = SIDE_MENU_TAB_SHAPE_STORAGE_KEY;
 const THEMES = ["light", "dark"];
 // Table views (owner 2026-11-22: Taulu, Lista, Vertailu, and the legacy list key): like a picture, one menu

@@ -86,7 +86,6 @@ vi.mock("../../table_views/card_view/card_field_formatter.js", () => ({
 }));
 vi.mock("../../table_views/card_view/card_edit_reconciler.js", () => ({ rebaseSavedCardDraftFields: vi.fn() }));
 vi.mock("../../table_views/card_view/row_article_asset_resolver.js", () => ({ resolveRowArticleParentImageRows: () => [] }));
-vi.mock("../../dev_tools/function_counter.js", () => ({ count_this_function: vi.fn() }));
 vi.mock("../../table_views/card_view/row_article_content_builder.js", () => ({
     buildRowArticleContent: async row => {
         const rowArticleContentElement = document.createElement("div");

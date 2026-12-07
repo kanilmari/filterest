@@ -25,7 +25,6 @@ vi.mock('./card_avatar_builder.js', () => ({
 }));
 vi.mock('./row_article_opener.js', () => ({ openRowArticleView: vi.fn() }));
 vi.mock('./image_first_view_activation.js', () => ({ bindImageFirstViewActivation: vi.fn() }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../../../ui_config.js', () => ({
     show_more_button_on_cards: false,
     predictCardImageCssWidth: vi.fn(() => 300),

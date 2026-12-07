@@ -4,7 +4,6 @@
 // Exists to keep related-record formatting isolated from the main card element builder.
 
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
-import { count_this_function } from '../../dev_tools/function_counter.js';
 import { extractLangValue } from '../../../reusable_components/lang_value_reader.js';
 import { getLanguageWithBrowserFallback } from '../../state_stores/lang_preference_reader.js';
 import { formatTimestampDisplayParts } from '../timestamp_display_formatter.js';
@@ -12,8 +11,6 @@ import {
     getTemporalValueKind,
     TEMPORAL_KIND_TIMESTAMP,
 } from '../temporal_value_formatter.js';
-
-count_this_function('createRelatedRecordCard'); // 🔢
 
 const RELATED_RECORD_HEADER_ROLE = 'header';
 const RELATED_RECORD_ID_COLUMN = 'id';

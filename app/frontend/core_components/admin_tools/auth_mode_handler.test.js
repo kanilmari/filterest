@@ -6,7 +6,6 @@
 
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 
-const countThisFunctionMock = vi.fn();
 const fetchAuthModesMock = vi.fn();
 const fetchUserPermissionsMock = vi.fn();
 const hasRoutePermissionMock = vi.fn();
@@ -14,9 +13,6 @@ const synchronizeThemePreferenceForAuthStateMock = vi.fn();
 
 async function loadModule() {
   vi.resetModules();
-  vi.doMock('../dev_tools/function_counter.js', () => ({
-    count_this_function: countThisFunctionMock,
-  }));
   vi.doMock('../endpoints/stable_endpoint_router.js', () => ({
     fetchAuthModes: fetchAuthModesMock,
     fetchUserPermissions: fetchUserPermissionsMock,
@@ -34,7 +30,6 @@ describe('auth_mode_handler', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
-    countThisFunctionMock.mockReset();
     fetchAuthModesMock.mockReset();
     fetchUserPermissionsMock.mockReset();
     hasRoutePermissionMock.mockReset();
@@ -140,7 +135,6 @@ describe('auth_mode_handler', () => {
 
     await mod.setAuthModes();
 
-    expect(countThisFunctionMock).toHaveBeenCalledWith('setAuthModes');
     expect(fetchAuthModesMock).toHaveBeenCalledWith();
     expect(fetchUserPermissionsMock).toHaveBeenCalledWith();
     expect(synchronizeThemePreferenceForAuthStateMock).toHaveBeenCalledWith(true);
@@ -295,5 +289,61 @@ describe('auth_mode_handler', () => {
 
     localStorage.removeItem('button_state');
     expect(() => mod.getButtonState()).toThrow('button_state not found in localStorage');
+  });
+
+  // K114: a session that ended while the reader was away leaves no more behind than sign-out.
+  describe('session ended since the last visit', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    function seedReaderData(buttonState) {
+      localStorage.setItem('button_state', buttonState);
+      localStorage.setItem('recently_viewed_tabs', '["app_travel"]');
+      localStorage.setItem('theme', 'dark');
+      sessionStorage.setItem('int_search_history_app_travel', '["nikko"]');
+    }
+
+    test('a sign-in the server no longer knows clears the reader and keeps device settings', async () => {
+      seedReaderData('logout');
+      fetchAuthModesMock.mockResolvedValue({ needs_button: 'login' });
+      const mod = await loadModule();
+      await mod.setAuthModes();
+      expect(localStorage.getItem('recently_viewed_tabs')).toBeNull();
+      expect(sessionStorage.getItem('int_search_history_app_travel')).toBeNull();
+      expect(localStorage.getItem('theme')).toBe('dark');
+      expect(localStorage.getItem('button_state')).toBe('login');
+      expect(Number(localStorage.getItem('filterest_session_used_at'))).toBeGreaterThan(0);
+    });
+
+    test.each([
+      ['a guest back after the session lifetime', 'login', 'login', 8 * DAY, true],
+      ['a guest back within the session lifetime', 'login', 'login', 6 * DAY, false],
+      ['a reader still signed in', 'logout', 'logout', 30 * DAY, false],
+      ['a guest who signs in', 'login', 'logout', DAY, false],
+    ])('%s', async (_label, stored, answered, away, cleared) => {
+      seedReaderData(stored);
+      localStorage.setItem('filterest_session_used_at', String(Date.now() - away));
+      fetchAuthModesMock.mockResolvedValue({ needs_button: answered });
+      fetchUserPermissionsMock.mockResolvedValue({ endpoints: [] });
+      const mod = await loadModule();
+      await mod.setAuthModes();
+      expect(localStorage.getItem('recently_viewed_tabs') === null).toBe(cleared);
+      expect(localStorage.getItem('theme')).toBe('dark');
+      expect(Date.now() - Number(localStorage.getItem('filterest_session_used_at'))).toBeLessThan(DAY);
+    });
+
+    test('leftovers of tab-only values and the retired call counter are removed from local storage', async () => {
+      localStorage.setItem('int_search_history_app_travel', '["old"]');
+      localStorage.setItem('int_search_gps_app_travel', '60.1,24.9');
+      localStorage.setItem('gptChatConversation_app_travel', '{"messages":[]}');
+      localStorage.setItem('function_counts', '{"openNavTab":3}');
+      localStorage.setItem('app_travel_tableMeta', '{}');
+      fetchAuthModesMock.mockResolvedValue({ needs_button: 'login' });
+      const mod = await loadModule();
+      await mod.setAuthModes();
+      for (const key of ['int_search_history_app_travel', 'int_search_gps_app_travel',
+        'gptChatConversation_app_travel', 'function_counts']) {
+        expect(localStorage.getItem(key)).toBeNull();
+      }
+      expect(localStorage.getItem('app_travel_tableMeta')).toBe('{}');
+    });
   });
 });

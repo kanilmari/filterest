@@ -10,7 +10,9 @@ import { translatePage } from "../lang/translation_handler.js";
 import { getLanguageWithBrowserFallback } from "../state_stores/lang_preference_reader.js";
 
 /** Browser-local choice: "frosted" or "solid"; absent means the site default (solid). */
-export const BAR_SURFACE_STORAGE_KEY = "filterest_experimental_bar_surface_v1";
+// The key is a device setting every clear keeps; browser_data_policy.js names it.
+import { BAR_SURFACE_STORAGE_KEY } from "../state_stores/browser_data_policy.js";
+export { BAR_SURFACE_STORAGE_KEY };
 /** The root attribute bar_surface_frosted.css reads. index.html sets it before first paint. */
 export const BAR_SURFACE_ATTRIBUTE = "data-bar-surface";
 export const BAR_SURFACE_SWITCH_ID = "barSurfaceExperimentSwitch";

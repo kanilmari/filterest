@@ -15,9 +15,6 @@ vi.mock("./dataset_aliases.js", () => ({
     getPublicDatasetName: (datasetName) => datasetName,
 }));
 
-vi.mock("../../dev_tools/function_counter.js", () => ({
-    count_this_function: vi.fn(),
-}));
 vi.mock("../../config_fetcher.js", () => ({ getDefaultViewSync: () => "card" }));
 vi.mock("../../state_stores/table_specs_reader.js", () => ({ getAllSpecs: () => ({}) }));
 

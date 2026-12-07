@@ -61,6 +61,20 @@ export function publishSessionChange(reason) {
     publishAuthInvalidation({ reason });
 }
 
+/**
+ * Every auth-modes answer renews the session; one that shows it ended runs
+ * sign-out's clearing in this running page (K114). Only an answer the current
+ * generation still stands behind counts, checked again after the lazy import
+ * (that module subscribes to this one). Not awaited, so validation keeps its timing.
+ */
+function noteAnswerLater(answered, answeredGeneration) {
+    void import('./session_end_reset.js')
+        .then(({ noteAuthModesAnswer }) => {
+            if (generation === answeredGeneration) noteAuthModesAnswer(answered, { inPage: true });
+        })
+        .catch(error => console.warn('Checking the session against its auth-modes answer failed.', error));
+}
+
 /** A cold bootstrap is already validated. A resumed document must ask the server
  * before Home can reuse visible content or issue a new facade request.
  */
@@ -79,12 +93,15 @@ export function revalidateSessionIdentity({ requireIdentity = false } = {}) {
             suppressAuthRedirect: true };
         const modes = await endpoint_router('fetchAuthModes', options);
         if (!['login', 'logout'].includes(modes?.needs_button)) throw new Error('session_unverified');
+        const answered = modes.needs_button;
         let viewerID = 1;
         if (modes.needs_button === 'logout') {
             const profile = await endpoint_router('fetchUserProfile', options);
             viewerID = profile?.user_id;
             if (!Number.isInteger(viewerID) || viewerID <= 1) throw new Error('session_unverified');
         } else if (modes.login_required_for_browse) {
+            // A guest answer on a site that requires sign-in: the sign-in ended (K114).
+            noteAnswerLater(modes.needs_button, checking.generation);
             throw new Error('session_ended');
         }
         if (generation !== checking.generation || checking.controller.signal.aborted) {
@@ -92,6 +109,7 @@ export function revalidateSessionIdentity({ requireIdentity = false } = {}) {
         }
         needsValidation = false;
         confirmIdentity(viewerID);
+        noteAnswerLater(answered, checking.generation);
         return generation;
     })().finally(() => {
         clearTimeout(timeout);

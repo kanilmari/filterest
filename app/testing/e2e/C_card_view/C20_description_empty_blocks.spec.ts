@@ -18,7 +18,6 @@ const stubs: Record<string, string> = {
   [cardRoot + 'card_avatar_builder.js']: 'export function createImageElement() {} export function create_seeded_avatar() {} export function updateCardImageFrame() {}',
   [cardRoot + 'row_article_opener.js']: 'export function openRowArticleView() {}',
   [cardRoot + 'image_first_view_activation.js']: 'export function bindImageFirstViewActivation() {}',
-  '/frontend/core_components/dev_tools/function_counter.js': 'export function count_this_function() {}',
   '/frontend/icons/icon_loader.js': 'export function setElementSvgContent() {}',
   '/frontend/core_components/route_permission_checker.js': 'export function hasRoutePermission() { return true; }',
   '/frontend/ui_config.js': 'export const show_more_button_on_cards = false; export function predictCardImageCssWidth() { return 300; } export function resolveCardMediaFolderForImageWidth() { return "1000"; }',

@@ -16,7 +16,6 @@ import { parseRoleString, createKeyValueElement, format_column_name, createTicke
 import { isTicketStatusField, resolveCardFieldDisplayValue } from "./card_field_formatter_helpers.js";
 import { expandForeignKeyDetailEntries } from "./relation_detail_helpers.js";
 import { isEmptyCardFieldValue, mountCardFieldGroup, selectCardFieldEntries } from "./card_field_presentation.js";
-import { count_this_function } from "../../dev_tools/function_counter.js";
 import { makeColumnClass } from "../../filterbar/filter_list/column_visibility_handler.js";
 import { always_show_empty_fields_on_cards, show_more_button_on_cards } from "../../../ui_config.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
@@ -39,7 +38,6 @@ export async function createSingleCard(
     chosenLanguage = null,
     viewKey = "card"
 ) {
-count_this_function("createSingleCard");
     const appearanceToken = datasetAppearanceState.capture(table_name);
     const chosenLang = chosenLanguage || getLanguageWithBrowserFallback();
     const collectEmptyFields = viewKey === "card" || always_show_empty_fields_on_cards;
@@ -525,7 +523,6 @@ for (const role of baseRoles) {
         );
         let disposeDetails;
         try {
-            count_this_function("createSingleCard_renderKV");
             const expandedDetailsEntries = expandForeignKeyDetailEntries(
                 details_entries.sort((a, b) => a.suffix_number - b.suffix_number),
                 row_item, data_types

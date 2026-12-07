@@ -109,6 +109,31 @@ afterEach(() => {
 });
 
 describe('standalone login startup', () => {
+    // K114: only a browser that is not signed in is shown this page, so a remembered
+    // sign-in means it ended (on sites that require sign-in, before the app could see it).
+    test.each([['remembered sign-in', 'logout', true], ['guest', 'login', false]])(
+        'a %s browser (button_state %s) has its stored data cleared: %s', async (_label, buttonState, cleared) => {
+            localStorage.clear();
+            localStorage.setItem('button_state', buttonState);
+            localStorage.setItem('theme', 'dark');
+            localStorage.setItem('dataset_query_params', '{"app_travel":{"search":"nikko"}}');
+            await loadStartup();
+            expect(localStorage.getItem('dataset_query_params') === null).toBe(cleared);
+            expect(localStorage.getItem('theme')).toBe('dark');
+            expect(localStorage.getItem('button_state')).toBe(cleared ? 'login' : buttonState);
+            localStorage.clear();
+        });
+
+    test('a sign-in another tab completed while this page loaded is left alone', async () => {
+        localStorage.clear();
+        localStorage.setItem('button_state', 'logout');
+        localStorage.setItem('dataset_query_params', '{"app_travel":{"search":"nikko"}}');
+        localStorage.setItem('filterest_session_used_at', String(Date.now()));
+        await loadStartup();
+        expect(localStorage.getItem('dataset_query_params')).not.toBeNull();
+        localStorage.clear();
+    });
+
     test.each(['pending', 'failed'])('binds submit and both reveal controls with %s icon requests', async (state) => {
         if (state === 'failed') ensureIcons.mockRejectedValue(new Error('asset connection aborted'));
         await loadStartup();

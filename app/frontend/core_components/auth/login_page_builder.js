@@ -31,13 +31,36 @@ import {
     computeStandaloneLoginBackTarget,
     applyLoginLangKey,
 } from "./login_page_builder_helpers.js";
-import { publishAuthLogin } from "./auth_broadcast.js";
+import { publishAuthInvalidation, publishAuthLogin } from "./auth_broadcast.js";
 import { isCrossTabLoginSyncEnabled } from "../config_fetcher.js";
 import { initializeStandaloneLoginShell } from "./login_page_shell_builder.js";
 import { initializeAuthSessionNotice } from './auth_session_notice_handler.js';
 import { authPreferenceControlsReady } from "./auth_preference_controls.js";
 import { startCookieConsent } from "../cookie_consent/cookie_consent_banner.js";
 import { readCookieConsentSettingsMeta } from "../cookie_consent/cookie_consent_site_settings.js";
+import {
+    clearUserBrowserData, SESSION_ENDED_REASON, sessionUseRecordedSince, sharedStateSignedIn, tabRecordsSignIn,
+} from "../state_stores/browser_data_policy.js";
+
+// K114: the server sends signed-in readers away from this page, so a browser
+// that still remembers a sign-in here has lost it (expired or revoked; sites
+// that require sign-in send such a browser straight here). Clear it as
+// sign-out does, before anyone signs in on top of it, and tell the other tabs.
+// A sign-in another tab completed while this page loaded recorded its answer
+// after this page started, so that one is left alone.
+const tabWasSignedIn = tabRecordsSignIn();
+const browserWasSignedIn = sharedStateSignedIn();
+if (tabWasSignedIn || browserWasSignedIn) {
+    const pageStarted = Math.floor(globalThis.performance?.timeOrigin ?? Date.now());
+    // Only a sign-in elsewhere writes the shared signed-in state after its answer.
+    const signedInElsewhereMeanwhile = browserWasSignedIn && sessionUseRecordedSince(pageStarted);
+    try {
+        if (!signedInElsewhereMeanwhile) void clearUserBrowserData().catch(() => {});
+        // This tab's own storage belonged to the ended sign-in in every case.
+        else sessionStorage.clear();
+    } catch { /* A refusing storage holds nothing of the ended sign-in to clear. */ }
+    if (!signedInElsewhereMeanwhile) publishAuthInvalidation({ reason: SESSION_ENDED_REASON });
+}
 
 if (document.documentElement.dataset.shellBootProbe === '--filterest-auth-css-applied') {
     window.__filterestShellBoot?.evaluated();

@@ -19,9 +19,13 @@ afterEach(() => { loadedSubscriber?.clearSSEActiveDataset(); vi.useRealTimers();
 const sessionListeners = [];
 const fetchMock = vi.fn();
 const saveCellMock = vi.fn();
+const confirmSessionEndMock = vi.fn(async () => false);
 
 async function loadModule(useRealRefresh = false) {
     vi.resetModules();
+    // K114: the stream's session_ended is confirmed through auth modes (session_end_reset.test.js).
+    confirmSessionEndMock.mockClear();
+    vi.doMock('../auth/session_end_reset.js', () => ({ confirmSessionEndWithServer: confirmSessionEndMock }));
     vi.doMock('../auth/session_generation_store.js', async importOriginal => ({
         ...(await importOriginal()),
         subscribeToSessionGeneration: listener => { sessionListeners.push(listener); return () => {}; },
@@ -126,7 +130,10 @@ describe('sse_subscriber', () => {
 
         expect(eventSourceCloseMock).toHaveBeenCalledTimes(1);
         expect(globalThis.EventSource).toHaveBeenCalledTimes(1);
+        // K114: the stream alone does not clear the reader's data; it asks auth
+        // modes to confirm the end first (session_end_reset.test.js).
         expect(localStorage.getItem('button_state')).toBe('logout');
+        expect(confirmSessionEndMock).toHaveBeenCalledOnce();
     });
 
     test('cancels pending refresh and reconnect timers when the sign-in ends', async () => {

@@ -17,7 +17,6 @@ import { refreshReadingHyphenation, setReadingHyphenation } from '../../../reusa
 
 vi.mock('../../endpoints/endpoint_router.js', () => ({ endpoint_router: vi.fn(async () => ({})) }));
 vi.mock('./card_view_printer.js', () => ({ refreshCardLanguages: vi.fn() }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 
 const FI = 'tietojenkäsittelyjärjestelmä';
 const EN = 'internationalization';

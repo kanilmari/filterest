@@ -48,10 +48,6 @@ vi.mock("../../navigation/main_tabs/main_tab_printer.js", () => ({
     initTabs: mocks.initTabs,
 }));
 
-vi.mock("../../dev_tools/function_counter.js", () => ({
-    count_this_function: mocks.countThisFunction,
-}));
-
 vi.mock("../../endpoints/endpoint_router.js", () => ({
     endpoint_router: mocks.endpointRouter,
 }));

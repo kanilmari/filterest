@@ -5,7 +5,6 @@
 
 import { handle_all_navigation } from "../nav_engine/navigation_handler.js";
 import { custom_views } from "../admin_and_user_tools/custom_view_reader.js";
-import { count_this_function } from "../../dev_tools/function_counter.js";
 import { handleLoginShellEntry } from "../../auth/login_shell_entry.js";
 import { requestLoginRedirect } from "../../auth/login_redirect_handler.js";
 import { showRequestFailureNotice } from "../../error_and_status_handling/request_failure_notice.js";
@@ -540,7 +539,6 @@ function createSVGTabButton(tabElement, buttonText, iconPathD, iconKey = "") {
  * @param {boolean} [options.forceReload]     – pakota näkymän sisältö renderöitymään uudelleen
  */
 export async function openNavTab(tableName, options = {}) {
-    count_this_function("openNavTab");
 
     const { skipNavigation = false, skipUrlUpdate = false, forceReload = false, replacementParams, replaceUrl = false } = options;
 

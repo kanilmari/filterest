@@ -23,7 +23,6 @@ vi.mock('../../route_permission_checker.js', () => ({
 }));
 vi.mock('../../user_tools/current_user_profile_fetcher.js', () => ({ fetchCurrentUserProfile: async () => ({ user_id: 1 }) }));
 vi.mock('../../lang/translation_handler.js', () => ({ getTranslationForKey: key => key }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../../filterbar/filter_bar_builder.js', () => ({ create_filter_bar: () => null }));
 vi.mock('../../filterbar/filter_list/column_visibility_handler.js', () => ({ applyColumnVisibility: vi.fn() }));
 vi.mock('../../filterbar/filter_list/active_filter_tag_printer.js', () => ({ renderActiveFilters: vi.fn() }));

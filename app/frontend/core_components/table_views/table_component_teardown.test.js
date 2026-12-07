@@ -6,7 +6,6 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-vi.mock('../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../function_access_checker.js', () => ({ logAndCheckAccess: vi.fn() }));
 vi.mock('../lang/translation_handler.js', () => ({ getTranslationForKey: key => key }));
 vi.mock('../../reusable_components/notifications/toast_notification_printer.js', () => ({

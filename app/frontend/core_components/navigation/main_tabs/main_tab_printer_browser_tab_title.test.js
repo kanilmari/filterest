@@ -27,7 +27,6 @@ vi.mock("./main_tab_active_state.js", () => ({
 }));
 
 vi.mock("../admin_and_user_tools/custom_view_reader.js", () => ({ custom_views: {} }));
-vi.mock("../../dev_tools/function_counter.js", () => ({ count_this_function: vi.fn() }));
 vi.mock("../../../ui_config.js", () => ({
     NAVBAR_WIDTH_THRESHOLD: 1850,
     NAVTAB_BUTTON_BREAKPOINT_PX: 768,

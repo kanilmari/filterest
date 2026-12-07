@@ -109,3 +109,19 @@ test('invalid or cancelled verification never exposes a private preference ident
     await expect(pending).rejects.toThrow('Session changed');
     expect(getVerifiedSessionIdentity()).toBeNull();
 });
+
+// K114: every auth-modes answer a running page receives is checked for an ended session.
+test('a guest answer on a site that requires sign-in clears a tab that was signed in', async () => {
+    localStorage.setItem('button_state', 'logout');
+    localStorage.setItem('recently_viewed_tabs', '["app_travel"]');
+    localStorage.setItem('theme', 'dark');
+    mocks.request.mockImplementation(async route => route === 'fetchAuthModes'
+        ? { needs_button: 'login', login_required_for_browse: true } : accountA);
+    invalidateSessionGeneration({ reason: 'resume' });
+    await expect(revalidateSessionIdentity()).rejects.toThrow('session_ended');
+    await vi.waitFor(() => expect(localStorage.getItem('recently_viewed_tabs')).toBeNull());
+    expect(localStorage.getItem('theme')).toBe('dark');
+    expect(mocks.invalidation).toHaveBeenCalledWith({ reason: 'session-ended' });
+    localStorage.clear();
+    sessionStorage.clear();
+});

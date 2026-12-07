@@ -11,10 +11,6 @@ function displayDateTime(dateText, timeText) {
     return `${dateText}${DATE_TIME_DISPLAY_SEPARATOR}${timeText}`;
 }
 
-vi.mock("../../dev_tools/function_counter.js", () => ({
-    count_this_function: vi.fn(),
-}));
-
 vi.mock("../../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js", () => ({
     setUnifiedTableState: vi.fn(),
 }));

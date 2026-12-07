@@ -31,10 +31,6 @@ vi.mock("../../endpoints/endpoint_router.js", () => ({
     endpoint_router: mocks.endpointRouter,
 }));
 
-vi.mock("../../dev_tools/function_counter.js", () => ({
-    count_this_function: vi.fn(),
-}));
-
 vi.mock("../../lang/translation_handler.js", () => ({
     getTranslationForKey: (key) => key,
 }));

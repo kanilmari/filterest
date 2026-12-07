@@ -110,7 +110,6 @@ vi.mock('../state_stores/table_specs_reader.js', async original => ({
     getAllSpecs: getAllSpecsMock,
 }));
 
-vi.mock('../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../function_access_checker.js', () => ({ logAndCheckAccess: vi.fn() }));
 vi.mock('../lang/translation_handler.js', () => ({ getTranslationForKey: key => key }));
 vi.mock('../general_tables/gt_1_row_crud/gt_1_3_row_update/cell_editor.js', () => ({ editCell: vi.fn() }));

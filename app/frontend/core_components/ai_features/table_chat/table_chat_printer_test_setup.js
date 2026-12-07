@@ -107,6 +107,8 @@ export function resetTableChatPrinterTest() {
     hasCachedSearchResultsMock.mockReturnValue(false);
     sortCachedSearchResultsMock.mockResolvedValue(true);
     localStorage.clear();
+    // K114: the chat's copy lives in the tab's session storage.
+    sessionStorage.clear();
     document.documentElement.lang = "en";
     document.head.innerHTML = "";
     document.body.innerHTML = `<div id="chat-host"></div>`;

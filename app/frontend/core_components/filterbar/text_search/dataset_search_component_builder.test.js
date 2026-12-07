@@ -99,6 +99,7 @@ describe("createDatasetSearchComponent", () => {
     beforeEach(() => {
         document.body.innerHTML = "";
         localStorage.clear();
+        sessionStorage.clear();
         vi.clearAllMocks();
         searchGroupsMock.mockReturnValue(null);
         getParamsMock.mockReturnValue({});
@@ -114,7 +115,7 @@ describe("createDatasetSearchComponent", () => {
     });
 
     test("restores an uncommitted per-table search draft after a page reload", async () => {
-        localStorage.setItem("int_search_draft_app_users", "title");
+        sessionStorage.setItem("int_search_draft_app_users", "title");
         const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
 
         const component = createDatasetSearchComponent("app_users");
@@ -128,7 +129,7 @@ describe("createDatasetSearchComponent", () => {
     });
 
     test("prefers the committed URL search over an older local draft", async () => {
-        localStorage.setItem("int_search_draft_app_users", "older draft");
+        sessionStorage.setItem("int_search_draft_app_users", "older draft");
         getParamsMock.mockReturnValue({ search: "current title" });
         const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
 
@@ -225,6 +226,46 @@ describe("createDatasetSearchComponent", () => {
         component.input.dispatchEvent(new Event("input"));
 
         expect(clearCommittedDatasetSearchMock).not.toHaveBeenCalled();
+        component.destroy();
+    });
+
+    // K114: location lives only in the tab, and a late answer after sign-out or an
+    // ended session is not written back into the cleared storage.
+    test("a location answer that arrives after the reader's data was cleared is not stored", async () => {
+        const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
+        const { requestGpsPosition } = await import("./dataset_search_location_handler.js");
+        const { clearUserBrowserData } = await import("../../state_stores/browser_data_policy.js");
+        let answer;
+        requestGpsPosition.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+        const component = createDatasetSearchComponent("app_users");
+        document.body.appendChild(component.element);
+        const checkbox = component.element.querySelector('input[type="checkbox"]');
+        checkbox.checked = true;
+        checkbox.dispatchEvent(new Event("change"));
+        expect(sessionStorage.getItem("int_search_use_location_app_users")).toBe("true");
+        expect(localStorage.getItem("int_search_use_location_app_users")).toBeNull();
+        await clearUserBrowserData();
+        answer({ lat: 60.17, lon: 24.94 });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(sessionStorage.getItem("int_search_gps_app_users")).toBeNull();
+        expect(localStorage.getItem("int_search_gps_app_users")).toBeNull();
+        component.destroy();
+    });
+
+    test("after the reader's data is cleared, Arrow Up recalls no earlier search", async () => {
+        sessionStorage.setItem("int_search_history_app_users", JSON.stringify(["previous reader"]));
+        const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
+        const { clearUserBrowserData } = await import("../../state_stores/browser_data_policy.js");
+        const component = createDatasetSearchComponent("app_users");
+        document.body.appendChild(component.element);
+        component.input.value = "previous reader";
+        await clearUserBrowserData();
+        // The field's own text and the query it would submit were the earlier reader's too.
+        expect(component.input.value).toBe("");
+        expect(datasetSearchStateMock.set).toHaveBeenLastCalledWith("app_users", "", "app_users_filterbar_component");
+        component.input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));
+        expect(component.input.value).toBe("");
+        expect(sessionStorage.getItem("int_search_draft_app_users")).toBeNull();
         component.destroy();
     });
 

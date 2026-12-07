@@ -1,24 +1,20 @@
 // function_access_checker.js
 // Checks whether the current user may execute frontend-triggered functions.
-// Bridges user actions with permission checks, counters, and visible access-denied feedback.
+// Bridges user actions with permission checks and visible access-denied feedback.
 // Exists to prevent silent permission failures and centralize frontend function-gate behavior.
 
-import { count_this_function } from '../core_components/dev_tools/function_counter.js';
 import { showAccessDeniedToast } from '../reusable_components/notifications/toast_notification_printer.js';
 import { custom_views } from '../core_components/navigation/admin_and_user_tools/custom_view_reader.js';
 export { hasCachedRouteRights } from './permission_cache_reader.js';
 
 /**
- * Middleware function that handles both function counting and usage rights checking
+ * Middleware function that checks usage rights before a frontend action runs
  * @param {string} functionName - The name of the function being called
  * @param {Object} options - Optional parameters for middleware behavior
  * @param {boolean} options.skipRightsCheck - Skip the usage rights check
  * @returns {Promise<boolean>} - Returns true if allowed to proceed, false otherwise
  */
 export async function functionAccessMiddleware(functionName, options = {}) {
-    // Always count the function call
-    count_this_function?.(functionName);
-    
     // Check usage rights if not skipped
     if (!options.skipRightsCheck) {
         const hasRights = await check_usage_rights(functionName);
@@ -74,15 +70,12 @@ export async function check_usage_rights(functionName) {
 }
 
 /**
- * One-liner middleware replacement for count_this_function
- * Performs counting and rights checking silently
+ * One-liner usage-rights check that does not wait for the answer
+ * (owner decision K114 removed the development call counter it also fed)
  * @param {string} functionName - The name of the function being called
  * @param {Object} options - Optional parameters
  */
 export function logAndCheckAccess(functionName, options = {}) {
-    // Synchronous counting
-    count_this_function?.(functionName);
-    
     // Asynchronous rights checking (fire and forget for now)
     if (!options.skipRightsCheck) {
         check_usage_rights(functionName).then(hasRights => {

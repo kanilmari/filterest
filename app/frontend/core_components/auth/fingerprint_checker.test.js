@@ -44,7 +44,6 @@ async function loadModule() {
   vi.doMock('../endpoints/stable_endpoint_router.js', () => ({
     fetchAuthModes: fetchAuthModesMock, fetchUserPermissions: fetchUserPermissionsMock,
   }));
-  vi.doMock('../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
   vi.doMock('../route_permission_checker.js', () => ({ hasRoutePermission: vi.fn() }));
   vi.doMock('../theme.js', () => ({ synchronizeThemePreferenceForAuthState: vi.fn().mockResolvedValue('system') }));
   return import('./fingerprint_checker.js');

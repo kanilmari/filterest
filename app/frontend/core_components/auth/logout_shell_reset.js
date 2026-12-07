@@ -16,28 +16,9 @@ import { destroy_chat } from "../ai_features/table_chat/table_chat_printer.js";
 import { publishAuthLogout } from "./auth_broadcast.js";
 import { invalidateSessionGeneration } from "./session_generation_store.js";
 import { stopAdminUpdateNoticeSubscriber } from "../admin_tools/admin_update_notice_subscriber.js";
-import { BAR_SURFACE_STORAGE_KEY } from "../bar_surface/bar_surface_experiment.js";
-import { SIDE_MENU_TAB_SHAPE_STORAGE_KEY } from "../navigation/main_tabs/side_menu_tab_shape.js";
-import { COOKIE_CONSENT_STORAGE_KEY } from "../cookie_consent/cookie_consent_store.js";
-
-// These settings describe the browser/device, not the authenticated user or
-// the datasets they were allowed to inspect. Everything else remains subject
-// to the full logout reset below.
-const LOGOUT_SAFE_LOCAL_STORAGE_KEYS = Object.freeze([
-    "theme",
-    "chosen_language",
-    "navVisibleWide",
-    "navVisibleNarrow",
-    "filterest_public_presentation_v1", // Old public cache may survive a cutover.
-    "filterest_public_presentation_v2", // Public site appearance only; no user or authorization state.
-    BAR_SURFACE_STORAGE_KEY, // This browser's frosted-bars choice survives sign-out (WL182).
-    // The side menu's last tab shape, used until the next catalogue decides (owner 2026-11-22). One
-    // rounded/box choice; no dataset names or rights.
-    SIDE_MENU_TAB_SHAPE_STORAGE_KEY,
-    // The visitor's cookie choice belongs to this browser, not to the account
-    // that signed out; no user data, only the categories and the decision time.
-    COOKIE_CONSENT_STORAGE_KEY,
-]);
+// What sign-out keeps (device settings) and clears is stated once there; an
+// ended session runs this same reset (session_end_reset.js, K114).
+import { clearUserBrowserData } from "../state_stores/browser_data_policy.js";
 
 export function resolvePostLogoutPath(responseUrl, currentOrigin = window.location.origin) {
     if (!responseUrl) {
@@ -93,43 +74,44 @@ function teardownRenderedShell() {
     document.getElementById("navmenu")?.replaceChildren();
 }
 
+/**
+ * The in-memory half of sign-out: private UI, pending admin verification and
+ * what this page holds of the signed-out session. An ended session runs it
+ * after clearing storage itself (session_end_reset.js, K114).
+ */
+export function resetSignedOutPageMemory() {
+    // Every step runs even when an earlier one throws (a refusing storage in a
+    // session subscriber, for one); the first failure is reported afterwards,
+    // so sign-out can still fall back to the full-page sign-out.
+    const steps = [
+        // In-place logout must invalidate private UI and pending admin verification,
+        // including when no auth broadcast preceded it or browser storage refuses access.
+        () => invalidateSessionGeneration({ reason: 'logout' }),
+        () => datasetAppearanceState.clear(),
+        () => stopAdminUpdateNoticeSubscriber(),
+        // What this page holds in memory belongs to the signed-out session as well:
+        // each dataset's address parameters, the view kept only in memory included,
+        // and the views and open rows kept there because the browser refused session storage.
+        () => forgetPageDatasetParams(),
+        () => forgetTabSessionFallback(),
+        () => clearPermissionCache(),
+    ];
+    let failure = null;
+    for (const step of steps) {
+        try { step(); } catch (error) { failure ??= error; }
+    }
+    if (failure) throw failure;
+}
+
 export async function clearClientAuthArtifacts() {
-    // In-place logout must invalidate private UI and pending admin verification,
-    // including when no auth broadcast preceded it or browser storage refuses access.
-    invalidateSessionGeneration({ reason: 'logout' });
-    datasetAppearanceState.clear();
-    stopAdminUpdateNoticeSubscriber();
-    // What this page holds in memory belongs to the signed-out session as well:
-    // each dataset's address parameters, the view kept only in memory included,
-    // and the views and open rows kept there because the browser refused session
-    // storage. They go first, because a refusing storage can stop the steps below.
-    forgetPageDatasetParams();
-    forgetTabSessionFallback();
-    const logoutSafePreferences = new Map();
-    for (const storageKey of LOGOUT_SAFE_LOCAL_STORAGE_KEYS) {
-        const storedValue = localStorage.getItem(storageKey);
-        if (storedValue !== null) {
-            logoutSafePreferences.set(storageKey, storedValue);
-        }
-    }
-
-    clearPermissionCache();
-    localStorage.clear();
-    sessionStorage.clear();
-
-    for (const [storageKey, storedValue] of logoutSafePreferences) {
-        localStorage.setItem(storageKey, storedValue);
-    }
-
-    // Mark the shell as guest immediately so startup helpers like dataset alias
-    // hydration do not attempt authenticated-only refreshes before setAuthModes()
-    // repopulates the canonical guest auth state.
-    localStorage.setItem("button_state", "login");
-
-    if ("caches" in window) {
-        const cacheKeys = await caches.keys();
-        await Promise.all(cacheKeys.map((key) => caches.delete(key)));
-    }
+    let failure = null;
+    try { resetSignedOutPageMemory(); } catch (error) { failure = error; }
+    // Storage except device settings, the tab's session storage and the Cache
+    // Storage; the shell is marked as guest at once (browser_data_policy.js).
+    // Attempted even when the memory half failed; the first failure is then
+    // reported, so sign-out can fall back to the full-page sign-out.
+    try { await clearUserBrowserData(); } catch (error) { failure ??= error; }
+    if (failure) throw failure;
 
     // The server owns authentication-cookie expiry. Browser-side wildcard
     // deletion would also clear sibling Easelect instances on the same host.

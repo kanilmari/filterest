@@ -70,9 +70,6 @@ vi.mock('./relation_detail_helpers.js', () => ({
     expandForeignKeyDetailEntries: vi.fn((entries) => entries),
 }));
 
-vi.mock('../../dev_tools/function_counter.js', () => ({
-    count_this_function: vi.fn(),
-}));
 
 vi.mock('../../filterbar/filter_list/column_visibility_handler.js', () => ({
     makeColumnClass: vi.fn((table, column) => `${table}-${column}`),

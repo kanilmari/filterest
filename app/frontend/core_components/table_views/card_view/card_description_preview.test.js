@@ -22,7 +22,6 @@ vi.mock('../../../reusable_components/key_value_container/kv_container_printer.j
 }));
 vi.mock('./card_detail_single_line_helpers.js', () => ({ renderSingleLineCardDetails: vi.fn() }));
 vi.mock('./card_detail_tile_builder.js', () => ({ renderModernCardDetails: vi.fn() }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../../filterbar/filter_list/column_visibility_handler.js', () => ({
     makeColumnClass: vi.fn((table, column) => `${table}_${column}`),
 }));

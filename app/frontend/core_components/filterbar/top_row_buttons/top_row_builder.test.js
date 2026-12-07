@@ -261,6 +261,7 @@ test("whole reset clears category, column and search state together, preserves v
     expect(datasetSearchLocationState.set).toHaveBeenLastCalledWith("orders", false, "clear-all-filters");
     expect(ongoingSearchResults.orders).toBeNull();
     expect(abort).toHaveBeenCalledOnce();
-    expect(localStorage.getItem("int_search_draft_orders")).toBe("");
+    // K114: the unfinished search lives in the tab's session storage.
+    expect(sessionStorage.getItem("int_search_draft_orders")).toBe("");
     expect(refreshTableUnified).toHaveBeenLastCalledWith("orders", { skipUrlParams: true });
 });

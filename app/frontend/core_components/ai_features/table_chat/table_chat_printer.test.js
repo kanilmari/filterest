@@ -310,7 +310,7 @@ describe("create_chat_ui", () => {
         });
 
         expect(
-            JSON.parse(localStorage.getItem("gptChatConversation_app_service_catalog"))
+            JSON.parse(sessionStorage.getItem("gptChatConversation_app_service_catalog"))
         ).toEqual({
             messages: [
                 { role: "user", content: "Find Finnish CRMs" },
@@ -420,7 +420,7 @@ describe("create_chat_ui", () => {
         });
 
         const storedMessages = JSON.parse(
-            localStorage.getItem("gptChatConversation_app_service_catalog")
+            sessionStorage.getItem("gptChatConversation_app_service_catalog")
         )?.messages || [];
         expect(storedMessages[1]).toEqual(expect.objectContaining({
             role: "assistant",

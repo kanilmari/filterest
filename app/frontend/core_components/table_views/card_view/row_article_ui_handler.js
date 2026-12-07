@@ -5,7 +5,6 @@
 
 import { bindRowOpeningHref } from "./default_row_affordance.js";
 import { appendCardFieldText } from "./card_field_formatter.js";
-import { count_this_function } from "../../dev_tools/function_counter.js";
 import { extractLangValue } from "../../../reusable_components/lang_value_reader.js";
 import { appendConfiguredCardDetailIcon } from "./card_detail_single_line_helpers.js";
 import { getUnifiedTableState, setUnifiedTableState } from "../../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js";
@@ -90,7 +89,6 @@ export function createRowArticleKeyValueElement(
     labelMeta = {},
     timestampDisplayOptions = {}
 ) {
-    count_this_function("createTwoLineKeyValueElement"); // 🔢 stored counter key, kept stable
 
     const container = document.createElement("div");
     container.classList.add("two_line_field");
@@ -152,7 +150,6 @@ export function createRowArticleNavigableElement({
     storedRawValue = value,
     labelMeta = {},
 }) {
-    count_this_function("createNavigableTwoLineElement"); // 🔢 stored counter key, kept stable
 
     const container = document.createElement("div");
     container.classList.add("two_line_field");

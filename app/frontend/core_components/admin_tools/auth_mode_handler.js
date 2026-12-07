@@ -2,7 +2,6 @@
 // Manages authentication state and route permissions on the frontend.
 // Bridges the auth-modes endpoint with localStorage and DOM visibility toggles.
 // Exists to centralize permission-checking logic consumed across the frontend.
-import { count_this_function } from "../dev_tools/function_counter.js";
 import { fetchAuthModes, fetchUserPermissions } from "../endpoints/stable_endpoint_router.js";
 import { hasRoutePermission } from "../route_permission_checker.js";
 import { synchronizeThemePreferenceForAuthState } from "../theme.js";
@@ -10,6 +9,9 @@ import { acceptSessionIdentity, getSessionGeneration, invalidateSessionGeneratio
 import { beginFrontPageAvailabilityRequest, resetFrontPageAvailability, setFrontPageAvailability } from '../front_page/front_page_availability.js';
 import { setCategoryFilterButtonWidthMode } from '../filterbar/filter_list/category_filter_button_width_mode.js';
 import { setCookieConsentSiteSettings } from '../cookie_consent/cookie_consent_site_settings.js';
+import { purgeRetiredBrowserData } from '../state_stores/browser_data_policy.js';
+// Also registers the resets for a session that ends while the page is open (K114).
+import { noteAuthModesAnswer } from '../auth/session_end_reset.js';
 
 // Use the existing session invalidation channel; route sets stay local to this
 // tab and are replaced only by its authoritative bootstrap, never merged.
@@ -24,7 +26,6 @@ export async function setAuthModes() {
     invalidateSessionGeneration({ reason: 'bootstrap', revalidate: false });
     const generation = getSessionGeneration();
     sessionStorage.removeItem('user_permissions');
-    count_this_function("setAuthModes");
     const homeRevision = beginFrontPageAvailabilityRequest();
     // Startup security checks need this response's identity, never a persisted
     // button state left by an earlier sign-in when the current request fails.
@@ -37,6 +38,11 @@ export async function setAuthModes() {
 
         if (data && ['login', 'logout'].includes(data.needs_button)) {
             bootButtonState = data.needs_button;
+            // K114: a session that ended while the reader was away leaves no more
+            // behind than signing out. Runs before this load writes or restores
+            // anything; dataset tabs and their state are restored after this call.
+            purgeRetiredBrowserData();
+            noteAuthModesAnswer(data.needs_button);
             localStorage.setItem("button_state", data.needs_button);
 
             // These flags describe site policy, not whether this browser is signed in.

@@ -1,18 +1,14 @@
 // function_access_checker.test.js
 // Verifies frontend function access checks, cached permission reads, and denial side effects.
-// Bridges permission storage, function counting, and access-denied feedback with mocked dependencies.
+// Bridges permission storage and access-denied feedback with mocked dependencies.
 // Exists to keep client-side function gating behavior explicit and regression-safe.
 
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 
-const countThisFunctionMock = vi.fn();
 const showAccessDeniedToastMock = vi.fn();
 
 async function loadModule(customViews = []) {
   vi.resetModules();
-  vi.doMock('../core_components/dev_tools/function_counter.js', () => ({
-    count_this_function: countThisFunctionMock,
-  }));
   vi.doMock('../reusable_components/notifications/toast_notification_printer.js', () => ({
     showAccessDeniedToast: showAccessDeniedToastMock,
   }));
@@ -25,16 +21,16 @@ async function loadModule(customViews = []) {
 describe('function_access_checker', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    countThisFunctionMock.mockReset();
     showAccessDeniedToastMock.mockReset();
     vi.restoreAllMocks();
   });
 
-  test('functionAccessMiddleware counts and returns true when rights check is skipped', async () => {
+  test('functionAccessMiddleware returns true when rights check is skipped, recording no call count', async () => {
     const mod = await loadModule();
 
     await expect(mod.functionAccessMiddleware('openModal', { skipRightsCheck: true })).resolves.toBe(true);
-    expect(countThisFunctionMock).toHaveBeenCalledWith('openModal');
+    // K114 removed the development call counter that every reader's browser stored.
+    expect(localStorage.getItem('function_counts')).toBeNull();
     expect(showAccessDeniedToastMock).not.toHaveBeenCalled();
   });
 
@@ -95,14 +91,13 @@ describe('function_access_checker', () => {
     expect(showAccessDeniedToastMock).toHaveBeenCalledWith('/api/delete-rows');
   });
 
-  test('logAndCheckAccess counts synchronously and shows toast on async denial', async () => {
+  test('logAndCheckAccess shows a toast on async denial', async () => {
     sessionStorage.setItem('user_permissions', JSON.stringify([]));
     const mod = await loadModule();
 
     mod.logAndCheckAccess('/api/delete-rows');
     await Promise.resolve();
 
-    expect(countThisFunctionMock).toHaveBeenCalledWith('/api/delete-rows');
     expect(showAccessDeniedToastMock).toHaveBeenCalledWith('/api/delete-rows');
   });
 });

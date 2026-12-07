@@ -11,6 +11,8 @@ import { createChatAttachments } from './table_chat_attachments.js';
 import { refreshTableUnified } from '../../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js';
 import { endpoint_router } from '../../endpoints/endpoint_router.js';
 import { getTranslationForKey } from '../../lang/translation_handler.js';
+import { BROWSER_DATA_CLEARED_EVENT, browserDataClearCount, TAB_ONLY_KEY_PREFIXES } from '../../state_stores/browser_data_policy.js';
+import { readTabSessionValue, writeTabSessionValue } from '../../state_stores/tab_session_storage.js';
 import {
     isFilterbarAIChatDevEnvironment,
     resolveAvailableFilterbarAIChatMode,
@@ -34,18 +36,23 @@ let user_history_index_map = new Map();
 let user_history_draft_map = new Map();
 let conversation_updated_at_map = new Map();
 let conversation_load_token_map = new Map();
-const LOCAL_CHAT_STORAGE_PREFIX = 'gptChatConversation_';
+// K114: this browser's copy of a chat lasts only while the tab is open; the
+// server keeps the conversation itself (hydrateConversationFromBackend).
+const LOCAL_CHAT_STORAGE_PREFIX = TAB_ONLY_KEY_PREFIXES.chatConversation;
 const codingAgentControls = new Map();
 const MAX_CHAT_PREVIEW_LENGTH = 160;
 const RESULT_CONTEXT_MESSAGE_PREFIX = '[easelect_result_context]';
 const CHAT_PENDING_HEARTBEAT_MS = 10000;
 
 async function start_api_tools_query(table_name, user_message, pending_message = null) {
+    const clearsAtStart = browserDataClearCount();
     const chatResponse = await runApiToolsChatQuery(
         table_name,
         user_message,
         conversation_map.get(table_name) || []
     );
+    // K114: a reply to a question asked before sign-out or an ended session is not kept.
+    if (clearsAtStart !== browserDataClearCount()) return;
     const assistantReply = String(chatResponse?.answer || 'Request completed.').trim();
     const visibleAssistantReply = append_no_result_fetch_notice(
         assistantReply,
@@ -68,12 +75,15 @@ async function start_api_tools_query(table_name, user_message, pending_message =
 }
 
 async function start_coding_agent_query(table_name, user_message, mode, pending_message = null, imageTokens = []) {
+    const clearsAtStart = browserDataClearCount();
     const chatResponse = await runCodingAgentChatQuery(
         table_name,
         user_message,
         conversation_map.get(table_name) || [],
         { mode, imageTokens }
     );
+    // K114: a reply to a question asked before sign-out or an ended session is not kept.
+    if (clearsAtStart !== browserDataClearCount()) return;
     const assistantReply = String(chatResponse?.answer || 'Codex completed without a visible answer.').trim();
     const visibleAssistantReply = append_no_result_fetch_notice(
         assistantReply,
@@ -264,13 +274,29 @@ function buildConversationPreview(messages) {
     return `${compactContent.slice(0, MAX_CHAT_PREVIEW_LENGTH - 3).trimEnd()}...`;
 }
 
-function writeConversationSnapshotToLocalStorage(table_name, {
+// K114: transcripts held or awaited from before a clear (sign-out, an ended
+// session) belong to that reader; they are dropped and never written back.
+let conversationClears = browserDataClearCount();
+if (typeof window !== 'undefined') {
+    window.addEventListener(BROWSER_DATA_CLEARED_EVENT, () => {
+        conversationClears = browserDataClearCount();
+        conversation_map.clear();
+        user_message_history_map.clear();
+        user_history_index_map.clear();
+        user_history_draft_map.clear();
+        conversation_updated_at_map.clear();
+    });
+}
+
+function writeConversationSnapshotToTabStorage(table_name, {
     messages,
     updated_at = '',
     needs_sync = false,
-}) {
+}, clearsAtStart = conversationClears) {
+    // A write prepared before the latest clear would restore that reader's chat.
+    if (clearsAtStart !== browserDataClearCount()) return;
     try {
-        localStorage.setItem(
+        writeTabSessionValue(
             getConversationStorageKey(table_name),
             JSON.stringify({
                 messages: buildPersistableConversationMessages(messages),
@@ -279,13 +305,13 @@ function writeConversationSnapshotToLocalStorage(table_name, {
             })
         );
     } catch (e) {
-        console.warn('virhe tallennettaessa localStorageen:', e);
+        console.warn('virhe tallennettaessa keskustelun kopiota:', e);
     }
 }
 
-function readConversationSnapshotFromLocalStorage(table_name) {
+function readConversationSnapshotFromTabStorage(table_name) {
     try {
-        const stored_snapshot = localStorage.getItem(getConversationStorageKey(table_name));
+        const stored_snapshot = readTabSessionValue(getConversationStorageKey(table_name));
         if (!stored_snapshot) {
             return null;
         }
@@ -309,7 +335,7 @@ function readConversationSnapshotFromLocalStorage(table_name) {
             needs_sync: parsed_snapshot.needs_sync === true,
         };
     } catch (e) {
-        console.warn('virhe ladattaessa localStoragesta:', e);
+        console.warn('virhe ladattaessa keskustelun kopiota:', e);
         return null;
     }
 }
@@ -337,7 +363,7 @@ function setConversationState(table_name, messages, {
     }
 
     if (persist_local) {
-        writeConversationSnapshotToLocalStorage(table_name, {
+        writeConversationSnapshotToTabStorage(table_name, {
             messages: normalizedMessages,
             updated_at,
             needs_sync,
@@ -404,8 +430,9 @@ function nextConversationUpdatedAt(table_name) {
 
 async function persistConversationToBackend(table_name, updated_at) {
     const persistableMessages = buildPersistableConversationMessages(conversation_map.get(table_name) || []);
+    const clearsAtStart = browserDataClearCount();
 
-    writeConversationSnapshotToLocalStorage(table_name, {
+    writeConversationSnapshotToTabStorage(table_name, {
         messages: persistableMessages,
         updated_at,
         needs_sync: true,
@@ -423,11 +450,11 @@ async function persistConversationToBackend(table_name, updated_at) {
         });
 
         if (conversation_updated_at_map.get(table_name) === updated_at) {
-            writeConversationSnapshotToLocalStorage(table_name, {
+            writeConversationSnapshotToTabStorage(table_name, {
                 messages: persistableMessages,
                 updated_at,
                 needs_sync: false,
-            });
+            }, clearsAtStart);
         }
     } catch (error) {
         console.warn('AI chat conversation save failed:', error);
@@ -443,6 +470,7 @@ async function hydrateConversationFromBackend(table_name, localSnapshot) {
     const loadToken = Symbol(table_name);
     const initialUpdatedAt = conversation_updated_at_map.get(table_name) || '';
     conversation_load_token_map.set(table_name, loadToken);
+    const clearsAtStart = browserDataClearCount();
 
     try {
         const response = await endpoint_router('aiChatConversation', {
@@ -450,6 +478,11 @@ async function hydrateConversationFromBackend(table_name, localSnapshot) {
         });
 
         if (conversation_load_token_map.get(table_name) !== loadToken) {
+            return;
+        }
+
+        // K114: a transcript read before sign-out or an ended session is not restored.
+        if (clearsAtStart !== browserDataClearCount()) {
             return;
         }
 
@@ -724,7 +757,7 @@ export function create_chat_ui(table_name, parent_element) {
         }
     });
 
-    load_conversation_from_local_storage(table_name);
+    load_conversation_from_tab_storage(table_name);
 }
 
 // isTextareaCursorAtBoundary checks whether history navigation should take over.
@@ -1163,8 +1196,8 @@ function add_to_user_history(table_name, user_message) {
     user_history_index_map.set(table_name, history.length);
 }
 
-function load_conversation_from_local_storage(table_name) {
-    const localSnapshot = readConversationSnapshotFromLocalStorage(table_name);
+function load_conversation_from_tab_storage(table_name) {
+    const localSnapshot = readConversationSnapshotFromTabStorage(table_name);
 
     setConversationState(table_name, localSnapshot?.messages || [], {
         updated_at: localSnapshot?.updated_at || '',

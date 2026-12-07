@@ -30,7 +30,6 @@ const {
     fetchAuthModesMock: vi.fn(),
     fetchUserPermissionsMock: vi.fn(),
 }));
-vi.mock('../../dev_tools/function_counter.js', () => ({ count_this_function: vi.fn() }));
 vi.mock('../../endpoints/stable_endpoint_router.js', () => ({
     fetchAuthModes: fetchAuthModesMock, fetchUserPermissions: fetchUserPermissionsMock,
 }));
