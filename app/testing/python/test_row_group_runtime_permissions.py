@@ -79,8 +79,17 @@ def test_row_group_runtime_permission_failure_stops_before_readiness() -> None:
     )
     assert start_up
     # Browsing standby has a separate read-only admission path. The normal
-    # start-up branch must admit traffic only immediately after its fatal guard.
-    assert re.match(r"\s*\}\s*backend\.EnableRuntimeDatabaseAdmission\(\)", runner[start_up.end():])
+    # start-up branch must admit traffic only after its fatal guard; between them
+    # stands only the administrator-rule match, which ends the process itself
+    # when it fails (K94).
+    assert re.match(
+        r"\s*\}\s*(?://[^\n]*\s*)?"
+        r"if err := administrator_rule\.MatchDatabase\(context\.Background\(\), backend\.DbAdmin\); err != nil \{\s*"
+        r'log\.Fatalf\("\[STARTUP\] administrator rule unavailable: %v", err\)\s*\}\s*'
+        r"if !administrator_rule\.RuleInDatabase\(\) \{\s*log\.Printf\([^\n]*\)\s*\}\s*"
+        r"backend\.EnableRuntimeDatabaseAdmission\(\)",
+        runner[start_up.end():],
+    )
     listeners = [listener.start() for listener in re.finditer("ListenAndServe", runner)]
     assert listeners and start_up.end() < min(listeners)
 
