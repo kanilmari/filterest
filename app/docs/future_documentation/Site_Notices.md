@@ -13,9 +13,11 @@ preview the result before publishing, and login and About show the same
 published version of each notice.
 
 The [ordinary site-notice workflow](../instructions_and_documentation/Core_Workflows.md#site-notices)
-describes the existing editable content and login display. This feature adds
-stable document kinds, preparation and publication instead of relying on
-particular content row numbers.
+describes the existing editable content and login display, and the
+[cookie banner](../instructions_and_documentation/Core_Workflows.md#cookie-banner)
+already asks for consent by category. This feature adds stable document kinds,
+preparation and publication instead of relying on particular content row
+numbers, and a cookie catalogue that could feed both the notice and the banner.
 
 ## Concepts
 

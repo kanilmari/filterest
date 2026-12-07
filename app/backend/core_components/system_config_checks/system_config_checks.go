@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"easelect/backend/core_components/cookie_consent"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/reusable_components/setting_duration"
 	presentation "easelect/frontend/shared/front_page_presentation"
@@ -71,6 +72,7 @@ func durationChecks() map[string]check {
 		}
 		return nil
 	}
+	registry[cookie_consent.SettingKey] = cookie_consent.ValidateRow
 	registry["display_index_html_at_startup"] = registry["front_page_show_blocks"]
 	registry["show_home_button_in_top_bar_on_wide_screens"] = registry["front_page_show_blocks"]
 	return registry
@@ -109,7 +111,7 @@ func ValidateRow(table string, row map[string]interface{}) error {
 		if key == TableCellMaxLinesKey {
 			langKey = "table_cell_max_lines_invalid"
 		}
-		if key == "front_page_presentation" {
+		if key == "front_page_presentation" || key == cookie_consent.SettingKey {
 			langKey = "save_failed"
 		}
 		if key == "front_page_show_blocks" || key == "display_index_html_at_startup" || key == "show_home_button_in_top_bar_on_wide_screens" {

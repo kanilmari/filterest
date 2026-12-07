@@ -10,6 +10,7 @@ import { create_seeded_avatar } from "./card_avatar_builder.js";
 import { canActivateRow, rowArticleLinkAddress } from "./default_row_affordance.js";
 import { addKeywordsSection } from "./card_keyword_builder.js";
 import { addCardResourceListener, disposeCardResources } from './card_resource_lifecycle.js';
+import { createConsentGatedMap, renderConsentGate } from "../../cookie_consent/external_content_gate.js";
 import { generateGoogleMapsEmbedSrcFromRow, addHeaderElement, addUsernameElement, addImageOrAvatar, addDescriptionSection, bindCardDetailsActivation, createShowMoreLink } from "./card_element_builder.js";
 import { parseRoleString, createKeyValueElement, format_column_name, createTicketStatusBadge } from "./card_field_formatter.js";
 import { isTicketStatusField, resolveCardFieldDisplayValue } from "./card_field_formatter_helpers.js";
@@ -445,15 +446,12 @@ for (const role of baseRoles) {
                 );
                 setFieldHideAttribute(wrap);
 
-                const iframe = document.createElement("iframe");
-                iframe.src = embedSrc;
-                iframe.width = "100%";
-                iframe.height = "400";
-                iframe.style.border = "0";
-                iframe.loading = "lazy";
-                iframe.referrerPolicy = "no-referrer";
-
-                wrap.appendChild(iframe);
+                // Google sees the visitor and may set cookies, so the map
+                // loads only after the visitor allows external content, and
+                // only once the card is on the page, where consent is checked again.
+                const mapGate = createConsentGatedMap({ src: embedSrc, height: 400 });
+                addCardResourceListener(card, "easelect:card-mounted", () => renderConsentGate(mapGate));
+                wrap.appendChild(mapGate);
                 card_text_content.appendChild(wrap);
             }
         }

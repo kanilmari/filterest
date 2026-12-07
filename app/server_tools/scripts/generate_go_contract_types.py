@@ -63,6 +63,8 @@ ALLOWLIST = [
         go_name="ErrorBody",
         ts_name="ErrorBody",
     ),
+    # The cookie banner setting inside the auth bootstrap (cookie_consent_site_settings.js).
+    StructSpec("backend/core_components/cookie_consent/cookie_consent_settings.go", "Settings", "CookieConsentSettings"),
     StructSpec(
         go_file="backend/core_components/auth/get_auth_modes.go",
         go_name="AuthModesResponse",

@@ -318,6 +318,13 @@
       "specs": ["app/testing/e2e/L_auth/L9_guest_browser_privacy.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"]
     },
+    {
+      "area": "Cookie banner, its choices and the map held back until consent",
+      "paths": ["app/frontend/core_components/cookie_consent", "app/backend/core_components/cookie_consent",
+        "app/testing/shared_contracts/cookie_consent_settings_examples.json", "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
+      "specs": ["app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
+      "projects": ["mobile-card", "desktop-card"]
+    },
     {"area": "Visual observations", "paths": ["app/testing/visual_guardian"], "specs": [], "none": "Harness-only, outside the application matrix. Run visual_image_structure.test.mjs, visual_report.test.mjs and visual_observer_page.test.mjs with npm test; run visual_observations_selftest.spec.ts with app/playwright.visual.config.ts in both chromium and firefox. No application page or database is used by the self-test."}, {
       "area": "Phone Home text search",
       "paths": [
@@ -433,7 +440,7 @@
         "app/testing/e2e/M_language/M1_language_switch.spec.ts", "app/testing/e2e/N_tree/N1_tree_expand_collapse.spec.ts", "app/testing/e2e/P_copy/P2_select_range.spec.ts", "app/testing/e2e/T_admin/T10_asset_linking_admin.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts",
         "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts"
-      ],
+      , "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
       "drivers": ["top-nav-home-button|navbarFrontPage", "#navbar\\b", "#(?:show|hide)MenuButton\\b", "data-navbar-menu-button", "\\bensureNavbarVisible\\s*\\(", "\\b(?:openAdminNavigationTree|revealFirstNavigationDatasetButton|revealNavigationDatasetButtonByNodeId)\\s*\\(", "\\binstallMenuVisibilityProbe\\s*\\(", "\\.(?:evaluate|addInitScript)\\s*\\(\\s*installMenuVisibilityProbe\\b", "\\bid\\s*[*^$|~]?=\\s*[\\'\\\"](?:navbar|(?:show|hide)MenuButton)[\\'\\\"]", "\\bgetElementById\\s*\\(\\s*[\\'\\\"](?:navbar|(?:show|hide)MenuButton)[\\'\\\"]"]
     },
@@ -642,7 +649,7 @@
         "app/testing/e2e/T_admin/T3_modify_columns.spec.ts", "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T6_update_oids.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts", "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts", "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
-      ],
+      , "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
       "drivers": ["#nav(?:Back|Forward)Btn\\b", "nav-history-(?:btn|buttons)", "\\.go(?:Back|Forward)\\s*\\(", "\\b(?:navigateToDataset|waitForAppReady|openAdminNavigationTree|revealFirstNavigationDatasetButton|revealNavigationDatasetButtonByNodeId)\\s*\\(", "(?:tab-|nav-tree-btn-)", "#(?:nav_tree|vanillaTree_nav|admin_tools_tree)\\b", "\\b(?:navigateToDefaultDataset|ensureAdminToolsOpen|expandAdminTreeFolder|openAdminTreeButton|openAdminTreeContextMenu|openNavTreeContextMenu)\\s*\\(", "(?:admin-tree-|nav-group-)", "\\b(?:openBigCard|closeBigCard|openTempDatasetRowArticle|closeArticleToCardView)\\s*\\(", "\\bid\\s*[*^$|~]?=\\s*[\\'\\\"](?:nav(?:Back|Forward)Btn|nav_tree|vanillaTree_nav|admin_tools_tree)[\\'\\\"]", "\\bgetElementById\\s*\\(\\s*[\\'\\\"](?:nav(?:Back|Forward)Btn|nav_tree|vanillaTree_nav|admin_tools_tree)[\\'\\\"]", "\\b(?:openTempDataset|clickAdminTreeContextMenuItem)\\s*\\("]
     },
@@ -710,7 +717,7 @@
         "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts", "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts", "app/testing/e2e/U_export_import/U1_export_csv.spec.ts", "app/testing/e2e/U_export_import/U2_import_csv.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
-      ],
+      , "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
       "drivers": ["(?:login|register|navbar-auth|tab-user|tab-logout|user-authentication|profile-security)-", "#(?:edit_username|new_login_name|sign_out_other_devices|profile_security_form)\\b", "\\b(?:login|logout|openLoginEntry|submitCredentialsAndWaitForOtp|waitForAuthenticatedApp)\\s*\\(", "/api/(?:reset-session|user-profile|logout|login)\\b", "\\bgetElementById\\s*\\(\\s*[\\'\\\"](?:edit_username|new_login_name|sign_out_other_devices|profile_security_form)[\\'\\\"]", "\\bid\\s*[*^$|~]?=\\s*[\\'\\\"](?:edit_username|new_login_name|sign_out_other_devices|profile_security_form)[\\'\\\"]", "\\breadSessionInfo\\s*\\("]
     },
@@ -889,7 +896,7 @@
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T16_home_palette.spec.ts", "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
-      ],
+      , "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
       "drivers": ["(?:themeToggleBtn|filterbar-theme-toggle|login-theme-toggle|first-run-theme-toggle|data-theme-toggle)", "\\b(?:initializeThemeToggle|toggleTheme)\\s*\\(", "\\btop-button-bar\\b", "localStorage\\.(?:setItem|getItem)\\(\\s*['\"]theme['\"]", "\\btheme_mode\\b", "document\\s*\\.\\s*body\\s*\\.\\s*classList\\s*\\.\\s*(?:add|remove|toggle)\\s*\\([^)]*?(?:[\\'\\\"](?:light|dark|system)-mode[\\'\\\"]|`\\$\\{[^}]+\\}-mode`)", "\\.emulateMedia\\s*\\(\\s*\\{[^}]*\\bcolorScheme\\b", "\\bassertImageFirstVisualContract\\s*\\("]
     },

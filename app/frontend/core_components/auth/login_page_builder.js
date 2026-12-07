@@ -36,6 +36,8 @@ import { isCrossTabLoginSyncEnabled } from "../config_fetcher.js";
 import { initializeStandaloneLoginShell } from "./login_page_shell_builder.js";
 import { initializeAuthSessionNotice } from './auth_session_notice_handler.js';
 import { authPreferenceControlsReady } from "./auth_preference_controls.js";
+import { startCookieConsent } from "../cookie_consent/cookie_consent_banner.js";
+import { readCookieConsentSettingsMeta } from "../cookie_consent/cookie_consent_site_settings.js";
 
 if (document.documentElement.dataset.shellBootProbe === '--filterest-auth-css-applied') {
     window.__filterestShellBoot?.evaluated();
@@ -440,6 +442,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (document.body.dataset.loginPageMode === "standalone") {
         void authPreferenceControlsReady
             .then(() => translatePage(getLanguageWithBrowserFallback()))
+            // The standalone page has no auth bootstrap; the server wrote the setting into the page.
+            .then(() => startCookieConsent({ settings: readCookieConsentSettingsMeta() }))
             .then(() => window.__filterestShellBoot?.ready());
     }
 });

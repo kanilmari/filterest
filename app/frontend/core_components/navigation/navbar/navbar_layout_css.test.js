@@ -21,8 +21,11 @@ describe('navbar layout CSS', () => {
     test('reserves the shared front-page track before tabs, the article index link and favorites', () => {
         const css = readFileSync(resolve(CURRENT_DIR, 'navbar_layout.css'), 'utf8');
         expect(declarationsOf(css, '#navbar > #navbarScroll')).toContainEqual(
-            ['grid-template-areas', '"auth" "front-page" "tabs" "articles" "favorites" "admin"']);
+            ['grid-template-areas', '"auth" "front-page" "tabs" "articles" "favorites" "admin" "cookie-settings"']);
         expect(css).toMatch(/#navbarScroll > #navbarAllArticles \{\s*grid-area: articles;/);
+        // "Cookie settings" (EV4) closes the menu instead of filling the first free track.
+        const cookieCss = readFileSync(resolve(CURRENT_DIR, '../../cookie_consent/cookie_consent.css'), 'utf8');
+        expect(cookieCss).toMatch(/#navbarScroll > \.navbar-cookie-settings \{\s*grid-area: cookie-settings;/);
         expect(declarationsOf(css, '#navbar > #navbarScroll')).toContainEqual(['align-content', 'start']);
         expect(css).not.toMatch(/grid-row:\s*\d/);
     });

@@ -7,6 +7,7 @@ package auth
 import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/auth_generation"
+	"easelect/backend/core_components/cookie_consent"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/runtimepaths"
@@ -23,6 +24,7 @@ var authModesAuthenticationGenerationMatches = backend.AuthenticatedSessionMatch
 var authModesFrontPageSettingsReader = backend.ReadFrontPageSettings
 var authModesFrontPageSiteNameReader = backend.ConfiguredSiteName
 var authModesSiteRootAvailable = func() bool { return backend.SiteRootAvailable(runtimepaths.Current().StorageRoot) }
+var authModesCookieConsentReader = cookie_consent.Read
 
 // AuthModesResponse keeps the public auth bootstrap payload stable for typed frontend callers.
 type AuthModesResponse struct {
@@ -37,6 +39,9 @@ type AuthModesResponse struct {
 	ShowHomeButtonInTopBarOnWideScreens bool     `json:"show_home_button_in_top_bar_on_wide_screens"`
 	CategoryFilterButtonWidthMode       string   `json:"category_filter_button_width_mode"`
 	GuestUIEndpoints                    []string `json:"guest_ui_endpoints,omitempty"`
+
+	// CookieConsent is the site's cookie banner setting; off unless an administrator enabled it.
+	CookieConsent cookie_consent.Settings `json:"cookie_consent"`
 }
 
 // GetAuthModesHandler tallentaa käyttäjän roolin sessioon
@@ -183,6 +188,13 @@ func buildAuthModesResponse(request *http.Request, button string, loginToBrowse 
 	response.CategoryFilterButtonWidthMode = mode
 	if modeErr != nil {
 		log.Printf("[GetAuthModesHandler] category button width setting unavailable: %v", modeErr)
+	}
+	// An unreadable or invalid banner setting leaves the banner off; consent
+	// for optional content is still asked where that content appears.
+	cookieConsent, cookieErr := authModesCookieConsentReader(request.Context(), backend.Db)
+	response.CookieConsent = cookieConsent
+	if cookieErr != nil {
+		log.Printf("[GetAuthModesHandler] cookie banner setting unavailable: %v", cookieErr)
 	}
 	if button == "login" {
 		endpoints, err := readGuestUIEndpoints(request.Context(), backend.Db)

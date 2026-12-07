@@ -349,6 +349,12 @@ export interface ErrorBody {
     error_lang_key?: string;
 }
 
+export interface CookieConsentSettings {
+    enabled: boolean;
+    privacy_notice_url?: string;
+    texts?: Record<string, string>;
+}
+
 export interface AuthModesResponse {
     needs_button: string;
     registration_enabled: boolean;
@@ -361,6 +367,7 @@ export interface AuthModesResponse {
     show_home_button_in_top_bar_on_wide_screens: boolean;
     category_filter_button_width_mode: string;
     guest_ui_endpoints?: string[];
+    cookie_consent: CookieConsentSettings;
 }
 
 export interface UserPermissionsResponse {

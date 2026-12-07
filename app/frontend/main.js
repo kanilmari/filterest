@@ -40,6 +40,7 @@ import "./core_components/theme.js";
 import { initBarSurfaceExperiment } from "./core_components/bar_surface/bar_surface_experiment.js";
 import "./core_components/error_and_status_handling/error_monitor_handler.js";
 import { checkFingerprint } from "./core_components/auth/fingerprint_checker.js";
+import { startCookieConsent } from "./core_components/cookie_consent/cookie_consent_banner.js";
 
 // Dev-only: forward client errors to backend for centralized logging.
 // Loaded conditionally based on the app-env meta tag set by the Go template.
@@ -98,6 +99,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const chosen_language = getPreferredAvailableLanguage(supportedLanguageCodes, defaultLanguage);
     if (IS_DEV_MODE) console.log("Translating page, chosen_language:", chosen_language);
     await translatePage(chosen_language);
+    // After translation, so the banner appears once and in the page's language;
+    // the site's setting arrived with the auth bootstrap above.
+    startCookieConsent();
 
     // Initial deep-link resolution happens inside load_tables() before initTabs().
     updateMenuLanguageDisplay();

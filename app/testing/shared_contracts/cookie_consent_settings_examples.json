@@ -1,0 +1,40 @@
+{
+    "purpose": "One set of examples for the two checks of the cookie banner's privacy notice address, so the server cannot store an address the browser would refuse to link, or the browser link one the server would refuse.",
+    "implementations": {
+        "backend": "app/backend/core_components/cookie_consent/cookie_consent_settings.go (ValidPrivacyNoticeURL)",
+        "frontend": "app/frontend/core_components/cookie_consent/cookie_consent_site_settings.js (isSafeCookieNoticeHref)"
+    },
+    "privacy_notice_url_examples": [
+        { "url": "/system_about/4-tietosuojaseloste", "accepted": true, "why": "a page on the same site" },
+        { "url": "/system_about/4-tietosuojaseloste?lang=fi#evasteet", "accepted": true, "why": "query and fragment are allowed" },
+        { "url": "/", "accepted": true, "why": "the site root" },
+        { "url": "https://example.com/privacy", "accepted": true, "why": "an https address" },
+        { "url": "https://example.com", "accepted": true, "why": "an https host without a path" },
+        { "url": "", "accepted": false, "why": "empty" },
+        { "url": "//example.com/privacy", "accepted": false, "why": "scheme-relative address leaves the site" },
+        { "url": "http://example.com/privacy", "accepted": false, "why": "plain http" },
+        { "url": "javascript:alert(1)", "accepted": false, "why": "script address" },
+        { "url": "data:text/html,hello", "accepted": false, "why": "data address" },
+        { "url": "https:example.com", "accepted": false, "why": "browsers read this as a host; the literal https:// prefix is required" },
+        { "url": "https://user@example.com/", "accepted": false, "why": "user information in the address" },
+        { "url": "https://", "accepted": false, "why": "no host" },
+        { "url": "system_about/4", "accepted": false, "why": "relative to the current page, not the site" },
+        { "url": "/system about", "accepted": false, "why": "space" },
+        { "url": "/a\tb", "accepted": false, "why": "tab" },
+        { "url": "/a\\b", "accepted": false, "why": "backslash" },
+        { "url": "/\\example.com", "accepted": false, "why": "backslash after the slash, read by browsers as //" },
+        { "url": "/a b", "accepted": false, "why": "no-break space" },
+        { "url": "/a﻿b", "accepted": false, "why": "byte order mark" },
+        { "url": "/a\u0085b", "accepted": false, "why": "next line control character" },
+        { "url": "/tietosuoja-äö", "accepted": true, "why": "non-ASCII letters in a path" },
+        { "url": "https://example.com:443/privacy", "accepted": true, "why": "an explicit port" },
+        { "url": "https://example.com:65535/", "accepted": true, "why": "the highest port" },
+        { "url": "https://example.com:65536/privacy", "accepted": false, "why": "a port above 65535, which browsers refuse to parse" },
+        { "url": "https://example.com:/privacy", "accepted": false, "why": "an empty port" },
+        { "url": "https://example.com?lang=fi", "accepted": true, "why": "a query straight after the host" },
+        { "url": "https://ääkköset.fi/", "accepted": false, "why": "an international host name; write it in its ASCII (xn--) form" },
+        { "url": "https://example..com/", "accepted": false, "why": "an empty host label" },
+        { "url": "https://[::1]/", "accepted": false, "why": "an address literal instead of a host name" },
+        { "url": "https://example.com\\@evil.example/", "accepted": false, "why": "a backslash that some readers treat as a slash" }
+    ]
+}

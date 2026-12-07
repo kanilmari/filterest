@@ -25,6 +25,7 @@ import { READER_NAVIGATION_TRANSLATION_FALLBACKS } from '../navigation/reader_na
 
 import { VERIFICATION_SETUP_TRANSLATION_FALLBACKS } from '../auth/verification_setup_translation_fallbacks.js';
 import { SECOND_STEP_TRANSLATION_FALLBACKS } from '../auth/second_step_translation_fallbacks.js';
+import { COOKIE_CONSENT_TRANSLATION_FALLBACKS } from '../cookie_consent/cookie_consent_copy.js';
 
 export const LOCAL_TRANSLATION_FALLBACKS = {
     reading_hyphenation: { fi: 'Tavutus', en: 'Hyphenation' },
@@ -34,6 +35,7 @@ export const LOCAL_TRANSLATION_FALLBACKS = {
     },
     ...HOME_SEARCH_TRANSLATION_FALLBACKS,
     ...FRONT_PAGE_SHARE_IMAGE_TRANSLATION_FALLBACKS,
+    ...COOKIE_CONSENT_TRANSLATION_FALLBACKS,
     ...DATASET_SEARCH_NOTICE_FALLBACKS,
     ...TREE_NODE_RENAME_TRANSLATION_FALLBACKS,
     ...READER_NAVIGATION_TRANSLATION_FALLBACKS,

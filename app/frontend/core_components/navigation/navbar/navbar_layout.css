@@ -58,7 +58,7 @@
     grid-area: sections;
     display: grid;
     grid-template-columns: 1fr;
-    grid-template-areas: "auth" "front-page" "tabs" "articles" "favorites" "admin";
+    grid-template-areas: "auth" "front-page" "tabs" "articles" "favorites" "admin" "cookie-settings";
     grid-auto-rows: min-content;
     align-content: start;
     gap: 2px;

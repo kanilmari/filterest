@@ -141,6 +141,76 @@ publication versions or a record of acceptance tied to a published version.
 [Future site notices](../future_documentation/Site_Notices.md) describe the
 missing configuration, preview, publication and cookie-catalogue capabilities.
 
+### Cookie banner
+
+A site can show a cookie banner in which a visitor accepts all cookies, keeps
+only the essential ones, or chooses by category, and can change the choice
+later (owner decisions EV1–EV7, 3 December 2026). The banner is off until an
+administrator adds the setting; a new installation shows none.
+
+- **Setting:** the `system_config` row `cookie_consent_banner`, value type JSON
+  (`value_type` 5), for example
+  `{"enabled": true, "privacy_notice_url": "/system_about/4-tietosuojaseloste",
+  "texts": {"fi": "…", "en": "…"}}`. Add it in the settings dataset or through
+  the generic row API; edit it later with the settings view's JSON editor.
+  `privacy_notice_url` is required while `enabled` is true and must be a path on
+  the same site (`/…`, not `//…`) or an `https://` address with an ASCII host
+  name (an international name in its `xn--` form) and an optional port up to
+  65535. `texts` is optional:
+  plain text, at most 600 characters per language tag, replacing the default
+  banner text in that language only. Every generic writer refuses other fields,
+  a missing switch and unsafe addresses
+  ([cookie_consent_settings.go](../../backend/core_components/cookie_consent/cookie_consent_settings.go)).
+- **Delivery:** `/api/auth-modes` carries the canonical setting as
+  `cookie_consent` for visitors and signed-in users alike; the standalone
+  sign-in page, which has no auth bootstrap, carries the same object in its
+  `filterest-cookie-consent` meta element. A missing, unreadable or invalid row
+  is sent as `{"enabled": false}`.
+- **Categories:** essential cookies (the session cookie, the sign-in security
+  cookies, Cloudflare's security check and the visitor's own interface choices)
+  are always on. The one optional category is **External content**: an embedded
+  Google map (cards of `*locations` datasets with all five address fields) loads
+  only after consent. Until then its place shows a *Show map* button, which
+  allows external content and remembers that; *Cookie settings* withdraws it, and
+  a withdrawn map is removed from the page. A card built off screen holds no
+  iframe: the map appears when the card mounts, after consent is checked again,
+  and a withdrawal also reaches cards that are off the page. This gate applies
+  even where the banner is off. Add a category only for a feature that really stores or sends
+  something optional, and raise `COOKIE_CONSENT_POLICY_VERSION` so every visitor
+  is asked again.
+- **The choice:** the browser keeps it in `localStorage`
+  (`filterest_cookie_consent_v1`: policy version, decision time, categories).
+  The banner asks again after 365 days, after a policy version change, or when
+  the stored record is missing or unreadable; a record removed in another tab
+  never revives an earlier grant. When the browser refuses to store it, the new
+  choice holds for the page and an older stored grant is removed. The choice
+  belongs to the browser, so it survives signing out. Storing the choice itself
+  needs no consent.
+- **Page behaviour:** the banner is a labelled region, first in the document so
+  the keyboard and screen readers reach it first, drawn in the lower left corner
+  on wide screens and across the bottom on phones. It has no overlay and does not
+  lock scrolling, and it is built in the browser, so search engines read the page
+  unchanged. *Accept all* and *Essential only* look the same. *Choose* opens the
+  categories as native switches and moves focus to their heading; Escape returns
+  to the notice on a first visit, or closes settings reopened later. A status
+  message announces the saved choice. Its colours mix 30 % of the site's brand
+  colour into the text colour, which keeps WCAG AA contrast in both themes for
+  any brand colour (`cookie_consent_css.test.js` computes the extremes); hover
+  moves further toward the text colour.
+- **Cookie settings:** a link at the end of the menu and under the sign-in card
+  reopens the choices. It appears once the site's banner is on or the visitor
+  has made a choice, so consent given at a map can always be withdrawn.
+- **Copy:** language keys `cookie_consent_*` with Finnish, English, Chinese and
+  Cantonese bootstrap copy in
+  [cookie_consent_copy.js](../../frontend/core_components/cookie_consent/cookie_consent_copy.js);
+  reviewed site translations win.
+- **Proofs:** Go tests in `backend/core_components/cookie_consent`,
+  `system_config_checks` and `auth`; Vitest beside the components; the shared
+  address examples in
+  [cookie_consent_settings_examples.json](../../testing/shared_contracts/cookie_consent_settings_examples.json);
+  and the browser spec `L13_cookie_consent_banner.spec.ts`, which changes only
+  responses, never the stored setting.
+
 ## Workline Observatory layout
 
 Above 900 px, the observatory uses the shared results scrollport

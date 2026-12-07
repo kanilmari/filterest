@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	backend "easelect/backend/core_components"
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"log"
@@ -17,6 +18,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"easelect/backend/core_components/cookie_consent"
 	frontendassets "easelect/backend/core_components/frontend_assets"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/logging"
@@ -187,6 +189,13 @@ func showLoginForm(w http.ResponseWriter, r *http.Request, errorMsg string) {
 		loginToBrowse = true
 	}
 
+	// The standalone sign-in page has no auth bootstrap, so it carries the banner
+	// setting itself; the SPA's sign-in fragment uses the bootstrap's copy.
+	cookieConsentSettings := ""
+	if standalonePage {
+		cookieConsentSettings = loginCookieConsentSettingsJSON(r.Context())
+	}
+
 	data := struct {
 		frontendassets.ShellPageData
 		ErrorMsg          string
@@ -198,6 +207,8 @@ func showLoginForm(w http.ResponseWriter, r *http.Request, errorMsg string) {
 		ShowTourScreenshots bool
 		ImportsCSSPath      string
 		LoginBundlePath     string
+		// CookieConsentSettings is the canonical banner setting as JSON text.
+		CookieConsentSettings string
 	}{
 		ShellPageData:       frontendassets.NewShellPageData(r),
 		ErrorMsg:            errorMsg,
@@ -209,6 +220,8 @@ func showLoginForm(w http.ResponseWriter, r *http.Request, errorMsg string) {
 		ShowTourScreenshots: shouldShowLoginTourScreenshots(siteName),
 		ImportsCSSPath:      assetPaths.ImportsCSSPath,
 		LoginBundlePath:     assetPaths.LoginBundlePath,
+
+		CookieConsentSettings: cookieConsentSettings,
 	}
 
 	log.Println("LoginHandler: Rendering template with CSRF token")
@@ -236,4 +249,21 @@ func respondAuthPageFailure(w http.ResponseWriter, r *http.Request, standalone b
 		return
 	}
 	httpresponse.RespondWithError(w, http.StatusInternalServerError, "Internal server error")
+}
+
+// loginCookieConsentReader is replaceable in tests that render the page without a database.
+var loginCookieConsentReader = cookie_consent.Read
+
+// loginCookieConsentSettingsJSON returns the banner setting for the sign-in page.
+// An unreadable or invalid setting is sent as off, the same as the bootstrap.
+func loginCookieConsentSettingsJSON(ctx context.Context) string {
+	settings, err := loginCookieConsentReader(ctx, backend.Db)
+	if err != nil {
+		log.Printf("[showLoginForm] cookie banner setting unavailable: %v", err)
+	}
+	encoded, err := json.Marshal(settings)
+	if err != nil {
+		return `{"enabled":false}`
+	}
+	return string(encoded)
 }

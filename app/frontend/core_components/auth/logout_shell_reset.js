@@ -18,6 +18,7 @@ import { invalidateSessionGeneration } from "./session_generation_store.js";
 import { stopAdminUpdateNoticeSubscriber } from "../admin_tools/admin_update_notice_subscriber.js";
 import { BAR_SURFACE_STORAGE_KEY } from "../bar_surface/bar_surface_experiment.js";
 import { SIDE_MENU_TAB_SHAPE_STORAGE_KEY } from "../navigation/main_tabs/side_menu_tab_shape.js";
+import { COOKIE_CONSENT_STORAGE_KEY } from "../cookie_consent/cookie_consent_store.js";
 
 // These settings describe the browser/device, not the authenticated user or
 // the datasets they were allowed to inspect. Everything else remains subject
@@ -33,6 +34,9 @@ const LOGOUT_SAFE_LOCAL_STORAGE_KEYS = Object.freeze([
     // The side menu's last tab shape, used until the next catalogue decides (owner 2026-11-22). One
     // rounded/box choice; no dataset names or rights.
     SIDE_MENU_TAB_SHAPE_STORAGE_KEY,
+    // The visitor's cookie choice belongs to this browser, not to the account
+    // that signed out; no user data, only the categories and the decision time.
+    COOKIE_CONSENT_STORAGE_KEY,
 ]);
 
 export function resolvePostLogoutPath(responseUrl, currentOrigin = window.location.origin) {

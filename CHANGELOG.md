@@ -33,6 +33,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - With the system's reduce-motion setting on, the content area beside the side menu and Home's background picture jump into place instead of sliding when the menu opens or closes (K32).
 - Administrators can add and remove site-wide rights, such as the guests' article view, through the row-by-row permissions request (`PATCH /api/dataset_permissions`). A right that names the wrong kind of target, an unknown function or an unknown dataset is refused with its reason and saves nothing; the full permissions save follows the same rule.
 - An address under a public dataset that is neither its list nor a row (`/travel_info/abc`, `/travel_info/12-words/more`) is treated like a missing row instead of showing the list as its own canonical page: a signed-out visitor gets 404, a signed-in reader still sees the application, and both responses are marked `noindex`. There is no new database migration.
+- Sites can show a cookie banner where a visitor accepts all cookies, keeps only the essential ones or chooses by category, and can change the choice later from *Cookie settings* in the menu or on the sign-in page. The banner is off until an administrator adds the `cookie_consent_banner` setting with a link to the site's privacy notice. Embedded Google maps now load only after the visitor allows external content.
 
 ## [9.6.24] - 2026-12-07
 

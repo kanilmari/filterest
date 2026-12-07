@@ -9,6 +9,7 @@ import { synchronizeThemePreferenceForAuthState } from "../theme.js";
 import { acceptSessionIdentity, getSessionGeneration, invalidateSessionGeneration, subscribeToSessionGeneration } from '../auth/session_generation_store.js';
 import { beginFrontPageAvailabilityRequest, resetFrontPageAvailability, setFrontPageAvailability } from '../front_page/front_page_availability.js';
 import { setCategoryFilterButtonWidthMode } from '../filterbar/filter_list/category_filter_button_width_mode.js';
+import { setCookieConsentSiteSettings } from '../cookie_consent/cookie_consent_site_settings.js';
 
 // Use the existing session invalidation channel; route sets stay local to this
 // tab and are replaced only by its authoritative bootstrap, never merged.
@@ -32,6 +33,7 @@ export async function setAuthModes() {
         const data = await fetchAuthModes();
         if (generation !== getSessionGeneration()) return;
         setCategoryFilterButtonWidthMode(data?.category_filter_button_width_mode);
+        setCookieConsentSiteSettings(data?.cookie_consent);
 
         if (data && ['login', 'logout'].includes(data.needs_button)) {
             bootButtonState = data.needs_button;
