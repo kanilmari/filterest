@@ -130,3 +130,89 @@ func TestDeletedFilesSweepRunsWithAOneConnectionPoolPostgres(t *testing.T) {
 		t.Fatal("the archive was not swept with a one-connection pool", calls)
 	}
 }
+
+func stubDeletedStorageSweep(t *testing.T) {
+	t.Helper()
+	original := pruneExpiredDeletedStorage
+	pruneExpiredDeletedStorage = func(time.Time) (storagecleanup.DeletedStorageRetentionResult, error) {
+		return storagecleanup.DeletedStorageRetentionResult{}, nil
+	}
+	t.Cleanup(func() { pruneExpiredDeletedStorage = original })
+}
+
+func deletionLogDeleters(t *testing.T, db *sql.DB) map[string]sql.NullString {
+	t.Helper()
+	rows, err := db.Query(`SELECT record_id, deleted_by FROM deletion_log WHERE table_name='k113_rows'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	deleters := map[string]sql.NullString{}
+	for rows.Next() {
+		var id string
+		var deleter sql.NullString
+		if err := rows.Scan(&id, &deleter); err != nil {
+			t.Fatal(err)
+		}
+		deleters[id] = deleter
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return deleters
+}
+
+// K113: after 90 days the record says only that the row was deleted, not who did it.
+func TestDailyRetentionClearsTheDeleterAfter90DaysAndKeepsTheRecordPostgres(t *testing.T) {
+	db, run := privacyRetentionDB(t)
+	stubDeletedStorageSweep(t)
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	cutoff := now.Add(-90 * 24 * time.Hour)
+	if _, err := db.Exec(`INSERT INTO deletion_log(table_name,record_id,deleted_at,deleted_by) VALUES
+	 ('k113_rows','old',$1::timestamptz - interval '1 second','42'),
+	 ('k113_rows','edge',$1::timestamptz,'43'),
+	 ('k113_rows','fresh',$1::timestamptz + interval '1 day','44'),
+	 ('k113_rows','system',$1::timestamptz - interval '200 days','system'),
+	 ('k113_rows','held',$1::timestamptz - interval '10 days','45')`, cutoff); err != nil {
+		t.Fatal(err)
+	}
+
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=false WHERE key='automatic_data_retention_enabled'`)
+	run(now)
+	if got := deletionLogDeleters(t, db); got["old"].String != "42" {
+		t.Fatal("deleter cleared while automatic retention was off", got)
+	}
+
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=true WHERE key='automatic_data_retention_enabled'`)
+	// A record locked by another transaction waits for a later round.
+	locked, err := db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer locked.Rollback()
+	if _, err := locked.Exec(`SELECT 1 FROM deletion_log WHERE table_name='k113_rows' AND record_id='held' FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+	run(now)
+	got := deletionLogDeleters(t, db)
+	if len(got) != 5 {
+		t.Fatal("a deletion record itself was removed", got)
+	}
+	for id, want := range map[string]string{"edge": "43", "fresh": "44", "held": "45"} {
+		if !got[id].Valid || got[id].String != want {
+			t.Fatal("a deleter within 90 days or a locked record changed", id, got[id])
+		}
+	}
+	for _, id := range []string{"old", "system"} {
+		if got[id].Valid {
+			t.Fatal("deleter kept after 90 days", id, got[id])
+		}
+	}
+	if err := locked.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	run(now.Add(11 * 24 * time.Hour))
+	if got := deletionLogDeleters(t, db); got["held"].Valid {
+		t.Fatal("the released record was not cleared on a later round", got["held"])
+	}
+}

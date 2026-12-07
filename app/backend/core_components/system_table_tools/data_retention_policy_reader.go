@@ -107,7 +107,8 @@ func buildDataRetentionTableSpecs() map[string]dataRetentionTableSpec {
 		},
 	}
 	// Reuse the manual registry's names and clocks. Deletion tombstones prevent
-	// old exports restoring deleted content, so they have no automatic expiry.
+	// old exports restoring deleted content, so they have no automatic expiry;
+	// only their deleter is cleared after 90 days (deletion_log_deleter_retention.go).
 	for name, logSpec := range logRetentionTableSpecs {
 		if name == "deletion_log" {
 			continue

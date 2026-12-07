@@ -229,8 +229,9 @@ The default is **90 elapsed days** for `system_audit_log`,
 and `mcp_query_log`. Missing optional tables are skipped. Only finished agent
 runs with status `succeeded`, `failed` or `canceled` expire, and both their start
 and finish must precede the cutoff; queued, running and awaiting-review work is
-retained. Deletion records (`deletion_log`) remain outside automatic retention:
-they prevent old exports from restoring intentionally deleted content.
+retained. Deletion records (`deletion_log`) are not deleted by retention
+policies: they prevent old exports from restoring intentionally deleted content.
+Who deleted a row is cleared from them after 90 days (see the fixed rules below).
 
 The background round starts 90 seconds after server startup and repeats every
 24 hours. It deletes only rows whose configured timestamp is **strictly before**
@@ -246,6 +247,10 @@ While the switch is on, the same round also applies fixed privacy rules that
 the policy setting does not change, and runs them even when no policy is
 configured or the policy setting cannot be read:
 
+- Deletion records (`deletion_log`) whose deletion is more than 90 days old lose
+  the deleting user's identity (`deleted_by` becomes empty); the record itself,
+  with the table, row id, time and reason, stays (owner decision K113). This runs
+  before the policies, in batches with the same limits as log batches.
 - Media in the deleted-files archive (`data/storage_deleted`) is removed for
   good 90 days after it was archived (owner decision K112). This runs after the
   database work, outside its 20-second budget, under a lock of its own held by a

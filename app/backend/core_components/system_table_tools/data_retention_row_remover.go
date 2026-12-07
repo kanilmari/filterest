@@ -150,6 +150,9 @@ func runDatabaseRetentionAt(ctx context.Context, db *sql.DB, now time.Time) (boo
 	if err != nil || !locked {
 		return false, err
 	}
+	// Fixed privacy rules come first, so a long policy backlog cannot use up the
+	// shared budget before them.
+	runDeletionLogDeleterRetention(ctx, conn, now)
 	if err := runAutomaticDataRetentionPolicies(ctx, conn, policies, now); err != nil && policyErr == nil {
 		policyErr = err
 	}
