@@ -22,11 +22,11 @@ const commentsPageSize = 50
 // Comments are polymorphic across datasets, so these handlers do their own auth checks.
 // Table-specific pipeline access control cannot answer cross-table ownership questions here.
 
-// CommentListHandler handles GET /api/comments
 // commentDatasetMatch selects the comments of the current dataset named by $1:
 // a dataset that reuses a deleted dataset's name inherits none of its comments.
 var commentDatasetMatch = dbutils.DatasetRecordMatchSQL("table_uid", "table_name", "$1")
 
+// CommentListHandler handles GET /api/comments
 func CommentListHandler(w http.ResponseWriter, r *http.Request) {
 
 	dataset := r.URL.Query().Get("dataset")

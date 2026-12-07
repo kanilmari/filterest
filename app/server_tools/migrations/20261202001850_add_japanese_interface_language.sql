@@ -6,6 +6,8 @@
 -- The owner accepted machine translation for Japanese on 2 December 2026 (J2 and J3). Each Japanese text
 -- stays needs_review so a later human review can find it. A site keeps any Japanese text it already has,
 -- and a key whose English the site has changed keeps showing that English.
+-- VERSION_DB: 9.13.14
+-- VERSION_DB_OWNER: 20261202001851_record_database_release_japanese_language.sql
 -- COMPLETION_MARKER: japanese_interface_language
 
 ALTER TABLE public.system_languages

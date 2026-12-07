@@ -93,7 +93,7 @@
       "component": "Lucide Icons",
       "kind": "embedded-icon-source",
       "path": "app/frontend/core_components/table_views/card_view/row_article_ui_handler.js",
-      "sha256": "8d705b0ba4b04f65bd7472ead0fb68c2751eb593e88a1820b7659b5ad4c47b33",
+      "sha256": "1d5b846cc761e8460ca16224bbeead130a3c604b13dbe1dab5f9c4a34b40301d",
       "source_detail": "Embedded external-link geometry conservatively covered by the retained Lucide/Feather terms; no first-party authorship claim is made."
     },
     {
@@ -847,7 +847,7 @@
       "component": "Google Material Icons and Symbols",
       "kind": "embedded-icon-source",
       "path": "app/frontend/templates/login.html",
-      "sha256": "6d8ed8af928dd5df8d9c6bd4e92f19de8565ff5c9de5fa4479bfcf8ed77ba10c"
+      "sha256": "79febb3ffbcefc42fa341079ad76863df3ac34d037edcb01f3df6a18e2581cdf"
     },
     {
       "component": "Filterest demo placeholder images",

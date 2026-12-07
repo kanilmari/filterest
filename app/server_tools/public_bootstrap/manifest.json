@@ -2,7 +2,7 @@
   "artifact": "filterest-public-bootstrap",
   "format_version": 2,
   "app_version": "9.6.25",
-  "db_version": "9.13.13",
+  "db_version": "9.13.17",
   "schema_source": "app/server_tools/public_bootstrap/source/base.schema.sql",
   "seed_source": "app/server_tools/public_bootstrap/source/base.seed.sql",
   "purpose": "local independent Filterest bootstrap without private source runtime dependency",
@@ -249,10 +249,19 @@
     "20261129009371_record_database_release_lossless_lang_key_archive.sql",
     "20261201001040_pin_function_lookup_paths.sql",
     "20261201001041_record_database_release_function_lookup_paths.sql",
+    "20261202001850_add_japanese_interface_language.sql",
+    "20261202001851_record_database_release_japanese_language.sql",
     "20261207006800_allow_dataset_share_image.sql",
     "20261207006801_record_database_release_dataset_share_image.sql",
+    "20261207009400_strict_administrator_rule.sql",
+    "20261207009401_record_database_release_strict_administrator_rule.sql",
     "20261207010410_keep_row_updated_times.sql",
-    "20261207010419_record_database_release_row_updated_times.sql"
+    "20261207010419_record_database_release_row_updated_times.sql",
+    "20261207011100_replace_login_privacy_acceptance_with_link.sql",
+    "20261207011140_remove_row_group_memberships_of_deleted_rows.sql",
+    "20261207011142_remove_access_rules_of_deleted_rows.sql",
+    "20261207011145_bind_comments_and_chats_to_dataset_identity.sql",
+    "20261207011199_record_database_release_privacy_retention.sql"
   ],
   "allowed_schema_tables": [
     "public.ai_chat_conversations",
@@ -422,12 +431,12 @@
     "public.system_functions": 50,
     "public.system_group_table_func_rights": 24,
     "public.system_lang_key_sources": 57,
-    "public.system_lang_key_translations": 176,
-    "public.system_lang_keys": 1632,
-    "public.system_languages": 5,
+    "public.system_lang_key_translations": 1647,
+    "public.system_lang_keys": 1630,
+    "public.system_languages": 6,
     "public.system_permission_actions": 7,
     "public.system_permission_categories": 4,
-    "public.system_schema_migrations": 246,
+    "public.system_schema_migrations": 255,
     "public.system_table_folders": 14,
     "public.system_table_views": 13,
     "public.system_user_group_memberships": 2,
@@ -439,10 +448,10 @@
   },
   "generated_files": {
     "server_tools/public_bootstrap/schema.sql": {
-      "sha256": "28d68bd1c7afec817f07ced110391d8c8f6355907b8daad61af7356ab4f6737e"
+      "sha256": "1f72b9094f8cff428d11ff6ac196e672a93064d05575d2b2a8f660756f64dd69"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "7e145a4b595d2c52081f045cf4d4443422c66b5aadde14128100213b285738bc"
+      "sha256": "8112f29d11150a260def74a66950ffd6c8e953ff16170d8be05cc91d1462b33e"
     }
   },
   "source_files": {
@@ -459,7 +468,7 @@
       "sha256": "235e4b887181e150bd436d035d2d268eb821d9e5d0b830b54eb444988f31d5d1"
     },
     "filterest/app/server_tools/public_bootstrap/generate_bootstrap.py": {
-      "sha256": "56255f76aec0f54c0ad58495ccc3be14eafbf02a3e4d220fc2a6c09ff08fe05f"
+      "sha256": "2bcd5267ab677792b77449ab0456bb404283f7417e13e8eb834b1e8c33f3bc5f"
     },
     "filterest/app/server_tools/public_bootstrap/sql_identifier_validator.py": {
       "sha256": "748245fac4328a3608740c1b0fe948e6a09d6489d587143bd3b4c67064bea732"
@@ -498,7 +507,7 @@
       "sha256": "e93dc5f51e8b73a24771da1ca196b41b4be57f7a33c7938260e66d459b06ce96"
     },
     "filterest/app/server_tools/public_bootstrap/source/app_tables.lang_keys.sql": {
-      "sha256": "5dd36458b410f3f4a90ec2dd2aa12c16049daa2b3d050f0bc31ff436b3881dce"
+      "sha256": "3bc7e9d90c7174bc03b502953e888d6ed67d93317677d84c27eb332b13360412"
     },
     "filterest/app/server_tools/public_bootstrap/source/article_view.seed.sql": {
       "sha256": "48c5d8df03bc513121b5314eeb82fd4779534bf0af5e4f1c56e8c0e56a6a1b8c"
@@ -1262,17 +1271,44 @@
     "filterest/app/server_tools/migrations/20261201001041_record_database_release_function_lookup_paths.sql": {
       "sha256": "8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49"
     },
+    "filterest/app/server_tools/migrations/20261202001850_add_japanese_interface_language.sql": {
+      "sha256": "6d8431440c9b93564f78590af70f0d562d91137f9fa385b09f3bb0acb237b0dd"
+    },
+    "filterest/app/server_tools/migrations/20261202001851_record_database_release_japanese_language.sql": {
+      "sha256": "8d75823f3166c20ba5b579a3ccff68a3d772c847dd9d13a4e09e4f25ffe7363b"
+    },
     "filterest/app/server_tools/migrations/20261207006800_allow_dataset_share_image.sql": {
       "sha256": "b528dde217066119f5cb6e76e30f6ce67423ad9201eacc12c61fbd4f835c47e7"
     },
     "filterest/app/server_tools/migrations/20261207006801_record_database_release_dataset_share_image.sql": {
       "sha256": "e1152393323f7220b9beeb172df3bc1f8b60512b649f371df4142d1ea04ae7c3"
     },
+    "filterest/app/server_tools/migrations/20261207009400_strict_administrator_rule.sql": {
+      "sha256": "c830b06e297a1760311ff75b54fbb065b2556d23c2716cab1303b39e931e3d01"
+    },
+    "filterest/app/server_tools/migrations/20261207009401_record_database_release_strict_administrator_rule.sql": {
+      "sha256": "7a14d7e3d139d75231172a692fbb7efef036cbf71efadc1459058334b43cf4dc"
+    },
     "filterest/app/server_tools/migrations/20261207010410_keep_row_updated_times.sql": {
       "sha256": "5f49ff676d7c07f31b6828c00ebb4593691e86bf3a308148356b428a7160a632"
     },
     "filterest/app/server_tools/migrations/20261207010419_record_database_release_row_updated_times.sql": {
       "sha256": "3e022f3cc1f98db5ac2c9757a00b2e5a26c1959bb94c11278fcf37a1c618a238"
+    },
+    "filterest/app/server_tools/migrations/20261207011100_replace_login_privacy_acceptance_with_link.sql": {
+      "sha256": "f5ecd7109f2f013b06e1f2b37943d0b6d693743e1a93bc718050ac149d1d08fa"
+    },
+    "filterest/app/server_tools/migrations/20261207011140_remove_row_group_memberships_of_deleted_rows.sql": {
+      "sha256": "a5f0b26f571d33d13cd18872e28419de22737697745216155152b5f6944b9283"
+    },
+    "filterest/app/server_tools/migrations/20261207011142_remove_access_rules_of_deleted_rows.sql": {
+      "sha256": "b681e0397f1a3bf79db13255e5d309f8237ba293ccb91ba2ecc412f2ded0a444"
+    },
+    "filterest/app/server_tools/migrations/20261207011145_bind_comments_and_chats_to_dataset_identity.sql": {
+      "sha256": "cfd060d6b4d80d20188f5d3d71e47dd0758605da18378b8f69fba4ecca05ced5"
+    },
+    "filterest/app/server_tools/migrations/20261207011199_record_database_release_privacy_retention.sql": {
+      "sha256": "f255a42b1f21ef5410e6fb96db2e8e91a37a2037063af6cdc73244814e35aac5"
     },
     "filterest/app/server_tools/public_bootstrap/source/fixtures/docs/first-dataset.png": {
       "sha256": "010bdb97d887959b6f83046d377ca8394478a812c8abfe79fd5ea2cf400e3975"

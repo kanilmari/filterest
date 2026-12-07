@@ -7751,6 +7751,78 @@ END $translations_array$;
 COMMENT ON COLUMN public.system_lang_keys_archive.translations IS
     'Every system_lang_key_translations row of the archived key (language_code, translation, source_kind, review_status, created, updated), so a language without its own column can be restored.';
 
+-- 20261202001850_add_japanese_interface_language.sql
+-- Adds Japanese (ja) as an interface language with English as its fallback, switched off on every site (#185).
+-- A language may now be published with machine-translated copy, marked as such: the public selector accepts
+-- a complete language that is approved by a person or machine_translated, and a translation row may name
+-- machine translation as its source. Every existing language keeps its stored status.
+-- The owner accepted machine translation for Japanese on 2 December 2026 (J2 and J3). Each Japanese text
+-- stays needs_review so a later human review can find it. A site keeps any Japanese text it already has,
+-- and a key whose English the site has changed keeps showing that English.
+-- VERSION_DB: 9.13.14
+-- VERSION_DB_OWNER: 20261202001851_record_database_release_japanese_language.sql
+-- COMPLETION_MARKER: japanese_interface_language
+
+ALTER TABLE public.system_languages
+    DROP CONSTRAINT IF EXISTS ck_system_languages_review;
+ALTER TABLE public.system_languages
+    ADD CONSTRAINT ck_system_languages_review
+        CHECK (review_status IN ('unreviewed', 'needs_review', 'approved', 'machine_translated'));
+
+ALTER TABLE public.system_languages
+    DROP CONSTRAINT IF EXISTS ck_system_languages_public_selector_gate;
+ALTER TABLE public.system_languages
+    ADD CONSTRAINT ck_system_languages_public_selector_gate
+        CHECK (
+            public_selector_ready IS FALSE
+            OR (
+                is_enabled IS TRUE
+                AND coverage_status = 'complete'
+                AND review_status IN ('approved', 'machine_translated')
+            )
+        );
+
+ALTER TABLE public.system_lang_key_translations
+    DROP CONSTRAINT IF EXISTS ck_system_lang_key_translations_source;
+ALTER TABLE public.system_lang_key_translations
+    ADD CONSTRAINT ck_system_lang_key_translations_source
+        CHECK (source_kind IN ('legacy_en', 'legacy_fi', 'legacy_ch', 'manual', 'import', 'machine'));
+
+COMMENT ON COLUMN public.system_languages.review_status IS
+    'Who reviewed the language as a whole: unreviewed, needs_review, approved by a person, or machine_translated (accepted for publication without a person reviewing each text).';
+
+-- 20261207006800_allow_dataset_share_image.sql
+-- Lets a dataset have its own share image, the picture a shared link to the dataset previews (K68).
+-- The dataset image registry accepted only a cover and a background; it now also accepts 'share'.
+-- An upgraded database names the rule ck_system_dataset_media_role, while a database installed from the
+-- public bootstrap has the same rule unnamed, so every check on media_role is replaced by one named rule.
+-- No stored row changes.
+-- VERSION_DB: 9.13.13
+-- VERSION_DB_OWNER: 20261207006801_record_database_release_dataset_share_image.sql
+-- COMPLETION_MARKER: dataset_share_image_role
+
+DO $dataset_share_image_role$
+DECLARE
+    role_rule record;
+BEGIN
+    FOR role_rule IN
+        SELECT rule.conname
+        FROM pg_catalog.pg_constraint AS rule
+        WHERE rule.conrelid = 'public.system_dataset_media'::regclass
+          AND rule.contype = 'c'
+          AND pg_catalog.pg_get_constraintdef(rule.oid) LIKE '%media_role%'
+    LOOP
+        EXECUTE format('ALTER TABLE public.system_dataset_media DROP CONSTRAINT %I', role_rule.conname);
+    END LOOP;
+    ALTER TABLE public.system_dataset_media
+        ADD CONSTRAINT ck_system_dataset_media_role
+        CHECK (media_role IN ('cover', 'background', 'share'));
+END
+$dataset_share_image_role$;
+
+COMMENT ON TABLE public.system_dataset_media IS
+    'One dataset-level cover, content-background or share image per role. storage_key is relative to the configured storage root.';
+
 -- 20261207009400_strict_administrator_rule.sql
 -- Makes public.app_is_administrator_account the one administrator rule (owner decision K94): a
 -- member of the administrators group whose account is open and whose administrator access is on.
@@ -7996,6 +8068,239 @@ BEGIN
     IF findings IS NOT NULL THEN RAISE EXCEPTION 'login-name protections failed: %', findings; END IF;
 END
 $k94_strict_administrator_rule$;
+
+-- 20261207010410_keep_row_updated_times.sql
+-- Moves a row's "updated" time whenever its content changes, on every table that has the column (#1041).
+-- Bridges every writer (the update route, dedicated routes, tools) and the date cards show as updated.
+-- Existing keepers stay as they are; the shared trigger is attached only where none keeps the column.
+-- Tables the migrating role may not attach triggers to are left as they were and named in the record.
+-- VERSION_DB: 9.13.16
+-- VERSION_DB_OWNER: 20261207010419_record_database_release_row_updated_times.sql
+-- COMPLETION_MARKER: row_updated_times
+
+-- The one rule for a row's "updated" time. The writer's own value wins: settings use
+-- the column as a revision and write it themselves. Otherwise any change to a column
+-- other than the reserved search and AI index columns (search_vector_simple,
+-- embedding_vector) moves it to the transaction's time; a save that
+-- changes nothing, or a rebuilt index, leaves it. A table whose column was later
+-- removed is left alone, so removing the column never breaks its updates.
+-- The rows are compared as text with the ignored columns blanked: every column type
+-- has a text form, while some have no equality operator and a JSON value holding an
+-- escaped NUL character cannot become jsonb, so neither may make a row impossible to update.
+-- NEW.updated appears only in statements after the column check: PL/pgSQL resolves a
+-- field when it prepares a statement, so a removed column must never reach one.
+-- Its exact body is a reviewed trigger body in the runtime permission review.
+CREATE OR REPLACE FUNCTION public.app_touch_row_updated()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    indexes constant json := '{"updated": null, "search_vector_simple": null, "embedding_vector": null}';
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_attribute
+                    WHERE attrelid = TG_RELID AND attname = 'updated' AND attnum > 0 AND NOT attisdropped) THEN
+        RETURN NEW;
+    END IF;
+    IF NEW.updated IS DISTINCT FROM OLD.updated THEN
+        RETURN NEW;
+    END IF;
+    IF pg_catalog.json_populate_record(NEW, indexes)::text
+       IS DISTINCT FROM pg_catalog.json_populate_record(OLD, indexes)::text THEN
+        NEW.updated := pg_catalog.now();
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- A table is kept when any of its own triggers already assigns NEW.updated, enabled or
+-- not: an operator's disabled keeper is a decision, not a gap. The trigger's name sorts
+-- after the guards and article triggers that adjust a row, so it sees the final row.
+-- The account tables system_users and system_user_group_memberships are left out: the
+-- released login-name migration (20261005000011) refuses every trigger it does not know on
+-- them when it runs again, and released migrations do not change. Older sites keep their
+-- dates with their own setters; a fresh install leaves them unmaintained, as before.
+DO $keep_row_updated_times$
+DECLARE
+    target record;
+    attached text[] := ARRAY[]::text[];
+    skipped text[] := ARRAY[]::text[];
+BEGIN
+    FOR target IN
+        SELECT c.oid::regclass AS name, has_table_privilege(c.oid, 'TRIGGER') AS allowed
+          FROM pg_catalog.pg_class c
+          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+          JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attname = 'updated'
+                                         AND a.attnum > 0 AND NOT a.attisdropped
+         WHERE n.nspname = 'public' AND c.relkind = 'r'
+           AND c.relname NOT IN ('system_users', 'system_user_group_memberships')
+           AND a.atttypid IN ('timestamp with time zone'::regtype, 'timestamp without time zone'::regtype, 'date'::regtype)
+           AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_trigger t
+                             JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
+                            WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
+                              AND p.prosrc ~* 'NEW\.updated\s*:?=')
+         ORDER BY 1
+    LOOP
+        IF target.allowed THEN
+            EXECUTE format('CREATE TRIGGER touch_row_updated BEFORE UPDATE ON %s '
+                           'FOR EACH ROW EXECUTE FUNCTION public.app_touch_row_updated()', target.name);
+            attached := attached || target.name::text;
+        ELSE
+            RAISE WARNING 'row_updated_times: % keeps its updated column unmaintained: no trigger right', target.name;
+            skipped := skipped || target.name::text;
+        END IF;
+    END LOOP;
+
+    INSERT INTO public.system_data_repair_records (migration, action, detail)
+    SELECT 'row_updated_times', 'completed',
+           jsonb_build_object('file', '20261207010410_keep_row_updated_times.sql',
+                              'attached', to_jsonb(attached), 'skipped', to_jsonb(skipped))
+    WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records
+                       WHERE migration = 'row_updated_times' AND action = 'completed');
+END $keep_row_updated_times$;
+-- 20261207011140_remove_row_group_memberships_of_deleted_rows.sql
+-- Removes row-group memberships whose row no longer exists, now and in every daily retention round.
+-- A membership points to its row by number only (system_row_group_memberships.row_id), so the database
+-- cannot cascade a row delete to it, and the membership API refuses to touch a missing row. The generic
+-- delete removes a row's memberships itself where its pool may; this sweep covers the rest: limited pools,
+-- foreign-key cascades and other delete paths, and the memberships deleted rows left behind earlier.
+-- VERSION_DB: 9.13.17
+-- VERSION_DB_OWNER: 20261207011199_record_database_release_privacy_retention.sql
+-- COMPLETION_MARKER: row_group_memberships_of_deleted_rows
+
+-- Runs with its caller's rights; only the owner (the application's administrator
+-- role, which also runs the daily round) may call it.
+CREATE OR REPLACE FUNCTION public.app_prune_orphan_row_group_memberships()
+RETURNS bigint
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $prune$
+DECLARE
+    target record;
+    relation regclass;
+    orphan text;
+    removed bigint := 0;
+    step bigint;
+BEGIN
+    FOR target IN
+        SELECT DISTINCT memberships.table_uid,
+               COALESCE(NULLIF(tables.schema_name, ''), 'public') AS schema_name,
+               tables.table_name
+        FROM public.system_row_group_memberships AS memberships
+        JOIN public.system_db_tables AS tables ON tables.table_uid = memberships.table_uid
+        ORDER BY memberships.table_uid
+    LOOP
+        relation := to_regclass(format('%I.%I', target.schema_name, target.table_name));
+        -- Keep the memberships of a table that cannot prove a row is gone: a missing
+        -- table, an id that is not a whole number, or rows hidden by row-level security.
+        CONTINUE WHEN relation IS NULL;
+        CONTINUE WHEN NOT EXISTS (
+            SELECT 1 FROM pg_catalog.pg_attribute AS attribute
+            WHERE attribute.attrelid = relation AND attribute.attname = 'id'
+              AND NOT attribute.attisdropped
+              AND attribute.atttypid IN ('smallint'::regtype, 'integer'::regtype, 'bigint'::regtype));
+        CONTINUE WHEN pg_catalog.row_security_active(relation);
+        orphan := format('NOT EXISTS (SELECT 1 FROM %s AS target_rows WHERE target_rows.id = memberships.row_id)', relation);
+        -- A setting's membership also names the setting's key, and a restored setting
+        -- may carry a stale row number: a keyed membership belongs to its key, not its
+        -- number (row_group_membership_editor.go; the delete path uses the same rule).
+        IF relation = 'public.system_config'::regclass THEN
+            orphan := format('(memberships.target_stable_key IS NULL AND %s)
+                OR (memberships.target_stable_key IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM public.system_config AS settings
+                    WHERE settings.key = memberships.target_stable_key))', orphan);
+        END IF;
+        EXECUTE format(
+            'DELETE FROM public.system_row_group_memberships AS memberships
+              WHERE memberships.table_uid = $1 AND (%s)', orphan)
+        USING target.table_uid;
+        GET DIAGNOSTICS step = ROW_COUNT;
+        removed := removed + step;
+    END LOOP;
+    RETURN removed;
+END
+$prune$;
+
+REVOKE ALL ON FUNCTION public.app_prune_orphan_row_group_memberships() FROM PUBLIC;
+
+COMMENT ON FUNCTION public.app_prune_orphan_row_group_memberships() IS
+    'Removes row-group memberships whose row no longer exists; returns how many. Run by the daily retention round.';
+
+-- 20261207011142_remove_access_rules_of_deleted_rows.sql
+-- Removes row-access rules whose row no longer exists, now and in every daily retention round.
+-- A rule points to its row by number only (system_row_access_rules.row_id), so the database cannot
+-- cascade a row delete to it, and the rule with its target person and free-text reason stayed for good.
+-- Rules of a deleted dataset already go with it (table_uid cascades). The change history
+-- (system_row_access_rule_events) is left to owner decision K122.
+-- VERSION_DB: 9.13.17
+-- VERSION_DB_OWNER: 20261207011199_record_database_release_privacy_retention.sql
+-- COMPLETION_MARKER: row_access_rules_of_deleted_rows
+
+-- Runs with its caller's rights; only the owner (the application's administrator
+-- role, which also runs the daily round) may call it.
+CREATE OR REPLACE FUNCTION public.app_prune_orphan_row_access_rules()
+RETURNS bigint
+LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp
+AS $prune$
+DECLARE
+    target record;
+    relation regclass;
+    removed bigint := 0;
+    step bigint;
+BEGIN
+    FOR target IN
+        SELECT DISTINCT rules.table_uid,
+               COALESCE(NULLIF(tables.schema_name, ''), 'public') AS schema_name,
+               tables.table_name
+        FROM public.system_row_access_rules AS rules
+        JOIN public.system_db_tables AS tables ON tables.table_uid = rules.table_uid
+        ORDER BY rules.table_uid
+    LOOP
+        relation := to_regclass(format('%I.%I', target.schema_name, target.table_name));
+        -- Keep the rules of a table that cannot prove a row is gone: a missing
+        -- table, an id that is not a whole number, or rows hidden by row-level security.
+        CONTINUE WHEN relation IS NULL;
+        CONTINUE WHEN NOT EXISTS (
+            SELECT 1 FROM pg_catalog.pg_attribute AS attribute
+            WHERE attribute.attrelid = relation AND attribute.attname = 'id'
+              AND NOT attribute.attisdropped
+              AND attribute.atttypid IN ('smallint'::regtype, 'integer'::regtype, 'bigint'::regtype));
+        CONTINUE WHEN pg_catalog.row_security_active(relation);
+        EXECUTE format(
+            'DELETE FROM public.system_row_access_rules AS rules
+              WHERE rules.table_uid = $1
+                AND NOT EXISTS (SELECT 1 FROM %s AS target_rows WHERE target_rows.id = rules.row_id)', relation)
+        USING target.table_uid;
+        GET DIAGNOSTICS step = ROW_COUNT;
+        removed := removed + step;
+    END LOOP;
+    RETURN removed;
+END
+$prune$;
+
+REVOKE ALL ON FUNCTION public.app_prune_orphan_row_access_rules() FROM PUBLIC;
+
+COMMENT ON FUNCTION public.app_prune_orphan_row_access_rules() IS
+    'Removes row-access rules whose row no longer exists; returns how many. Run by the daily retention round.';
+
+-- 20261207011145_bind_comments_and_chats_to_dataset_identity.sql
+-- Gives comments and AI chats the permanent number of the dataset they were written in.
+-- Both named their dataset only as text, so a new dataset given a deleted dataset's name showed the
+-- old comments on its rows, to everyone who may read those rows, and the old chat to its owner.
+-- Readers now match the number (dbutils.DatasetRecordMatchSQL); a dataset's number is never reused
+-- and survives a rename. Existing records take the number of the dataset that has their name today,
+-- as they are shown today. Nothing is deleted here: how long records of deleted rows and datasets
+-- are kept is a separate decision.
+-- VERSION_DB: 9.13.17
+-- VERSION_DB_OWNER: 20261207011199_record_database_release_privacy_retention.sql
+-- COMPLETION_MARKER: comments_and_chats_bound_to_dataset_identity
+
+ALTER TABLE public.system_comments ADD COLUMN IF NOT EXISTS table_uid integer;
+ALTER TABLE public.ai_chat_conversations ADD COLUMN IF NOT EXISTS table_uid integer;
+COMMENT ON COLUMN public.system_comments.table_uid IS
+    'Permanent number (system_db_tables.table_uid) of the dataset the comment was written in; readers match it, not table_name.';
+COMMENT ON COLUMN public.ai_chat_conversations.table_uid IS
+    'Permanent number (system_db_tables.table_uid) of the dataset the chat belongs to; readers match it, not dataset.';
+CREATE INDEX IF NOT EXISTS idx_system_comments_dataset_row
+    ON public.system_comments (table_uid, row_id, created DESC);
 
 -- row_actor_columns.schema.sql
 -- Completes the creator and owner structure of the sixteen public content tables.
