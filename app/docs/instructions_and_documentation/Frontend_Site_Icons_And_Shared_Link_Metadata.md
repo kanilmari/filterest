@@ -121,7 +121,7 @@ answer 404.
 
 A dataset's own share image is set in the dataset header settings (`share_image` and
 `remove_share_image` of `/api/dataset-header-config/save`) with the same file rules and
-crop, stored in `system_dataset_media` with the role `share` (database 9.13.14,
+crop, stored in `system_dataset_media` with the role `share` (database 9.13.13,
 migration `20261207006800_allow_dataset_share_image.sql`). Only its crop is served, to a
 reader of the dataset, so a dataset visitors cannot read shares nothing outside.
 

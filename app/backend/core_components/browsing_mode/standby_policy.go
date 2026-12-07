@@ -19,7 +19,7 @@ import (
 const SourceSchema = "9.13.10"
 const Mode = "standby-" + SourceSchema
 
-const CurrentSchema = "9.13.14"
+const CurrentSchema = "9.13.13"
 
 // acceptedSchemas lists every reviewed reader schema by name. A new database
 // version is added here explicitly; no pattern or range admits one.

@@ -7757,7 +7757,7 @@ COMMENT ON COLUMN public.system_lang_keys_archive.translations IS
 -- An upgraded database names the rule ck_system_dataset_media_role, while a database installed from the
 -- public bootstrap has the same rule unnamed, so every check on media_role is replaced by one named rule.
 -- No stored row changes.
--- VERSION_DB: 9.13.14
+-- VERSION_DB: 9.13.13
 -- VERSION_DB_OWNER: 20261207006801_record_database_release_dataset_share_image.sql
 -- COMPLETION_MARKER: dataset_share_image_role
 

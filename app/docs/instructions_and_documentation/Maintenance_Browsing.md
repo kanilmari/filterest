@@ -12,7 +12,7 @@ operation owns the proxy, writer freeze, physical standby, packet verification,
 shutdown and permission to reopen. The ordinary startup default is unchanged.
 
 `FILTEREST_BROWSING_MODE` accepts only `standby-9.13.10`, `standby-9.13.11`,
-`standby-9.13.12` or `standby-9.13.14`. A new database version is added to that list in its own change.
+`standby-9.13.12` or `standby-9.13.13`. A new database version is added to that list in its own change.
 The selected value must match the database exactly; other past/future schemas
 are refused. Every new connection must reach a PostgreSQL recovery instance
 through a nonprivileged role. The administration pool must use the installation's

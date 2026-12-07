@@ -2,7 +2,7 @@
   "artifact": "filterest-public-bootstrap",
   "format_version": 2,
   "app_version": "9.6.24",
-  "db_version": "9.13.14",
+  "db_version": "9.13.13",
   "schema_source": "app/server_tools/public_bootstrap/source/base.schema.sql",
   "seed_source": "app/server_tools/public_bootstrap/source/base.seed.sql",
   "purpose": "local independent Filterest bootstrap without private source runtime dependency",
@@ -437,10 +437,10 @@
   },
   "generated_files": {
     "server_tools/public_bootstrap/schema.sql": {
-      "sha256": "ab38765e2a111d85b361055791326fb336ec0883ceff6e1a1e64f6112f6e0a5c"
+      "sha256": "1b26317d624667c422bb671cbd5cde394d553f44db5fd0d631d7e7fc8bbc042a"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "7da7a81cbf76644cf8d6875dc44ac7b2ceef8df5e2751db9bb74348d5db2bb53"
+      "sha256": "1bc17c59272dec24709cfbcf311d872d80f3bc744fb2b02361c0108c0a6a381e"
     }
   },
   "source_files": {
@@ -1261,10 +1261,10 @@
       "sha256": "8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49"
     },
     "filterest/app/server_tools/migrations/20261207006800_allow_dataset_share_image.sql": {
-      "sha256": "84ab4d445f0abfe44ef07271946e54bad3002e233516ceb1538d834412691bf5"
+      "sha256": "b528dde217066119f5cb6e76e30f6ce67423ad9201eacc12c61fbd4f835c47e7"
     },
     "filterest/app/server_tools/migrations/20261207006801_record_database_release_dataset_share_image.sql": {
-      "sha256": "b653c9a49940cc7baa42637fac9d39428b75bd68a3fc47bb909e597b8cafb86c"
+      "sha256": "e1152393323f7220b9beeb172df3bc1f8b60512b649f371df4142d1ea04ae7c3"
     },
     "filterest/app/server_tools/public_bootstrap/source/fixtures/docs/first-dataset.png": {
       "sha256": "010bdb97d887959b6f83046d377ca8394478a812c8abfe79fd5ea2cf400e3975"

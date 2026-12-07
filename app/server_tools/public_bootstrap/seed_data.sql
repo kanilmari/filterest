@@ -10770,10 +10770,10 @@ BEGIN
       ('20261129009371_record_database_release_lossless_lang_key_archive.sql', '0245b12d3876e1db4b75280ae1902d25e928791637252e02ee39757cf7aba577', 'bootstrap_baseline', 'bootstrap'),
       ('20261201001040_pin_function_lookup_paths.sql', '086054e87e08ea33b61e54c8da26b31d335d0e76abc6439bd4f2b1142256112f', 'bootstrap_baseline', 'bootstrap'),
       ('20261201001041_record_database_release_function_lookup_paths.sql', '8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49', 'bootstrap_baseline', 'bootstrap'),
-      ('20261207006800_allow_dataset_share_image.sql', '84ab4d445f0abfe44ef07271946e54bad3002e233516ceb1538d834412691bf5', 'bootstrap_baseline', 'bootstrap'),
-      ('20261207006801_record_database_release_dataset_share_image.sql', 'b653c9a49940cc7baa42637fac9d39428b75bd68a3fc47bb909e597b8cafb86c', 'bootstrap_baseline', 'bootstrap')
+      ('20261207006800_allow_dataset_share_image.sql', 'b528dde217066119f5cb6e76e30f6ce67423ad9201eacc12c61fbd4f835c47e7', 'bootstrap_baseline', 'bootstrap'),
+      ('20261207006801_record_database_release_dataset_share_image.sql', 'e1152393323f7220b9beeb172df3bc1f8b60512b649f371df4142d1ea04ae7c3', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.14', 'Filterest generated public bootstrap');
+    VALUES ('9.13.13', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;
