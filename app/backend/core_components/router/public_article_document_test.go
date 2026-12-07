@@ -170,7 +170,8 @@ func TestSignInOnlySiteNeverReadsAnArticle(t *testing.T) {
 func TestOnlyRowAddressesAreArticleAddresses(t *testing.T) {
 	setupArticleSite(t, false)
 	dataset := dataset_routes.DatasetNamePool{DatasetName: "app_service_catalog", PreferredName: "service_catalog", SchemaName: "public", TableUID: 7}
-	for _, target := range []string{"/service_catalog", "/service_catalog/", "/service_catalog/new", "/service_catalog/125-x/edit"} {
+	// The dataset's own address keeps its list page.
+	for _, target := range []string{"/service_catalog", "/service_catalog/", "/service_catalog//"} {
 		request := httptest.NewRequest(http.MethodGet, target, nil)
 		if document := resolveArticleDocument(request, &dataset, false, "en"); document.outcome != articleDocumentNone {
 			t.Errorf("%s: outcome = %v, want none", target, document.outcome)
@@ -179,6 +180,87 @@ func TestOnlyRowAddressesAreArticleAddresses(t *testing.T) {
 	post := httptest.NewRequest(http.MethodPost, "/service_catalog/125", nil)
 	if document := resolveArticleDocument(post, &dataset, false, "en"); document.outcome != articleDocumentNone {
 		t.Errorf("POST: outcome = %v, want none", document.outcome)
+	}
+}
+
+// Search Console found made-up addresses under a dataset answering 200 with the
+// list and naming themselves canonical (fintravel.fi, 3.12.): /travel_info/abc
+// must answer like a missing row, without reading any row.
+func TestAddressUnderADatasetThatIsNoRowAnswersNotFound(t *testing.T) {
+	setupArticleSite(t, false)
+	publicArticleReader = func(context.Context, system_table_tools.PublicArticleDataset, string, string) (system_table_tools.PublicArticle, system_table_tools.PublicArticleStatus) {
+		t.Fatal("an address that is no row address read a row")
+		return system_table_tools.PublicArticle{}, system_table_tools.PublicArticleUnavailable
+	}
+	dataset := dataset_routes.DatasetNamePool{DatasetName: "app_service_catalog", PreferredName: "service_catalog", SchemaName: "public", TableUID: 7}
+	for _, target := range []string{
+		"/service_catalog/abc", "/service_catalog/new", "/service_catalog/abc?lang=fi", "/service_catalog/125abc",
+		"/service_catalog/-125", "/service_catalog/125-x/edit", "/service_catalog//x", "/app_service_catalog/abc",
+	} {
+		request := httptest.NewRequest(http.MethodGet, target, nil)
+		if document := resolveArticleDocument(request, &dataset, false, "en"); document.outcome != articleDocumentNotFound {
+			t.Errorf("%s: outcome = %v, want not found", target, document.outcome)
+		}
+		response := openAsVisitor(t, target)
+		body := response.Body.String()
+		if response.Code != http.StatusNotFound || !strings.Contains(body, "root-shell") ||
+			!strings.Contains(body, `<meta name="robots" content="noindex, nofollow">`) || strings.Contains(body, "?lang=") {
+			t.Errorf("%s: status %d, want 404 with the application, noindex and no language addresses:\n%s", target, response.Code, body)
+		}
+	}
+	// A site behind sign-in still decides nothing here.
+	request := httptest.NewRequest(http.MethodGet, "/service_catalog/abc", nil)
+	if document := resolveArticleDocument(request, &dataset, true, "en"); document.outcome != articleDocumentNone {
+		t.Errorf("sign-in site: outcome = %v, want none", document.outcome)
+	}
+}
+
+func TestAddressUnderADatasetThatIsNoRowStillOpensTheApplicationForASignedInPerson(t *testing.T) {
+	setupArticleSite(t, false)
+	request := httptest.NewRequest(http.MethodGet, "/service_catalog/abc", nil)
+	attachRootHandlerSessionUser(t, request, 42)
+	response := httptest.NewRecorder()
+	dataset := dataset_routes.DatasetNamePool{DatasetName: "app_service_catalog", PreferredName: "service_catalog", SchemaName: "public", TableUID: 7}
+	tablesHandler(response, request, false, &dataset)
+	body := response.Body.String()
+	if response.Code != http.StatusOK || !strings.Contains(body, "root-shell") || !strings.Contains(body, `<meta name="robots" content="noindex, nofollow">`) {
+		t.Fatalf("signed-in person: status %d, body %s", response.Code, body)
+	}
+}
+
+// The browsing-mode guard and the article lookup read dataset addresses alike.
+func TestDatasetAddressRowSegment(t *testing.T) {
+	for _, c := range []struct {
+		path, dataset, row string
+		isAddress          bool
+	}{
+		{"/travel_info", "travel_info", "", true},
+		{"/travel_info/", "travel_info", "", true},
+		{"/travel_info//", "travel_info", "", true},
+		{"/travel_info/391", "travel_info", "391", true},
+		{"/travel_info/391-old-words/", "travel_info", "391-old-words", true},
+		{"/travel_info/abc", "travel_info", "", false},
+		{"/travel_info/391abc", "travel_info", "", false},
+		{"/travel_info/391/example", "travel_info", "", false},
+		{"/travel_info//391", "travel_info", "", false},
+		{"/", "", "", false},
+	} {
+		dataset, row, isAddress := datasetAddressRowSegment(c.path)
+		if dataset != c.dataset || row != c.row || isAddress != c.isAddress {
+			t.Errorf("%s: got (%q, %q, %v), want (%q, %q, %v)", c.path, dataset, row, isAddress, c.dataset, c.row, c.isAddress)
+		}
+	}
+}
+
+func TestDatasetListAddressStaysIndexable(t *testing.T) {
+	setupArticleSite(t, false)
+	for _, target := range []string{"/service_catalog", "/service_catalog/"} {
+		response := openAsVisitor(t, target)
+		body := response.Body.String()
+		if response.Code != http.StatusOK || strings.Contains(body, `name="robots"`) ||
+			!strings.Contains(body, `<link rel="canonical" href="`+sitemapTestBaseURL+`/service_catalog?lang=en">`) {
+			t.Errorf("%s: status %d, want 200, indexable, canonical at the list:\n%s", target, response.Code, body)
+		}
 	}
 }
 

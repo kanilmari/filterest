@@ -22,15 +22,17 @@ import (
 type articleDocumentOutcome int
 
 const (
-	// articleDocumentNone: not an article address, or the read could not finish.
-	// The page keeps the dataset's own head, as before articles were read.
+	// articleDocumentNone: the dataset's own address, a site behind sign-in, a
+	// method other than GET or HEAD, or a read that could not finish. The page
+	// keeps the dataset's own head, as before articles were read.
 	articleDocumentNone articleDocumentOutcome = iota
 	// articleDocumentFound: the page carries the article's own head.
 	articleDocumentFound
 	// articleDocumentRedirect: the address names a readable article but not by
 	// its canonical words; the answer is a permanent redirect to them.
 	articleDocumentRedirect
-	// articleDocumentNotFound: no row the signed-out visitor may read has this id.
+	// articleDocumentNotFound: no row the signed-out visitor may read has this id,
+	// or the address under the dataset is not a row address at all.
 	articleDocumentNotFound
 )
 
@@ -69,18 +71,23 @@ var (
 // the application writes the reader's own language into the address; anything
 // else, or no words, is redirected permanently to the expected words. Which
 // address the page then declares canonical is applyLanguageAddresses' answer.
+// Any other address under the dataset, except its list, answers "not found"
+// without a read.
 func resolveArticleDocument(r *http.Request, dataset *dataset_routes.DatasetNamePool, loginToBrowse bool, pageLanguage string) articleDocument {
 	if dataset == nil || loginToBrowse || r.Method != http.MethodGet && r.Method != http.MethodHead {
 		return articleDocument{}
 	}
-	segments := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3)
-	if len(segments) < 2 || (len(segments) == 3 && segments[2] != "") {
-		return articleDocument{}
+	_, rowSegment, isAddress := datasetAddressRowSegment(r.URL.Path)
+	if !isAddress {
+		// /travel_info/abc or /travel_info/12-words/more names nothing. It answers
+		// like a missing row, so a made-up address is neither a copy of the list
+		// nor a page search engines index as its own canonical one.
+		return articleDocument{outcome: articleDocumentNotFound}
 	}
-	rowID, incomingWords, ok := dataset_routes.ParseArticleRowSegment(segments[1])
-	if !ok {
-		return articleDocument{}
+	if rowSegment == "" {
+		return articleDocument{} // the dataset's own address: its list
 	}
+	rowID, incomingWords, _ := dataset_routes.ParseArticleRowSegment(rowSegment)
 	languages := pageLanguagesReader(r.Context())
 	addressLanguage := explicitAddressLanguage(r, languages)
 	slugLanguage := addressLanguage
@@ -143,6 +150,27 @@ func resolveArticleDocument(r *http.Request, dataset *dataset_routes.DatasetName
 	document.outcome = articleDocumentRedirect
 	document.location = location
 	return document
+}
+
+// datasetAddressRowSegment reads which address below a dataset a path names,
+// ignoring slashes around it. The dataset's own address answers an empty row
+// segment; a single valid row segment (dataset_routes.ParseArticleRowSegment)
+// answers that segment; anything else is no address (isAddress false). The
+// browsing-mode guard (BrowsingDocumentAllowed) and the article lookup share
+// it, so both agree on which dataset addresses exist.
+func datasetAddressRowSegment(path string) (datasetSegment, rowSegment string, isAddress bool) {
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	switch {
+	case parts[0] == "":
+		return "", "", false
+	case len(parts) == 1:
+		return parts[0], "", true
+	case len(parts) == 2:
+		if _, _, ok := dataset_routes.ParseArticleRowSegment(parts[1]); ok {
+			return parts[0], parts[1], true
+		}
+	}
+	return parts[0], "", false
 }
 
 // explicitAddressLanguage is the ?lang= value when it names a published

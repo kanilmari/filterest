@@ -10,6 +10,7 @@ import (
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/runtime_grant_mutations"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -134,22 +135,12 @@ func createPermissions(w http.ResponseWriter, r *http.Request) {
 			schema = "public"
 		}
 		for i, permission := range payload.Permissions {
-			var tableRelated bool
-			if err := tx.QueryRow(`SELECT COALESCE(specific_table_related,true) FROM system_functions WHERE id=$1`, permission.FunctionID).Scan(&tableRelated); err != nil {
-				runtime_grant_mutations.RespondError(w, err)
+			// A full replacement may resubmit a dataset-specific row it already
+			// holds without a dataset, so it does not require one.
+			permission, err = resolvePermissionScope(tx, permission, false)
+			if err != nil {
+				respondPermissionScopeError(w, err)
 				return
-			}
-			if !tableRelated && (permission.TargetTableUID != 0 || permission.TargetTableName != "") {
-				httpresponse.RespondWithError(w, http.StatusBadRequest, "table-specific permissions not allowed for this function")
-				return
-			}
-			if permission.TargetTableUID == 0 && permission.TargetTableName != "" {
-				resolved, err := getTableUIDByName(permission.TargetTableName, tx)
-				if err != nil {
-					httpresponse.RespondWithError(w, http.StatusBadRequest, "invalid target dataset")
-					return
-				}
-				permission.TargetTableUID = resolved
 			}
 			if permission.TargetSchemaName == "" {
 				permission.TargetSchemaName = schema
@@ -220,13 +211,16 @@ func patchPermissions(w http.ResponseWriter, r *http.Request) {
 		remove      bool
 	}{{payload.Add, false}, {payload.Remove, true}} {
 		for _, permission := range batch.permissions {
-			resolved, err := resolveTableSpecificPermissionTarget(permission, func(name string) (int, error) { return getTableUIDByName(name, tx) })
+			// Additions and removals follow the same scope rule: a site-wide
+			// right names no dataset, a dataset-specific right names one.
+			permission, err = resolvePermissionScope(tx, permission, true)
 			if err != nil {
-				httpresponse.RespondWithError(w, http.StatusBadRequest, "invalid target dataset")
+				respondPermissionScopeError(w, err)
 				return
 			}
-			permission = resolved
-			targets = append(targets, int64(permission.TargetTableUID))
+			if permission.TargetTableUID > 0 {
+				targets = append(targets, int64(permission.TargetTableUID))
+			}
 			if batch.remove {
 				_, err = tx.Exec(`DELETE FROM system_group_table_func_rights WHERE user_group_id=$1 AND function_id=$2 AND COALESCE(NULLIF(target_schema_name,''),'public')=COALESCE(NULLIF($3,''),'public') AND COALESCE(target_table_uid,0)=$4`, permission.AuthUserGroupID, permission.FunctionID, permission.TargetSchemaName, permission.TargetTableUID)
 			} else {
@@ -245,17 +239,75 @@ func patchPermissions(w http.ResponseWriter, r *http.Request) {
 	httpresponse.RespondWithJSON(w, http.StatusOK, map[string]string{"message": "permissions updated"})
 }
 
-func resolveTableSpecificPermissionTarget(p Permission, lookup func(string) (int, error)) (Permission, error) {
+// permissionScopeError is a rights row the caller must correct; it answers 400
+// with its own message. Any other error from resolvePermissionScope is a
+// database failure.
+type permissionScopeError struct{ message string }
+
+func (e *permissionScopeError) Error() string { return e.message }
+
+// respondPermissionScopeError answers a refused rights row plainly and leaves
+// database failures to the shared grant-mutation error answer.
+func respondPermissionScopeError(w http.ResponseWriter, err error) {
+	var scopeErr *permissionScopeError
+	if errors.As(err, &scopeErr) {
+		httpresponse.RespondWithError(w, http.StatusBadRequest, scopeErr.message)
+		return
+	}
+	runtime_grant_mutations.RespondError(w, err)
+}
+
+// resolvePermissionScope reads whether the row's function is dataset-specific
+// (system_functions.specific_table_related; NULL counts as dataset-specific)
+// and applies checkPermissionScope inside the request's transaction.
+func resolvePermissionScope(q rowQueryer, p Permission, requireDataset bool) (Permission, error) {
+	var datasetSpecific bool
+	err := q.QueryRow(`SELECT COALESCE(specific_table_related,true) FROM system_functions WHERE id=$1`, p.FunctionID).Scan(&datasetSpecific)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, &permissionScopeError{fmt.Sprintf("function %d does not exist", p.FunctionID)}
+	}
+	if err != nil {
+		return p, err
+	}
+	return checkPermissionScope(p, datasetSpecific, requireDataset, func(name string) (int, error) {
+		return getTableUIDByName(name, q)
+	})
+}
+
+// checkPermissionScope is the one dataset-scope rule every rights write shares
+// (the POST replacement and both PATCH additions and removals):
+//   - a site-wide function (ui.view.article_view, for example) never names a
+//     dataset, so its row has no target_table_uid and no target_dataset_name;
+//   - a dataset named only by target_dataset_name must exist, and its uid is
+//     filled in.
+//
+// requireDataset also refuses a dataset-specific function without a dataset.
+// PATCH sets it: it changes single rows, and such a row is the scope mismatch
+// the permission cleanup reports (permissions_cleanup.go). A POST replacement
+// leaves it off, because the editor resubmits every row it already holds.
+func checkPermissionScope(p Permission, datasetSpecific, requireDataset bool, lookup func(string) (int, error)) (Permission, error) {
+	namesDataset := p.TargetTableUID != 0 || p.TargetTableName != ""
+	if !datasetSpecific {
+		if namesDataset {
+			return p, &permissionScopeError{fmt.Sprintf("function %d applies to the whole site and cannot name a target dataset", p.FunctionID)}
+		}
+		return p, nil
+	}
+	if !namesDataset {
+		if requireDataset {
+			return p, &permissionScopeError{fmt.Sprintf("function %d is dataset-specific and needs a target dataset (target_table_uid or target_dataset_name)", p.FunctionID)}
+		}
+		return p, nil
+	}
 	if p.TargetTableUID != 0 {
 		return p, nil
 	}
-	if p.TargetTableName == "" {
-		return p, fmt.Errorf("missing target dataset name")
-	}
-
 	uid, err := lookup(p.TargetTableName)
+	if errors.Is(err, sql.ErrNoRows) {
+		return p, &permissionScopeError{fmt.Sprintf("target dataset %q does not exist", p.TargetTableName)}
+	}
 	if err != nil {
-		return p, fmt.Errorf("resolve target dataset %q: %w", p.TargetTableName, err)
+		return p, err
 	}
 	p.TargetTableUID = uid
 	return p, nil

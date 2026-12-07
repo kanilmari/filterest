@@ -64,7 +64,7 @@ Rate limiting is enforced as the first stage of the request pipeline (`rate_limi
 
 ### API Permissions
 -   `/api/user-permissions`: Lists allowed routes for the logged-in user.
--   `/api/dataset_permissions`: Manages entries in `system_group_table_func_rights`. Supports GET, POST (create/update), and PATCH (partial update).
+-   `/api/dataset_permissions`: Manages entries in `system_group_table_func_rights`. Supports GET, POST (replaces one scope's rights) and PATCH (`add` and `remove` single rows). Both writes apply one dataset-scope rule: a site-wide function (`system_functions.specific_table_related = false`, such as `ui.view.article_view`) names no dataset, and a dataset-specific function names an existing dataset by `target_table_uid` or `target_dataset_name`. PATCH requires that dataset; a POST replacement may omit it for rows the editor already holds. A wrong combination, an unknown function or an unknown dataset name answers 400 with its reason and saves nothing.
 
 ### UI Permission Checks
 Dynamic route names live in `app/frontend/core_components/endpoints/endpoint_router.js`. Stable allowlisted wrappers live in `app/frontend/core_components/endpoints/stable_endpoint_router.js`, with route inventory metadata in `app/frontend/core_components/endpoints/stable_api_inventory.js`.

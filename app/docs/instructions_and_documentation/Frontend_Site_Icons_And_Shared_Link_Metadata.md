@@ -155,7 +155,11 @@ words answer a permanent redirect to them, whatever the browser's language, whil
 the words of the title in any other enabled
 language are accepted as they are, because the application writes the reader's
 own language into the address. A row the visitor may not read answers 404 to a
-visitor and the ordinary page with `noindex` to a signed-in person. If the read
+visitor and the ordinary page with `noindex` to a signed-in person. So does any
+other address under a public dataset that is not its list (`/{dataset}`, with or
+without a trailing slash) or a row address, such as `/{dataset}/abc` or
+`/{dataset}/12-words/more`: it reads no row and never becomes a self-canonical
+copy of the list for search engines. If the read
 fails or runs out of time, the page keeps the dataset head. Sign-in-only sites
 never read a row for a page.
 

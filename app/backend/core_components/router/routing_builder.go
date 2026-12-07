@@ -122,7 +122,8 @@ func tablesHandler(w http.ResponseWriter, r *http.Request, loginToBrowse bool, d
 	status := http.StatusOK
 	// An article address answers for its own article, read as the signed-out
 	// visitor (resolveArticleDocument): its own head, a permanent redirect to its
-	// canonical words, or "not found" when the visitor may read no such row.
+	// canonical words, or "not found" when the visitor may read no such row or the
+	// address under the dataset names no row at all.
 	document := resolveArticleDocument(r, dataset, loginToBrowse, meta.LangCode)
 	datasetTitle := meta.OGTitle
 	switch document.outcome {

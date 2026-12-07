@@ -367,6 +367,7 @@ func setupRootHandlerFrontend(t *testing.T) {
 		`<meta property="og:title" content="{{.OGTitle}}">` +
 		`<meta property="og:url" content="{{.OGURL}}">` +
 		`<meta property="og:description" content="{{.OGDescription}}">` +
+		`{{if .RobotsNoIndex}}<meta name="robots" content="noindex, nofollow">{{end}}` +
 		`</head><body>root-shell {{.SiteName}} product {{.ProductName}}</body></html>`
 	if err := os.WriteFile(filepath.Join(frontendDir, "index.html"), []byte(indexHTML), 0o644); err != nil {
 		t.Fatalf("WriteFile(index.html) error = %v", err)
