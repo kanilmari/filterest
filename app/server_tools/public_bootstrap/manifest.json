@@ -250,7 +250,9 @@
     "20261201001040_pin_function_lookup_paths.sql",
     "20261201001041_record_database_release_function_lookup_paths.sql",
     "20261207006800_allow_dataset_share_image.sql",
-    "20261207006801_record_database_release_dataset_share_image.sql"
+    "20261207006801_record_database_release_dataset_share_image.sql",
+    "20261207010410_keep_row_updated_times.sql",
+    "20261207010419_record_database_release_row_updated_times.sql"
   ],
   "allowed_schema_tables": [
     "public.ai_chat_conversations",
@@ -425,7 +427,7 @@
     "public.system_languages": 5,
     "public.system_permission_actions": 7,
     "public.system_permission_categories": 4,
-    "public.system_schema_migrations": 244,
+    "public.system_schema_migrations": 246,
     "public.system_table_folders": 14,
     "public.system_table_views": 13,
     "public.system_user_group_memberships": 2,
@@ -437,10 +439,10 @@
   },
   "generated_files": {
     "server_tools/public_bootstrap/schema.sql": {
-      "sha256": "1b26317d624667c422bb671cbd5cde394d553f44db5fd0d631d7e7fc8bbc042a"
+      "sha256": "28d68bd1c7afec817f07ced110391d8c8f6355907b8daad61af7356ab4f6737e"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "1bc17c59272dec24709cfbcf311d872d80f3bc744fb2b02361c0108c0a6a381e"
+      "sha256": "7e145a4b595d2c52081f045cf4d4443422c66b5aadde14128100213b285738bc"
     }
   },
   "source_files": {
@@ -457,7 +459,7 @@
       "sha256": "235e4b887181e150bd436d035d2d268eb821d9e5d0b830b54eb444988f31d5d1"
     },
     "filterest/app/server_tools/public_bootstrap/generate_bootstrap.py": {
-      "sha256": "1a9a1b430df1b7511fdfad7050a0eea2af870287206c49169d006db3e843792f"
+      "sha256": "56255f76aec0f54c0ad58495ccc3be14eafbf02a3e4d220fc2a6c09ff08fe05f"
     },
     "filterest/app/server_tools/public_bootstrap/sql_identifier_validator.py": {
       "sha256": "748245fac4328a3608740c1b0fe948e6a09d6489d587143bd3b4c67064bea732"
@@ -1265,6 +1267,12 @@
     },
     "filterest/app/server_tools/migrations/20261207006801_record_database_release_dataset_share_image.sql": {
       "sha256": "e1152393323f7220b9beeb172df3bc1f8b60512b649f371df4142d1ea04ae7c3"
+    },
+    "filterest/app/server_tools/migrations/20261207010410_keep_row_updated_times.sql": {
+      "sha256": "5f49ff676d7c07f31b6828c00ebb4593691e86bf3a308148356b428a7160a632"
+    },
+    "filterest/app/server_tools/migrations/20261207010419_record_database_release_row_updated_times.sql": {
+      "sha256": "3e022f3cc1f98db5ac2c9757a00b2e5a26c1959bb94c11278fcf37a1c618a238"
     },
     "filterest/app/server_tools/public_bootstrap/source/fixtures/docs/first-dataset.png": {
       "sha256": "010bdb97d887959b6f83046d377ca8394478a812c8abfe79fd5ea2cf400e3975"

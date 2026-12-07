@@ -7,6 +7,7 @@ package dtt_1_row_update
 import (
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 )
 
@@ -102,5 +103,13 @@ func normalizeUpdateOperations(request updateRowRequest) ([]updateRowFieldUpdate
 			return nil, errors.New("use the card_image row-update operation")
 		}
 	}
+	// Each field is its own UPDATE, and the database's keeper of the updated time moves
+	// it whenever another field changes. A time the request sets itself is therefore
+	// written last, so a later field of the same save cannot replace it (#1041). An
+	// administrator's clearing of the card picture in the same save is the exception:
+	// the card-picture rule chooses again after the fields, and that change moves it.
+	sort.SliceStable(normalized, func(i, j int) bool {
+		return normalized[i].Column != "updated" && normalized[j].Column == "updated"
+	})
 	return normalized, nil
 }

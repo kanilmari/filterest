@@ -10,6 +10,7 @@ import (
 	"easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/row_mutation_policy"
 	dtt_system_table_folders "easelect/backend/core_components/dynamic_table_tools/dtt_table_folders"
 	"easelect/backend/core_components/lang"
+	"easelect/backend/core_components/row_updated"
 	"easelect/backend/core_components/security"
 	"fmt"
 	"github.com/lib/pq"
@@ -170,31 +171,10 @@ func createTableInDatabase(db dbutils.Querier, table_name string, columns []Colu
 		return fmt.Errorf("error creating table: %w", err)
 	}
 
-	// Jos 'updated'-saraketta on mukana, luodaan trigger + funktio sen päivittämiseen
+	// A table with an 'updated' column gets the database's one shared keeper for it:
+	// the time moves when the row's content changes (row_updated).
 	if updated_found {
-		trigger_func := fmt.Sprintf(`
-            CREATE OR REPLACE FUNCTION set_%s_updated_timestamp()
-            RETURNS TRIGGER AS $$
-            BEGIN
-                NEW.updated = NOW();
-                RETURN NEW;
-            END;
-            $$ LANGUAGE plpgsql;
-        `, sanitizedTableName)
-
-		_, err = db.Exec(trigger_func)
-		if err != nil {
-			return fmt.Errorf("error creating trigger function: %w", err)
-		}
-
-		trigger_stmt := fmt.Sprintf(`
-            CREATE TRIGGER update_%s_timestamp
-            BEFORE UPDATE ON %s
-            FOR EACH ROW
-            EXECUTE PROCEDURE set_%s_updated_timestamp();
-        `, sanitizedTableName, sanitizedTableName, sanitizedTableName)
-
-		_, err = db.Exec(trigger_stmt)
+		_, err = db.Exec(row_updated.AttachSQL(sanitizedTableName))
 		if err != nil {
 			return fmt.Errorf("error creating trigger: %w", err)
 		}

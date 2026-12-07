@@ -150,30 +150,51 @@ must enforce them independently.
 
 ## 3. Automation & Triggers
 
-Every canonical version-one table must have an enabled, unconditional, row-level
-BEFORE UPDATE trigger that maintains `updated` on all updates. Version-zero
-compatibility does not add missing historical columns or triggers. Application
-writes use supported APIs; shared schema changes use versioned migrations.
+Every table with an `updated` column has an enabled, unconditional, row-level
+BEFORE UPDATE trigger that maintains it. The database has one shared keeper for
+this, `public.app_touch_row_updated()`, and the dataset creator attaches it to
+every new table that has the column. Migration `20261207010410` attached it on
+upgrade to every table that had no keeper yet (#1041), except the account tables
+`system_users` and `system_user_group_memberships`: the released login-name
+migration refuses triggers it does not know on them when it runs again, so a
+fresh install leaves their dates unmaintained. Version-zero compatibility
+does not add missing historical columns. Application writes use supported APIs;
+shared schema changes use versioned migrations.
 
-### Naming Standard
-*   **Function**: `set_<table_name>_updated_timestamp()`
-*   **Trigger**: `update_<table_name>_timestamp`
+The keeper's rule:
+
+*   A save that changes any column other than `updated`, the search index
+    (`search_vector_simple`) or the AI index (`embedding_vector`) moves `updated`
+    to the time of the saving transaction. Both index names are reserved system
+    columns; an ordinary field with any other name counts as content.
+*   A save that changes nothing, or a rebuilt search or AI index, leaves it.
+*   A value the writer sets for `updated` itself is kept. Settings use the
+    column as a revision and write it themselves; a column-limited editor still
+    cannot write it without the column right. The row update route writes a
+    requested `updated` after the save's other fields. The one exception is an
+    administrator clearing the card picture in the same save: the card-picture
+    rule then chooses again afterwards, and that change moves the time.
+*   A table whose `updated` column was later removed keeps working. Rows are
+    compared by their text form, so a column type without an equality operator,
+    or a JSON value holding `\u0000`, never makes a row impossible to update.
+
+Tables created before #1041 keep their own per-table setter
+(`set_<table_name>_updated_timestamp()` with trigger
+`update_<table_name>_timestamp`, `NEW.updated = NOW()` on every update). The
+dataset kind check accepts both; the permission review accepts both reviewed
+bodies.
 
 ### SQL Template
 ```sql
-CREATE OR REPLACE FUNCTION set_my_table_updated_timestamp()
-RETURNS TRIGGER AS $$
-BEGIN
-    NEW.updated = NOW();
-    RETURN NEW;
-END;
-$$ language 'plpgsql';
-
-CREATE TRIGGER update_my_table_timestamp
+CREATE TRIGGER touch_row_updated
 BEFORE UPDATE ON my_table
 FOR EACH ROW
-EXECUTE FUNCTION set_my_table_updated_timestamp();
+EXECUTE FUNCTION public.app_touch_row_updated();
 ```
+
+In Go, `row_updated.AttachSQL(table)` builds the same statement. The trigger name
+sorts after the guards and article triggers that adjust a row before it is
+written, so the keeper compares the final row.
 
 ## 4. System Registration
 

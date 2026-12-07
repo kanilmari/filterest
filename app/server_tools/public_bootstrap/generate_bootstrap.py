@@ -151,6 +151,7 @@ repair_schema_migrations = (
     "20261129009370_keep_every_language_in_lang_key_archive.sql",
     "20261207006800_allow_dataset_share_image.sql",
     "20261207009400_strict_administrator_rule.sql",
+    "20261207010410_keep_row_updated_times.sql",
 )
 # Complete the physical actor columns after development tables and support functions,
 # before schema privileges. The data step later registers the same columns.
@@ -209,6 +210,7 @@ release_record_migrations = (
     "20261201001041_record_database_release_function_lookup_paths.sql",
     "20261207006801_record_database_release_dataset_share_image.sql",
     "20261207009401_record_database_release_strict_administrator_rule.sql",
+    "20261207010419_record_database_release_row_updated_times.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the

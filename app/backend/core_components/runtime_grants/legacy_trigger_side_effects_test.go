@@ -10,8 +10,6 @@ import (
 	"database/sql"
 	"database/sql/driver"
 	"fmt"
-	"os"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -45,19 +43,23 @@ func TestReviewedLegacySideEffectsAreConditionalAndRecursive(t *testing.T) {
 	}
 }
 
-// Read the public creator's own template, not another private SQL copy.
+// legacyDatasetTimestampTemplate is, byte for byte, the per-table timestamp function the
+// dataset creator gave every table with an updated column until #1041. New tables get the
+// shared public.app_touch_row_updated() instead; installations keep the tables made before.
+const legacyDatasetTimestampTemplate = `
+            CREATE OR REPLACE FUNCTION set_%s_updated_timestamp()
+            RETURNS TRIGGER AS $$
+            BEGIN
+                NEW.updated = NOW();
+                RETURN NEW;
+            END;
+            $$ LANGUAGE plpgsql;
+        `
+
+// publicTimestampDefinition is that legacy body as an existing dataset carries it.
 func publicTimestampDefinition(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile("../dynamic_table_tools/dtt_3_table_crud/dtt_3_table_create/create_table.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	pattern := regexp.MustCompile("(?s)trigger_func := fmt.Sprintf\\(`(.*?)`, sanitizedTableName\\)")
-	match := pattern.FindSubmatch(data)
-	if len(match) != 2 {
-		t.Fatal("public dataset timestamp template missing")
-	}
-	return fmt.Sprintf(string(match[1]), "service_catalog")
+	return fmt.Sprintf(legacyDatasetTimestampTemplate, "service_catalog")
 }
 
 func TestLegacyParentTimestampMatchesPublicReviewedBody(t *testing.T) {

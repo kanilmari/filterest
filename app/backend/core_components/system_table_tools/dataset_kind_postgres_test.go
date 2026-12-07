@@ -23,6 +23,7 @@ import (
 	read "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read"
 	"easelect/backend/core_components/lang"
 	"easelect/backend/core_components/migrations"
+	"easelect/backend/core_components/row_updated"
 	e_sessions "easelect/backend/core_components/sessions"
 	"easelect/backend/core_components/sign_in_deadline"
 	"easelect/backend/core_components/sign_in_revocation"
@@ -267,6 +268,11 @@ func TestDatasetKindPostgresFreshLegacyEmptyRelationsDrift(t *testing.T) {
  CREATE TRIGGER kind_update BEFORE UPDATE OF embedding_vector ON kind_host FOR EACH ROW EXECUTE FUNCTION kind_update();`)
 	if c := kindRead(t, db, "kind_host"); c.Conforming {
 		t.Fatalf("partial UPDATE trigger is not timestamp maintenance: %+v", c)
+	}
+	// A table made after #1041 is kept by the database's shared keeper instead.
+	kindAppSchemaChange(t, db, "kind_host", `DROP TRIGGER kind_update ON kind_host; `+row_updated.AttachSQL("kind_host"))
+	if c := kindRead(t, db, "kind_host"); !c.Conforming {
+		t.Fatalf("the shared updated keeper is timestamp maintenance: %+v", c)
 	}
 }
 

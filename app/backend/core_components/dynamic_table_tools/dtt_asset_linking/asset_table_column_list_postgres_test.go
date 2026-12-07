@@ -190,7 +190,8 @@ func TestImageTableKeepsItsColumnSetInListOrderPostgres(t *testing.T) {
 	}
 	var triggers, relations int
 	if err := db.QueryRow(`SELECT count(*) FROM pg_trigger
-		WHERE tgrelid = 'public.wl135_places_assets'::regclass AND tgname = 'update_wl135_places_assets_timestamp' AND NOT tgisinternal`).Scan(&triggers); err != nil {
+		WHERE tgrelid = 'public.wl135_places_assets'::regclass AND tgname = 'touch_row_updated'
+		  AND tgfoid = 'public.app_touch_row_updated()'::regprocedure AND NOT tgisinternal`).Scan(&triggers); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.QueryRow(`SELECT count(*) FROM system_foreign_key_relations_1_m r

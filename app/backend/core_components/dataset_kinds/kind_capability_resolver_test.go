@@ -131,6 +131,9 @@ func TestKindCanonicalDriftAndTypedRelationshipRefusal(t *testing.T) {
 		{"timestamp type", func(s *Snapshot) { s.Shapes[0].Columns[2].Type = "timestamp" }},
 		{"timestamp default", func(s *Snapshot) { s.Shapes[0].Columns[2].Default = "NULL" }},
 		{"disabled update trigger", func(s *Snapshot) { s.Shapes[0].UpdateTriggers = nil }},
+		{"shared keeper's name with another body", func(s *Snapshot) {
+			s.Shapes[0].UpdateTriggers = []string{"CREATE OR REPLACE FUNCTION public.app_touch_row_updated()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    IF false THEN NEW.updated := now(); END IF;\n    RETURN NEW;\nEND;\n$function$\n"}
+		}},
 		{"actor fk", func(s *Snapshot) { s.Shapes[0].ForeignKeys = nil }},
 		{"missing table", func(s *Snapshot) { s.Shapes = s.Shapes[1:] }},
 		{"unknown version", func(s *Snapshot) { s.Registrations[0].Version = 7 }},

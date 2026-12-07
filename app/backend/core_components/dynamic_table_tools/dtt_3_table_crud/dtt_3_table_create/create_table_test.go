@@ -198,7 +198,7 @@ func TestCreateTableInDatabaseRejectsInvalidIdentifiersAndMissingPrimaryKey(t *t
 }
 
 func TestCreateTableInDatabaseBuildsCreateTableAndUpdatedTriggerQueries(t *testing.T) {
-	db, state := openCreateTableDB(t, nil, []queuedCreateExec{{}, {}, {}, {}})
+	db, state := openCreateTableDB(t, nil, []queuedCreateExec{{}, {}, {}})
 
 	err := CreateTableInDatabase(db, "users", columnList(
 		"id", "serial",
@@ -215,8 +215,8 @@ func TestCreateTableInDatabaseBuildsCreateTableAndUpdatedTriggerQueries(t *testi
 		t.Fatalf("CreateTableInDatabase returned error: %v", err)
 	}
 
-	if len(state.execCalls) != 4 {
-		t.Fatalf("exec calls = %d, want 4", len(state.execCalls))
+	if len(state.execCalls) != 3 {
+		t.Fatalf("exec calls = %d, want 3", len(state.execCalls))
 	}
 
 	createQuery := state.execCalls[0]
@@ -234,14 +234,12 @@ func TestCreateTableInDatabaseBuildsCreateTableAndUpdatedTriggerQueries(t *testi
 	if strings.Contains(createQuery, "ON DELETE CASCADE") {
 		t.Fatalf("ordinary foreign key unexpectedly cascades deletes: %s", createQuery)
 	}
-	if !strings.Contains(state.execCalls[1], "CREATE OR REPLACE FUNCTION set_users_updated_timestamp()") {
-		t.Fatalf("trigger function query = %q, want users updated function", state.execCalls[1])
+	// The table gets the shared keeper of its updated time, not a function of its own.
+	if want := "CREATE TRIGGER touch_row_updated BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION public.app_touch_row_updated()"; state.execCalls[1] != want {
+		t.Fatalf("trigger statement query = %q, want %q", state.execCalls[1], want)
 	}
-	if !strings.Contains(state.execCalls[2], "CREATE TRIGGER update_users_timestamp") {
-		t.Fatalf("trigger statement query = %q, want users timestamp trigger", state.execCalls[2])
-	}
-	if !strings.Contains(state.execCalls[3], "INSERT INTO system_lang_key_translations") {
-		t.Fatalf("interface-label query = %q, want synchronized translation insert", state.execCalls[3])
+	if !strings.Contains(state.execCalls[2], "INSERT INTO system_lang_key_translations") {
+		t.Fatalf("interface-label query = %q, want synchronized translation insert", state.execCalls[2])
 	}
 }
 
@@ -292,7 +290,7 @@ func TestCreateTableInDatabaseWritesColumnsInListOrder(t *testing.T) {
 		{"new dataset", func(db *sql.DB) error { return CreateNewTableInDatabase(db, "ordered", listed, nil) }, "CREATE TABLE ordered ("},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			db, state := openCreateTableDB(t, nil, []queuedCreateExec{{}, {}, {}, {}})
+			db, state := openCreateTableDB(t, nil, []queuedCreateExec{{}, {}, {}})
 			if err := testCase.create(db); err != nil {
 				t.Fatal(err)
 			}
@@ -301,8 +299,8 @@ func TestCreateTableInDatabaseWritesColumnsInListOrder(t *testing.T) {
 			if state.execCalls[0] != want {
 				t.Fatalf("create query =\n%s\nwant\n%s", state.execCalls[0], want)
 			}
-			if !strings.Contains(state.execCalls[2], "CREATE TRIGGER update_ordered_timestamp") {
-				t.Fatalf("the updated column lost its trigger: %q", state.execCalls[2])
+			if !strings.Contains(state.execCalls[1], "CREATE TRIGGER touch_row_updated BEFORE UPDATE ON ordered") {
+				t.Fatalf("the updated column lost its trigger: %q", state.execCalls[1])
 			}
 		})
 	}
@@ -318,17 +316,8 @@ func TestCreateTableInDatabasePropagatesExecErrors(t *testing.T) {
 		}
 	})
 
-	t.Run("trigger function exec", func(t *testing.T) {
-		db, _ := openCreateTableDB(t, nil, []queuedCreateExec{{}, {err: errors.New("function boom")}})
-
-		err := CreateTableInDatabase(db, "users", columnList("id", "serial", "updated", "timestamp"), nil)
-		if err == nil || err.Error() != "error creating trigger function: function boom" {
-			t.Fatalf("err = %v, want wrapped trigger function error", err)
-		}
-	})
-
 	t.Run("trigger statement exec", func(t *testing.T) {
-		db, _ := openCreateTableDB(t, nil, []queuedCreateExec{{}, {}, {err: errors.New("trigger boom")}})
+		db, _ := openCreateTableDB(t, nil, []queuedCreateExec{{}, {err: errors.New("trigger boom")}})
 
 		err := CreateTableInDatabase(db, "users", columnList("id", "serial", "updated", "timestamp"), nil)
 		if err == nil || err.Error() != "error creating trigger: trigger boom" {

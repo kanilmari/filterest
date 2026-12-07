@@ -397,6 +397,27 @@ func TestNormalizeUpdateOperationsSupportsLegacySingleColumnPayload(t *testing.T
 	}
 }
 
+func TestNormalizeUpdateOperationsWritesARequestedUpdatedTimeLast(t *testing.T) {
+	updates, err := normalizeUpdateOperations(updateRowRequest{
+		ID: 7,
+		Updates: []updateRowFieldUpdate{
+			{Column: "updated", Value: "2026-12-04T10:00:00Z"},
+			{Column: "title", Value: "Customer contract"},
+			{Column: "description", Value: "Final signed PDF"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	for _, update := range updates {
+		order = append(order, update.Column)
+	}
+	if strings.Join(order, ",") != "title,description,updated" {
+		t.Fatalf("columns are written as %v, want the requested updated time last", order)
+	}
+}
+
 func TestNormalizeUpdateOperationsSupportsBatchPayload(t *testing.T) {
 	updates, err := normalizeUpdateOperations(updateRowRequest{
 		ID: 7,

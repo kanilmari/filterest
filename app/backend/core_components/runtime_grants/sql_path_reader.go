@@ -10,6 +10,8 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+
+	"easelect/backend/core_components/row_updated"
 )
 
 // These invoker bodies come from the public bootstrap/migrations, runtime dataset
@@ -47,6 +49,7 @@ var reviewedTriggerBodies = map[string]bool{
 	"bd0a0b3593213d52cad42ba53ae32e5c": true, // runtime dataset timestamp
 	"c7b9f9abddbfc58e3ea93767648b5819": true, // public.protect_row_creator
 	"d4e282848e8376bc7e93ef8eebb04b6b": true, // public.protect_dev_agent_handover_report_history
+	row_updated.BodyMD5:                true, // public.app_touch_row_updated (#1041); NEW.updated of its own row only.
 	"f16592e7081f6c48fb819b9c68338d62": true, // public.validate_dev_agent_task_todo_parent
 	"f41702490e4a6d4ed93da9aeeaaaaf3f": true, // public.protect_dev_agent_release_goal_contracts
 }

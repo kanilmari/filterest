@@ -8,10 +8,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"easelect/backend/core_components/row_updated"
 )
 
-// Version one recognizes the protocol's simple, unconditional setter. A
-// conditional/commented assignment is insufficient evidence of maintenance.
+// Version one recognizes the protocol's simple, unconditional setter, which tables
+// made before #1041 keep, and the shared keeper with its exact reviewed body, which
+// newer tables get. Any other conditional assignment is insufficient evidence.
 var updatedAssignment = regexp.MustCompile(`(?is)\bbegin\s+new\s*\.\s*updated\s*(?::=|=)\s*(?:now\s*\(\s*\)|current_timestamp|transaction_timestamp\s*\(\s*\)|clock_timestamp\s*\(\s*\))\s*;\s*return\s+new\s*;\s*end\s*;?\s*(?:\$[a-z_]*\$|$)`)
 
 func columns(shape Shape) map[string]Column {
@@ -112,7 +115,7 @@ func validateContract(reg Registration, shape Shape, spec contract, snapshot Sna
 		}
 		maintained := false
 		for _, source := range shape.UpdateTriggers {
-			maintained = maintained || updatedAssignment.MatchString(source)
+			maintained = maintained || updatedAssignment.MatchString(source) || row_updated.IsKeeperDefinition(source)
 		}
 		if !maintained {
 			issues = append(issues, "updated_trigger")
