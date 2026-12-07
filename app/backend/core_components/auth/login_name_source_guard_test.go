@@ -76,6 +76,8 @@ func collectLoginNameSourceGuardFindings(appRoot string) ([]string, error) {
 		"server_tools/versioning/schema_snapshots/db-9.10.0.sql":                    "versioned generated schema checked by bootstrap tests",
 		"server_tools/versioning/schema_snapshots/db-9.10.1.sql":                    "versioned generated schema checked by bootstrap tests",
 		"server_tools/versioning/schema_snapshots/db-9.11.0.sql":                    "versioned generated schema checked by bootstrap tests",
+
+		"server_tools/migrations/20261202001850_add_japanese_interface_language.sql": "Japanese copy of existing interface keys, account-name labels included (#185)",
 	}
 	// Each reviewed line may occur once. Added reads or logs, even in these
 	// files or alongside an existing use, need their own confidentiality review.

@@ -6,6 +6,17 @@
 import { mountPinSetup } from "./second_step_view.js";
 import { translatePage } from "../lang/translation_handler.js";
 import { getPreferredAvailableLanguage } from "../state_stores/lang_preference_reader.js";
+import { getUiLanguageOptions, loadPublicUiLanguageCatalog } from "../lang/ui_language_catalog.js";
+
+// The languages registration has always been translated into. A language the site
+// publishes in its selector, for example Japanese, is added once the catalogue loads.
+const REGISTRATION_LANGUAGES = Object.freeze(["en", "fi", "ch", "yue"]);
+
+async function readRegistrationLanguages() {
+    await loadPublicUiLanguageCatalog();
+    const published = getUiLanguageOptions("auth").map((language) => language.value);
+    return [...REGISTRATION_LANGUAGES, ...published.filter((code) => !REGISTRATION_LANGUAGES.includes(code))];
+}
 
 if (document.documentElement.dataset.shellBootProbe === '--filterest-auth-css-applied') {
     window.__filterestShellBoot?.evaluated();
@@ -48,12 +59,13 @@ export function initializeRegistrationVerificationFields(root = document) {
 
 const standaloneForm = initializeRegistrationVerificationFields(document);
 if (standaloneForm) {
-    const chosenLanguage = getPreferredAvailableLanguage(["en", "fi", "ch", "yue"]);
-    void translatePage(chosenLanguage).then(() => {
-        if (document.documentElement.dataset.shellBootProbe === "--filterest-auth-css-applied") {
-            window.__filterestShellBoot?.ready();
-        }
-    });
+    void readRegistrationLanguages()
+        .then((languages) => translatePage(getPreferredAvailableLanguage(languages)))
+        .then(() => {
+            if (document.documentElement.dataset.shellBootProbe === "--filterest-auth-css-applied") {
+                window.__filterestShellBoot?.ready();
+            }
+        });
 }
 
 

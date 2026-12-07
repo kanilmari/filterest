@@ -210,6 +210,31 @@ func (c *rootHandlerMockConn) QueryContext(_ context.Context, query string, args
 			})
 		}
 		return rows, nil
+	// A language without a column of its own is served along its fallback chain
+	// (lang/language_chain_serving.go): the chain first, then its own rows.
+	case strings.Contains(query, "WITH RECURSIVE chain"):
+		rows := &sitemapMockRows{cols: []string{"language_code", "is_enabled", "coverage_status", "review_status"}}
+		if len(args) > 0 {
+			code := fmt.Sprint(args[0].Value)
+			rows.vals = append(rows.vals, []driver.Value{code, slices.Contains(c.config.enabledLanguages, code), "complete", "approved"})
+		}
+		return rows, nil
+	case strings.Contains(query, "FROM system_lang_key_translations AS translations"):
+		rows := &sitemapMockRows{cols: []string{"lang_key", "translation"}}
+		if len(args) > 0 {
+			for key, value := range c.config.translations[fmt.Sprint(args[0].Value)] {
+				if len(args) > 1 && fmt.Sprint(args[1].Value) != key {
+					continue
+				}
+				if len(args) > 1 {
+					rows.cols = []string{"translation"}
+					rows.vals = append(rows.vals, []driver.Value{value})
+					continue
+				}
+				rows.vals = append(rows.vals, []driver.Value{key, value})
+			}
+		}
+		return rows, nil
 	case strings.Contains(query, "WITH RECURSIVE locale_chain"):
 		rows := &sitemapMockRows{cols: []string{"lang_key", "translation"}}
 		if len(args) > 0 {

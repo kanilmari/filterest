@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const translatePageMock = vi.fn().mockResolvedValue(undefined);
 const preferredLanguageMock = vi.fn(() => "fi");
+let publishedLanguages = ["en", "fi"];
 
 function renderRegistrationForm() {
     document.body.innerHTML = `
@@ -30,12 +31,19 @@ async function loadModule() {
     vi.doMock("../state_stores/lang_preference_reader.js", () => ({
         getPreferredAvailableLanguage: preferredLanguageMock,
     }));
-    return import("./register_page_builder.js");
+    vi.doMock("../lang/ui_language_catalog.js", () => ({
+        loadPublicUiLanguageCatalog: vi.fn().mockResolvedValue([]),
+        getUiLanguageOptions: vi.fn(() => publishedLanguages.map((value) => ({ value }))),
+    }));
+    const module = await import("./register_page_builder.js");
+    await vi.waitFor(() => expect(translatePageMock).toHaveBeenCalled());
+    return module;
 }
 
 describe("initializeRegistrationVerificationFields", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        publishedLanguages = ["en", "fi"];
         renderRegistrationForm();
     });
 
@@ -48,6 +56,14 @@ describe("initializeRegistrationVerificationFields", () => {
         expect(document.getElementById("fixed-pin-confirmation").disabled).toBe(false);
         expect(preferredLanguageMock).toHaveBeenCalledWith(["en", "fi", "ch", "yue"]);
         expect(translatePageMock).toHaveBeenCalledWith("fi");
+    });
+
+    test("offers a language the site publishes, such as Japanese, after the four it always had", async () => {
+        publishedLanguages = ["en", "fi", "ja"];
+        preferredLanguageMock.mockReturnValueOnce("ja");
+        await loadModule();
+        expect(preferredLanguageMock).toHaveBeenCalledWith(["en", "fi", "ch", "yue", "ja"]);
+        expect(translatePageMock).toHaveBeenCalledWith("ja");
     });
 
     test.each(["fi", "en", "ch", "yue"])("translates standalone registration in %s", async (language) => {

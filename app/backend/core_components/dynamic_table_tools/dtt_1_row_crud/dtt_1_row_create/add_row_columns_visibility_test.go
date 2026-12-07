@@ -34,7 +34,7 @@ func TestAddRowColumnsQueryIncludesMultilingualStorageContract(t *testing.T) {
 		"sl.is_enabled = true",
 		"sl.public_selector_ready = true",
 		"sl.coverage_status = 'complete'",
-		"sl.review_status = 'approved'",
+		"sl.review_status IN ('approved', 'machine_translated')",
 	} {
 		if !strings.Contains(addRowColumnsWithTypesQuery, requiredFragment) {
 			t.Fatalf("add-row metadata query missing %q", requiredFragment)

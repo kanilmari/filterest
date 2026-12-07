@@ -39,6 +39,22 @@ describe('site_language_settings_view', () => {
         expect(document.querySelector('tr[data-language-code="en"] [data-setting="public_selector_ready"]').disabled).toBe(false);
     });
 
+    test('lets the administrator publish machine-translated Japanese and shows its status', async () => {
+        endpointRouterMock.mockResolvedValue({
+            reading_hyphenation: { fi: true, en: false },
+            languages: [...languageFixture.map((item) => ({ ...item })),
+                { language_code: 'ja', english_name: 'Japanese', native_name: '日本語', is_enabled: false, is_default: false, fallback_language_code: 'en', coverage_status: 'complete', review_status: 'machine_translated', public_selector_ready: false, sort_order: 60 }],
+        });
+        const { generate_site_language_settings_view } = await import('./site_language_settings_view.js');
+        await generate_site_language_settings_view(document.getElementById('target'));
+
+        const japanese = document.querySelector('tr[data-language-code="ja"]');
+        expect(japanese.querySelector('[data-setting="public_selector_ready"]').disabled).toBe(false);
+        expect(japanese.querySelector('.site-language-settings-badge.review').textContent).toBe('machine translated');
+        expect(japanese.querySelector('[data-hyphenation]')).toBeNull();
+        expect(document.querySelector('tr[data-language-code="zh-CN"] [data-setting="public_selector_ready"]').disabled).toBe(true);
+    });
+
     test('saves one default and explicit fallbacks through the admin endpoint', async () => {
         const { generate_site_language_settings_view } = await import('./site_language_settings_view.js');
         await generate_site_language_settings_view(document.getElementById('target'));

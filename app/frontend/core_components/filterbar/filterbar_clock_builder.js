@@ -3,15 +3,15 @@
 // Connects the shared dataset filterbar to its existing component builders.
 // Keeps one implementation and a bounded lifetime for each mounted surface.
 
-import { getLanguageWithBrowserFallback } from "../state_stores/lang_preference_reader.js";
+import { getInterfaceCopyLanguage } from "../state_stores/interface_copy_language.js";
 import { buildCalendarPopup } from "./filterbar_calendar.js";
 import { buildAdminVersionInfoIndicator } from "../admin_tools/admin_version_info_indicator.js";
 
 // Kielen koodi → Intl-lokaali kellotaululle
-const LANG_TO_LOCALE = { fi: "fi-FI", en: "en-GB", ch: "zh-CN", yue: "yue-Hant-HK" };
+const LANG_TO_LOCALE = { fi: "fi-FI", en: "en-GB", ch: "zh-CN", yue: "yue-Hant-HK", ja: "ja-JP" };
 
 // Kielen koodi → lokalisoitu "viikko"-sana kellotauluun
-const WEEK_LABELS = { fi: "viikko", en: "week", ch: "周", yue: "星期" };
+const WEEK_LABELS = { fi: "viikko", en: "week", ch: "周", yue: "星期", ja: "週" };
 
 // Tooltip for the clock time element — shows timezone and how to change it
 const TZ_TIPS = {
@@ -19,6 +19,7 @@ const TZ_TIPS = {
     en: (tz) => `Time zone: ${tz}\nTo change the time, update your operating system or browser settings.`,
     ch: (tz) => `时区：${tz}\n如需修改时间，请更改操作系统或浏览器的设置。`,
     yue: (tz) => `時區：${tz}\n如果要更改時間，請更新作業系統或者瀏覽器設定。`,
+    ja: (tz) => `タイムゾーン：${tz}\n時刻を変更するには、OSまたはブラウザーの設定を変更してください。`,
 };
 
 function formatIsoCalendarDate(date, timeZone) {
@@ -56,6 +57,9 @@ function buildOccurrenceTip(date, locale, lang) {
     }
     if (lang === "ch") {
         return `本月第${n}个${weekdayName}`;
+    }
+    if (lang === "ja") {
+        return `今月の第${n}${weekdayName}`;
     }
     const ordinals = ["1st", "2nd", "3rd", "4th", "5th"];
     return `${ordinals[n - 1] || `${n}th`} ${weekdayName} of the month`;
@@ -116,7 +120,7 @@ export function buildClockBar() {
 
     // ── Calendar popup ───────────────────────────────────────────────
     // Appended to body so it is never clipped by filterbar overflow.
-    const calendar = buildCalendarPopup(() => getLanguageWithBrowserFallback());
+    const calendar = buildCalendarPopup(getInterfaceCopyLanguage);
     calendar.el.style.display = "none";
     document.body.appendChild(calendar.el);
 
@@ -223,7 +227,7 @@ export function buildClockBar() {
 
     function tick() {
         const now = new Date();
-        const lang = getLanguageWithBrowserFallback();
+        const lang = getInterfaceCopyLanguage();
         const locale = LANG_TO_LOCALE[lang] || "en-GB";
         const tip = buildOccurrenceTip(now, locale, lang);
         weekdayEl.textContent = now.toLocaleDateString(locale, { weekday: "long", timeZone: tz });

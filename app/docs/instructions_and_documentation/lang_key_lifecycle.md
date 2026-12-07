@@ -264,7 +264,7 @@ copy goes missing:
 | Store | What is in it | Which languages it serves |
 |---|---|---|
 | `system_lang_keys.fi` / `.en` / `.ch` / `.yue` | the original per-language columns | **Finnish, English, Chinese, Cantonese** — the languages installations actually run |
-| `system_lang_key_translations` | the normalized `(lang_key_id, language_code)` table | every other locale tag, for example `zh-CN`, `zh-TW`, `zh-HK` |
+| `system_lang_key_translations` | the normalized `(lang_key_id, language_code)` table | every other locale tag, for example `ja`, `zh-CN`, `zh-TW`, `zh-HK` |
 
 **A migration that seeds interface copy must write both stores.** Writing only
 `system_lang_key_translations` succeeds, leaves visible rows behind, and still
@@ -282,6 +282,49 @@ translation. It is a safety net, not a licence to seed one store.
 
 `20260919000004_serve_authored_seed_translations.sql` repaired the rows that had
 been written to the normalized table alone.
+
+### A language without a column of its own
+
+A language served from the normalized table alone, such as Japanese (`ja`), is
+served along its fallback chain (`language_chain_serving.go`): its own rows
+first, then, for every key it lacks, what its fallback language is served. A
+fallback with a column of its own is read through `readServedTranslationMap`,
+so a Japanese reader sees English kept only in the `en` column. The bulk map,
+`ReadDisplayTranslationContext` and the shell texts use the same chain.
+
+A language the site has switched off (`system_languages.is_enabled` false) is
+not served at all: the answer is the one for a language the site does not know,
+the site's English for the bulk map and nothing for a single key. Every registry
+holds Japanese, and a browser set to Japanese must still see a site that has not
+turned it on exactly as before. Copy a component keeps itself (the clock, the
+calendar, sign-in errors, the filter bar's corner buttons, image credits) follows
+`getInterfaceCopyLanguage` (`interface_copy_language.js`), which answers `en` for
+a language in `PUBLISHED_ONLY_LANGUAGES` until the site publishes it in its
+selector. Dataset content keeps `getLanguageWithBrowserFallback`, so a stored
+value in that language is shown as before. The rule removes a disabled
+language's served translations only; hard-coded Chinese sign-in errors in
+`translateError` still follow the browser, as before.
+
+### Machine-translated languages
+
+A language may be published with machine-translated copy (#185, owner decisions
+J2 and J3 of 2 December 2026). Its `review_status` is `machine_translated` rather
+than `approved`; the public selector accepts either for a complete language. The
+database's `ck_system_languages_public_selector_gate`, `languageCopyPublishable`
+in `ui_language_settings.go`, the multilingual-field language list in
+`add_row_columns.go` and the administrator's language table apply the same rule.
+Each machine-translated row has `source_kind = 'machine'` and stays
+`needs_review`, so a later human review can find it.
+
+`20261202001850_add_japanese_interface_language.sql` seeds Japanese for the keys
+of the public bootstrap. It writes a key only where the site's English still
+equals the English it was translated from, and never replaces a site's own
+Japanese text. In a new installation its copy runs in the after-data phase, after
+the seeds that create interface keys; the two permission names that the article
+materialization creates later, and keys added by later migrations, show in
+English until a seed adds Japanese. Keys the server seeds at startup get their
+Japanese from `startup_japanese_copy.go` under the same rules. A new seed may add
+a `ja` row to the normalized table, optional like `ch` and `yue`.
 
 ### Bulk Fetch — `GetTranslationsHandler`
 
@@ -666,6 +709,7 @@ The legacy `system_lang_keys.description` column still contains old auto-generat
 | `app/backend/core_components/lang/item_label_rename.go` | Moves a renamed folder's or dataset's label to the key of its new name |
 | `app/backend/core_components/lang/admin_lang_key.go` | Language-maintenance API and the shared writer of authored text in both stores |
 | `app/backend/core_components/lang/lang.go` | Translation serving endpoints |
+| `app/backend/core_components/lang/language_chain_serving.go` | Serves a language without a column of its own along its fallback chain; withholds a switched-off language |
 | `app/backend/core_components/lang/get_ai_translations.go` | AI translation generation handler |
 | `app/backend/core_components/lang/ensure_lang_key_source_for_crud_mutation.go` | Manual CRUD source tracking |
 | `app/backend/core_components/system_table_tools/lang_key_consistency_checks.go` | Orphan detection and marking, garbage key detection |

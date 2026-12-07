@@ -5,6 +5,7 @@
 package lang
 
 import (
+	"context"
 	"database/sql"
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/httpresponse"
@@ -177,7 +178,12 @@ func fillGapsFromAuthoredTranslations(servedMap map[string]string, authoredMap m
 }
 
 // readServedTranslationMap returns the copy one interface language is served.
+// A language without a column of its own is served along its fallback chain,
+// and not at all while the site has it switched off (language_chain_serving.go).
 func readServedTranslationMap(languageCode string) (map[string]string, error) {
+	if _, ownColumn := legacyLanguageColumns[languageCode]; !ownColumn {
+		return readChainServedTranslationMap(context.Background(), languageCode)
+	}
 	servedMap, err := readLegacyTranslationMap(languageCode)
 	if err != nil {
 		return nil, err
@@ -196,12 +202,8 @@ func readServedTranslationMap(languageCode string) (map[string]string, error) {
 func ReadDisplayTranslations(languageCode string) (map[string]string, error) {
 	chosenLang := normalizeRequestedLanguageCode(languageCode)
 
-	var translationMap map[string]string
-	var err error
-	if _, isLegacyColumn := legacyLanguageColumns[chosenLang]; isLegacyColumn {
-		translationMap, err = readServedTranslationMap(chosenLang)
-	} else {
-		translationMap, err = readCanonicalTranslationMap(chosenLang)
+	translationMap, err := readServedTranslationMap(chosenLang)
+	if _, isLegacyColumn := legacyLanguageColumns[chosenLang]; !isLegacyColumn {
 		if err != nil {
 			log.Printf("[GetTranslationsHandler] canonical locale %q unavailable, falling back to English: %v", chosenLang, err)
 			translationMap, err = readLegacyTranslationMap("en")

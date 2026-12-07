@@ -97,7 +97,7 @@ const addRowColumnsWithTypesQuery = `
 			WHERE sl.is_enabled = true
 				AND sl.public_selector_ready = true
 				AND sl.coverage_status = 'complete'
-				AND sl.review_status = 'approved'
+				AND sl.review_status IN ('approved', 'machine_translated')
 		) ELSE '[]'::jsonb END AS multilingual_languages
     FROM information_schema.columns c
     JOIN selected_table sdt

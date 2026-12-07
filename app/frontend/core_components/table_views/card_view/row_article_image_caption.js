@@ -4,6 +4,7 @@
 
 import { bindDatasetLanguageRenderer, resolveDatasetDisplayValue } from "../dataset_value_localizer.js";
 import { resolveRowArticleImageRows, resolveRowArticlePictureIdentity } from "./row_article_image_rows.js";
+import { getInterfaceCopyLanguage } from "../../state_stores/interface_copy_language.js";
 
 /** The identity of the picture an inline image container shows, or "" for none. */
 function resolveInlinePicture(container) {
@@ -24,6 +25,7 @@ const CREDIT_LABELS = {
     ch: { photo: "图片", illustration: "示意图", archive: "资料图片", details: "图片来源" },
     yue: { photo: "相片", illustration: "示意圖", archive: "資料圖片", details: "圖片來源" },
     traditional: { photo: "圖片", illustration: "示意圖", archive: "資料圖片", details: "圖片來源" },
+    ja: { photo: "写真", illustration: "イラスト", archive: "資料写真", details: "画像クレジット" },
 };
 const PROVIDERS = { unsplash: "Unsplash", pexels: "Pexels", pixabay: "Pixabay" };
 
@@ -131,6 +133,9 @@ function appendCaptionText(host, description) {
 
 function resolveCreditLabels(language) {
     const locale = String(language).toLowerCase().replaceAll("_", "-");
+    // Japanese labels came with the language and follow the interface: content in
+    // Japanese on a site that has not published it keeps the English labels (#185).
+    if (locale.split("-")[0] === "ja" && getInterfaceCopyLanguage() !== "ja") return CREDIT_LABELS.en;
     if (/^zh-(?:tw|hk|hant)(?:-|$)/.test(locale)) return CREDIT_LABELS.traditional;
     if (locale === "zh" || locale.startsWith("zh-")) return CREDIT_LABELS.ch;
     return CREDIT_LABELS[locale.split("-")[0]] || CREDIT_LABELS.en;

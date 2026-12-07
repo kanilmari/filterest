@@ -67,6 +67,7 @@ func runDeferredStartupMaintenance(projectRoot string, appDBCompatibilityManifes
 	EnsureVerificationSetupLangKeys(backend.Db)
 	EnsureViewSelectorLangKeys(backend.Db)
 	EnsureArticleRecordBarLangKeys(backend.Db)
+	EnsureStartupJapaneseCopy(backend.Db)
 	EnsureFilterestBusinessID(backend.Db)
 
 	ai_features.StartEmbeddingRefreshWorker(backend.Db)

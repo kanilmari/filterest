@@ -84,8 +84,10 @@ function renderLanguageRows(tableBody, languages, policy) {
         publicInput.type = 'checkbox';
         publicInput.checked = Boolean(language.public_selector_ready);
         publicInput.dataset.setting = 'public_selector_ready';
+        // The same rule as languageCopyPublishable in ui_language_settings.go: complete, and
+        // approved by a person or machine translated (Japanese, #185).
         publicInput.disabled = language.coverage_status !== 'complete'
-            || language.review_status !== 'approved';
+            || !['approved', 'machine_translated'].includes(language.review_status);
         publicInput.setAttribute('aria-label', `${language.language_code}: public selector`);
         publicCell.appendChild(publicInput);
 

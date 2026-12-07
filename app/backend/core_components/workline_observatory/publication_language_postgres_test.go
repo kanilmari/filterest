@@ -52,14 +52,17 @@ func publicationLanguageFixture(t *testing.T, db *sql.DB) {
         VALUES (1,'fi','Omat julkaisut','manual','approved');`)
 }
 
+// publicationTranslationSnapshot compares the publication seed's own languages.
+// Machine-translated Japanese comes from a later migration (#185) that only the
+// fresh bootstrap path here includes; assertPublicationTranslations checks its marking.
 func publicationTranslationSnapshot(t *testing.T, db *sql.DB) string {
 	t.Helper()
 	var snapshot string
 	err := db.QueryRow(`SELECT string_agg(k.lang_key || '/' || t.language_code || '/' || t.translation || '/' || t.source_kind || '/' || t.review_status, E'\n' ORDER BY k.lang_key,t.language_code)
         FROM system_lang_key_translations t JOIN system_lang_keys k ON k.id=t.lang_key_id
-        WHERE k.lang_key LIKE 'workline_publication_%' OR k.lang_key IN
+        WHERE t.language_code <> 'ja' AND (k.lang_key LIKE 'workline_publication_%' OR k.lang_key IN
         ('publication_revision_required','publication_revision_conflict','invalid_publication_details',
-         'invalid_publication_target_date','invalid_publication_time','invalid_publication_text')`).Scan(&snapshot)
+         'invalid_publication_target_date','invalid_publication_time','invalid_publication_text'))`).Scan(&snapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,12 +75,19 @@ func assertPublicationTranslations(t *testing.T, db *sql.DB) {
 	err := db.QueryRow(`SELECT count(DISTINCT k.id),count(t.id),count(*) FILTER (WHERE btrim(t.translation)='' OR
         t.language_code NOT IN ('fi','en','zh-CN','zh-TW','zh-HK') OR
         t.review_status <> CASE WHEN t.language_code IN ('fi','en') THEN 'approved' ELSE 'needs_review' END)
-        FROM system_lang_keys k LEFT JOIN system_lang_key_translations t ON t.lang_key_id=k.id
+        FROM system_lang_keys k LEFT JOIN system_lang_key_translations t ON t.lang_key_id=k.id AND t.language_code <> 'ja'
         WHERE k.lang_key LIKE 'workline_publication_%' OR k.lang_key IN
         ('publication_revision_required','publication_revision_conflict','invalid_publication_details',
          'invalid_publication_target_date','invalid_publication_time','invalid_publication_text')`).Scan(&keys, &translations, &invalid)
 	if err != nil || keys != 26 || translations != 26*5 || invalid != 0 {
 		t.Fatalf("canonical copy: keys=%d translations=%d invalid=%d error=%v", keys, translations, invalid, err)
+	}
+	// A fresh bootstrap also carries machine-translated Japanese (#185); it never
+	// replaces the canonical five languages above.
+	var unmarkedJapanese int
+	if err := db.QueryRow(`SELECT count(*) FROM system_lang_key_translations
+        WHERE language_code='ja' AND (source_kind <> 'machine' OR review_status <> 'needs_review')`).Scan(&unmarkedJapanese); err != nil || unmarkedJapanese != 0 {
+		t.Fatalf("Japanese rows must be marked as machine translation: %d %v", unmarkedJapanese, err)
 	}
 	var fi, spec, translation string
 	if err := db.QueryRow(`SELECT k.fi,k.creation_spec,t.translation FROM system_lang_keys k

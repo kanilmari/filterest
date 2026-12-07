@@ -190,6 +190,7 @@ func TestSitePreviewGenericMetadataLocaleMatchesNegotiatedLanguage(t *testing.T)
 		{"zh-CN", "zh_CN", "探索附近与远方"},
 		{"zh-TW", "zh_TW", "探索附近與遠方"},
 		{"zh-HK", "zh_HK", "探索附近及遠方"},
+		{"ja", "ja_JP", "近くへ、遠くへ旅しよう"},
 	}
 	translations := make(map[string]map[string]string)
 	var enabledLanguages []string

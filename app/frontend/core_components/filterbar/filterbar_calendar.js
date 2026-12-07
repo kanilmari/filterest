@@ -10,6 +10,7 @@ const MONTH_LABELS = {
          "July","August","September","October","November","December"],
     ch: ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"],
     yue: ["一月","二月","三月","四月","五月","六月","七月","八月","九月","十月","十一月","十二月"],
+    ja: ["1月","2月","3月","4月","5月","6月","7月","8月","9月","10月","11月","12月"],
 };
 
 const DAY_HEADERS = {
@@ -17,9 +18,10 @@ const DAY_HEADERS = {
     en: ["Mo","Tu","We","Th","Fr","Sa","Su"],
     ch: ["一","二","三","四","五","六","日"],
     yue: ["一","二","三","四","五","六","日"],
+    ja: ["月","火","水","木","金","土","日"],
 };
 
-const WEEK_COL_LABEL = { fi: "vk", en: "wk", ch: "周", yue: "週" };
+const WEEK_COL_LABEL = { fi: "vk", en: "wk", ch: "周", yue: "週", ja: "週" };
 
 function isoWeek(date) {
     const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
@@ -31,7 +33,7 @@ function isoWeek(date) {
 
 /**
  * Builds a self-contained calendar popup element.
- * @param {function(): string} getLang — returns current language code (fi/en/ch/yue)
+ * @param {function(): string} getLang — returns current language code (fi/en/ch/yue/ja)
  * @returns {{ el: HTMLElement, showForToday: function }}
  */
 export function buildCalendarPopup(getLang) {

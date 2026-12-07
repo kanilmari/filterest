@@ -494,6 +494,8 @@ func langToLocale(lang string) string {
 		return "zh_HK"
 	case "yue":
 		return "yue_HK"
+	case "ja":
+		return "ja_JP"
 	default:
 		return "en_US"
 	}

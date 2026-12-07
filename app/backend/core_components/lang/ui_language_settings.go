@@ -254,8 +254,8 @@ func validateAndNormalizeUILanguageSettings(requested, current []uiLanguageSetti
 		} else if setting.FallbackLanguageCode == nil {
 			return nil, fmt.Errorf("language %s requires a fallback language", setting.LanguageCode)
 		}
-		if setting.PublicSelectorReady && (!setting.IsEnabled || setting.CoverageStatus != "complete" || setting.ReviewStatus != "approved") {
-			return nil, fmt.Errorf("language %s is not complete and approved for the public selector", setting.LanguageCode)
+		if setting.PublicSelectorReady && (!setting.IsEnabled || !languageCopyPublishable(*setting)) {
+			return nil, fmt.Errorf("language %s is not complete and approved or machine translated for the public selector", setting.LanguageCode)
 		}
 		normalizedByCode[setting.LanguageCode] = *setting
 	}
@@ -308,11 +308,20 @@ func uiLanguageFallbackHasCycle(startCode string, settings map[string]uiLanguage
 func filterPublicUILanguages(languages []uiLanguageSetting) []uiLanguageSetting {
 	publicLanguages := make([]uiLanguageSetting, 0, len(languages))
 	for _, setting := range languages {
-		if setting.IsEnabled && setting.PublicSelectorReady && setting.CoverageStatus == "complete" && setting.ReviewStatus == "approved" {
+		if setting.IsEnabled && setting.PublicSelectorReady && languageCopyPublishable(setting) {
 			publicLanguages = append(publicLanguages, setting)
 		}
 	}
 	return publicLanguages
+}
+
+// languageCopyPublishable reports whether a language's copy may be offered in the
+// public selector: complete, and either approved by a person or machine translated
+// (Japanese, #185). The database's ck_system_languages_public_selector_gate and the
+// multilingual-field language list in add_row_columns.go apply the same rule.
+func languageCopyPublishable(setting uiLanguageSetting) bool {
+	return setting.CoverageStatus == "complete" &&
+		(setting.ReviewStatus == "approved" || setting.ReviewStatus == "machine_translated")
 }
 
 func normalizeOptionalLanguageCode(value *string) *string {

@@ -2,7 +2,7 @@
 // Places each existing panel toggle in the bar at its viewport corner.
 // Bridges the selected dataset toolbar and the existing navbar and filterbar actions.
 // Owns button placement and accessibility only; panel state and actions stay with their builders.
-import { getLanguageWithBrowserFallback } from "../state_stores/lang_preference_reader.js";
+import { getInterfaceCopyLanguage } from "../state_stores/interface_copy_language.js";
 import { getTranslationForKey } from "../lang/translation_handler.js";
 
 const LABELS = {
@@ -13,11 +13,12 @@ const LABELS = {
     'zh-CN': { menu: "显示主菜单", show: "显示筛选工具栏", hide: "隐藏筛选工具栏" },
     'zh-TW': { menu: "顯示主選單", show: "顯示篩選工具列", hide: "隱藏篩選工具列" },
     'zh-HK': { menu: "顯示主選單", show: "顯示篩選工具列", hide: "隱藏篩選工具列" },
+    ja: { menu: "メインメニューを表示", show: "フィルターバーを表示", hide: "フィルターバーを非表示" },
 };
 
 /** The corner controls' labels in the reading language, also for bars that reuse these controls elsewhere. */
 export function datasetCornerControlLabels() {
-    return LABELS[getLanguageWithBrowserFallback()] || LABELS.en;
+    return LABELS[getInterfaceCopyLanguage()] || LABELS.en;
 }
 
 function setButtonVisibility(button, visible) {

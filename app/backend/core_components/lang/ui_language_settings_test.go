@@ -63,6 +63,43 @@ func TestValidateAndNormalizeUILanguageSettingsRejectsIncompletePublicLanguage(t
 	}
 }
 
+func TestMachineTranslatedJapaneseIsPublishedOnlyWhenTheSiteTurnsItOn(t *testing.T) {
+	japanese := uiLanguageSetting{LanguageCode: "ja", FallbackLanguageCode: stringPointer("en"),
+		CoverageStatus: "complete", ReviewStatus: "machine_translated", SortOrder: 60}
+	current := append(canonicalLanguageSettingsFixture(), japanese)
+
+	normalized, err := validateAndNormalizeUILanguageSettings(current, current)
+	if err != nil {
+		t.Fatalf("the registry as installed must validate: %v", err)
+	}
+	if got := filterPublicUILanguages(normalized); len(got) != 2 {
+		t.Fatalf("Japanese switched off must stay out of the public selector, got %#v", got)
+	}
+
+	requested := append(canonicalLanguageSettingsFixture(), japanese)
+	requested[5].IsEnabled = true
+	requested[5].PublicSelectorReady = true
+	normalized, err = validateAndNormalizeUILanguageSettings(requested, current)
+	if err != nil {
+		t.Fatalf("an administrator may publish machine-translated Japanese: %v", err)
+	}
+	public := filterPublicUILanguages(normalized)
+	if len(public) != 3 || public[2].LanguageCode != "ja" {
+		t.Fatalf("published Japanese must follow English and Finnish in the selector, got %#v", public)
+	}
+
+	for _, status := range []string{"needs_review", "unreviewed"} {
+		unfinished := append(canonicalLanguageSettingsFixture(), japanese)
+		unfinished[5].ReviewStatus = status
+		attempt := append(canonicalLanguageSettingsFixture(), japanese)
+		attempt[5].IsEnabled = true
+		attempt[5].PublicSelectorReady = true
+		if _, err := validateAndNormalizeUILanguageSettings(attempt, unfinished); err == nil {
+			t.Fatalf("a %s language must not reach the public selector", status)
+		}
+	}
+}
+
 func TestValidateAndNormalizeUILanguageSettingsPreservesRegistryMetadata(t *testing.T) {
 	current := canonicalLanguageSettingsFixture()
 	current[0].EnglishName = "English"

@@ -114,8 +114,9 @@ func pageLanguagesFromSettings(settings []uiLanguageSetting) PageLanguages {
 // ReadDisplayTranslation returns the copy one language is served for one key, or
 // "" when the key has none or cannot be read. It reads the same two sources
 // ReadDisplayTranslations combines (the language's own column, then the
-// normalized translation table), for one key only. Callers must already be
-// allowed to show the key.
+// normalized translation table), for one key only; a language without a column
+// of its own follows its fallback chain and is not served while switched off.
+// Callers must already be allowed to show the key.
 func ReadDisplayTranslation(languageCode string, langKey string) string {
 	value, _ := ReadDisplayTranslationContext(context.Background(), languageCode, langKey)
 	return value
@@ -142,6 +143,9 @@ func ReadDisplayTranslationContext(ctx context.Context, languageCode string, lan
 	}
 	if !canonicalLanguageTagRegexp.MatchString(code) {
 		return "", nil
+	}
+	if _, legacy := legacyLanguageColumns[code]; !legacy {
+		return readChainServedTranslation(ctx, code, langKey)
 	}
 	var value sql.NullString
 	err := backend.Db.QueryRowContext(ctx, `SELECT translation FROM (`+canonicalTranslationsQuery+`) served WHERE lang_key = $2`,

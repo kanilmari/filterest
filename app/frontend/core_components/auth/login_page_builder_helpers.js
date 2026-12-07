@@ -2,7 +2,22 @@
 // Bridges pre-auth form state, redirect inputs, and browser location metadata.
 // Keeps authentication decisions and pre-auth copy independently testable.
 // Exists so login routing and safety rules have one deterministic source.
-import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_reader.js';
+import { getInterfaceCopyLanguage } from '../state_stores/interface_copy_language.js';
+
+// Japanese copy for the login errors below, whose other copy is Finnish for every
+// language. Only a Japanese reader gets it; nothing else changes (#185).
+const JAPANESE_LOGIN_ERRORS = Object.freeze({
+    wrong_credentials: 'ユーザー名またはパスワードが正しくありません。',
+    wrong_otp: '確認コードが正しくありません。',
+    csrf_token_invalid: 'CSRFトークンが無効です。ページを再読み込みしてください。',
+    no_pending_otp: '保留中の確認はありません。もう一度ログインしてください。',
+    no_pending_password_reset: '保留中のパスワード再設定はありません。最初からやり直してください。',
+    too_many_otp_requests: 'コードのリクエストが多すぎます。しばらくお待ちください。',
+    email_not_found: 'メールアドレスが見つかりません。管理者にお問い合わせください。',
+    identifier_required: 'ユーザー名またはメールアドレスを入力してください。',
+    new_password_required: '新しいパスワードを入力してください。',
+    login_failed: 'ログインでエラーが発生しました。',
+});
 
 /**
  * Translate backend login errors, with FI/EN fallback copy for admission-policy failures.
@@ -12,7 +27,7 @@ import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_
  * @param {string} languageCode - current stored/browser language by default
  * @returns {string} translated message, or the code itself if unknown
  */
-export function translateError(code, languageCode = getLanguageWithBrowserFallback()) {
+export function translateError(code, languageCode = getInterfaceCopyLanguage()) {
     // Accept an optional transport/error prefix for these exact codes only.
     // Existing error messages below keep their established copy and fallback behavior.
     const policyCode = String(code ?? '').match(/(?:^|:\s*)(login_not_allowed|authentication_policy_unavailable|fingerprint_required|legacy_form_login_disabled)\s*$/)?.[1];
@@ -20,10 +35,12 @@ export function translateError(code, languageCode = getLanguageWithBrowserFallba
         login_not_allowed: {
             fi: 'Tällä tilillä ei voi kirjautua tähän palveluun.',
             en: 'This account is not allowed to sign in to this service.',
+            ja: 'このアカウントではこのサービスにログインできません。',
         },
         authentication_policy_unavailable: {
             fi: 'Kirjautuminen ei ole juuri nyt käytettävissä. Yritä hetken kuluttua uudelleen.',
             en: 'Sign-in is temporarily unavailable. Please try again shortly.',
+            ja: 'ログインは一時的に利用できません。しばらくしてからもう一度お試しください。',
         },
         // The browser identity check is now required in every environment,
         // so these two refusals are reachable wherever the product runs.
@@ -32,12 +49,14 @@ export function translateError(code, languageCode = getLanguageWithBrowserFallba
             en: 'Signing in requires the browser identity check. Allow JavaScript and open the service over a secure https connection.',
             'zh-cn': '登录需要浏览器标识校验。请允许 JavaScript 并通过安全的 https 连接打开本服务。',
             yue: '登入需要瀏覽器識別檢查。請允許 JavaScript，並用安全嘅 https 連線開呢個服務。',
+            ja: 'ログインにはブラウザーの識別確認が必要です。JavaScriptを許可し、安全なhttps接続でサービスを開いてください。',
         },
         legacy_form_login_disabled: {
             fi: 'Vanha lomakekirjautuminen ei ole enää käytössä. Lataa sivu uudelleen ja kirjaudu kirjautumislomakkeella.',
             en: 'The old form sign-in is no longer available. Reload the page and sign in with the login form.',
             'zh-cn': '旧版表单登录已停用。请重新加载页面，并使用登录表单登录。',
             yue: '舊版表單登入已經停用。請重新載入頁面，用登入表單登入。',
+            ja: '旧フォームによるログインは利用できなくなりました。ページを再読み込みし、ログインフォームからログインしてください。',
         },
     };
     if (policyCode) {
@@ -55,6 +74,10 @@ export function translateError(code, languageCode = getLanguageWithBrowserFallba
         'identifier_required': 'Syötä käyttäjätunnus tai sähköposti.',
         'new_password_required': 'Syötä uusi salasana.',
     };
+    const readerLanguage = String(languageCode || '').trim().toLowerCase().replace('_', '-').split('-')[0];
+    if (readerLanguage === 'ja') {
+        return JAPANESE_LOGIN_ERRORS[code] || map[code] || code || JAPANESE_LOGIN_ERRORS.login_failed;
+    }
     return map[code] || code || 'Virhe kirjautumisessa.';
 }
 

@@ -37,6 +37,18 @@ describe('translateError', () => {
     });
 
     test.each([
+        ['wrong_credentials', 'ja', 'ユーザー名またはパスワードが正しくありません。'],
+        ['identifier_required', 'ja-JP', 'ユーザー名またはメールアドレスを入力してください。'],
+        ['login_not_allowed', 'ja', 'このアカウントではこのサービスにログインできません。'],
+        ['fingerprint_required', 'ja', 'ログインにはブラウザーの識別確認が必要です。JavaScriptを許可し、安全なhttps接続でサービスを開いてください。'],
+        ['', 'ja', 'ログインでエラーが発生しました。'],
+        ['wrong_credentials', 'fi', 'Väärä käyttäjätunnus tai salasana.'],
+        ['wrong_credentials', 'en', 'Väärä käyttäjätunnus tai salasana.'],
+    ])('a Japanese reader gets %s in Japanese while other languages keep their copy (%s)', (code, language, expected) => {
+        expect(translateError(code, language)).toBe(expected);
+    });
+
+    test.each([
         ['HTTP 403: login_not_allowed', 'fi-FI', 'Tällä tilillä ei voi kirjautua tähän palveluun.'],
         ['POST /api/login failed: HTTP 503: authentication_policy_unavailable', 'en-US', 'Sign-in is temporarily unavailable. Please try again shortly.'],
     ])('normalizes a transport prefix for %s without exposing the code', (code, language, expected) => {
