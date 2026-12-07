@@ -22,6 +22,7 @@ import (
 	appregistry "easelect/backend/core_components/app_registry"
 	"easelect/backend/core_components/auth"
 	"easelect/backend/core_components/browsing_mode"
+	"easelect/backend/core_components/dbutils"
 	frontendassets "easelect/backend/core_components/frontend_assets"
 	"easelect/backend/core_components/lang"
 	"easelect/backend/core_components/middlewares"
@@ -321,6 +322,10 @@ func Run(options Options) {
 		if err := administrator_rule.MatchDatabase(context.Background(), backend.DbAdmin); err != nil {
 			log.Fatalf("[BROWSING] administrator rule unavailable: %v", err)
 		}
+		// The standby may predate the dataset numbers on comments.
+		if err := dbutils.MatchRecordIdentity(context.Background(), backend.DbAdmin); err != nil {
+			log.Fatalf("[BROWSING] comment dataset identity unavailable: %v", err)
+		}
 		if err := backend.ValidateRuntimeRolePools(context.Background()); err != nil {
 			log.Fatalf("[BROWSING] role pools refused: %v", err)
 		}
@@ -329,7 +334,7 @@ func Run(options Options) {
 		}
 		backend.EnableRuntimeDatabaseAdmission()
 		rate_limiting.InitDevRateLimitingFlag(backend.Db)
-		log.Printf("[BROWSING] standby schema %s; administrator rule in the database: %v; no startup mutations, jobs or integrations", browsing_mode.Schema(), administrator_rule.RuleInDatabase())
+		log.Printf("[BROWSING] standby schema %s; administrator rule in the database: %v; comments matched by dataset number: %v; no startup mutations, jobs or integrations", browsing_mode.Schema(), administrator_rule.RuleInDatabase(), dbutils.RecordIdentityInDatabase())
 	} else {
 		if err := runtime_grants.WithStartupBarrier(context.Background(), backend.DbLifecycle, func() error {
 			return runRequiredStartup(requiredStartupSteps(productRoot, options, environmentType))

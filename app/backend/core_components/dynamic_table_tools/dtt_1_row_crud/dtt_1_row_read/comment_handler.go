@@ -24,7 +24,11 @@ const commentsPageSize = 50
 
 // commentDatasetMatch selects the comments of the current dataset named by $1:
 // a dataset that reuses a deleted dataset's name inherits none of its comments.
-var commentDatasetMatch = dbutils.DatasetRecordMatchSQL("table_uid", "table_name", "$1")
+// It is built per request, because a maintenance reader may serve an older
+// database whose comments carry no dataset number (dbutils.MatchRecordIdentity).
+func commentDatasetMatch() string {
+	return dbutils.DatasetRecordMatchSQL("table_uid", "table_name", "$1")
+}
 
 // CommentListHandler handles GET /api/comments
 func CommentListHandler(w http.ResponseWriter, r *http.Request) {
@@ -58,7 +62,7 @@ func CommentListHandler(w http.ResponseWriter, r *http.Request) {
 	// Count total
 	var total int
 	err = backend.Db.QueryRow(
-		"SELECT COUNT(*) FROM system_comments WHERE "+commentDatasetMatch+" AND row_id = $2",
+		"SELECT COUNT(*) FROM system_comments WHERE "+commentDatasetMatch()+" AND row_id = $2",
 		dataset, rowID,
 	).Scan(&total)
 	if err != nil {

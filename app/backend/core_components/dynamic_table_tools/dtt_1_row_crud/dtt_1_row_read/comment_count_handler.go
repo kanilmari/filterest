@@ -46,7 +46,7 @@ func CommentCountHandler(w http.ResponseWriter, r *http.Request) {
 	rows, err := backend.Db.Query(`
 		SELECT row_id, COUNT(*)
 		FROM system_comments
-		WHERE `+commentDatasetMatch+` AND row_id = ANY($2)
+		WHERE `+commentDatasetMatch()+` AND row_id = ANY($2)
 		GROUP BY row_id`,
 		body.Dataset, pq.Array(body.RowIDs),
 	)
