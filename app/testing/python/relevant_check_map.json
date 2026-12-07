@@ -659,6 +659,7 @@
         "app/backend/core_components/dataset_kinds",
         "app/backend/core_components/row_updated",
         "app/backend/core_components/row_submission_receipts",
+        "app/testing/browser/submission_resend_origin_probe.cjs",
         "app/backend/core_components/system_table_tools",
         "app/backend/core_components/dynamic_table_tools",
         "app/backend/core_components/fk_display",

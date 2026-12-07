@@ -105,6 +105,49 @@ Requests without an id, and visitors who are not signed in, keep the earlier
 behaviour. Receipts are not yet removed or expired; deleting the account or the
 dataset removes them.
 
+### Where an unrequested resend comes from
+
+A resend does not need a second press. When a connection closes after the
+server read the whole save but before any answer byte, the browser's own
+network stack may send the same request again; the page's code never sees it.
+`testing/browser/submission_resend_origin_probe.cjs` measures this with real
+browsers against a private loopback server (no application or database). It
+counts the page's `fetch` calls, the browser's DevTools requests and the saves
+the server received, and reads Chromium's network log. Measured on 7.12.2026
+with Chromium 157 (the system browser Codex's raw-close run used), Playwright's
+Chromium 141 and Firefox 142; both Chromium builds behaved alike. In every run
+the page called `fetch` once and DevTools showed one request:
+
+| Browser and connection | Saves the server received after one press |
+|---|---|
+| Chromium, kept-alive HTTP/1.1 | 2: one `HTTP_TRANSACTION_RESTART_AFTER_ERROR`; the page sees only the second answer |
+| Chromium, HTTP/2 over TLS | 2, the same restart |
+| Firefox, kept-alive HTTP/1.1 | 2; the page sees only the second answer |
+| Firefox, HTTP/2 over TLS | 1 |
+| Either browser, `Connection: close` | 1 |
+
+Every resend was byte-identical to the first send, multipart boundary
+included, so it carried the same attempt id. Each browser resent at most once;
+when the resend was lost too, the page saw a network error. The product's
+request pipeline sends a save whose connection was lost once and does not
+resend it (`api_pipeline.test.js`; the pipeline repeats a request only after
+an answer that reports a CSRF token failure), and the Go client in
+`row_submission_duplicate_baseline_postgres_test.go` does not resend a POST.
+
+Codex's raw-close run (6.12.) got a second row without a press. Its fixture
+kept browser connections alive (its later runs turned that off because of this
+POST), and its driver failed while waiting for a transport failure. The probe
+reproduces exactly that pattern, so the browser's own resend is the likely
+cause; the run itself kept no network log that would prove it.
+
+In production nginx holds the browser connection (HTTP/2). The site template
+sets no `proxy_next_upstream`, and nginx's documented default does not pass a
+POST it has already sent to another upstream, so an application that dies
+during a save should reach the browser as an error answer rather than a closed
+connection; this was not measured. A browser can still resend by itself when
+its own connection to nginx breaks after the save was sent, and a person
+pressing Add again sends the same attempt id in every case.
+
 ## Writes outside the request transaction
 
 The commit-before-success guarantee covers writes in the request transaction only.

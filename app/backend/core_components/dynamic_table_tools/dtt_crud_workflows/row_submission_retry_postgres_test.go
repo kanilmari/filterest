@@ -1,248 +1,33 @@
 // row_submission_retry_postgres_test.go
 // Proves that resending one new-row save creates one row and one picture (#194).
 // Drives the real add-row handler, lazy transaction and storage writer on a disposable cluster.
-// Covers lost replies, changed content, parallel resends, aborted first attempts and a second pool.
+// Covers lost replies over real HTTP and across a replaced application process, changed content,
+// parallel resends, aborted first attempts and a second connection pool.
+// Today's duplicate without an attempt id is reproduced in row_submission_duplicate_baseline_postgres_test.go.
 package dtt_crud_workflows_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"io/fs"
-	"mime/multipart"
 	"net/http"
-	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
 
 	backend "easelect/backend/core_components"
-	"easelect/backend/core_components/dbutils"
-	create "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_create"
-	workflows "easelect/backend/core_components/dynamic_table_tools/dtt_crud_workflows"
-	"easelect/backend/core_components/event_bus"
-	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/row_submission_receipts"
 	"easelect/backend/core_components/runtime_grants"
-	"easelect/backend/core_components/runtimepaths"
-	e_sessions "easelect/backend/core_components/sessions"
-	"github.com/gorilla/sessions"
 )
 
-// retrySubmission is one save as the add-row form sends it: the fields, one
-// picture for the dataset's image relation and the browser's attempt id.
-type retrySubmission struct {
-	user    int
-	attempt string
-	title   string
-	picture []byte
-	// skipDescription leaves out a required field so the save is refused.
-	skipDescription bool
-}
-
-type retryResult struct {
-	Code         int
-	RowID        int64  `json:"row_id"`
-	Replayed     bool   `json:"replayed"`
-	ErrorLangKey string `json:"error_lang_key"`
-	Body         string
-}
-
 func TestRowSubmissionRetryPostgres(t *testing.T) {
-	db, connect := workflows.RegistrationDisposableDBForTest(t)
-	workflows.LoadPublicBootstrapForTest(t, db)
-	oldDB, oldBasic, oldGuest := backend.Db, backend.DbBasic, backend.DbGuest
-	backend.Db, backend.DbBasic, backend.DbGuest = db, db, db
-	t.Cleanup(func() { backend.Db, backend.DbBasic, backend.DbGuest = oldDB, oldBasic, oldGuest })
-	oldStore, oldName := e_sessions.Store, e_sessions.SessionName
-	e_sessions.Store = sessions.NewCookieStore([]byte("submission-retry-test-32-byte-k!"))
-	e_sessions.SessionName = "retry_test"
-	t.Cleanup(func() { e_sessions.Store, e_sessions.SessionName = oldStore, oldName })
-	root := t.TempDir()
-	paths, err := runtimepaths.Resolve(root, root, false)
-	if err != nil {
-		t.Fatal(err)
+	if row_submission_receipts.FormField != retryAttemptField {
+		t.Fatalf("the fixture sends %q, the handler reads %q", retryAttemptField, row_submission_receipts.FormField)
 	}
-	oldPaths := runtimepaths.Current()
-	if err := runtimepaths.Configure(paths); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runtimepaths.Configure(oldPaths) })
-	mustExec := func(query string, args ...interface{}) {
-		t.Helper()
-		if _, err := db.Exec(query, args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// Two administrators: the picture's asset row needs the add-row right on its own table.
-	mustExec(`INSERT INTO system_users(id,username,full_name,enabled,admin_access_allowed) VALUES
-		(42101,'retry_one','Retry One',true,true),(42102,'retry_two','Retry Two',true,true)`)
-	mustExec(`INSERT INTO system_user_group_memberships(user_id,group_id) VALUES (42101,1),(42102,1)`)
-	// Application start registers the route; the bootstrap alone does not.
-	mustExec(`INSERT INTO system_functions(id,name,disabled,"package",specific_table_related,creation_spec,
-		rate_limit_amount,rate_limit_minutes,url_route_endpoint,ui_only)
-		SELECT 4990,'dtt_1_row_create.AddRowMultipartHandlerWrapper',false,'dtt_1_row_create',true,'retry test',
-		       200,20,'/api/add-row-multipart',false
-		WHERE NOT EXISTS (SELECT 1 FROM system_functions WHERE url_route_endpoint='/api/add-row-multipart')`)
-	mustExec(`INSERT INTO system_group_table_func_rights(user_group_id,function_id,target_table_uid)
-		SELECT 1, f.id, uid FROM system_functions f, (VALUES (10),(303)) AS t(uid)
-		WHERE f.url_route_endpoint='/api/add-row-multipart'
-		  AND NOT EXISTS (SELECT 1 FROM system_group_table_func_rights r
-		                  WHERE r.user_group_id=1 AND r.function_id=f.id AND r.target_table_uid=t.uid)`)
-	// The example ticket dataset (tiketit, table_uid 10) ships with an image
-	// relation from tiketit_assets, as a site's own datasets get one.
-	var relationID int64
-	if err := db.QueryRow(`SELECT id FROM system_foreign_key_relations_1_m
-		WHERE source_table_uid=303 AND target_table_uid=10`).Scan(&relationID); err != nil {
-		t.Fatal(err)
-	}
+	f := newRetryFixture(t)
+	db, connect := f.db, f.connect
+	send, rows, pictures, storedFiles, createEvents := f.send, f.rows, f.pictures, f.storedFiles, f.createEvents
 	firstPicture, secondPicture := retryPNG(t, 200), retryPNG(t, 90)
-	// Multilingual fields take a value in every active language, as the form sends them.
-	var languages []string
-	languageRows, err := db.Query(`SELECT language_code FROM system_languages
-		WHERE is_enabled AND public_selector_ready AND coverage_status='complete' AND review_status='approved'
-		ORDER BY is_default DESC, sort_order, language_code`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for languageRows.Next() {
-		var code string
-		if err := languageRows.Scan(&code); err != nil {
-			t.Fatal(err)
-		}
-		languages = append(languages, code)
-	}
-	languageRows.Close()
-	multilingual := map[string]bool{}
-	columnRows, err := db.Query(`SELECT column_name FROM system_column_details WHERE table_uid=10 AND is_multilingual`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for columnRows.Next() {
-		var column string
-		if err := columnRows.Scan(&column); err != nil {
-			t.Fatal(err)
-		}
-		multilingual[column] = true
-	}
-	columnRows.Close()
-	if len(languages) == 0 {
-		t.Fatal("fixture has no active language")
-	}
-	titleFilter := "otsikko = $1"
-	if multilingual["otsikko"] {
-		titleFilter = "otsikko::jsonb ->> '" + languages[0] + "' = $1"
-	}
-
-	events, unsubscribe := event_bus.Bus.Subscribe("tiketit")
-	t.Cleanup(unsubscribe)
-	createEvents := func() int {
-		count := 0
-		deadline := time.After(200 * time.Millisecond)
-		for {
-			select {
-			case event := <-events:
-				if event.Action == "create" {
-					count++
-				}
-			case <-deadline:
-				return count
-			}
-		}
-	}
-
-	send := func(s retrySubmission) retryResult {
-		t.Helper()
-		var body bytes.Buffer
-		form := multipart.NewWriter(&body)
-		fields := map[string]interface{}{
-			"otsikko": s.title, "vastuutiimi": "Tuki", "tila": "Uusi",
-			"prioriteetti": "Normaali", "pyyntotyyppi": "Kysymys",
-		}
-		if !s.skipDescription {
-			fields["kuvaus"] = "Kuvaus"
-		}
-		for name, value := range fields {
-			if multilingual[name] {
-				translated := map[string]interface{}{}
-				for _, code := range languages {
-					translated[code] = value
-				}
-				fields[name] = translated
-			}
-		}
-		fields["_childRows"] = []map[string]interface{}{{"relationId": relationID, "data": map[string]interface{}{}}}
-		payload, err := json.Marshal(fields)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := form.WriteField("jsonPayload", string(payload)); err != nil {
-			t.Fatal(err)
-		}
-		if s.attempt != "" {
-			if err := form.WriteField(row_submission_receipts.FormField, s.attempt); err != nil {
-				t.Fatal(err)
-			}
-		}
-		part, err := form.CreateFormFile("file_child_0", "kuva.png")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := part.Write(s.picture); err != nil {
-			t.Fatal(err)
-		}
-		if err := form.Close(); err != nil {
-			t.Fatal(err)
-		}
-		req := httptest.NewRequest(http.MethodPost, "/api/add-row-multipart?dataset=tiketit", &body)
-		req.Header.Set("Content-Type", form.FormDataContentType())
-		session, err := e_sessions.Store.Get(req, e_sessions.SessionName)
-		if err != nil {
-			t.Fatal(err)
-		}
-		session.Values["user_id"] = s.user
-		session.Values["user_role"] = "admin"
-		req = req.WithContext(dbutils.SetRequestActorContext(req.Context(), dbutils.NewRequestActorContext(s.user, "admin")))
-		rec := httptest.NewRecorder()
-		middlewares.WithLazyTransaction(http.HandlerFunc(create.AddRowMultipartHandlerWrapper)).ServeHTTP(rec, req)
-		result := retryResult{Code: rec.Code, Body: rec.Body.String()}
-		_ = json.Unmarshal(rec.Body.Bytes(), &result)
-		return result
-	}
-	rows := func(title string) (count int) {
-		t.Helper()
-		if err := db.QueryRow(`SELECT count(*) FROM tiketit WHERE `+titleFilter, title).Scan(&count); err != nil {
-			t.Fatal(err)
-		}
-		return count
-	}
-	pictures := func(title string) (count int) {
-		t.Helper()
-		if err := db.QueryRow(`SELECT count(*) FROM tiketit_assets a JOIN tiketit t ON t.id=a.tiketit_id
-			WHERE t.id IN (SELECT id FROM tiketit WHERE `+titleFilter+`)`, title).Scan(&count); err != nil {
-			t.Fatal(err)
-		}
-		return count
-	}
-	storedFiles := func() (count int) {
-		t.Helper()
-		err := filepath.WalkDir(paths.StorageRoot, func(_ string, entry fs.DirEntry, err error) error {
-			if err == nil && entry.Type().IsRegular() {
-				count++
-			}
-			return err
-		})
-		if err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-		return count
-	}
 	expectCreated := func(t *testing.T, result retryResult, replayed bool) {
 		t.Helper()
 		if result.Code != http.StatusCreated || result.RowID <= 0 || result.Replayed != replayed {
@@ -255,17 +40,6 @@ func TestRowSubmissionRetryPostgres(t *testing.T) {
 			t.Fatalf("want 409 %s: %d %s", langKey, result.Code, result.Body)
 		}
 	}
-
-	t.Run("without_an_attempt_id_a_resend_still_duplicates", func(t *testing.T) {
-		// Callers that send no attempt id keep today's behaviour; the add-row form sends one.
-		for range 2 {
-			expectCreated(t, send(retrySubmission{user: 42101, title: "baseline", picture: firstPicture}), false)
-		}
-		if rows("baseline") != 2 || pictures("baseline") != 2 {
-			t.Fatalf("baseline rows=%d pictures=%d", rows("baseline"), pictures("baseline"))
-		}
-		createEvents()
-	})
 
 	const lostReply = "6f0c1e52-6d0b-4d55-9a3e-2f3c5b8a7d11"
 	var firstRow int64
@@ -494,20 +268,78 @@ func TestRowSubmissionRetryPostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-}
 
-// retryPNG returns a small real PNG; the blue channel makes two pictures differ.
-func retryPNG(t *testing.T, blue uint8) []byte {
-	t.Helper()
-	picture := image.NewRGBA(image.Rect(0, 0, 4, 3))
-	for x := 0; x < 4; x++ {
-		for y := 0; y < 3; y++ {
-			picture.Set(x, y, color.RGBA{R: uint8(60 * x), G: uint8(80 * y), B: blue, A: 255})
+	t.Run("a_resend_to_a_replaced_application_process_returns_the_first_result", func(t *testing.T) {
+		const attempt = "2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091"
+		filesBefore := storedFiles()
+		save := retrySubmission{user: 42101, attempt: attempt, title: "replaced process", picture: firstPicture}
+		// The first application process commits the save and exits before it answers.
+		first := f.startProcess(true)
+		if _, err := f.post(&http.Client{}, first.URL, save); err == nil {
+			t.Fatal("the first process answered")
 		}
-	}
-	var encoded bytes.Buffer
-	if err := png.Encode(&encoded, picture); err != nil {
-		t.Fatal(err)
-	}
-	return encoded.Bytes()
+		if committed := <-first.committed; committed != http.StatusCreated {
+			t.Fatalf("first process answered %d before it exited", committed)
+		}
+		<-first.exited
+		filesAfterFirst := storedFiles()
+		var savedRow int64
+		if err := db.QueryRow(`SELECT id FROM tiketit WHERE `+f.titleFilter, "replaced process").Scan(&savedRow); err != nil {
+			t.Fatal(err)
+		}
+		// Its replacement has none of its memory or connections; the receipt is in the database.
+		second := f.startProcess(false)
+		resend, err := f.post(&http.Client{}, second.URL, save)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expectCreated(t, resend, true)
+		if resend.RowID != savedRow || rows("replaced process") != 1 || pictures("replaced process") != 1 ||
+			storedFiles() != filesAfterFirst || filesAfterFirst == filesBefore {
+			t.Fatalf("replacement process: row %d (saved %d), rows=%d pictures=%d files %d→%d→%d", resend.RowID, savedRow,
+				rows("replaced process"), pictures("replaced process"), filesBefore, filesAfterFirst, storedFiles())
+		}
+	})
+
+	t.Run("a_reply_lost_after_the_commit_over_real_http_replays_on_new_and_reused_connections", func(t *testing.T) {
+		const attempt = "9e8d7c6b-5a49-4382-a716-1f2e3d4c5b6a"
+		server := f.server(func(n int32) bool { return n == 1 })
+		client := &http.Client{Transport: &http.Transport{}}
+		f.open(client, server.URL)
+		filesBefore := storedFiles()
+		save := retrySubmission{user: 42101, attempt: attempt, title: "real http", picture: firstPicture}
+		lost, err := f.post(client, server.URL, save)
+		if err == nil || !lost.ReusedConnection {
+			t.Fatalf("want a lost answer on a kept-alive connection: err=%v reused=%v", err, lost.ReusedConnection)
+		}
+		if committed := <-server.Withheld; committed != http.StatusCreated {
+			t.Fatalf("first save answered %d before its reply was lost", committed)
+		}
+		filesAfterFirst := storedFiles()
+		if created := createEvents(); created != 1 {
+			t.Fatalf("first save published %d create events", created)
+		}
+		// The kept-alive connection is gone, so the resend opens a new one; the
+		// next resend reuses that connection.
+		resend, err := f.post(client, server.URL, save)
+		if err != nil || resend.ReusedConnection {
+			t.Fatalf("want a resend on a new connection: err=%v reused=%v", err, resend.ReusedConnection)
+		}
+		expectCreated(t, resend, true)
+		again, err := f.post(client, server.URL, save)
+		if err != nil || !again.ReusedConnection {
+			t.Fatalf("want a resend on a reused connection: err=%v reused=%v", err, again.ReusedConnection)
+		}
+		expectCreated(t, again, true)
+		if again.RowID != resend.RowID || server.Posts.Load() != 3 {
+			t.Fatalf("rows %d and %d after %d saves", resend.RowID, again.RowID, server.Posts.Load())
+		}
+		if rows("real http") != 1 || pictures("real http") != 1 || storedFiles() != filesAfterFirst || filesAfterFirst == filesBefore {
+			t.Fatalf("real HTTP resends wrote again: rows=%d pictures=%d files %d→%d→%d",
+				rows("real http"), pictures("real http"), filesBefore, filesAfterFirst, storedFiles())
+		}
+		if created := createEvents(); created != 0 {
+			t.Fatalf("resends published %d create events", created)
+		}
+	})
 }

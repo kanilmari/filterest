@@ -452,6 +452,29 @@ describe('api_pipeline', () => {
         expect(console.error.mock.calls.flat()).toContain(failure);
     });
 
+    test('a new-row save whose connection is lost is sent once: the product never resends it (#194)', async () => {
+        // A browser's own network stack may resend a request whose connection closed
+        // without an answer (testing/browser/submission_resend_origin_probe.cjs). The
+        // product sends one request per press of Add and leaves the resend to the person.
+        const failure = new TypeError('Failed to fetch');
+        const fetchMock = vi.fn(async (url) => {
+            if (String(url).includes('/api/add-row-multipart')) throw failure;
+            return buildResponse({ csrf_token: 'token' });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const mod = await loadModule();
+        const form = new FormData();
+        form.append('jsonPayload', '{}');
+        form.append('submission_attempt_id', '6f0c1e52-6d0b-4d55-9a3e-2f3c5b8a7d11');
+        await expect(mod.runApiPipeline({
+            routeName: 'addRowMultipart', method: 'POST', bodyData: form, urlParams: '?dataset=tiketit',
+        })).rejects.toBe(failure);
+        const saves = fetchMock.mock.calls.filter(([url]) => String(url).includes('/api/add-row-multipart'));
+        expect(saves).toHaveLength(1);
+        expect(saves[0][1].method).toBe('POST');
+        expect(saves[0][1].body).toBe(form);
+    });
+
     test('a cancelled or quiet request that never reaches the service gets no notice', async () => {
         const controller = new AbortController();
         controller.abort();
