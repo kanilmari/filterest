@@ -95,6 +95,7 @@ language_seed_migrations = (
     "20261105000986_seed_row_presentation_default_language_keys.sql",
     "20261119000175_seed_public_article_language_keys.sql",
     "20261121000175_seed_bar_surface_language_keys.sql",
+    "20261207011100_replace_login_privacy_acceptance_with_link.sql",
 )
 # A setting an upgrade adds is added for a new installation by the same file, so
 # the default is written once and an upgraded site and a new one start with the

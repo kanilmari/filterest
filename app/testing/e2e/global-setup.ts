@@ -93,11 +93,6 @@ async function globalSetup(_config: FullConfig) {
     await page.locator('[data-testid="login-username"]').fill(username);
     await page.locator('[data-testid="login-password"]').fill(password);
 
-    const privacy = page.locator('[data-testid="login-privacy-accept"]');
-    if (!(await privacy.isChecked())) {
-      await privacy.check();
-    }
-
     const otpRequired = await submitCredentialsAndWaitForOtp(page);
     if (otpRequired) {
       await page.locator('[data-testid="login-otp"]').fill(loadOtpCode());

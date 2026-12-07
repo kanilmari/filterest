@@ -246,11 +246,9 @@
         <label for="authCode" class="hidden_fields" aria-hidden="true" data-lang-key="authenticator_code">Authenticator code</label>
         <input type="text" id="authCode" name="authCode" class="hidden_fields" autocomplete="off" tabindex="-1" aria-hidden="true">
 
+        <!-- Signing in needs no acceptance of the privacy notice (owner decision K111); the link only opens it. -->
         <div class="privacy-notice-link">
-            <label for="privacy-accept">
-                <input type="checkbox" id="privacy-accept" required data-testid="login-privacy-accept">
-                <span class="privacy-notice-copy"><span data-lang-key="privacy_notice_login_acceptance_prefix">To sign in, you must accept the </span><a href="#" id="privacy-notice-link" data-lang-key="privacy_notice_login_acceptance_link">privacy notice</a><span data-lang-key="privacy_notice_login_acceptance_suffix">.</span></span>
-            </label>
+            <a href="#" id="privacy-notice-link" data-lang-key="privacy_notice_login_read_link" data-testid="login-privacy-notice-link">Read the privacy notice</a>
         </div>
 
         <div id="submit" class="auth-submit-actions{{if .ShowBackButton}} auth-submit-actions--with-back{{end}}">

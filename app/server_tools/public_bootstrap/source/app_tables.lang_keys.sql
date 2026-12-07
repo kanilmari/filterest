@@ -96,10 +96,7 @@ INSERT INTO public.system_lang_keys (lang_key, fi, en, ch, yue, creation_spec) V
   -- Shared navigation and tool labels rendered by the public application shell.
   ('account', 'Tili', 'Account', '账户', '帳戶', 'public fixture seed'),
   ('logout', 'Kirjaudu ulos', 'Logout', '退出登录', '登出', 'public fixture seed'),
-  ('privacy_notice_login_acceptance', 'Kirjautuaksesi sinun on hyväksyttävä tietosuojaseloste.', 'To sign in, you must accept the privacy notice.', '登录前，您必须接受隐私声明。', '登入前，你必須接受私隱聲明。', 'Single linked sentence beside the sign-in privacy acceptance checkbox.'),
-  ('privacy_notice_login_acceptance_prefix', 'Kirjautuaksesi sinun on hyväksyttävä ', 'To sign in, you must accept the ', '登录前，您必须接受', '登入前，你必須接受', 'Plain-text prefix before the linked privacy notice name; spacing is intentional for languages that use it.'),
-  ('privacy_notice_login_acceptance_link', 'tietosuojaseloste', 'privacy notice', '隐私声明', '私隱聲明', 'Only the privacy notice name linked to the notice modal in the login acceptance sentence.'),
-  ('privacy_notice_login_acceptance_suffix', '.', '.', '。', '。', 'Plain-text locale-specific sentence terminator after the linked privacy notice name.'),
+  ('privacy_notice_login_read_link', 'Lue tietosuojaseloste', 'Read the privacy notice', '阅读隐私声明', '閱讀私隱聲明', 'Sign-in page link that opens the privacy notice; reading it is not required to sign in (K111).'),
   ('filter_mode_exact_value', 'Tarkka arvo', 'Exact value', '精确值', '精確值', 'Tooltip and accessible name for the filter mode that matches one exact value.'),
   ('filter_mode_range', 'Arvoväli', 'Range', '范围', '範圍', 'Tooltip and accessible name for the filter mode that matches a lower-to-upper range.'),
   ('filter_mode_condition_expression', 'Ehto tai lauseke', 'Condition or expression', '条件或表达式', '條件或運算式', 'Tooltip and accessible name for the filter mode that accepts a condition or expression.'),

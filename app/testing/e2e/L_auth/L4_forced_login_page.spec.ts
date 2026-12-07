@@ -150,8 +150,7 @@ test.describe('L4 — Forced Login Landing', () => {
                       <a href="#">Forgot password?</a>
                     </div>
                     <div class="privacy-notice-link">
-                      <input type="checkbox" id="privacy-accept">
-                      <label for="privacy-accept">In order to login, you must accept our privacy notice.</label>
+                      <a href="#" id="privacy-notice-link">Read the privacy notice</a>
                     </div>
                     <div id="submit">
                       <input type="submit" value="Login">

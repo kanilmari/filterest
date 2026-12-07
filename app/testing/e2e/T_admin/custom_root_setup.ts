@@ -30,7 +30,6 @@ export default async function setup(config: FullConfig) {
     await openLoginEntry(page, '/system_config');
     await page.getByTestId('login-username').fill(credentials.username);
     await page.getByTestId('login-password').fill(credentials.password);
-    await page.getByTestId('login-privacy-accept').check();
     if (await submitCredentialsAndWaitForOtp(page)) {
       await page.getByTestId('login-otp').fill(loadOtpCode());
       await submitCredentialsAndWaitForOtp(page);

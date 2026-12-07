@@ -78,8 +78,6 @@ for (const language of ['fi', 'en'] as const) test.describe(`second step ${langu
         await page.getByTestId('login-forgot-password').click();
       } else {
         await page.getByTestId('login-password').fill('fixture-not-an-account');
-        const privacy = page.getByTestId('login-privacy-accept');
-        if (await privacy.isVisible() && !await privacy.isChecked()) await privacy.check();
       }
       await page.getByTestId('login-submit').click();
       const root = page.getByTestId(factor === 'recovery' ? 'login-password-reset-section' : 'login-otp-section');

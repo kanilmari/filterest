@@ -24,11 +24,6 @@ test('reserved dev test admin can log in', async ({ page }) => {
   await page.locator('[data-testid="login-username"]').fill(username);
   await page.locator('[data-testid="login-password"]').fill(password);
 
-  const privacyCheckbox = page.locator('[data-testid="login-privacy-accept"]');
-  if (!(await privacyCheckbox.isChecked())) {
-    await privacyCheckbox.check();
-  }
-
   const otpRequired = await submitCredentialsAndWaitForOtp(page);
   if (otpRequired) {
     await page.locator('[data-testid="login-otp"]').fill(loadOtpCode());

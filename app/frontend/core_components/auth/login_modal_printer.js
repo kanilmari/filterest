@@ -374,9 +374,7 @@ function setupFormInteractions(form) {
 
     function setPasswordResetMode(enabled) {
         const passwordInput = form.querySelector("#password");
-        const privacyCheckbox = form.querySelector("#privacy-accept");
         if (passwordInput) passwordInput.required = !enabled;
-        if (privacyCheckbox) privacyCheckbox.required = !enabled;
     }
 
     function showPasswordResetRequestPhase() {

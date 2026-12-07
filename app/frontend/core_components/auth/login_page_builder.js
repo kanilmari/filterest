@@ -335,12 +335,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function setPasswordResetMode(enabled) {
         const passwordInput = document.getElementById("password");
-        const privacyCheckbox = document.getElementById("privacy-accept");
         if (passwordInput) {
             passwordInput.required = !enabled;
-        }
-        if (privacyCheckbox) {
-            privacyCheckbox.required = !enabled;
         }
     }
 

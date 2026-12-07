@@ -34,7 +34,6 @@ async function signIn(page: Page, account: CanaryAccount) {
   await openLoginEntry(page);
   await page.getByTestId('login-username').fill(account.username);
   await page.getByTestId('login-password').fill(account.password);
-  await page.getByTestId('login-privacy-accept').check();
   expect(await submitCredentialsAndWaitForOtp(page), 'Canary fixtures must use password-only sign-in.').toBe(false);
   await waitForAuthenticatedApp(page, account.user_id);
 }

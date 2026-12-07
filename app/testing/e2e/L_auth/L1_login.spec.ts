@@ -55,13 +55,11 @@ test.describe('L1 — Login', () => {
       }
     });
 
-    const privacyLabel = page.locator('.privacy-notice-link label');
-    await expect(privacyLabel.locator('a')).toHaveCount(1);
-    await expect(privacyLabel.locator('a')).toHaveText('privacy notice');
-    await expect(privacyLabel.locator('[data-lang-key="privacy_notice_login_acceptance_prefix"]'))
-      .toContainText('To sign in');
-    await expect(privacyLabel.locator('[data-lang-key="privacy_notice_login_acceptance_suffix"]'))
-      .toHaveText('.');
+    // K111: the privacy notice is a plain link; signing in requires no acceptance.
+    const privacyNotice = page.locator('.privacy-notice-link');
+    await expect(privacyNotice.locator('a')).toHaveCount(1);
+    await expect(page.getByTestId('login-privacy-notice-link')).toHaveText('Read the privacy notice');
+    await expect(privacyNotice.locator('input')).toHaveCount(0);
 
     // 2. Read credentials from the protected mutable credential scope.
     const { username, password } = loadCredentials();
@@ -79,11 +77,6 @@ test.describe('L1 — Login', () => {
     // 3. Fill credentials (Phase 1)
     await page.locator('[data-testid="login-username"]').fill(username);
     await page.locator('[data-testid="login-password"]').fill(password);
-
-    const privacyCheckbox = page.locator('[data-testid="login-privacy-accept"]');
-    if (!(await privacyCheckbox.isChecked())) {
-      await privacyCheckbox.check();
-    }
 
     // 4. Submit credentials → OTP section appears
     const otpRequired = await submitCredentialsAndWaitForOtp(page);
@@ -168,33 +161,18 @@ test.describe('L1 — Login', () => {
     expect(namesAfterReset).toEqual(expect.arrayContaining(siblingCookieNames));
   });
 
-  test('privacy acceptance includes the gap and keeps the notice link independent', async ({ page, hasTouch }) => {
+  test('privacy notice link opens the notice without blocking sign-in', async ({ page }) => {
     await page.goto('/login');
-    const checkbox = page.getByTestId('login-privacy-accept');
-    const link = page.locator('#privacy-notice-link');
-    await checkbox.scrollIntoViewIfNeeded();
-    await expect(checkbox).not.toBeChecked();
-    const gap = await checkbox.evaluate(input => {
-      const box = input.getBoundingClientRect();
-      const prefix = input.closest('.privacy-notice-link')!
-        .querySelector('[data-lang-key="privacy_notice_login_acceptance_prefix"]')!.getClientRects()[0];
-      const x = (box.right + prefix.left) / 2;
-      const y = box.top + box.height / 2;
-      return { x, y, width: prefix.left - box.right, cursor: getComputedStyle(document.elementFromPoint(x, y)!).cursor };
-    });
-    expect(gap.width).toBeGreaterThan(0);
-    expect(gap.cursor).toBe('pointer');
-    if (hasTouch) await page.touchscreen.tap(gap.x, gap.y);
-    else await page.mouse.click(gap.x, gap.y);
-    await expect(checkbox).toBeChecked();
+    const link = page.getByTestId('login-privacy-notice-link');
+    await link.scrollIntoViewIfNeeded();
+    await expect(link).toBeVisible();
+    await expect(page.locator('.privacy-notice-link input')).toHaveCount(0);
+    // Nothing in the form is required beyond the credentials.
+    await expect(page.locator('[data-testid="login-form"] input[required]:not(#username):not(#password)')).toHaveCount(0);
 
-    await checkbox.focus();
-    await page.keyboard.press('Space');
-    await expect(checkbox).not.toBeChecked();
-    await page.keyboard.press('Tab');
+    await link.focus();
     await expect(link).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(checkbox).not.toBeChecked();
   });
 });

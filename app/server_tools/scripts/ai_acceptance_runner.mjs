@@ -106,10 +106,6 @@ async function performLocalLogin(page, target, credentials) {
     await openLoginEntry(page, target);
     await page.locator('[data-testid="login-username"]').fill(credentials.username);
     await page.locator('[data-testid="login-password"]').fill(credentials.password);
-    const privacyCheckbox = page.locator('[data-testid="login-privacy-accept"]');
-    if (!(await privacyCheckbox.isChecked())) {
-        await privacyCheckbox.check();
-    }
     await page.locator('[data-testid="login-submit"]').click();
     await page.locator('[data-testid="login-otp-section"]').waitFor({ state: "visible", timeout: 10000 });
     await page.locator('[data-testid="login-otp"]').fill(

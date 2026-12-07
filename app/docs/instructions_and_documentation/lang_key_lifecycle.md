@@ -631,6 +631,16 @@ These keys are candidates only if no other counting evidence remains. If still u
 than 90 days after archiving returns to that site through B8 and explicit owner approval.
 Source expiry and removal of code references do not promise archiving.
 
+#### Retirement record — sign-in privacy acceptance (K111)
+
+<a id="retirement-record--2026-12-07-k111"></a>
+
+The sign-in page no longer asks people to accept the privacy notice; a plain link,
+`privacy_notice_login_read_link`, opens it instead (owner decision K111, 7.12.2026).
+`privacy_notice_login_acceptance` and its `_prefix`, `_link` and `_suffix` parts no longer
+have code references. A new installation does not seed them; existing databases keep their
+rows and translations, and the same archiving conditions as above apply.
+
 ### Step 3: Stale Source Cleanup
 
 This is part of `PopulateLangKeySources()`, before marking, rather than a second

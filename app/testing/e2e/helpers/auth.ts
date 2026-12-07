@@ -317,11 +317,6 @@ export async function login(page: Page, credentials?: TestCredentials): Promise<
   await page.locator('[data-testid="login-username"]').fill(creds.username);
   await page.locator('[data-testid="login-password"]').fill(creds.password);
 
-  const privacyCheckbox = page.locator('[data-testid="login-privacy-accept"]');
-  if (!(await privacyCheckbox.isChecked())) {
-    await privacyCheckbox.check();
-  }
-
   const otpRequired = await submitCredentialsAndWaitForOtp(page);
   if (otpRequired) {
     // Phase 2: use the same explicit OTP configuration as the native backend.
