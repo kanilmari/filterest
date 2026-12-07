@@ -439,16 +439,30 @@ extension. Dataset removal and individual picture deletion use the same mover.
 Links and special files are refused before anything moves. A failed merge keeps
 already archived files and leaves the remaining live paths available for retry.
 
-The product has no age-based expiry for `storage_deleted`: neither file/folder
-modification times nor a database archive-date record determine retention.
-Archived files, including newly merged ones, remain until an administrator
-explicitly prunes the whole archived dataset folder. The prune endpoint permits
-only dataset UIDs absent from `system_db_tables`; a live dataset's archived rows
-are retained. Consequently an older folder cannot shorten a merged file's
-retention, and no timestamp reset is needed. Filesystem modification times are
-not archival dates. Any installation-owned external expiry job must be reviewed
-separately; a future timed policy must measure each file's own archival time
-and never infer it from an existing ancestor folder's age.
+Archived media is kept for **90 days** and then removed for good (owner decision
+K112, the same period as logs and backups). The mover records the archival time
+on every file it moves as that file's modification time, before the file reaches
+the archive and again once it is there; a rename alone would keep the upload
+time, and a file merged into an older folder
+keeps its own clock, so a folder's age never decides anything. The daily
+automatic retention round (`automatic_data_retention_enabled`, see the
+[runtime contract](runtime_contract.md)) removes files whose archival time is more
+than 90 days old, then folders that are left empty once they have not changed
+for an hour. It reads only top-level folders named by a dataset number: deleted
+rows, deleted gallery pictures and deleted datasets alike. The shared picture
+library (`storage_deleted/media/`, K74), other folders and files at the archive
+root are never touched; links and special files are neither followed nor
+removed. The round logs counts only.
+
+Files archived before this rule existed carry their upload time, so the first
+round records its own time in `storage_deleted/.filterest_deleted_storage_retention_started`
+and such files count their 90 days from it. Copying the archive without
+preserving modification times (for example `cp` without `-p`) restarts the
+count, which only keeps files longer. Backups hold archived files for their
+own retention period after the archive has removed them.
+
+An administrator can still prune a whole archived dataset folder earlier: the
+prune endpoint permits only dataset UIDs absent from `system_db_tables`.
 
 ## 6. Shared Detail Surfaces
 

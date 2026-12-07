@@ -242,6 +242,17 @@ limited to 100 milliseconds, statements to 750 milliseconds and each batch to
 one second. A busy table or backlog can therefore take later rounds to clear.
 The existing allowlist limits deletion to configured tables and permitted clocks.
 
+While the switch is on, the same round also applies fixed privacy rules that
+the policy setting does not change, and runs them even when no policy is
+configured or the policy setting cannot be read:
+
+- Media in the deleted-files archive (`data/storage_deleted`) is removed for
+  good 90 days after it was archived (owner decision K112). This runs after the
+  database work, outside its 20-second budget, under a lock of its own held by a
+  database session that does nothing else (so two servers sharing the archive
+  never sweep it at once), and logs counts only. See
+  [Deleted media and retention](Asset_Linking_Architecture.md#deleted-media-and-retention).
+
 Administrators change retention in the **Settings** dataset (`system_config`),
 using the normal permission-checked interface or application API. The boolean
 setting `automatic_data_retention_enabled` switches the daily round on or off.

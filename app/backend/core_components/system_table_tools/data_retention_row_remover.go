@@ -17,6 +17,7 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/runtime_grants"
+	"easelect/backend/core_components/storagecleanup"
 
 	"github.com/lib/pq"
 )
@@ -28,6 +29,9 @@ const (
 	dataRetentionAutomaticInterval            = 24 * time.Hour
 	dataRetentionAutomaticInitialDelay        = 90 * time.Second
 	dataRetentionAdvisoryLockKey        int64 = 80428021
+	// dataRetentionFileSweepLockKey keeps two servers sharing one deleted-files
+	// archive from sweeping it at once.
+	dataRetentionFileSweepLockKey int64 = 80428022
 )
 
 var automaticDataRetentionLoopOnce sync.Once
@@ -94,9 +98,23 @@ func runDrainedDataRetentionPass(ctx context.Context, db *sql.DB) error {
 }
 
 func runDrainedDataRetentionPassAt(ctx context.Context, db *sql.DB, now time.Time) error {
+	ran, err := runDatabaseRetentionAt(ctx, db, now)
+	// The file sweep needs a session of its own. It starts once the database
+	// round has returned its session to the pool, so a site that limits the
+	// administrator pool to one connection is served too. Files run outside the
+	// database round's 20-second budget.
+	if ran {
+		runDeletedStorageRetentionUnderItsLock(db, now)
+	}
+	return err
+}
+
+// runDatabaseRetentionAt runs the database rules and reports whether this
+// server ran the round (automatic retention on and the round lock taken).
+func runDatabaseRetentionAt(ctx context.Context, db *sql.DB, now time.Time) (bool, error) {
 	conn, err := db.Conn(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer conn.Close()
 	locked := false
@@ -117,22 +135,34 @@ func runDrainedDataRetentionPassAt(ctx context.Context, db *sql.DB, now time.Tim
 		}
 	}()
 	var policies []dataRetentionPolicy
+	var policyErr error
 	err = runtime_grants.WithRequestBarrier(ctx, backend.DbLifecycle, func(ctx context.Context) error {
 		q := dbutils.BindQueryContext(ctx, conn)
 		enabled, err := isAutomaticDataRetentionEnabled(q)
 		if err != nil || !enabled {
 			return err
 		}
-		policies, err = loadDataRetentionPolicies(q)
-		if err != nil || len(policies) == 0 {
-			return err
-		}
+		// A damaged policy setting stops only the configured policies: the fixed
+		// privacy rounds below still run while automatic retention is on.
+		policies, policyErr = loadDataRetentionPolicies(q)
 		return conn.QueryRowContext(ctx, `SELECT pg_try_advisory_lock($1)`, dataRetentionAdvisoryLockKey).Scan(&locked)
 	})
 	if err != nil || !locked {
-		return err
+		return false, err
 	}
+	if err := runAutomaticDataRetentionPolicies(ctx, conn, policies, now); err != nil && policyErr == nil {
+		policyErr = err
+	}
+	return true, policyErr
+}
+
+func runAutomaticDataRetentionPolicies(ctx context.Context, conn *sql.Conn, policies []dataRetentionPolicy, now time.Time) error {
 	var totalDeleted int64
+	defer func() {
+		if totalDeleted > 0 {
+			log.Printf("[data-retention] automatic prune deleted %d row(s)", totalDeleted)
+		}
+	}()
 	for _, policy := range policies {
 		if !policy.Enabled {
 			continue
@@ -157,10 +187,71 @@ func runDrainedDataRetentionPassAt(ctx context.Context, db *sql.DB, now time.Tim
 			}
 		}
 	}
-	if totalDeleted > 0 {
-		log.Printf("[data-retention] automatic prune deleted %d row(s)", totalDeleted)
-	}
 	return nil
+}
+
+// pruneExpiredDeletedStorage is the deleted-media sweep (K112); tests replace it.
+var pruneExpiredDeletedStorage = storagecleanup.PruneExpiredDeletedStorage
+
+// runDeletedStorageRetentionUnderItsLock sweeps the archive while a session of
+// its own holds the file-sweep lock, so two servers sharing one archive never
+// sweep it at once. That session runs nothing else during the sweep, and its
+// lock query carries no deadline: a deadline's cancellation could otherwise end
+// the session, and the lock with it, after the lock was granted.
+func runDeletedStorageRetentionUnderItsLock(db *sql.DB, now time.Time) {
+	acquireCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, err := db.Conn(acquireCtx)
+	if err != nil {
+		log.Printf("[data-retention] deleted-files archive round skipped: %v", err)
+		return
+	}
+	defer conn.Close()
+	locked := false
+	err = runtime_grants.WithRequestBarrier(acquireCtx, backend.DbLifecycle, func(ctx context.Context) error {
+		return conn.QueryRowContext(context.WithoutCancel(ctx), `SELECT pg_try_advisory_lock($1)`, dataRetentionFileSweepLockKey).Scan(&locked)
+	})
+	if locked {
+		// Installed before anything else can return, so the lock never goes
+		// back to the pool with the session.
+		defer releaseDeletedStorageSweepLock(conn)
+	}
+	if err != nil {
+		log.Printf("[data-retention] deleted-files archive round skipped: %v", err)
+		return
+	}
+	if !locked {
+		// Another server is sweeping the shared archive.
+		return
+	}
+	runDeletedStorageRetention(now)
+}
+
+// releaseDeletedStorageSweepLock unlocks the file-sweep lock; if that fails, the
+// session is discarded, which releases the lock instead.
+func releaseDeletedStorageSweepLock(conn *sql.Conn) {
+	unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var released bool
+	err := runtime_grants.WithRequestBarrier(unlockCtx, backend.DbLifecycle, func(ctx context.Context) error {
+		return conn.QueryRowContext(ctx, `SELECT pg_advisory_unlock($1)`, dataRetentionFileSweepLockKey).Scan(&released)
+	})
+	if err != nil || !released {
+		_ = conn.Raw(func(any) error { return driver.ErrBadConn })
+	}
+}
+
+// runDeletedStorageRetention removes media archived more than 90 days ago. It
+// logs counts only, never file names or contents.
+func runDeletedStorageRetention(now time.Time) {
+	result, err := pruneExpiredDeletedStorage(now)
+	if err != nil {
+		log.Printf("[data-retention] deleted-files archive round failed: %v", err)
+	}
+	if result != (storagecleanup.DeletedStorageRetentionResult{}) {
+		log.Printf("[data-retention] deleted-files archive: removed %d file(s) and %d empty folder(s); skipped %d link(s) or special file(s); %d failure(s)",
+			result.RemovedFiles, result.RemovedFolders, result.SkippedEntries, result.Failures)
+	}
 }
 
 func tryAcquireDataRetentionAdvisoryLock(q dbutils.Querier) (bool, error) {

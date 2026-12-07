@@ -1,0 +1,132 @@
+// data_retention_privacy_postgres_test.go
+// Proves the daily retention round's fixed privacy rules on the shipped bootstrap.
+// Uses the existing opt-in disposable PostgreSQL fixture; never an operator's database.
+// Exists because the privacy notices quote these rules (owner decisions K112-K113).
+package system_table_tools
+
+import (
+	"context"
+	"database/sql"
+	"testing"
+	"time"
+
+	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/storagecleanup"
+)
+
+func privacyRetentionDB(t *testing.T) (*sql.DB, func(time.Time)) {
+	t.Helper()
+	db := frontPageDisposableDB(t)
+	oldLifecycle := backend.DbLifecycle
+	backend.DbLifecycle = db
+	t.Cleanup(func() { backend.DbLifecycle = oldLifecycle })
+	run := func(now time.Time) {
+		t.Helper()
+		if err := runDrainedDataRetentionPassAt(context.Background(), db, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return db, run
+}
+
+// The deleted-files sweep runs with the daily round and follows its switch.
+func TestDailyRetentionSweepsDeletedFilesOnlyWhenAutomaticRetentionIsOnPostgres(t *testing.T) {
+	db, run := privacyRetentionDB(t)
+	var calls []time.Time
+	original := pruneExpiredDeletedStorage
+	pruneExpiredDeletedStorage = func(now time.Time) (storagecleanup.DeletedStorageRetentionResult, error) {
+		calls = append(calls, now)
+		return storagecleanup.DeletedStorageRetentionResult{}, nil
+	}
+	t.Cleanup(func() { pruneExpiredDeletedStorage = original })
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=false WHERE key='automatic_data_retention_enabled'`)
+	run(now)
+	if len(calls) != 0 {
+		t.Fatal("deleted files were swept while automatic retention was off")
+	}
+	// No configured policies must not stop the fixed rules.
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=true WHERE key='automatic_data_retention_enabled';
+	 UPDATE system_config SET json_value='[]'::jsonb WHERE key='data_retention_policies'`)
+	run(now)
+	if len(calls) != 1 || !calls[0].Equal(now) {
+		t.Fatal("deleted files were not swept by the daily round", calls)
+	}
+}
+
+// The file sweep holds its own lock in a session that runs nothing else, so no
+// cancelled database batch can end it mid-sweep, and two servers sharing one
+// archive never sweep it at once (Codex review round 2, P1).
+func TestDeletedFilesSweepRunsOnlyUnderItsOwnLockPostgres(t *testing.T) {
+	db, run := privacyRetentionDB(t)
+	var calls int
+	original := pruneExpiredDeletedStorage
+	pruneExpiredDeletedStorage = func(time.Time) (storagecleanup.DeletedStorageRetentionResult, error) {
+		calls++
+		return storagecleanup.DeletedStorageRetentionResult{}, nil
+	}
+	t.Cleanup(func() { pruneExpiredDeletedStorage = original })
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+
+	// Another server is sweeping the shared archive.
+	other, err := db.Conn(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	var locked bool
+	if err := other.QueryRowContext(context.Background(), `SELECT pg_try_advisory_lock($1)`, dataRetentionFileSweepLockKey).Scan(&locked); err != nil || !locked {
+		t.Fatal("could not take the file-sweep lock", err)
+	}
+	run(now)
+	if calls != 0 {
+		t.Fatal("the archive was swept while another session held its lock")
+	}
+	if _, err := other.ExecContext(context.Background(), `SELECT pg_advisory_unlock($1)`, dataRetentionFileSweepLockKey); err != nil {
+		t.Fatal(err)
+	}
+	run(now)
+	if calls != 1 {
+		t.Fatal("the archive was not swept once its lock was free", calls)
+	}
+	// The round leaves the lock free for the next one.
+	if err := other.QueryRowContext(context.Background(), `SELECT pg_try_advisory_lock($1)`, dataRetentionFileSweepLockKey).Scan(&locked); err != nil || !locked {
+		t.Fatal("the round kept the file-sweep lock", err)
+	}
+}
+
+// A site may limit the administrator pool to one connection. The file sweep's
+// own session is taken only after the database round has returned its session
+// to the pool (Codex delta check 2, P2).
+func TestDeletedFilesSweepRunsWithAOneConnectionPoolPostgres(t *testing.T) {
+	db := frontPageDisposableDB(t)
+	var socket string
+	if err := db.QueryRow(`SELECT setting FROM pg_settings WHERE name='unix_socket_directories'`).Scan(&socket); err != nil {
+		t.Fatal(err)
+	}
+	// Production keeps a separate lifecycle pool; here it must not share the
+	// one-connection limit either.
+	lifecycle, err := sql.Open("postgres", "host="+socket+" port=15491 user=fixture_owner dbname=postgres sslmode=disable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { lifecycle.Close() })
+	oldLifecycle := backend.DbLifecycle
+	backend.DbLifecycle = lifecycle
+	t.Cleanup(func() { backend.DbLifecycle = oldLifecycle })
+	db.SetMaxOpenConns(1)
+	var calls int
+	original := pruneExpiredDeletedStorage
+	pruneExpiredDeletedStorage = func(time.Time) (storagecleanup.DeletedStorageRetentionResult, error) {
+		calls++
+		return storagecleanup.DeletedStorageRetentionResult{}, nil
+	}
+	t.Cleanup(func() { pruneExpiredDeletedStorage = original })
+	if err := runDrainedDataRetentionPassAt(context.Background(), db, time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 1 {
+		t.Fatal("the archive was not swept with a one-connection pool", calls)
+	}
+}

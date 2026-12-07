@@ -22,6 +22,9 @@ var storagePathRename = renameStoragePathNoReplace
 var storageArchiveInstallRename = renameStoragePathNoReplace
 var storageRegularFileCopier = copyStorageRegularFile
 
+// storageArchiveClock gives each move its archival time; tests replace it.
+var storageArchiveClock = func() time.Time { return time.Now().UTC() }
+
 // MovePathToDeletedStorage moves one file or directory from storage/ to storage_deleted/.
 // Existing directories are merged; other name clashes keep both entries. Both
 // trees are checked before any move, and cross-filesystem copies are durable
@@ -82,12 +85,23 @@ func MovePathToDeletedStorage(sourcePath, destinationPath string) error {
 	if err := ensureStorageDirectoryComponents(destinationRoot, destinationParent, 0755); err != nil {
 		return fmt.Errorf("create deleted-storage destination parent %s: %w", destinationParent, err)
 	}
-	return moveStorageArchiveEntry(
-		resolvedSourcePath,
-		resolvedDestinationPath,
-		sourceInfo,
-		time.Now().UTC(),
-	)
+	archivedAt := storageArchiveClock()
+	err = moveStorageArchiveEntry(resolvedSourcePath, resolvedDestinationPath, sourceInfo, archivedAt)
+	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	// The daily retention sweep removes archive folders that stayed empty, so one
+	// may vanish between the checks above and the install. Recreate the checked
+	// parents and try once more: an interrupted merge is safe to repeat, and the
+	// files must not stay behind in active storage.
+	retryInfo, statErr := os.Lstat(resolvedSourcePath)
+	if statErr != nil {
+		return err
+	}
+	if ensureErr := ensureStorageDirectoryComponents(destinationRoot, destinationParent, 0755); ensureErr != nil {
+		return err
+	}
+	return moveStorageArchiveEntry(resolvedSourcePath, resolvedDestinationPath, retryInfo, archivedAt)
 }
 
 func storagePathsOverlap(sourcePath, destinationPath string) bool {
@@ -138,13 +152,29 @@ func moveStorageArchiveEntry(sourcePath, destinationPath string, sourceInfo fs.F
 		return fmt.Errorf("inspect archive destination for remaining source %s: %w", sourcePath, err)
 	}
 
-	if err := storagePathRename(sourcePath, destinationPath); err == nil {
-		return nil
-	} else if !errors.Is(err, syscall.EXDEV) {
-		return fmt.Errorf("move remaining storage path %s -> %s: %w", sourcePath, destinationPath, err)
+	// The archive keeps each file for 90 days from its archival time (K112). A
+	// rename keeps the upload time, so the files are stamped before they enter
+	// the archive: a retention sweep running meanwhile must never see the old
+	// time there. Files are about to leave active storage, so the early stamp
+	// changes nothing that is still served. A file this process may move but
+	// not re-time (another owner's) is copied instead: the copy is ours, and it
+	// is stamped before it is installed.
+	if err := stampStorageArchiveFiles(sourcePath, archivedAt); err != nil {
+		if err := copyStoragePathThenRemoveSource(sourcePath, destinationPath, sourceInfo, archivedAt); err != nil {
+			return fmt.Errorf("copy unstampable storage path %s -> %s: %w", sourcePath, destinationPath, err)
+		}
+	} else if err := storagePathRename(sourcePath, destinationPath); err != nil {
+		if !errors.Is(err, syscall.EXDEV) {
+			return fmt.Errorf("move remaining storage path %s -> %s: %w", sourcePath, destinationPath, err)
+		}
+		if err := copyStoragePathThenRemoveSource(sourcePath, destinationPath, sourceInfo, archivedAt); err != nil {
+			return fmt.Errorf("copy cross-filesystem storage path %s -> %s: %w", sourcePath, destinationPath, err)
+		}
 	}
-	if err := copyStoragePathThenRemoveSource(sourcePath, destinationPath, sourceInfo); err != nil {
-		return fmt.Errorf("copy cross-filesystem storage path %s -> %s: %w", sourcePath, destinationPath, err)
+	// Only what this call installed is stamped; files an earlier deletion
+	// archived in the same folder keep their own time.
+	if err := stampStorageArchiveFiles(destinationPath, archivedAt); err != nil {
+		return fmt.Errorf("record archival time of %s: %w", destinationPath, err)
 	}
 	return nil
 }
@@ -311,7 +341,7 @@ func rejectStoragePathSymlinks(rootPath, candidatePath string) error {
 	return nil
 }
 
-func copyStoragePathThenRemoveSource(sourcePath, destinationPath string, sourceInfo fs.FileInfo) error {
+func copyStoragePathThenRemoveSource(sourcePath, destinationPath string, sourceInfo fs.FileInfo, archivedAt time.Time) error {
 	if _, err := os.Lstat(destinationPath); err == nil {
 		return fmt.Errorf("destination already exists: %s", destinationPath)
 	} else if !os.IsNotExist(err) {
@@ -356,6 +386,11 @@ func copyStoragePathThenRemoveSource(sourcePath, destinationPath string, sourceI
 		return fmt.Errorf("unsupported storage file type: %s", sourcePath)
 	}
 
+	// A copy has the copy's time; it carries the archival time into the archive.
+	if err := stampStorageArchiveFiles(temporaryPath, archivedAt); err != nil {
+		_ = os.RemoveAll(temporaryPath)
+		return err
+	}
 	if err := storageArchiveInstallRename(temporaryPath, destinationPath); err != nil {
 		_ = os.RemoveAll(temporaryPath)
 		return err
