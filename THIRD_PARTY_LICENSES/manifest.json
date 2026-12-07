@@ -418,7 +418,7 @@
     "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
-  "database_version": "9.13.17",
+  "database_version": "9.13.18",
   "dependencies": [
     {
       "binary_targets": [
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.26",
+  "filterest_app_version": "9.6.27",
   "first_party_components": [
     {
       "assets": [
