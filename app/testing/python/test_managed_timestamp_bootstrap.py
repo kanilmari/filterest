@@ -46,13 +46,29 @@ def test_all_bootstrap_schema_declarations_are_zoned_and_snapshot_is_exact():
 
 def test_conversion_scope_covers_public_platform_sources_and_excludes_site_datasets():
     pattern = r"CREATE TABLE (?:IF NOT EXISTS )?((?:public|restricted)\.[a-z_0-9]+|[a-z_0-9]+)\s*\("
-    public_tables = set()
+    public_tables, earlier_tables = set(), set()
     for source in [*(BOOTSTRAP / "source").glob("*.schema.sql"), *(APP / "server_tools/migrations").glob("*.sql")]:
         for name in re.findall(pattern, source.read_text(), re.I):
             name = name if "." in name else "public." + name
             if name.startswith(("public.system_", "public.dev_agent_", "restricted.")) \
                     or name in {"public.ai_chat_conversations", "public.deletion_log"}:
                 public_tables.add(name)
+                if source.parent == BOOTSTRAP / "source" or source.name <= MIGRATION.name:
+                    earlier_tables.add(name)
+    # A table first created by a later migration never existed when the
+    # conversion ran, so it must be born zoned instead: every later migration
+    # that names it is validated directly, and the bootstrap schema, which the
+    # whole-schema guard above validates, must carry its definition.
+    schema = (BOOTSTRAP / "schema.sql").read_text()
+    born_zoned = public_tables - earlier_tables
+    for name in born_zoned:
+        assert re.search(rf"CREATE TABLE (?:IF NOT EXISTS )?{re.escape(name)}\s*\(", schema), name
+        later = [source for source in (APP / "server_tools/migrations").glob("*.sql")
+                 if source.name > MIGRATION.name
+                 and re.search(rf"\b{re.escape(name.split('.')[-1])}\b", source.read_text(), re.I)]
+        assert later, name
+        for source in later:
+            validate_zoned_timestamp_schema(source.read_text(), source.name)
     scope = set(re.findall(r"'((?:public|restricted)\.[a-z_0-9]+)'", MIGRATION.read_text().split("$scope$")[1]))
     # Bootstrap reserves the migration ledger's definition. Its clocks have
     # always been zoned, and the whole-schema guard above covers them directly.
@@ -64,7 +80,7 @@ def test_conversion_scope_covers_public_platform_sources_and_excludes_site_datas
                   for match in re.finditer(rf"CREATE TABLE (?:IF NOT EXISTS )?{re.escape(name)}\s*\((.*?)\);",
                                            source.read_text(), re.S | re.I)]
         assert bodies and not any(re.search(r"\btime(stamp)?\b", body, re.I) for body in bodies), name
-    assert public_tables - {"public.system_schema_migrations"} - clockless <= scope
+    assert public_tables - {"public.system_schema_migrations"} - clockless - born_zoned <= scope
     assert {"public." + name for name in MANAGED_COLUMNS} <= scope
     assert not scope & {"public.system_file_structure", "public.system_styles", "public.system_triggers",
                         "public.dev_todo", "public.app_dating_profiles", "public.palvelukatalogi"}
