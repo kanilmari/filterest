@@ -29,7 +29,9 @@ func RunOptionalTasks(projectRoot string, appDBCompatibilityManifest ...string) 
 	}
 
 	system_table_tools.StartAutomaticDataRetentionLoop(backend.Db)
-	go runDeferredStartupMaintenance(projectRoot, manifestPath)
+	backend.StartStartupMaintenance(func() {
+		runDeferredStartupMaintenance(projectRoot, manifestPath)
+	})
 }
 
 func runDeferredStartupMaintenance(projectRoot string, appDBCompatibilityManifest string) {
