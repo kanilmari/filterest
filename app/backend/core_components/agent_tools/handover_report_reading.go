@@ -10,6 +10,7 @@ import (
 	"net/http"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
 
 	"github.com/lib/pq"
@@ -111,7 +112,7 @@ func fetchHandoverComments(handoverID int64) ([]AgentHandoverComment, error) {
 		`SELECT sc.id, sc.comment_text, COALESCE(su.username, ''), sc.created
 		 FROM system_comments sc
 		 LEFT JOIN system_users su ON su.id = sc.created_by
-		 WHERE sc.table_name = $1 AND sc.row_id = $2
+		 WHERE `+dbutils.DatasetRecordMatchSQL("sc.table_uid", "sc.table_name", "$1")+` AND sc.row_id = $2
 		 ORDER BY sc.created, sc.id`,
 		agentHandoverReportTableName,
 		handoverID,
@@ -146,8 +147,8 @@ func appendHandoverCommentHandler(w http.ResponseWriter, r *http.Request, patch 
 		return
 	}
 	if _, err := backend.Db.Exec(
-		`INSERT INTO system_comments (table_name, row_id, comment_text, created_by)
-		 VALUES ($1, $2, $3, CASE WHEN $4 > 1 THEN $4 END)`,
+		`INSERT INTO system_comments (table_name, table_uid, row_id, comment_text, created_by)
+		 VALUES ($1, `+dbutils.PublicDatasetUIDSQL("$1")+`, $2, $3, CASE WHEN $4 > 1 THEN $4 END)`,
 		agentHandoverReportTableName,
 		patch.ID,
 		text,

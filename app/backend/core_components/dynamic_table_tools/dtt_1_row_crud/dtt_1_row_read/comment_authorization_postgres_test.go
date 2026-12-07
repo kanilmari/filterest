@@ -17,11 +17,12 @@ func TestCommentsAuthorizationPostgres(t *testing.T) {
 	if _, err := owner.Exec(`
 CREATE TABLE system_functions(id integer PRIMARY KEY,url_route_endpoint text,disabled boolean);
 CREATE TABLE system_group_table_func_rights(user_group_id bigint,function_id integer,target_table_uid bigint);
-CREATE TABLE system_comments(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,table_name text,row_id integer,comment_text text,created_by integer,created timestamptz DEFAULT now());
+CREATE TABLE system_comments(id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,table_name text,table_uid integer,row_id integer,comment_text text,created_by integer,created timestamptz DEFAULT now());
 INSERT INTO system_functions VALUES(1,'/api/get-results',false);
 INSERT INTO system_group_table_func_rights VALUES(2,1,10);
 INSERT INTO system_user_group_memberships VALUES(4,2);
 INSERT INTO system_comments(table_name,row_id,comment_text,created_by) VALUES('owned_notes',1,'visible',4),('owned_notes',3,'hidden',12),('plain_notes',1,'unreadable',12),('owned_notes',1,'guest',1),('owned_notes',1,'removed author',NULL);
+UPDATE system_comments c SET table_uid=t.table_uid FROM system_db_tables t WHERE t.table_name=c.table_name;
 INSERT INTO system_row_access_rules(table_uid,action_id,row_id,user_id,effect) VALUES(10,1,3,4,'allow');
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO wl58_reader;`); err != nil {
 		t.Fatal(err)

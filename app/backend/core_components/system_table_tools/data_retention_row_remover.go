@@ -443,9 +443,9 @@ func deleteTicketRowsForDataRetention(q dbutils.Querier, policy dataRetentionPol
 
 	if _, err := q.Exec(`
 		DELETE FROM system_comments
-		WHERE table_name = 'dev_agent_tasks'
+		WHERE `+dbutils.DatasetRecordMatchSQL("table_uid", "table_name", "$2")+`
 		  AND row_id = ANY($1)
-	`, pq.Array(ids)); err != nil {
+	`, pq.Array(ids), "dev_agent_tasks"); err != nil {
 		return 0, fmt.Errorf("ticket comment retention delete failed: %w", err)
 	}
 

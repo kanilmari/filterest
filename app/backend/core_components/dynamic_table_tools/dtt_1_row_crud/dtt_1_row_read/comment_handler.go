@@ -23,6 +23,10 @@ const commentsPageSize = 50
 // Table-specific pipeline access control cannot answer cross-table ownership questions here.
 
 // CommentListHandler handles GET /api/comments
+// commentDatasetMatch selects the comments of the current dataset named by $1:
+// a dataset that reuses a deleted dataset's name inherits none of its comments.
+var commentDatasetMatch = dbutils.DatasetRecordMatchSQL("table_uid", "table_name", "$1")
+
 func CommentListHandler(w http.ResponseWriter, r *http.Request) {
 
 	dataset := r.URL.Query().Get("dataset")
@@ -54,7 +58,7 @@ func CommentListHandler(w http.ResponseWriter, r *http.Request) {
 	// Count total
 	var total int
 	err = backend.Db.QueryRow(
-		"SELECT COUNT(*) FROM system_comments WHERE table_name = $1 AND row_id = $2",
+		"SELECT COUNT(*) FROM system_comments WHERE "+commentDatasetMatch+" AND row_id = $2",
 		dataset, rowID,
 	).Scan(&total)
 	if err != nil {
@@ -68,7 +72,7 @@ func CommentListHandler(w http.ResponseWriter, r *http.Request) {
 		SELECT sc.id, sc.comment_text, sc.created_by, COALESCE(su.username, ''), sc.created
 		FROM system_comments sc
 		LEFT JOIN system_users su ON su.id = sc.created_by
-		WHERE sc.table_name = $1 AND sc.row_id = $2
+		WHERE `+dbutils.DatasetRecordMatchSQL("sc.table_uid", "sc.table_name", "$1")+` AND sc.row_id = $2
 		ORDER BY sc.created DESC
 		LIMIT $3 OFFSET $4`,
 		dataset, rowID, commentsPageSize, offset,
@@ -149,8 +153,8 @@ func CommentCreateHandler(w http.ResponseWriter, r *http.Request) {
 
 	var newID int
 	err = backend.Db.QueryRow(`
-		INSERT INTO system_comments (table_name, row_id, comment_text, created_by)
-		VALUES ($1, $2, $3, $4) RETURNING id`,
+		INSERT INTO system_comments (table_name, table_uid, row_id, comment_text, created_by)
+		VALUES ($1, `+dbutils.PublicDatasetUIDSQL("$1")+`, $2, $3, $4) RETURNING id`,
 		body.Dataset, body.RowID, body.CommentText, userID,
 	).Scan(&newID)
 	if err != nil {

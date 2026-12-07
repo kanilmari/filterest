@@ -15,6 +15,7 @@ import (
 	"time"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
 	e_sessions "easelect/backend/core_components/sessions"
 )
@@ -189,6 +190,7 @@ func loadAIChatConversation(ctx context.Context, userID int, dataset string) (ai
 		SELECT preview, messages, updated_at
 		FROM ai_chat_conversations
 		WHERE user_id = $1 AND dataset = $2
+		  AND table_uid IS NOT DISTINCT FROM `+dbutils.PublicDatasetUIDSQL("$2")+`
 	`, userID, dataset).Scan(&payload.Preview, &rawMessages, &updatedAt)
 	if err != nil {
 		if err == sql.ErrNoRows {
@@ -217,10 +219,11 @@ func saveAIChatConversation(ctx context.Context, userID int, payload aiChatConve
 
 	var updatedAt time.Time
 	err = backend.Db.QueryRowContext(ctx, `
-		INSERT INTO ai_chat_conversations (user_id, dataset, preview, messages)
-		VALUES ($1, $2, $3, $4::jsonb)
+		INSERT INTO ai_chat_conversations (user_id, dataset, table_uid, preview, messages)
+		VALUES ($1, $2, `+dbutils.PublicDatasetUIDSQL("$2")+`, $3, $4::jsonb)
 		ON CONFLICT (user_id, dataset)
 		DO UPDATE SET
+			table_uid = EXCLUDED.table_uid,
 			preview = EXCLUDED.preview,
 			messages = EXCLUDED.messages,
 			updated_at = NOW()

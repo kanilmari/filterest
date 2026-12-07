@@ -154,6 +154,7 @@ repair_schema_migrations = (
     "20261207009400_strict_administrator_rule.sql",
     "20261207010410_keep_row_updated_times.sql",
     "20261207011140_remove_row_group_memberships_of_deleted_rows.sql",
+    "20261207011145_bind_comments_and_chats_to_dataset_identity.sql",
 )
 # Complete the physical actor columns after development tables and support functions,
 # before schema privileges. The data step later registers the same columns.
