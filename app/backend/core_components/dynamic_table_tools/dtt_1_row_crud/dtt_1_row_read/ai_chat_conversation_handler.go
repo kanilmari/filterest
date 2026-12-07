@@ -34,6 +34,9 @@ type aiChatConversationPayload struct {
 	Messages  []aiChatConversationMessage `json:"messages"`
 	Preview   string                      `json:"preview"`
 	UpdatedAt *time.Time                  `json:"updated_at"`
+	// OwnerID is sent with a save only: the account the browser's conversation
+	// belongs to. It is checked against the session and never stored or echoed.
+	OwnerID int `json:"owner_id,omitempty"`
 }
 
 var aiChatConversationUserIDReader = e_sessions.GetUserIDFromSession
@@ -92,6 +95,14 @@ func handlePutAIChatConversation(w http.ResponseWriter, r *http.Request, userID 
 		return
 	}
 
+	// A conversation that names another account reached this session after the
+	// browser's account changed (V4b); it is never saved as this account's.
+	// Older browsers send no owner and keep the previous behaviour.
+	if payload.OwnerID != 0 && payload.OwnerID != userID {
+		httpresponse.RespondWithError(w, http.StatusConflict, "conversation belongs to another account")
+		return
+	}
+
 	normalizedPayload, err := normalizeAIChatConversationPayload(payload)
 	if err != nil {
 		httpresponse.RespondWithError(w, http.StatusBadRequest, err.Error())
@@ -135,6 +146,7 @@ func normalizeAIChatConversationPayload(payload aiChatConversationPayload) (aiCh
 
 	payload.Preview = buildAIChatConversationPreview(payload.Preview, payload.Messages)
 	payload.UpdatedAt = nil
+	payload.OwnerID = 0
 	return payload, nil
 }
 

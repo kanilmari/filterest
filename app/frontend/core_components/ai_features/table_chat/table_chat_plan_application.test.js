@@ -55,6 +55,12 @@ describe("create_chat_ui", () => {
 
         create_chat_ui("app_service_catalog", host);
 
+        // V4b: a question waits until the chat has read its server conversation.
+        await vi.waitFor(() => expect(endpointRouterMock).toHaveBeenCalledWith("aiChatConversation", {
+            url_params: "?dataset=app_service_catalog",
+        }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
         const input = document.getElementById("app_service_catalog_chat_input");
         const sendButton = document.getElementById("app_service_catalog_chat_sendBtn");
         input.value = "Hei, listaa uusimmat tulokset";

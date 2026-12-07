@@ -85,6 +85,38 @@ full-page sign-out. Signing in itself clears
 nothing, and returning to the address the reader was on after signing in again
 restores that address's search: both are outside K114.
 
+## The chat's copy belongs to one account
+
+A tab that was not running when its session ended (a phone that suspended it,
+a browser that discarded it to save memory, a page kept in the back-forward
+cache) cannot hear the clearing above; when it wakes up, another account may
+already be signed in. The chat's copy therefore records the account the
+session service verified (`viewerID`), the same rule the disclosure choices
+and the row presentation choice follow. `table_chat_printer.js`:
+
+- reads the copy only after the account is verified, and discards a copy of
+  another account or one without an account (written before this rule);
+- sends a conversation to the server, which saves it under the session's
+  account, only while the verified account is the one it belongs to, and names
+  that account (`owner_id`): the server refuses the save with 409 when its
+  session belongs to another account, so a save already on its way when the
+  account changed is not stored as the new account's
+  (`ai_chat_conversation_handler.go`);
+- lets a question wait (at most 15 seconds) until the account is verified and
+  its earlier conversation has been read, from the tab's copy and from the
+  server, so an early question never replaces the saved conversation; a new
+  tab has no copy of its own (K114). If the account changed meanwhile, nothing
+  is sent;
+- hides the conversation of a page restored from the back-forward cache or
+  resumed after its tab was hidden, and recalls no earlier question with the
+  arrow keys, until the account is confirmed again;
+- when another account is confirmed, drops the shown conversation, its pending
+  reply, its unsaved changes and the question in the field, and loads the new
+  account's own.
+
+The search history, the unfinished search and the location in such a tab do
+not yet record their account.
+
 ## Verification
 
 `browser_data_policy.test.js`, `session_end_reset.test.js`, the K114 cases in

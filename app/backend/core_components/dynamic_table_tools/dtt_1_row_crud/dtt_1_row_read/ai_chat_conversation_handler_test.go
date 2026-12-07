@@ -237,3 +237,53 @@ func TestFilterbarAIConversationHandlerPutRejectsInvalidMessage(t *testing.T) {
 		t.Fatalf("FilterbarAIConversationHandler(PUT invalid) status = %d, want 400", rec.Code)
 	}
 }
+
+// V4b: a browser names the account its conversation belongs to. A save that
+// reaches the server under another account's session is refused, so one
+// account's chat never becomes another's even when the session changed while
+// the save was on its way.
+func TestFilterbarAIConversationHandlerPutRefusesAnotherAccountsConversation(t *testing.T) {
+	originalUserIDReader := aiChatConversationUserIDReader
+	originalSaver := aiChatConversationSaver
+	t.Cleanup(func() {
+		aiChatConversationUserIDReader = originalUserIDReader
+		aiChatConversationSaver = originalSaver
+	})
+
+	aiChatConversationUserIDReader = func(r *http.Request) (int, error) {
+		return 9, nil
+	}
+	saved := 0
+	aiChatConversationSaver = func(_ context.Context, userID int, payload aiChatConversationPayload) (aiChatConversationPayload, error) {
+		saved++
+		if payload.OwnerID != 0 {
+			t.Fatalf("payload.OwnerID = %d reached storage, want it dropped", payload.OwnerID)
+		}
+		return payload, nil
+	}
+
+	put := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, "/api/app/ai-chat/conversation", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		FilterbarAIConversationHandler(rec, req)
+		return rec
+	}
+
+	refused := put(`{"dataset": "app_service_catalog", "owner_id": 5,
+		"messages": [{"role": "user", "content": "A secret question"}]}`)
+	if refused.Code != http.StatusConflict {
+		t.Fatalf("PUT with another account's owner_id status = %d, want 409", refused.Code)
+	}
+	if saved != 0 {
+		t.Fatalf("another account's conversation was saved %d times, want 0", saved)
+	}
+
+	accepted := put(`{"dataset": "app_service_catalog", "owner_id": 9,
+		"messages": [{"role": "user", "content": "My own question"}]}`)
+	if accepted.Code != http.StatusOK || saved != 1 {
+		t.Fatalf("PUT with the session's own owner_id status = %d saved = %d, want 200 and 1", accepted.Code, saved)
+	}
+	if strings.Contains(accepted.Body.String(), "owner_id") {
+		t.Fatalf("response echoes owner_id: %s", accepted.Body.String())
+	}
+}

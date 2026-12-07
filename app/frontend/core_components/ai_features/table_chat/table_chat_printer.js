@@ -12,7 +12,13 @@ import { refreshTableUnified } from '../../general_tables/gt_1_row_crud/gt_1_2_r
 import { endpoint_router } from '../../endpoints/endpoint_router.js';
 import { getTranslationForKey } from '../../lang/translation_handler.js';
 import { BROWSER_DATA_CLEARED_EVENT, browserDataClearCount, TAB_ONLY_KEY_PREFIXES } from '../../state_stores/browser_data_policy.js';
-import { readTabSessionValue, writeTabSessionValue } from '../../state_stores/tab_session_storage.js';
+import { readTabSessionValue, removeTabSessionValue, writeTabSessionValue } from '../../state_stores/tab_session_storage.js';
+import {
+    getVerifiedSessionIdentity,
+    revalidateSessionIdentity,
+    subscribeToSessionGeneration,
+    subscribeToVerifiedSessionIdentity,
+} from '../../auth/session_generation_store.js';
 import {
     isFilterbarAIChatDevEnvironment,
     resolveAvailableFilterbarAIChatMode,
@@ -36,6 +42,28 @@ let user_history_index_map = new Map();
 let user_history_draft_map = new Map();
 let conversation_updated_at_map = new Map();
 let conversation_load_token_map = new Map();
+// V4b: a conversation in this page belongs to the account the session service
+// verified when it was read or first saved, and the tab's copy records it.
+// Another account, or a copy without one, is never shown or sent.
+let conversation_viewer_map = new Map();
+let accountChanges = 0;
+// The loads and account checks still in progress per dataset; a question waits for them.
+let conversation_ready_map = new Map();
+// Conversations hidden until the session service confirms their account again.
+let hidden_conversations = new Set();
+// Settles when the conversation epoch changes, so a waiting question stops waiting.
+let epochChange = newEpochChange();
+
+function newEpochChange() {
+    let settle;
+    const settled = new Promise((resolve) => { settle = resolve; });
+    return { settled, settle };
+}
+
+function announceEpochChange() {
+    epochChange.settle();
+    epochChange = newEpochChange();
+}
 // K114: this browser's copy of a chat lasts only while the tab is open; the
 // server keeps the conversation itself (hydrateConversationFromBackend).
 const LOCAL_CHAT_STORAGE_PREFIX = TAB_ONLY_KEY_PREFIXES.chatConversation;
@@ -45,14 +73,15 @@ const RESULT_CONTEXT_MESSAGE_PREFIX = '[easelect_result_context]';
 const CHAT_PENDING_HEARTBEAT_MS = 10000;
 
 async function start_api_tools_query(table_name, user_message, pending_message = null) {
-    const clearsAtStart = browserDataClearCount();
+    const epochAtStart = conversationEpoch();
     const chatResponse = await runApiToolsChatQuery(
         table_name,
         user_message,
         conversation_map.get(table_name) || []
     );
-    // K114: a reply to a question asked before sign-out or an ended session is not kept.
-    if (clearsAtStart !== browserDataClearCount()) return;
+    // K114, V4b: a reply to a question asked before sign-out, an ended session
+    // or another account taking over the page is not kept.
+    if (epochAtStart !== conversationEpoch()) return abandonPendingMessage(pending_message);
     const assistantReply = String(chatResponse?.answer || 'Request completed.').trim();
     const visibleAssistantReply = append_no_result_fetch_notice(
         assistantReply,
@@ -75,15 +104,16 @@ async function start_api_tools_query(table_name, user_message, pending_message =
 }
 
 async function start_coding_agent_query(table_name, user_message, mode, pending_message = null, imageTokens = []) {
-    const clearsAtStart = browserDataClearCount();
+    const epochAtStart = conversationEpoch();
     const chatResponse = await runCodingAgentChatQuery(
         table_name,
         user_message,
         conversation_map.get(table_name) || [],
         { mode, imageTokens }
     );
-    // K114: a reply to a question asked before sign-out or an ended session is not kept.
-    if (clearsAtStart !== browserDataClearCount()) return;
+    // K114, V4b: a reply to a question asked before sign-out, an ended session
+    // or another account taking over the page is not kept.
+    if (epochAtStart !== conversationEpoch()) return abandonPendingMessage(pending_message);
     const assistantReply = String(chatResponse?.answer || 'Codex completed without a visible answer.').trim();
     const visibleAssistantReply = append_no_result_fetch_notice(
         assistantReply,
@@ -285,20 +315,148 @@ if (typeof window !== 'undefined') {
         user_history_index_map.clear();
         user_history_draft_map.clear();
         conversation_updated_at_map.clear();
+        conversation_viewer_map.clear();
+        conversation_ready_map.clear();
+        hidden_conversations.clear();
+        announceEpochChange();
     });
 }
+
+// A reply, save or load belongs to the conversation it started in. That
+// conversation ends with sign-out or an ended session (K114), and when another
+// account takes over the page (V4b).
+function conversationEpoch(clears = browserDataClearCount()) {
+    return `${clears}/${accountChanges}`;
+}
+
+/** A question whose reply is no longer kept stops waiting and leaves the page. */
+function abandonPendingMessage(pending_message) {
+    if (!pending_message || pending_message.done) return;
+    pending_message.done = true;
+    window.clearInterval(pending_message.interval_id);
+    pending_message.element?.remove();
+}
+
+/** The account the session service verified, asking it when a focus change or
+ * a new page left the account unconfirmed (rejects when it cannot be confirmed). */
+function verifiedChatViewer() {
+    const known = getVerifiedSessionIdentity();
+    if (known !== null) return Promise.resolve(known);
+    return revalidateSessionIdentity({ requireIdentity: true }).then(() => getVerifiedSessionIdentity());
+}
+
+/** Questions wait for this load or check; it never rejects and leaves the set when done. */
+function markConversationLoading(table_name, loading) {
+    const pending = conversation_ready_map.get(table_name) || new Set();
+    pending.add(loading);
+    conversation_ready_map.set(table_name, pending);
+    void loading.then(() => {
+        pending.delete(loading);
+        if (pending.size === 0 && conversation_ready_map.get(table_name) === pending) {
+            conversation_ready_map.delete(table_name);
+        }
+    });
+}
+
+const CHAT_READY_WAIT_MS = 15000;
+
+/** Waits for the loads and checks in progress; false when they outlast the wait
+ * or the conversation ends meanwhile (another account, sign-out, an ended session). */
+async function waitForConversationReady(table_name) {
+    const deadline = Date.now() + CHAT_READY_WAIT_MS;
+    const epochAtStart = conversationEpoch();
+    for (let pending = conversation_ready_map.get(table_name); pending; pending = conversation_ready_map.get(table_name)) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return false;
+        let timer;
+        await Promise.race([
+            Promise.all([...pending]),
+            epochChange.settled,
+            new Promise((resolve) => { timer = setTimeout(resolve, remaining); }),
+        ]);
+        clearTimeout(timer);
+        if (epochAtStart !== conversationEpoch()) return false;
+    }
+    return true;
+}
+
+function forgetConversation(table_name) {
+    // A load for the forgotten account is ignored when it ends (epoch, load token).
+    conversation_ready_map.delete(table_name);
+    conversation_map.delete(table_name);
+    user_message_history_map.delete(table_name);
+    user_history_index_map.delete(table_name);
+    user_history_draft_map.delete(table_name);
+    conversation_updated_at_map.delete(table_name);
+    conversation_load_token_map.delete(table_name);
+    conversation_viewer_map.delete(table_name);
+}
+
+// V4b: when the session service confirms another account than the one a shown
+// conversation belongs to (a page restored or resumed after the account
+// changed), that conversation leaves the page and the new account's own loads.
+// A confirmed account also reveals its own conversation hidden below.
+subscribeToVerifiedSessionIdentity((viewerID) => {
+    const replaced = [...conversation_viewer_map]
+        .filter(([, owner]) => owner !== viewerID)
+        .map(([table_name]) => table_name);
+    if (replaced.length > 0) {
+        accountChanges += 1;
+        announceEpochChange();
+    }
+    for (const table_name of replaced) {
+        forgetConversation(table_name);
+        // A question typed or recalled from the previous account's history goes with it.
+        const chat_input = document.getElementById(`${table_name}_chat_input`);
+        if (chat_input) chat_input.value = '';
+        const chat_container = document.getElementById(`${table_name}_chat_container`);
+        if (!chat_container) continue;
+        chat_container.replaceChildren();
+        if (viewerID === 1) {
+            // A guest has no server conversation to load.
+            conversation_viewer_map.set(table_name, viewerID);
+            renderConversation(table_name, []);
+        } else {
+            load_conversation_from_tab_storage(table_name);
+        }
+    }
+    for (const [table_name, owner] of conversation_viewer_map) {
+        if (owner !== viewerID || !hidden_conversations.delete(table_name)) continue;
+        const chat_container = document.getElementById(`${table_name}_chat_container`);
+        if (chat_container) chat_container.style.visibility = '';
+    }
+});
+
+// V4b: a page restored from the back-forward cache, or resumed after its tab
+// was hidden (and perhaps frozen), may now belong to another account. Its
+// conversation stays hidden, and questions wait, until the account is confirmed.
+subscribeToSessionGeneration((reason) => {
+    if (reason !== 'restore' && reason !== 'resume') return;
+    for (const table_name of conversation_viewer_map.keys()) {
+        const chat_container = document.getElementById(`${table_name}_chat_container`);
+        if (!chat_container) continue;
+        // Stays hidden, and recalls nothing, until a check confirms the account,
+        // even when this check fails and a later one succeeds.
+        hidden_conversations.add(table_name);
+        chat_container.style.visibility = 'hidden';
+        markConversationLoading(table_name, verifiedChatViewer().then(() => {}, () => {}));
+    }
+});
 
 function writeConversationSnapshotToTabStorage(table_name, {
     messages,
     updated_at = '',
     needs_sync = false,
-}, clearsAtStart = conversationClears) {
-    // A write prepared before the latest clear would restore that reader's chat.
-    if (clearsAtStart !== browserDataClearCount()) return;
+    viewerID = conversation_viewer_map.get(table_name),
+}, epochAtStart = conversationEpoch(conversationClears)) {
+    // A write prepared before the latest clear or account change would restore
+    // that reader's chat, and a copy without its account is never written.
+    if (epochAtStart !== conversationEpoch() || !Number.isInteger(viewerID)) return;
     try {
         writeTabSessionValue(
             getConversationStorageKey(table_name),
             JSON.stringify({
+                viewerID,
                 messages: buildPersistableConversationMessages(messages),
                 updated_at,
                 needs_sync,
@@ -309,23 +467,19 @@ function writeConversationSnapshotToTabStorage(table_name, {
     }
 }
 
-function readConversationSnapshotFromTabStorage(table_name) {
+/** The tab's copy for this verified account; any other copy is discarded. */
+function readConversationSnapshotFromTabStorage(table_name, viewerID) {
+    const key = getConversationStorageKey(table_name);
     try {
-        const stored_snapshot = readTabSessionValue(getConversationStorageKey(table_name));
+        const stored_snapshot = readTabSessionValue(key);
         if (!stored_snapshot) {
             return null;
         }
 
         const parsed_snapshot = JSON.parse(stored_snapshot);
-        if (Array.isArray(parsed_snapshot)) {
-            return {
-                messages: normalizeConversationMessages(parsed_snapshot),
-                updated_at: '',
-                needs_sync: false,
-            };
-        }
-
-        if (!parsed_snapshot || typeof parsed_snapshot !== 'object') {
+        if (!parsed_snapshot || typeof parsed_snapshot !== 'object' || parsed_snapshot.viewerID !== viewerID) {
+            // Another account's copy, or one written before copies named their account.
+            removeTabSessionValue(key);
             return null;
         }
 
@@ -336,6 +490,7 @@ function readConversationSnapshotFromTabStorage(table_name) {
         };
     } catch (e) {
         console.warn('virhe ladattaessa keskustelun kopiota:', e);
+        removeTabSessionValue(key);
         return null;
     }
 }
@@ -384,7 +539,7 @@ function renderWelcomeMessage(table_name) {
     }
 }
 
-function renderConversation(table_name) {
+function renderConversation(table_name, messages = conversation_map.get(table_name) || []) {
     const chat_container = document.getElementById(`${table_name}_chat_container`);
     if (!chat_container) {
         return;
@@ -394,7 +549,6 @@ function renderConversation(table_name) {
     // keeps its waiting bubble when the stored history is drawn again.
     const pending_bubbles = [...chat_container.querySelectorAll('.chat-bubble-pending')];
     chat_container.replaceChildren();
-    const messages = conversation_map.get(table_name) || [];
 
     if (messages.length === 0) {
         renderWelcomeMessage(table_name);
@@ -428,15 +582,37 @@ function nextConversationUpdatedAt(table_name) {
     return nextUpdatedAt;
 }
 
-async function persistConversationToBackend(table_name, updated_at) {
+function persistConversationToBackend(table_name, updated_at) {
     const persistableMessages = buildPersistableConversationMessages(conversation_map.get(table_name) || []);
-    const clearsAtStart = browserDataClearCount();
+    const epochAtStart = conversationEpoch();
+    const owner = conversation_viewer_map.get(table_name);
+    const known = getVerifiedSessionIdentity();
+    // V4b: the server saves under the session's account, so a conversation is
+    // sent only while the verified account is the one it belongs to.
+    if (known !== null) {
+        return sendConversationForViewer(table_name, updated_at, persistableMessages, epochAtStart, owner, known);
+    }
+    return verifiedChatViewer()
+        .then((viewerID) => sendConversationForViewer(
+            table_name, updated_at, persistableMessages, epochAtStart, owner, viewerID
+        ))
+        .catch((error) => console.warn('AI chat conversation save waited for an unconfirmed account:', error));
+}
+
+async function sendConversationForViewer(table_name, updated_at, persistableMessages, epochAtStart, owner, viewerID) {
+    if (epochAtStart !== conversationEpoch() || !Number.isInteger(viewerID)) return;
+    if (owner !== undefined && owner !== viewerID) return;
+    // Messages written in this page before its first load finished belong to
+    // the first account the page confirms.
+    if (!conversation_viewer_map.has(table_name)) conversation_viewer_map.set(table_name, viewerID);
+    if (conversation_viewer_map.get(table_name) !== viewerID) return;
 
     writeConversationSnapshotToTabStorage(table_name, {
         messages: persistableMessages,
         updated_at,
         needs_sync: true,
-    });
+        viewerID,
+    }, epochAtStart);
 
     try {
         await endpoint_router('aiChatConversation', {
@@ -446,15 +622,20 @@ async function persistConversationToBackend(table_name, updated_at) {
                 messages: persistableMessages,
                 preview: buildConversationPreview(persistableMessages),
                 updated_at,
+                // The server refuses the save if its session's account changed
+                // while this request was on its way (V4b).
+                owner_id: viewerID,
             },
         });
 
-        if (conversation_updated_at_map.get(table_name) === updated_at) {
+        if (conversation_updated_at_map.get(table_name) === updated_at
+            && conversation_viewer_map.get(table_name) === viewerID) {
             writeConversationSnapshotToTabStorage(table_name, {
                 messages: persistableMessages,
                 updated_at,
                 needs_sync: false,
-            }, clearsAtStart);
+                viewerID,
+            }, epochAtStart);
         }
     } catch (error) {
         console.warn('AI chat conversation save failed:', error);
@@ -470,7 +651,7 @@ async function hydrateConversationFromBackend(table_name, localSnapshot) {
     const loadToken = Symbol(table_name);
     const initialUpdatedAt = conversation_updated_at_map.get(table_name) || '';
     conversation_load_token_map.set(table_name, loadToken);
-    const clearsAtStart = browserDataClearCount();
+    const epochAtStart = conversationEpoch();
 
     try {
         const response = await endpoint_router('aiChatConversation', {
@@ -481,8 +662,9 @@ async function hydrateConversationFromBackend(table_name, localSnapshot) {
             return;
         }
 
-        // K114: a transcript read before sign-out or an ended session is not restored.
-        if (clearsAtStart !== browserDataClearCount()) {
+        // K114, V4b: a transcript read before sign-out, an ended session or
+        // another account taking over the page is not restored.
+        if (epochAtStart !== conversationEpoch()) {
             return;
         }
 
@@ -667,6 +849,26 @@ export function create_chat_ui(table_name, parent_element) {
     chat_send_btn.addEventListener('click', async () => {
         const user_message = chat_input.value.trim();
         if (!user_message) return;
+        // V4b: a question joins the conversation of the account the session
+        // service confirms, after that account's earlier conversation was read,
+        // and never one of another account held in a restored or resumed page.
+        // If the account changes meanwhile, the question stays in the field.
+        const epochAtClick = conversationEpoch();
+        let viewerID = getVerifiedSessionIdentity();
+        if (conversation_ready_map.has(table_name) || viewerID === null) {
+            setChatComposerBusy(chat_input, chat_send_btn, clear_history_btn, true);
+            try {
+                viewerID = await waitForConversationReady(table_name) ? await verifiedChatViewer() : null;
+            } catch {
+                viewerID = null;
+            }
+        }
+        const owner = conversation_viewer_map.get(table_name);
+        if (!Number.isInteger(viewerID) || epochAtClick !== conversationEpoch()
+            || (owner !== undefined && owner !== viewerID)) {
+            setChatComposerBusy(chat_input, chat_send_btn, clear_history_btn, false);
+            return;
+        }
         const userMessageCreatedAt = buildChatCreatedAt();
         append_chat_message(table_name, 'user', user_message, '', {
             created_at: userMessageCreatedAt,
@@ -798,7 +1000,10 @@ function handleChatInputHistoryArrowKeydown(event, table_name, chat_input) {
     }
 
     const direction = isHistoryUp ? 'up' : 'down';
-    if (!isTextareaCursorAtBoundary(chat_input, direction)) {
+    // V4b: while the account or its conversation is being confirmed, the
+    // history held may be a previous account's; it is not recalled.
+    if (conversation_ready_map.has(table_name) || hidden_conversations.has(table_name)
+        || !isTextareaCursorAtBoundary(chat_input, direction)) {
         return false;
     }
 
@@ -1197,7 +1402,30 @@ function add_to_user_history(table_name, user_message) {
 }
 
 function load_conversation_from_tab_storage(table_name) {
-    const localSnapshot = readConversationSnapshotFromTabStorage(table_name);
+    const known = getVerifiedSessionIdentity();
+    if (known !== null) {
+        loadConversationForViewer(table_name, known);
+        return;
+    }
+    // V4b: until the session service confirms the account, the page shows no
+    // earlier conversation and reads nothing from the tab's copy. A question
+    // asked meanwhile waits for this load, so the account's earlier
+    // conversation is read before the question joins it.
+    renderConversation(table_name, []);
+    const epochAtStart = conversationEpoch();
+    markConversationLoading(table_name, verifiedChatViewer().then((viewerID) => {
+        if (epochAtStart !== conversationEpoch() || !Number.isInteger(viewerID)) return;
+        loadConversationForViewer(table_name, viewerID);
+    }).catch(() => { /* An unconfirmed account never reads the tab's copy. */ }));
+}
+
+function loadConversationForViewer(table_name, viewerID) {
+    conversation_viewer_map.set(table_name, viewerID);
+    // Drawn for a confirmed account, so nothing of it stays hidden.
+    hidden_conversations.delete(table_name);
+    const chat_container = document.getElementById(`${table_name}_chat_container`);
+    if (chat_container) chat_container.style.visibility = '';
+    const localSnapshot = readConversationSnapshotFromTabStorage(table_name, viewerID);
 
     setConversationState(table_name, localSnapshot?.messages || [], {
         updated_at: localSnapshot?.updated_at || '',
@@ -1205,5 +1433,7 @@ function load_conversation_from_tab_storage(table_name) {
         persist_local: localSnapshot !== null,
     });
     renderConversation(table_name);
-    void hydrateConversationFromBackend(table_name, localSnapshot);
+    // A question also waits for the server's conversation: a new tab has no
+    // copy of its own (K114), and an early question must not replace it.
+    markConversationLoading(table_name, hydrateConversationFromBackend(table_name, localSnapshot));
 }

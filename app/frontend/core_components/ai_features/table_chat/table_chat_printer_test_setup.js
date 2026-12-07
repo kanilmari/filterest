@@ -22,9 +22,45 @@ export const emitDatasetSortSelectionMock = vi.fn();
 export const hasRoutePermissionMock = vi.fn();
 let tableState;
 let queryParamsState;
+// The account the session service has verified for this page (V4b): a number,
+// or null while it is being checked. Tests confirm or fail the check.
+let chatViewer = 5;
+let chatViewerWaiters = [];
+const chatViewerSubscribers = new Set();
+
+/** The account changes or is confirmed, as the session service reports it.
+ * `finishChecks: false` is another feature confirming it while this page's own check still runs. */
+export function confirmChatViewer(viewerID, { finishChecks = true } = {}) {
+    chatViewer = viewerID;
+    for (const subscriber of [...chatViewerSubscribers]) subscriber(viewerID);
+    if (finishChecks) finishChatViewerChecks();
+}
+
+export function finishChatViewerChecks() {
+    for (const waiter of chatViewerWaiters.splice(0)) waiter.resolve(0);
+}
+
+/** The page loses its verified account (a focus change) without a new one yet. */
+export function unverifyChatViewer() { chatViewer = null; }
+
+export function failChatViewerCheck() {
+    for (const waiter of chatViewerWaiters.splice(0)) waiter.reject(new Error("session_unverified"));
+}
 
 export async function loadModule() {
     vi.resetModules();
+    chatViewerSubscribers.clear();
+    vi.doMock("../../auth/session_generation_store.js", async (importOriginal) => ({
+        ...(await importOriginal()),
+        getVerifiedSessionIdentity: () => chatViewer,
+        revalidateSessionIdentity: () => (chatViewer !== null
+            ? Promise.resolve(0)
+            : new Promise((resolve, reject) => chatViewerWaiters.push({ resolve, reject }))),
+        subscribeToVerifiedSessionIdentity: (subscriber) => {
+            chatViewerSubscribers.add(subscriber);
+            return () => chatViewerSubscribers.delete(subscriber);
+        },
+    }));
     vi.doMock("../../table_views/dataset_view_printer.js", () => ({
         generate_table: generateTableMock,
     }));
@@ -75,6 +111,8 @@ export async function loadModule() {
 
 export function resetTableChatPrinterTest() {
     configuredChatMode = "api_tools";
+    chatViewer = 5;
+    chatViewerWaiters = [];
     endpointRouterMock.mockReset();
     generateTableMock.mockReset();
     disconnectInfiniteScrollMock.mockReset();
