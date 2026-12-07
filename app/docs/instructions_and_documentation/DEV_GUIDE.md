@@ -453,6 +453,16 @@ register additional sources, but standalone Filterest reads its public source;
 duplicate filenames must fail. Prefer `INSERT ... SELECT ... WHERE NOT EXISTS`
 over `ON CONFLICT`.
 
+A site setting in `system_config` belongs to the site's administrators: a
+migration inserts missing keys and keeps existing values. DB 9.2.1 broke this
+when it reset `registration_enabled` to true and reopened self-registration on
+sites that had closed it. A migration that must change a stored value on every
+site (`json_value`, `boolean_value`, `text_value` or `int_value` of an existing
+row, through `UPDATE` or `ON CONFLICT ... DO UPDATE`) starts a line with
+`-- system-config-value-change:` and states why.
+`test_system_config_value_changes.py` refuses a newer migration without that
+line.
+
 ### Migration execution evidence
 
 The migration ledger (`system_schema_migrations`) retains filenames and timestamps, with nullable byte digest (`content_sha256`), completion result (`outcome`) and origin (`provenance`). All three null means unverified history. Never infer a historical execution hash from present migration files.
