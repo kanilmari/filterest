@@ -836,8 +836,22 @@ _migrate_legacy_named_volumes() {
     printf '✓ Legacy Docker data is inside the installation folder; original volumes were retained for recovery.\n'
 }
 
+# Every Compose call gets FILTEREST_LOG_DRIVER from the environment, read here
+# from keys/docker.env and checked. Why: Compose prefers the environment to
+# --env-file, so the checked value is the one used, however else its own reader
+# would read the file ("KEY: value", repeats, ${...} references, quoting). Only
+# up creates containers; other calls with a refused value get Docker's default,
+# so stop, status and the update's backup steps stay usable.
 compose() {
     local stamp_source
+    local log_driver=""
+    log_driver="$(compose_env_value FILTEREST_LOG_DRIVER)"
+    if ! python3 -I -B "$SCRIPT_APPLICATION_ROOT/server_tools/lib/docker_compose_contract.py" \
+        log-driver --log-driver="$log_driver" 2>/dev/null; then
+        [[ "${1:-}" != up ]] || \
+            die "FILTEREST_LOG_DRIVER must be empty (Docker's default) or journald"
+        log_driver=""
+    fi
     if [[ ! ${FILTEREST_GIT_COMMIT+x} ]]; then
         stamp_source=$(sh "$SCRIPT_APPLICATION_ROOT/server_tools/lib/build_stamp_ldflags.sh" source "$APPLICATION_ROOT") || return 1
         if [[ -n "$stamp_source" ]]; then
@@ -845,7 +859,7 @@ compose() {
             export FILTEREST_GIT_COMMIT FILTEREST_SOURCE_DIRTY
         fi
     fi
-    run docker compose \
+    FILTEREST_LOG_DRIVER="$log_driver" run docker compose \
         --project-directory "$PROJECT_ROOT" \
         --file "$COMPOSE_FILE" \
         --env-file "$ENV_FILE" \

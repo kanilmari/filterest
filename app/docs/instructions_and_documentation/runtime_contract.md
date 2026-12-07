@@ -156,6 +156,19 @@ Implementation anchors:
 
 ## Log maintenance and automatic retention
 
+Docker stores the application and database containers' diagnostic output using
+its log driver. Empty or absent `FILTEREST_LOG_DRIVER` in `keys/docker.env`
+preserves the engine default; `journald` sends both to the Linux host journal,
+whose administrator owns age retention through `MaxRetentionSec`. Setup, start
+and update preflight refuse other values before changing settings or containers.
+Every Compose call receives the runner's checked value in the environment,
+which takes precedence over Compose's own file parsing; `up` checks it again.
+Stop/status and recovery calls remain usable with an invalid stored value by
+passing an empty driver instead. The README section "How long container logs
+are kept" covers host retention, the required controlled app/DB recreation,
+earlier-log loss and rollback. This setting does not change native launchers'
+configured runtime/log roots or the database-table retention policy below.
+
 Application diagnostics exclude visitor search terms by default. The site-wide
 boolean setting `app_log_search_terms` in `system_config` is false on new and
 upgraded installations unless an administrator already chose a value. Missing,

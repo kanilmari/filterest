@@ -9,6 +9,9 @@ services:
       dockerfile: docker/Dockerfile.db
     image: filterest-postgres:pg16-postgis-pgvector
     restart: unless-stopped
+    # The same log driver as the application (docker-compose.yml explains it).
+    logging:
+      driver: ${FILTEREST_LOG_DRIVER:-}
     environment:
       POSTGRES_USER: ${DB_ADMIN_USER:-filterest_admin}
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Set DB_ADMIN_PASSWORD in keys/docker.env}

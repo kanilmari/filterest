@@ -342,6 +342,40 @@ def test_shared_policy_preserves_default_and_explicit_reset_behavior():
     assert compose_options("false", "172.30.99.0/24")["FILTEREST_NETWORK_GATEWAY"] == "172.30.99.1"
 
 
+def test_log_driver_policy_accepts_only_the_default_or_journald():
+    # The driver is interpolated straight into Compose, so no selector is planned.
+    assert compose_options(log_driver="") == compose_options(log_driver="journald") == {}
+    for value in ("json-file", "local", "none", "syslog", "journal", "Journald", " journald", "journald "):
+        with pytest.raises(ValueError, match="FILTEREST_LOG_DRIVER"):
+            compose_options(log_driver=value)
+        with pytest.raises(standard.EvidenceError, match="FILTEREST_LOG_DRIVER"):
+            standard.validate_parameters({**fixture("default_parameters.json"), "FILTEREST_LOG_DRIVER": value})
+
+
+@pytest.mark.parametrize("value,status", [("", 0), ("journald", 0), ("json-file", 1), ("${INSTANCE_NAME}", 1),
+                                          ("journald\t# x", 1)])
+def test_runner_log_driver_check_uses_the_same_policy_without_echoing(value, status):
+    completed = subprocess.run([sys.executable, "-I", "-B", str(ROOT / "app/server_tools/lib/docker_compose_contract.py"),
+                                "log-driver", "--log-driver=" + value], capture_output=True, text=True)
+    assert completed.returncode == status and completed.stdout == ""
+    assert not status or value not in completed.stderr
+
+
+@pytest.mark.skipif(not shutil.which("docker"), reason="config-only Docker CLI required")
+@pytest.mark.parametrize("stem", ["default", "proxy_private_pinned"])
+@pytest.mark.parametrize("driver", ["", "journald"])
+def test_log_driver_reaches_both_containers_in_every_layout(stem, driver):
+    parameters = fixture(stem + "_parameters.json")
+    if driver:
+        parameters["FILTEREST_LOG_DRIVER"] = driver
+    rendered = standard.render_standard(standard.validate_parameters(parameters))
+    for role in ("app", "db"):
+        # Empty leaves the engine's default driver: Docker fills in its default
+        # for a missing driver exactly as for an absent logging block.
+        logging = rendered["services"][role].get("logging", {})
+        assert logging.get("driver", "") == driver and "options" not in logging
+
+
 @pytest.mark.parametrize("launcher", [ROOT / "filterest", ROOT / "app/filterest"])
 def test_launchers_use_offline_dispatch_without_writes_or_settings(tmp_path, launcher):
     # The supervisor writes worker logs in the real runtime while this test runs.

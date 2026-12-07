@@ -1063,6 +1063,10 @@
       "tests": ["app/testing/python/test_docker_site_assistant.py"]
     },
     {
+      "paths": ["app/docker/docker-compose.yml", "app/docker/docker-compose.db-base.yml", "app/server_tools/run_filterest_docker.sh", "app/server_tools/lib/docker_compose_contract.py", "app/server_tools/lib/docker_deployment_settings.sh", "app/server_tools/installation_conformance/compose_standard.py"],
+      "tests": ["app/testing/python/test_installation_conformance.py", "app/testing/python/test_docker_log_driver.py"]
+    },
+    {
       "paths": ["app/server_tools/repo_details.json", "app/server_tools/repository_details.go", "app/server_tools/lib/repository_details.py", "app/server_tools/install_filterest.sh", "app/server_tools/update_filterest.sh", "app/server_tools/release/publish_release.py", "app/server_tools/release/github_actions_policy.py"],
       "tests": ["app/testing/python/test_repository_details.py", "app/testing/python/test_release_publication.py", "app/testing/python/test_github_actions_policy.py"]
     },

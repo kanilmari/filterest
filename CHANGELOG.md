@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Docker installations can select `FILTEREST_LOG_DRIVER=journald` in `keys/docker.env` for both application and database logs, with age retention owned by the host journal. Empty keeps the engine default; other values are refused before setup/start/update-preflight changes settings or containers, and Compose receives the checked value. Applying or rolling back the driver requires a controlled recreation of both containers; removed container logs cannot be recovered by reverting the setting (#178/K624).
+
 ## [9.6.26] - 2026-12-07
 
 - Administrators can add and remove site-wide rights, such as the guests' article view, through the row-by-row permissions request (`PATCH /api/dataset_permissions`). A right that names the wrong kind of target, an unknown function or an unknown dataset is refused with its reason and saves nothing; the full permissions save follows the same rule.

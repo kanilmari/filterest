@@ -49,5 +49,5 @@
     "data/storage": "0o750",
     "backups": "0o750"
   },
-  "docker_calls": "compose version\nvolume inspect filterest-00000000_filterest_storage\nvolume inspect filterest-00000000_filterest_storage_deleted\nvolume inspect filterest-00000000_filterest_db_backups\nvolume inspect filterest-00000000_filterest_runtime\nvolume inspect filterest-00000000_filterest_postgres_data\ncompose --project-directory <root> --file <root>/compose.yml --env-file <root>/keys/docker.env up --build --detach --wait\nup-environment ENABLE_SQL_MIGRATIONS=<unset> EASELECT_MIGRATION_FILE_ALLOWLIST=<unset> FILTEREST_APP_VERSION=<unset>\n"
+  "docker_calls": "compose version\nvolume inspect filterest-00000000_filterest_storage\nvolume inspect filterest-00000000_filterest_storage_deleted\nvolume inspect filterest-00000000_filterest_db_backups\nvolume inspect filterest-00000000_filterest_runtime\nvolume inspect filterest-00000000_filterest_postgres_data\ncompose --project-directory <root> --file <root>/compose.yml --env-file <root>/keys/docker.env up --build --detach --wait\nup-environment ENABLE_SQL_MIGRATIONS=<unset> EASELECT_MIGRATION_FILE_ALLOWLIST=<unset> FILTEREST_APP_VERSION=<unset>\nup-log-driver FILTEREST_LOG_DRIVER=\n"
 }

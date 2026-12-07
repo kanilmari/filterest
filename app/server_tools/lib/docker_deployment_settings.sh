@@ -198,6 +198,7 @@ prepare_docker_compose_options() {
         --gateway="$(compose_env_value FILTEREST_NETWORK_GATEWAY)" \
         --previous-ports="$(compose_env_value FILTEREST_DB_PORTS_FILE)" \
         --previous-network="$(compose_env_value FILTEREST_NETWORK_FILE)" \
+        --log-driver="$(compose_env_value FILTEREST_LOG_DRIVER)" \
         --installation-root="$PROJECT_ROOT" --check-assistant-paths \
         --filterest-assistant-file="$(compose_env_value FILTEREST_ASSISTANT_FILE)" \
         --filterest-coding-agent-socket-dir="$(compose_env_value FILTEREST_CODING_AGENT_SOCKET_DIR)" \
@@ -219,7 +220,7 @@ require_docker_option_environment() {
     for key in COMPOSE_PROJECT_NAME INSTANCE_NAME APP_PORT DB_PORT BASE_URL \
         FILTEREST_REDIRECT_WWW APP_BIND_HOST DB_BIND_HOST FILTEREST_EDGE FILTEREST_PUBLISH_DB_PORT \
         FILTEREST_LOCAL_TLS FILTEREST_DB_PORTS_FILE FILTEREST_NETWORK_FILE \
-        FILTEREST_NETWORK_SUBNET FILTEREST_NETWORK_GATEWAY \
+        FILTEREST_NETWORK_SUBNET FILTEREST_NETWORK_GATEWAY FILTEREST_LOG_DRIVER \
         FILTEREST_ASSISTANT_FILE FILTEREST_CODING_AGENT_SOCKET_DIR \
         FILTEREST_CODING_AGENT_IPC_GID FILTEREST_CODING_AGENT_SITE_ID \
         FILTEREST_SITE_ASSISTANT_BASE_URL FILTEREST_CODING_AGENT_UPLOAD_DIR

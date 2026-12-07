@@ -522,6 +522,7 @@ main start
             "FILTEREST_DB_PORTS_FILE": "docker-compose.db-private.yml",
             "FILTEREST_NETWORK_FILE": "docker-compose.network-pinned.yml",
             "FILTEREST_LOCAL_TLS": "false", "FILTEREST_REDIRECT_WWW": "true",
+            "FILTEREST_LOG_DRIVER": "journald",
         }
         for key, value in bad_values.items():
             for action in ("start", "update-preflight"):
@@ -536,7 +537,7 @@ main start
         self.fixture.run_runner("start", extra_environment={
             "FILTEREST_EDGE": "local-tls", "FILTEREST_PUBLISH_DB_PORT": "true", "FILTEREST_REDIRECT_WWW": "false",
             "FILTEREST_DB_PORTS_FILE": "docker-compose.db-published.yml",
-            "FILTEREST_NETWORK_FILE": "docker-compose.network-auto.yml",
+            "FILTEREST_NETWORK_FILE": "docker-compose.network-auto.yml", "FILTEREST_LOG_DRIVER": "",
         })
 
     def test_network_allocation_switch_requires_stop_in_both_directions(self) -> None:

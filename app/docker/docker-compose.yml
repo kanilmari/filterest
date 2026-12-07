@@ -23,6 +23,10 @@ services:
         FILTEREST_RUNTIME_GID: ${FILTEREST_RUNTIME_GID:-1000}
     image: filterest-app:${FILTEREST_APP_VERSION:-local}
     restart: unless-stopped
+    # Empty keeps Docker's default driver. journald lets the host journal delete
+    # old lines by age (MaxRetentionSec); Docker's file drivers limit size only.
+    logging:
+      driver: ${FILTEREST_LOG_DRIVER:-}
     read_only: true
     tmpfs:
       - /tmp:mode=1777,size=64m

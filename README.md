@@ -373,6 +373,49 @@ signed in at the twin name signs in once more at `BASE_URL`. `BASE_URL` must be 
 `https` name without a port or a path; with any other value, as in local
 development, the setting does nothing.
 
+### How long container logs are kept
+
+Docker stores the application and database containers' diagnostic output. These
+lines can include a visitor's IP address and browser. Docker's file log drivers
+can limit size, but do not delete individual lines by age. The database container
+can keep its logs across many application updates.
+
+On a Linux host with systemd, set `FILTEREST_LOG_DRIVER=journald` in
+`keys/docker.env` to send both containers' output to the host journal. Empty or
+absent keeps the engine's default driver. Setup, start and update preflight
+refuse other values before changing settings or containers. The runner passes
+its checked value to every Compose call, overriding Compose's own file reader.
+It reads the last assignment using `=`, including an optional `export` prefix,
+whitespace, quotes and unquoted comments. An assignment inside another setting's
+quoted multiline value is still read; move that text out if it causes a refusal.
+Setting references such as `${INSTANCE_NAME}` are refused rather than expanded.
+
+Give the host journal its own retention policy, for example:
+
+```ini
+# /etc/systemd/journald.conf.d/90-retention.conf
+[Journal]
+MaxRetentionSec=90d
+MaxFileSec=1week
+```
+
+The host administrator applies this policy through systemd-journald. It covers
+the whole host journal, and removal works on journal files rather than individual
+lines. Forwarded syslog copies need their own rotation. Docker Desktop does not
+provide the Linux host journal required by this setting.
+
+Apply the driver through `./filterest docker start` or the next
+`./filterest update` in a controlled maintenance window: both app and database
+containers must be recreated for a driver change. The first start with this
+Compose contract may recreate both even when the setting stays empty. Existing
+data mounts are preserved, but this is not a zero-downtime operation. Earlier
+Docker log files are lost when their containers are removed; save needed logs
+beforehand. `./filterest docker logs` and `docker logs` remain available.
+To roll back, restore the previous setting and recreate both containers again.
+Journal entries already written follow host retention; removed logs cannot be
+recovered by changing the driver back. Native log paths and database-table
+retention are independent of this Docker setting.
+
 ### Optional host site assistant
 
 A Docker installation can connect to a separately managed site-assistant
@@ -480,8 +523,8 @@ root and Compose project identity, for example:
 ```
 
 Other allowed parameters are `DB_PORT`, `APP_BIND_HOST`, `DB_BIND_HOST`,
-`FILTEREST_NETWORK_SUBNET`, `FILTEREST_NETWORK_GATEWAY`, `SITE_NAME` and
-`SITE_SLUG`. Omitted options use public Compose defaults; instance identity
+`FILTEREST_NETWORK_SUBNET`, `FILTEREST_NETWORK_GATEWAY`, `FILTEREST_LOG_DRIVER`,
+`SITE_NAME` and `SITE_SLUG`. Omitted options use public Compose defaults; instance identity
 falls back to `filterest-local`. Names, paths and ports are compared exactly,
 including an installation's established instance name. Pinned ranges and
 fragment selection use the same policy as Docker setup. Credentials and direct

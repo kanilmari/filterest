@@ -88,6 +88,18 @@ class FilterestDockerRunnerTests(unittest.TestCase):
             "        esac\n"
             "    done\n"
             "fi\n"
+            # At up, a test may name the real Compose CLI: it renders the same files
+            # with the same environment (config only, no engine) and records the log
+            # driver each container would get, as up would create them.
+            "if [ \"${1:-}\" = compose ] && [ \"${8:-}\" = up ] && "
+            "[ -n \"${FILTEREST_DOCKER_TEST_REAL_DOCKER:-}\" ]; then\n"
+            "    DOCKER_HOST=unix:///nonexistent-filterest-test-engine \"$FILTEREST_DOCKER_TEST_REAL_DOCKER\" "
+            "compose \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" config --format json 2>/dev/null | "
+            "python3 -I -c 'import json, sys; s = json.load(sys.stdin)[\"services\"]; "
+            "print(\"up-log-drivers\", *[(s[n].get(\"logging\") or {}).get(\"driver\") or \"<default>\" "
+            "for n in (\"app\", \"db\")])' >> \"$FILTEREST_DOCKER_TEST_LOG\" || "
+            "printf 'up-log-drivers <unrendered>\\n' >> \"$FILTEREST_DOCKER_TEST_LOG\"\n"
+            "fi\n"
             # Compose calls carry --project-directory, --file and --env-file first.
             "if [ \"${1:-}\" = compose ] && [ \"${2:-}\" = --project-directory ]; then\n"
             "    shift 7\n"
@@ -127,6 +139,8 @@ class FilterestDockerRunnerTests(unittest.TestCase):
             "\"${ENABLE_SQL_MIGRATIONS-<unset>}\" "
             "\"${EASELECT_MIGRATION_FILE_ALLOWLIST-<unset>}\" "
             "\"${FILTEREST_APP_VERSION-<unset>}\" "
+            ">> \"$FILTEREST_DOCKER_TEST_LOG\"\n"
+            "            printf 'up-log-driver FILTEREST_LOG_DRIVER=%s\\n' \"${FILTEREST_LOG_DRIVER-<unset>}\" "
             ">> \"$FILTEREST_DOCKER_TEST_LOG\" ;;\n"
             "    esac\n"
             "fi\n"

@@ -25,7 +25,7 @@ PARAMETER_KEYS = {
     "installation_root", "COMPOSE_PROJECT_NAME", "INSTANCE_NAME", "APP_PORT", "DB_PORT",
     "APP_BIND_HOST", "DB_BIND_HOST", "FILTEREST_EDGE", "FILTEREST_PUBLISH_DB_PORT",
     "FILTEREST_NETWORK_SUBNET", "FILTEREST_NETWORK_GATEWAY", "BASE_URL",
-    "SITE_NAME", "SITE_SLUG",
+    "SITE_NAME", "SITE_SLUG", "FILTEREST_LOG_DRIVER",
 } | set(ASSISTANT_KEYS)
 REQUIRED_SECRETS = (
     "DB_ADMIN_PASSWORD", "DB_READONLY_PASSWORD", "DB_CONFIDENTIAL_PASSWORD",
@@ -90,7 +90,8 @@ def validate_parameters(parameters: object) -> dict[str, str]:
         selected = compose_options(settings.get("FILTEREST_PUBLISH_DB_PORT", ""),
                                    settings.get("FILTEREST_NETWORK_SUBNET", ""),
                                    settings.get("FILTEREST_NETWORK_GATEWAY", ""),
-                                   assistant=settings, installation_root=root)
+                                   assistant=settings, installation_root=root,
+                                   log_driver=settings.get("FILTEREST_LOG_DRIVER", ""))
     except ValueError as error:
         raise EvidenceError(str(error)) from None
     if scheme == "http" and settings["APP_BIND_HOST"] != "127.0.0.1":
