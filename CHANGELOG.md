@@ -47,6 +47,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - One-time sign-in and confirmation codes, with the e-mail address each was sent to, are removed by the daily automatic retention round once they expired more than an hour ago. A code is usable for five minutes, but until now its row stayed until the same person used or replaced it.
 - The same round removes code-send and failed sign-in attempt events older than 48 hours. Each limit counts at most the last 25 hours, but an account that never returned kept its event times for good.
 - Deleting a row now also removes its row-group memberships, which until now stayed behind with the id of the person who added them and could not be removed afterwards. The delete removes them at once when its database pool may; the daily automatic retention round removes the rest, including those of rows removed by a cascade, and the update removes those left by earlier deletes.
+- The daily automatic retention round also removes row-access rules whose row has been deleted; until now each stayed with its target person and reason. The update removes those left by earlier deletes.
 - Comments and AI chats now carry the permanent number of their dataset. A new dataset given a deleted dataset's name no longer shows the old dataset's comments on its rows or the old chat to its owner, and renaming a dataset keeps its comments.
 
 ## [9.6.24] - 2026-12-07

@@ -258,6 +258,9 @@ configured or the policy setting cannot be read:
   other delete paths. A table whose rows the round cannot fully see (missing,
   without a whole-number `id`, or with row-level security active) is skipped, and
   a setting's membership stays while its key still names a setting.
+- Row-access rules whose row no longer exists are removed
+  (`app_prune_orphan_row_access_rules`) under the same rules; a deleted
+  dataset's rules already go with it. Their change history is not touched here.
 - One-time sign-in and confirmation codes (`restricted.verification_codes`),
   with the e-mail address each was sent to, are removed once they expired more
   than an hour ago (`otp.RemoveExpiredCodes`, through the confidential pool). A
