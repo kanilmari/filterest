@@ -319,7 +319,7 @@
         },
         {
           "path": "app/frontend/templates/login.html",
-          "sha256": "c24b8ada7abffd758b5653d62c195dc1506be9374a2314d7fb98eb34965c23f3"
+          "sha256": "0a2be495f2f6b18a8f197d6cde27337327aad4bdcd4bd764e91bb194193d2ee0"
         }
       ],
       "license": "Apache-2.0",
@@ -410,7 +410,7 @@
   ],
   "asset_provenance": {
     "path": "app/server_tools/licenses/asset_provenance.json",
-    "sha256": "21008967a43b6e8e44446db1844007bfb309d200c51c693e3ec919dddb8b5109"
+    "sha256": "4c43f10947b5287bb42cad2326d4870649ff1262936c4013cd5e02e8cf2e1793"
   },
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
@@ -418,7 +418,7 @@
     "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
-  "database_version": "9.13.12",
+  "database_version": "9.13.13",
   "dependencies": [
     {
       "binary_targets": [
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.24",
+  "filterest_app_version": "9.6.25",
   "first_party_components": [
     {
       "assets": [
@@ -994,6 +994,34 @@
         {
           "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-16.png",
           "sha256": "52a34155df7f4adf7f288217581e4d0a7777726f9b16ee3765ec70a30030f06c"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-180.png",
+          "sha256": "37a4514fb69162f5f2def4c87e31159b5d21b0d58a380bcfa79242e3a0635ca9"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-192-maskable.png",
+          "sha256": "bb61a9c6cf11b06068a7a9d813a8610a74414d2ad1000006d2766baa2f9e41aa"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-192.png",
+          "sha256": "535c3eb23765128c010c6936791eb5029bfdb7cb4c3ad07495633d551d6a5ce2"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-32.png",
+          "sha256": "470b4d904e0b970b067fb0d47dffaa3b0342941f1017df44cb926beeda7c73a5"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-48.png",
+          "sha256": "ba8c1c4fe534951cb0ac2374a238442b2132ee72e4990f4b1d698e2a864829b1"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-512-maskable.png",
+          "sha256": "7d3fe0e9cfdcf0e9cb32c3cce8135a54f045099f5574b9a3c96769afff79df8f"
+        },
+        {
+          "path": "app/frontend/icons/site_favicons/site-kotirobotti-k-v1-512.png",
+          "sha256": "d5cf05146d881e4426ee20f91754b8ec2ec9e1533a02b20904c3104f77d0cd40"
         },
         {
           "path": "app/frontend/imageERR.png",
