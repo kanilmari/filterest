@@ -35,6 +35,7 @@ var dedicatedMutationAPITables = map[string]struct{}{
 	"system_dataset_appearance":         {},
 	"system_favorites":                  {},
 	"system_user_visual_preferences":    {},
+	"system_row_submission_receipts":    {},
 }
 
 // RequiresDedicatedMutationAPI reports whether generic row writes are forbidden.

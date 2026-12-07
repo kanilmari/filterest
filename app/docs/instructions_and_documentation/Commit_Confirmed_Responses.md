@@ -73,6 +73,38 @@ media type: permission changes cannot opt out of commit confirmation by flushing
 Routes that skip transaction middleware keep their existing completion contract;
 handlers that own transactions must still check Commit before reporting success.
 
+## Resending a new-row save
+
+Commit confirmation cannot help when the reply itself is lost after the commit:
+the browser sees a failure although the row was saved. The add-row form
+(`/api/add-row-multipart`) therefore sends a random attempt id
+(`submission_attempt_id`) that it creates before the first send and keeps until a
+save is confirmed, so pressing Add again after a failure resends the same id (#194).
+
+For a signed-in person the handler reserves that id in
+`public.system_row_submission_receipts` (package `row_submission_receipts`) before
+it writes any row or file, and records the new row on the receipt in the same
+transaction. The receipt key is the session's user, the action and the id, never
+a value the browser chooses, and its row security shows each pool only its own
+user's receipts. The receipt also binds the dataset and a versioned SHA-256 digest
+of every request value the handler reads (the multipart fields and the URL query,
+which `r.FormValue` prefers), and of the file names, types, sizes and bytes; the
+content is not stored. The receipts table is an internal registry: dataset tools
+never register, edit or remove it.
+
+- Same id, same content, first save committed: HTTP 201 with the first `row_id`
+  and `"replayed": true`; no row, picture, file, embedding job or creation event.
+- Same id, other content or dataset: HTTP 409 `row_submission_attempt_conflict`.
+- First attempt still running: the resend waits on the receipt's key, at most 15
+  seconds, then gets HTTP 409 `row_submission_attempt_in_progress`; if the first
+  attempt rolls back meanwhile, the resend saves normally.
+- A refused or failed save rolls its reservation back, so the corrected form
+  saves under the same id.
+
+Requests without an id, and visitors who are not signed in, keep the earlier
+behaviour. Receipts are not yet removed or expired; deleting the account or the
+dataset removes them.
+
 ## Writes outside the request transaction
 
 The commit-before-success guarantee covers writes in the request transaction only.

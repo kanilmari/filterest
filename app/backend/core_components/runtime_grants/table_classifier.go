@@ -97,6 +97,7 @@ var productTables = map[string]bool{
 	"system_row_group_memberships":      true,
 	"system_row_group_classifications":  true,
 	"system_row_groups":                 true,
+	"system_row_submission_receipts":    true,
 	"system_schema_migrations":          true,
 	"system_table_folders":              true,
 	"system_table_row_view_counts":      true,
@@ -194,6 +195,9 @@ var operationalPrivileges = map[string][]string{
 	"system_media_asset_usages":         {"SELECT", "INSERT", "DELETE"},
 	"deletion_log":                      {"SELECT", "INSERT"},
 	"system_embedding_refresh_jobs":     {"SELECT", "INSERT", "UPDATE"},
+	// A person's own new-row save receipts (#194); row security limits every
+	// statement to the session's own user_id. Receipts are never deleted here.
+	"system_row_submission_receipts": {"SELECT", "INSERT", "UPDATE"},
 }
 
 // Operational metadata reads do not depend on a dataset route right. WL58's

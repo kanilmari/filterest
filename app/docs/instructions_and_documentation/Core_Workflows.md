@@ -13,9 +13,9 @@ This section outlines how a new row is inserted through the generic table interf
 ### Overview
 1.  **User Action**: The user clicks **Lisää Rivi** in the table-specific filter bar panel (`.filterbar-panel`). `createAddRowButton` wires the button to `open_add_row_modal`.
 2.  **Modal**: `open_add_row_modal` fetches column specs and relationships, builds the form, and shows the modal.
-3.  **Submission**: Submitting the form packages the data and files into a `FormData` object and calls the `addRowMultipart` endpoint.
-4.  **Backend**: `AddRowMultipartHandlerWrapper` validates the request and passes it to `AddRowMultipartHandler`, which inserts the main row, child rows and files, then creates optional embeddings.
-5.  **Result**: A successful insert returns HTTP `201` and the frontend refreshes the table. Errors trigger alerts or HTTP responses.
+3.  **Submission**: Submitting the form packages the data, files and the form's attempt id into a `FormData` object and calls the `addRowMultipart` endpoint. The attempt id stays the same until a save is confirmed.
+4.  **Backend**: `AddRowMultipartHandlerWrapper` validates the request and passes it to `AddRowMultipartHandler`, which reserves the attempt id, inserts the main row, child rows and files, then creates optional embeddings. A resend of a save that already succeeded returns the first result instead ([Commit-confirmed responses](Commit_Confirmed_Responses.md#resending-a-new-row-save)).
+5.  **Result**: A successful insert returns HTTP `201` with the new `row_id`, and the frontend refreshes the table. Errors trigger alerts or HTTP responses.
 
 ### Error Handling
 -   **Frontend**: Alerts cover missing column info, fetch failures or upload errors.

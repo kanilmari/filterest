@@ -56,7 +56,7 @@ describe("valid foreign-key payload", () => {
         expect(endpoint_router).toHaveBeenCalledTimes(1);
         const request = endpoint_router.mock.calls[0][1];
         expect(JSON.parse(request.body_data.get("jsonPayload"))).toEqual({ status, parent_id: "" });
-        expect([...request.body_data.keys()]).toEqual(["jsonPayload"]);
+        expect([...request.body_data.keys()]).toEqual(["jsonPayload", "submission_attempt_id"]);
         await vi.waitFor(() => expect(clearStateCallback).toHaveBeenCalledTimes(1));
     });
 });
@@ -291,5 +291,65 @@ describe("existing image submission", () => {
     });
     test("skips invalid or cleared selections", () => {
         expect(collectExistingImagesForSubmission([{}, { _existingImage: { relation_id: -1, source_row_id: 9 } }])).toEqual([]);
+    });
+});
+
+
+describe("resend safety", () => {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+    function submitOnce(form) {
+        form.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: form.querySelector("[type=submit]") }));
+    }
+
+    function sentAttemptIds() {
+        return endpoint_router.mock.calls.map(([, request]) => request.body_data.get("submission_attempt_id"));
+    }
+
+    test("an uncertain failure keeps the attempt id so the server can recognise the resend", async () => {
+        endpoint_router.mockClear();
+        endpoint_router.mockRejectedValueOnce(new Error("Failed to fetch"));
+        const form = document.createElement("form");
+        const state = { _childRowsArray: [] };
+        appendFormActions(form, "uid", [], state, vi.fn());
+
+        submitOnce(form);
+        await vi.waitFor(() => expect(endpoint_router).toHaveBeenCalledTimes(1));
+        await Promise.resolve();
+        submitOnce(form);
+        await vi.waitFor(() => expect(endpoint_router).toHaveBeenCalledTimes(2));
+
+        const [first, resend] = sentAttemptIds();
+        expect(first).toMatch(UUID);
+        expect(resend).toBe(first);
+    });
+
+    test("a confirmed save gives the next save from the same form a new attempt id", async () => {
+        endpoint_router.mockClear();
+        const form = document.createElement("form");
+        const state = { _childRowsArray: [] };
+        const clearStateCallback = vi.fn();
+        appendFormActions(form, "uid", [], state, clearStateCallback);
+
+        submitOnce(form);
+        await vi.waitFor(() => expect(clearStateCallback).toHaveBeenCalledTimes(1));
+        submitOnce(form);
+        await vi.waitFor(() => expect(clearStateCallback).toHaveBeenCalledTimes(2));
+
+        const [first, next] = sentAttemptIds();
+        expect(first).toMatch(UUID);
+        expect(next).toMatch(UUID);
+        expect(next).not.toBe(first);
+    });
+
+    test("separate forms never share an attempt id", async () => {
+        endpoint_router.mockClear();
+        const forms = [document.createElement("form"), document.createElement("form")];
+        forms.forEach((form) => appendFormActions(form, "uid", [], { _childRowsArray: [] }, vi.fn()));
+        forms.forEach(submitOnce);
+        await vi.waitFor(() => expect(endpoint_router).toHaveBeenCalledTimes(2));
+        const [first, second] = sentAttemptIds();
+        expect(first).toMatch(UUID);
+        expect(second).not.toBe(first);
     });
 });

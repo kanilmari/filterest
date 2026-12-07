@@ -17,6 +17,11 @@ import {
 import { getTranslationForKey } from "../../../lang/translation_handler.js";
 import { applySelectedFileMetadata, isSharedAssetChildState } from "./row_relation_builder.js";
 
+// The server keeps one receipt per attempt id (#194): a resend with the same id
+// and content returns the first save's result instead of saving the row again.
+const SUBMISSION_ATTEMPT_FIELD = "submission_attempt_id";
+const SUBMISSION_ATTEMPT_STATE_KEY = "_submissionAttemptId";
+
 /** Lisää lomakkeen alalaitaan Peruuta- ja Lisää-painikkeet */
 export function appendFormActions(form, table_uid, columns, modal_form_state, clearStateCallback) {
     const form_actions = document.createElement("div");
@@ -108,6 +113,7 @@ async function submit_new_row(table_uid, form, columns, modal_form_state, clearS
 
     const mainDataJSON = JSON.stringify(mainData);
     formData.append("jsonPayload", mainDataJSON);
+    formData.append(SUBMISSION_ATTEMPT_FIELD, currentSubmissionAttemptId(modal_form_state));
 
     childFiles.forEach((file, index) => {
         if (file) {
@@ -123,6 +129,8 @@ async function submit_new_row(table_uid, form, columns, modal_form_state, clearS
             body_data: formData,
         });
 
+        // Confirmed: the next save from this form is a new intentional save.
+        delete modal_form_state[SUBMISSION_ATTEMPT_STATE_KEY];
         showSuccessToast(getTranslationForKey('row_added_successfully') || "Rivi lisätty onnistuneesti!");
         if (clearStateCallback) clearStateCallback();
         hideModal();
@@ -141,6 +149,30 @@ async function submit_new_row(table_uid, form, columns, modal_form_state, clearS
             || "The row could not be saved. Check every required language."
         );
     }
+}
+
+/**
+ * Returns this form's attempt id, creating it before the first send. A failed or
+ * unanswered send keeps it, so pressing Add again is recognised as the same save;
+ * only a confirmed save clears it. It lives in the open form's memory only.
+ */
+function currentSubmissionAttemptId(modal_form_state) {
+    if (!modal_form_state[SUBMISSION_ATTEMPT_STATE_KEY]) {
+        modal_form_state[SUBMISSION_ATTEMPT_STATE_KEY] = newSubmissionAttemptId();
+    }
+    return modal_form_state[SUBMISSION_ATTEMPT_STATE_KEY];
+}
+
+function newSubmissionAttemptId() {
+    if (typeof globalThis.crypto?.randomUUID === "function") {
+        return globalThis.crypto.randomUUID();
+    }
+    // A random version 4 UUID where randomUUID is missing (it needs a secure context).
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 export function collectChildRowsForSubmission(childRowsArray = []) {

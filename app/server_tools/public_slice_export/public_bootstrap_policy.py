@@ -188,6 +188,7 @@ REQUIRED_RUNTIME_SCHEMA_FRAGMENTS = {
     "single default UI language index": "idx_system_languages_one_default",
     "normalized UI translation lookup index": "idx_system_lang_key_translations_language",
     "embedding refresh queue": "CREATE TABLE IF NOT EXISTS public.system_embedding_refresh_jobs",
+    "new-row save receipts": "CREATE TABLE IF NOT EXISTS public.system_row_submission_receipts",
     "embedding refresh claim index": "idx_system_embedding_refresh_jobs_claim",
     "dataset media registry": "CREATE TABLE IF NOT EXISTS public.system_dataset_media",
     "dataset media lookup index": "idx_system_dataset_media_table_uid",

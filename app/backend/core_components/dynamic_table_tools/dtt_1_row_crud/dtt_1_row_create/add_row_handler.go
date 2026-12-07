@@ -52,8 +52,11 @@ func AddRowMultipartHandlerWrapper(w http.ResponseWriter, r *http.Request) {
 // AddRowMultipartHandler lukee multipart/form-data -pyynnön, jossa
 //   - jsonPayload (lomakkeen tekstikentät JSON:na)
 //   - mahdolliset tiedostot lapsitauluille (file_child_0, file_child_1, ...)
+//   - submission_attempt_id (lomakkeen yritystunniste, #194)
 //
 // Tallennuksen logiikka:
+//  0. varaa kirjautuneen käyttäjän yritystunnisteen ennen kirjoituksia; saman tallennuksen
+//     uusinta saa ensimmäisen tuloksen eikä luo riviä, kuvaa tai tapahtumaa uudelleen
 //  1. luo päärivin (RETURNING id -> mainRowID)
 //  2. luo vain sallitut asset-lapsirivit ja liittää valitut olemassa olevat liiketoimintarivit
 //  3. tallentaa tiedostot polkuun: storage/<tableUID>/<mainRowID>/, nimeksi <tableUID>_<mainRowID>_<childRowID>.ext
@@ -105,6 +108,12 @@ func AddRowMultipartHandler(w http.ResponseWriter, r *http.Request, tableName st
 		return
 	}
 
+	// 0) A resend of a save that already succeeded answers here, before any write.
+	receipt, proceed := reserveAddRowSubmission(w, r, tx, tableUID, mutation)
+	if !proceed {
+		return
+	}
+
 	mutation.IncludeValues(tableName, payload)
 	selections, selectionErr := media_library.TakeSelections(payload)
 	if selectionErr != nil {
@@ -149,6 +158,15 @@ func AddRowMultipartHandler(w http.ResponseWriter, r *http.Request, tableName st
 		return
 	}
 
+	// The receipt names the new row and commits with it.
+	if receipt != nil {
+		if err := receipt.Complete(r.Context(), tx, mainRowID); err != nil {
+			log.Printf("add-row submission receipt: completion failed table_uid=%s", tableUID)
+			httpresponse.RespondWithError(w, http.StatusInternalServerError, "submission receipt failed")
+			return
+		}
+	}
+
 	if err := mutation.Finish(r.Context()); err != nil {
 		runtime_grant_mutations.RespondError(w, err)
 		return
@@ -174,10 +192,7 @@ func AddRowMultipartHandler(w http.ResponseWriter, r *http.Request, tableName st
 		}
 	}
 
-	w.WriteHeader(http.StatusCreated)
-	json.NewEncoder(w).Encode(map[string]string{
-		"message": "rivi (ja tiedostot) lisätty onnistuneesti ☀️",
-	})
+	httpresponse.RespondWithJSON(w, http.StatusCreated, addRowResult{Message: addRowSuccessMessage, RowID: mainRowID})
 }
 
 func currentUploadStorageRoot() string {
