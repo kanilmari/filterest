@@ -482,3 +482,19 @@ func RemoveExpiredCodes(ctx context.Context, cutoff time.Time) (int64, error) {
 	}
 	return result.RowsAffected()
 }
+
+// RemoveStaleSendEvents deletes send and failed-attempt events older than
+// cutoff, and returns how many. Each limiter prunes only its own account's
+// events when that account acts again; the daily retention round calls this so
+// an account that never returns does not keep its event times for good.
+func RemoveStaleSendEvents(ctx context.Context, cutoff time.Time) (int64, error) {
+	if backend.DbConfidential == nil {
+		return 0, fmt.Errorf("confidential database is not initialized")
+	}
+	result, err := backend.DbConfidential.ExecContext(ctx,
+		`DELETE FROM restricted.otp_send_events WHERE requested_at < $1`, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("remove stale OTP send events: %w", err)
+	}
+	return result.RowsAffected()
+}

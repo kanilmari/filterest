@@ -262,7 +262,9 @@ configured or the policy setting cannot be read:
   with the e-mail address each was sent to, are removed once they expired more
   than an hour ago (`otp.RemoveExpiredCodes`, through the confidential pool). A
   code created with deferred delivery has no expiry until its e-mail has gone and
-  is kept until its creation is more than an hour old. Counts only are logged.
+  is kept until its creation is more than an hour old. Code-send and failed
+  sign-in attempt events (`restricted.otp_send_events`) older than 48 hours, past
+  every limiter window, go in the same step. Counts only are logged.
 - Media in the deleted-files archive (`data/storage_deleted`) is removed for
   good 90 days after it was archived (owner decision K112). This runs after the
   database work, outside its 20-second budget, under a lock of its own held by a

@@ -22,27 +22,37 @@ import (
 // goes. The round runs daily, so a code goes at most about a day after it expired.
 const expiredVerificationCodeGrace = time.Hour
 
-// removeExpiredVerificationCodes is the confidential-pool delete; tests replace it.
-var removeExpiredVerificationCodes = otp.RemoveExpiredCodes
+// staleOTPSendEventAge outlasts every limiter window kept in
+// restricted.otp_send_events: the longest is the sign-in factor failure memory,
+// 24 hours plus the longest wait (auth.loginFactorRetention, 25 hours). An
+// event older than this no longer counts towards any limit.
+const staleOTPSendEventAge = 48 * time.Hour
 
-// runExpiredVerificationCodeRetention logs a count only, never addresses.
+// removeExpiredVerificationCodes and removeStaleOTPSendEvents are the
+// confidential-pool deletes; tests replace them.
+var removeExpiredVerificationCodes = otp.RemoveExpiredCodes
+var removeStaleOTPSendEvents = otp.RemoveStaleSendEvents
+
+// runExpiredVerificationCodeRetention logs counts only, never addresses or accounts.
 func runExpiredVerificationCodeRetention(ctx context.Context, now time.Time) {
 	if backend.DbConfidential == nil {
 		return
 	}
 	codeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	var removed int64
+	var removed, events int64
 	err := runtime_grants.WithRequestBarrier(codeCtx, backend.DbLifecycle, func(ctx context.Context) error {
 		var err error
-		removed, err = removeExpiredVerificationCodes(ctx, now.Add(-expiredVerificationCodeGrace))
+		if removed, err = removeExpiredVerificationCodes(ctx, now.Add(-expiredVerificationCodeGrace)); err != nil {
+			return err
+		}
+		events, err = removeStaleOTPSendEvents(ctx, now.Add(-staleOTPSendEventAge))
 		return err
 	})
 	if err != nil {
 		log.Printf("[data-retention] removing expired one-time codes failed: %v", err)
-		return
 	}
-	if removed > 0 {
-		log.Printf("[data-retention] removed %d expired one-time code(s)", removed)
+	if removed > 0 || events > 0 {
+		log.Printf("[data-retention] removed %d expired one-time code(s) and %d old code-send or failed-attempt event(s)", removed, events)
 	}
 }

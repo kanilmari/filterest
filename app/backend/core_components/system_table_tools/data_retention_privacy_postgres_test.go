@@ -275,3 +275,51 @@ func TestDailyRetentionRemovesExpiredSignInCodesPostgres(t *testing.T) {
 		t.Fatal("a recent, still sending or active code was removed", got)
 	}
 }
+
+// Code-send and failed-attempt events were pruned only when the same account
+// acted again. The daily round removes those older than 48 hours, past every
+// limiter window, and keeps the recent ones the limits still count.
+func TestDailyRetentionRemovesStaleCodeSendEventsPostgres(t *testing.T) {
+	db, run := privacyRetentionDB(t)
+	stubDeletedStorageSweep(t)
+	oldConfidential := backend.DbConfidential
+	backend.DbConfidential = db
+	t.Cleanup(func() { backend.DbConfidential = oldConfidential })
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	var userID int
+	if err := db.QueryRow(`SELECT id FROM system_users ORDER BY id LIMIT 1`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO restricted.otp_send_events (user_id, purpose, requested_at) VALUES
+	 ($1, 'k8_old', $2::timestamptz - interval '3 days'),
+	 ($1, 'k8_day', $2::timestamptz - interval '30 hours'),
+	 ($1, 'k8_new', $2::timestamptz - interval '1 minute')`, userID, now); err != nil {
+		t.Fatal(err)
+	}
+	purposes := func() map[string]bool {
+		rows, err := db.Query(`SELECT purpose FROM restricted.otp_send_events WHERE purpose LIKE 'k8_%'`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		got := map[string]bool{}
+		for rows.Next() {
+			var purpose string
+			if err := rows.Scan(&purpose); err != nil {
+				t.Fatal(err)
+			}
+			got[purpose] = true
+		}
+		return got
+	}
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=false WHERE key='automatic_data_retention_enabled'`)
+	run(now)
+	if len(purposes()) != 3 {
+		t.Fatal("events removed while automatic retention was off")
+	}
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=true WHERE key='automatic_data_retention_enabled'`)
+	run(now)
+	if got := purposes(); got["k8_old"] || !got["k8_day"] || !got["k8_new"] {
+		t.Fatal("stale event kept or a counted event removed", got)
+	}
+}
