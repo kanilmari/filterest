@@ -17,7 +17,7 @@ func TestBrowsingMetadataReadMethodsCannotReachPreferenceWrites(t *testing.T) {
 			t.Fatalf("mutation or incomplete path admitted: %s", path)
 		}
 	}
-	for _, path := range []string{"/api/comments", "/api/child-tab-config/fixture", "/api/view-field-settings/article-section-defaults", "/api/admin/ui-feature-flags", "/api/asset-linking/status", "/config.json", "/api/user-filterbar-preference", "/api/filterbar-section-layout", "/api/view-field-sets", "/rss.xml"} {
+	for _, path := range []string{"/api/comments", "/api/child-tab-config/fixture", "/api/view-field-settings/article-section-defaults", "/api/admin/ui-feature-flags", "/api/asset-linking/status", "/config.json", "/api/user-filterbar-preference", "/api/filterbar-section-layout", "/api/view-field-sets", "/rss.xml", "/rss-all.xml"} {
 		for _, method := range []string{"GET", "HEAD", "POST", "PATCH", "DELETE"} {
 			called, verified := false, false
 			h := Guard(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { called = true }), func(context.Context) error { verified = true; return nil })

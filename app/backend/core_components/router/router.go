@@ -179,6 +179,9 @@ func RegisterRoutes(frontendDir string, storagePath string) {
 	functionRegisterHandler("/api/admin/openai-api-key", saveOpenAIAPIKeyHandler, "router.saveOpenAIAPIKeyHandler", http.MethodPost)
 	functionRegisterHandler("/api/admin/provider-api-key", saveProviderAPIKeyHandler, "router.saveProviderAPIKeyHandler", http.MethodPost)
 	functionRegisterHandler("/sitemap.xml", sitemapHandler, "router.sitemapHandler", http.MethodGet)
+	// Both feeds share one handler name, and the function inventory keeps the address
+	// registered last (system_functions.url_route_endpoint), so /rss.xml comes second.
+	functionRegisterHandler(publicFeedAllPath, publicFeedHandler, "router.publicFeedHandler", http.MethodGet)
 	functionRegisterHandler(publicFeedPath, publicFeedHandler, "router.publicFeedHandler", http.MethodGet)
 	functionRegisterHandler("/datasets/", datasetsRedirectHandler, "router.datasetsRedirectHandler", http.MethodGet)
 	functionRegisterHandler("/admin/", adminHandler, "router.adminHandler", http.MethodGet)

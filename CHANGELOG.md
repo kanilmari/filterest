@@ -26,6 +26,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - A dataset can have its own share image in its header settings; its pages and its articles without their own picture preview it before the site's share image (K68). Database 9.13.14 lets the dataset image registry hold it.
 - An article opened beside the result list is centered together with the list, with equal empty space on both sides, and is at most 840 px wide instead of 1200 px. Single-column and image-first article views are unchanged.
 - The site's RSS feed lists only its articles: the information pages (About, contact, cookies, privacy notice) are left out on every site. They keep their pages, their place in the sitemap and, where dated, their own feed.
+- A second site feed, `/rss-all.xml`, lists the articles together with the information pages, as the site feed did before. It takes the same language choice as `/rss.xml`.
 
 ## [9.6.24] - 2026-12-07
 

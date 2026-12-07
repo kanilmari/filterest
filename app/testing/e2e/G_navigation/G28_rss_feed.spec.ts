@@ -1,6 +1,6 @@
 // G28_rss_feed.spec.ts
 // Proves the RSS feed against the running application: a readable document whose links open and that pages lead to.
-// Connects /rss.xml (router/public_feed.go) with Home's head and the plain article pages' feed links.
+// Connects /rss.xml and /rss-all.xml (router/public_feed.go) with Home's head and the plain article pages' feed links.
 // Uses only what a signed-out visitor may read; skips where the site has no feed.
 import { test, expect, type Page } from '@playwright/test';
 
@@ -168,4 +168,29 @@ test('the site feed leaves out the information pages', async ({ page }) => {
     test.skip(!pages.items.some(item => item.date >= oldest), 'no information page is new enough to be in the site feed here');
     const listed = new Set(site.items.map(item => item.guid));
     expect(pages.items.filter(item => listed.has(item.guid)).map(item => item.title)).toEqual([]);
+});
+
+// Owner decision K109: /rss-all.xml is the site feed with the information pages,
+// built by the same code, so it shares the language, the order and the refusals.
+test('the site feed with the information pages has an address of its own', async ({ page }) => {
+    test.skip(!await feedIsExpected(page), 'this installation keeps search engines out, so it has no feed');
+    const all = await readFeed(page, '/rss-all.xml');
+    const site = await readFeed(page, '/rss.xml');
+    expect(new URL(all.self).pathname).toBe('/rss-all.xml');
+    expect(all.language).toBe(site.language);
+    expect(all.items.length).toBeLessThanOrEqual(40);
+    const dates = all.items.map(item => item.date);
+    expect(dates).toEqual([...dates].sort((first, second) => second - first));
+    // Whatever either part lists newer than this feed's oldest item is in this feed too.
+    const oldest = all.items.length < 40 ? -Infinity : Math.min(...dates);
+    const listed = new Set(all.items.map(item => item.guid));
+    const missing = (items: FeedItem[]) => items.filter(item => item.date > oldest && !listed.has(item.guid)).map(item => item.title);
+    expect(missing(site.items)).toEqual([]);
+    if ((await page.request.get('/rss.xml?dataset=system_about')).status() !== 404) {
+        expect(missing((await readFeed(page, '/rss.xml?dataset=system_about')).items)).toEqual([]);
+    }
+    // One dataset has one feed, under /rss.xml.
+    const dataset = await page.request.get('/rss-all.xml?dataset=no_such_dataset', { maxRedirects: 0 });
+    expect(dataset.status()).toBe(301);
+    expect(dataset.headers()['location']).toBe('/rss.xml?dataset=no_such_dataset');
 });

@@ -227,6 +227,43 @@ func TestPublicFeedLeavesOutTheSitesInformationPages(t *testing.T) {
 	}
 }
 
+// /rss-all.xml is what /rss.xml was before K73: the articles and the information
+// pages, newest first (owner decision K109). An item keeps its identity in both,
+// and one dataset's feed keeps one address.
+func TestPublicFeedWithInformationPagesHasAnAddressOfItsOwn(t *testing.T) {
+	site := setupPublicFeed(t)
+	site.undated["system_about"] = false
+	site.articles["app_travel_info"] = []system_table_tools.PublicArticle{feedArticle(401, minutesAgo(10))}
+	site.articles["system_about"] = []system_table_tools.PublicArticle{feedArticle(3, minutesAgo(1)), feedArticle(2, minutesAgo(20))}
+
+	for target, want := range map[string][]string{
+		"/rss-all.xml":         {"9/3", "7/401", "9/2"},
+		"/rss-all.xml?lang=fi": {"9/3/fi", "7/401/fi", "9/2/fi"},
+		"/rss.xml":             {"7/401"},
+	} {
+		response := openFeed(t, target)
+		if got := feedIDs(parseFeed(t, response)); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s items = %v, want %v", target, got, want)
+		}
+		self := `<atom:link href="` + sitemapTestBaseURL + strings.ReplaceAll(target, "&", "&amp;") + `" rel="self"`
+		if !strings.Contains(response.Body.String(), self) {
+			t.Errorf("%s does not name itself:\n%s", target, response.Body.String())
+		}
+	}
+	for target, want := range map[string]string{
+		"/rss-all.xml?dataset=travel_deals&lang=fi": "/rss.xml?dataset=travel_deals&lang=fi",
+		"/rss-all.xml?dataset=about":                "/rss.xml?dataset=about",
+		"/rss-all.xml?dataset=":                     "/rss.xml?dataset=",
+	} {
+		if response := openFeed(t, target); response.Code != http.StatusMovedPermanently || response.Header().Get("Location") != want {
+			t.Errorf("%s = %d %q, want %s", target, response.Code, response.Header().Get("Location"), want)
+		}
+	}
+	if response := openFeed(t, "/rss-all.xml?lang=sv"); response.Code != http.StatusNotFound {
+		t.Errorf("an unpublished language = %d, want 404", response.Code)
+	}
+}
+
 func TestPublicFeedEqualTimesKeepOneOrder(t *testing.T) {
 	site := setupPublicFeed(t)
 	same := minutesAgo(5)
@@ -549,9 +586,10 @@ func TestPublicFeedDoesNotExistWhereSearchEnginesAreKeptOut(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			site := setupPublicFeed(t)
 			change(t)
-			response := openFeed(t, "/rss.xml")
-			if response.Code != http.StatusNotFound || len(site.reads) != 0 {
-				t.Fatalf("status %d reads %v", response.Code, site.reads)
+			for _, target := range []string{"/rss.xml", "/rss-all.xml", "/rss-all.xml?dataset=travel_deals"} {
+				if response := openFeed(t, target); response.Code != http.StatusNotFound || len(site.reads) != 0 {
+					t.Fatalf("%s: status %d reads %v", target, response.Code, site.reads)
+				}
 			}
 		})
 	}

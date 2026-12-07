@@ -117,7 +117,7 @@ func TestOnlyPagesAreLedToTheSite(t *testing.T) {
 		"/api/unknown", "/api", "/storage/unknown", "/frontend/unknown", "/frontend/root_handler_fixture.css", "/system/unknown", "/health", "/health/",
 		"/apps/unknown", "/components/unknown", "/admin/", "/admin", "/admin/permissions", "/login", "/login/", "/first-run",
 		"/.well-known/acme-challenge/token", "/.well-known/security.txt", "/.site_root", "/.site_root/", "/.site_root/styles/site.css", "/.git/config",
-		"/robots.txt", "/sitemap.xml", "/rss.xml", "/favicon.ico", "/root_handler_fixture.css", "/logo.png", "/service_catalog/file.jpg", "/wp-login.php",
+		"/robots.txt", "/sitemap.xml", "/rss.xml", "/rss-all.xml", "/favicon.ico", "/root_handler_fixture.css", "/logo.png", "/service_catalog/file.jpg", "/wp-login.php",
 	} {
 		for _, method := range []string{http.MethodGet, http.MethodHead} {
 			if response := openAt(mux, method, wwwTestTwin, target); leadsToTheSite(response) {

@@ -151,6 +151,10 @@ articles in the visitor's menu, read as the signed-out visitor like the sitemap.
 The site's information pages (About: the site, contact, cookies, the privacy
 notice) are left out of it (owner decision K73); they keep their pages, their
 place in the sitemap and, where their rows are dated, a feed of their own.
+`/rss-all.xml` is the same feed with the information pages included (K109),
+built by the same code with the same languages, caching and refusals; its
+`?dataset=` leads to that dataset's one feed under `/rss.xml`, and page heads
+keep naming `/rss.xml`.
 `?dataset=` names one dataset and `?lang=` a published language; without it the
 feed is in the site's default language, and neither cookies nor the browser's
 language change it. An item carries the title, the article's canonical address,

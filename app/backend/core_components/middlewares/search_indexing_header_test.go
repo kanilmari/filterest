@@ -29,6 +29,8 @@ func TestSearchIndexingHeaderMarksDataAndSignInResponses(t *testing.T) {
 		{"/rss.xml", "noindex"},
 		{"/rss.xml?dataset=travel_deals&lang=fi", "noindex"},
 		{"/rss.xml-notes", ""},
+		{"/rss-all.xml", "noindex"},
+		{"/rss-all.xml?lang=fi", "noindex"},
 		{"/robots.txt", ""},
 		{"/storage/10007/159/original/10007_159_177.jpg", ""},
 		{"/apiary", ""},

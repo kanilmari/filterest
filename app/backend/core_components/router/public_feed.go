@@ -1,5 +1,5 @@
 // public_feed.go
-// Serves the site's RSS feed (/rss.xml): the newest articles a signed-out visitor may read.
+// Serves the site's RSS feeds (/rss.xml, /rss-all.xml): the newest articles a signed-out visitor may read.
 // Between the visitor reader (system_table_tools) and feed readers, next to the sitemap and the plain article pages.
 // Exists so a reader can follow a site's new articles without opening the application.
 package router
@@ -29,7 +29,13 @@ import (
 	"easelect/backend/core_components/system_table_tools"
 )
 
-const publicFeedPath = "/rss.xml"
+// The site's two feeds: its articles (publicFeedPath), and the same with its
+// information pages (publicFeedAllPath, owner decisions K73 and K109). A
+// dataset's own feed is one address, publicFeedPath with ?dataset=.
+const (
+	publicFeedPath    = "/rss.xml"
+	publicFeedAllPath = "/rss-all.xml"
+)
 
 // publicFeedItemLimit is how many articles one feed carries.
 const publicFeedItemLimit = 40
@@ -101,14 +107,15 @@ type rssGUID struct {
 	Value       string `xml:",chardata"`
 }
 
-// publicFeedAddress is the feed's own address: the site's, or one dataset's, in
-// the site's default language or in an explicit published one.
-func publicFeedAddress(datasetName, addressLanguage string) string {
+// publicFeedAddress is a feed's own address: one of the site's two (path), or
+// one dataset's, in the site's default language or in an explicit published one.
+func publicFeedAddress(path, datasetName, addressLanguage string) string {
 	query := url.Values{}
 	if datasetName != "" {
+		path = publicFeedPath
 		query.Set("dataset", datasetName)
 	}
-	return withAddressLanguage(publicFeedPath, addressLanguage, query)
+	return withAddressLanguage(path, addressLanguage, query)
 }
 
 // publicFeedAddressFor is the feed a page names in its head: the one in the page's own language.
@@ -116,12 +123,14 @@ func publicFeedAddressFor(datasetName, pageLanguage string, languages lang.PageL
 	if !languages.Publishes(pageLanguage) {
 		pageLanguage = ""
 	}
-	return publicFeedAddress(datasetName, pageLanguage)
+	return publicFeedAddress(publicFeedPath, datasetName, pageLanguage)
 }
 
-// publicFeedHandler answers /rss.xml: the newest articles of every dated dataset
-// in the visitor's menu except the site's information pages (About, owner
-// decision K73), or of the one ?dataset= names, in the language ?lang=
+// publicFeedHandler answers the site's two feeds. /rss.xml carries the newest
+// articles of every dated dataset in the visitor's menu except the site's
+// information pages (About, owner decision K73); /rss-all.xml carries those too
+// (K109). ?dataset= names one dataset's feed instead, which has one address:
+// /rss-all.xml leads to the /rss.xml one. A feed is in the language ?lang=
 // names or else the site's default language. Cookies and the browser's language
 // never change an answer. Everything is read as the signed-out visitor on every
 // request and nothing is stored, so an article whose rights change is gone from
@@ -131,7 +140,7 @@ func publicFeedAddressFor(datasetName, pageLanguage string, languages lang.PageL
 // A dataset is dated when the visitor sees the creation instant its newest-first
 // order uses. No date is guessed, so any other dataset has no feed. Rows without
 // that date, dated in the future or without a title in the feed's language are left out.
-// Like /sitemap.xml, the address always belongs to the feed: no alias carries a dot.
+// Like /sitemap.xml, the addresses always belong to the feeds: no alias carries a dot.
 func publicFeedHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	ctx, cancel := context.WithTimeout(r.Context(), publicFeedBudget)
@@ -156,6 +165,16 @@ func publicFeedHandler(w http.ResponseWriter, r *http.Request) {
 	if query.Has("lang") && !languages.Publishes(addressLanguage) {
 		http.NotFound(w, r)
 		return
+	}
+	sitePath := publicFeedPath
+	if r.URL.Path == publicFeedAllPath {
+		sitePath = publicFeedAllPath
+		if query.Has("dataset") {
+			// One dataset has one feed, under /rss.xml, which also refuses an empty or unknown name.
+			target := withAddressLanguage(publicFeedPath, addressLanguage, url.Values{"dataset": {query.Get("dataset")}})
+			http.Redirect(w, r, target, http.StatusMovedPermanently)
+			return
+		}
 	}
 
 	select {
@@ -185,11 +204,11 @@ func publicFeedHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if name != dataset.PreferredName {
-			http.Redirect(w, r, publicFeedAddress(dataset.PreferredName, addressLanguage), http.StatusMovedPermanently)
+			http.Redirect(w, r, publicFeedAddress(publicFeedPath, dataset.PreferredName, addressLanguage), http.StatusMovedPermanently)
 			return
 		}
 		only, datasets = &dataset, []system_table_tools.PublicArticleDataset{dataset}
-	} else {
+	} else if sitePath == publicFeedPath {
 		// The site's feed is its news: the information pages stay out of it (K73).
 		datasets = slices.DeleteFunc(slices.Clone(datasets), system_table_tools.PublicArticleDataset.InformationPages)
 	}
@@ -215,7 +234,7 @@ func publicFeedHandler(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	document, err := xml.MarshalIndent(buildPublicFeed(r.WithContext(ctx), only, texts, entries, languages, feedLanguage, addressLanguage), "", "  ")
+	document, err := xml.MarshalIndent(buildPublicFeed(r.WithContext(ctx), sitePath, only, texts, entries, languages, feedLanguage, addressLanguage), "", "  ")
 	if err != nil {
 		log.Printf("\033[31m[publicFeedHandler] encode: %v\033[0m", err)
 		publicFeedUnavailable(w, 300)
@@ -440,9 +459,10 @@ func publicFeedPrecedes(first, second *publicFeedStream) bool {
 	return first.dataset.TableUID < second.dataset.TableUID
 }
 
-// buildPublicFeed prints the entries as an RSS 2.0 document. It depends only on
-// the entries and the site's own texts, so an unchanged feed has unchanged bytes.
-func buildPublicFeed(r *http.Request, only *system_table_tools.PublicArticleDataset, texts publicFeedTexts, entries []publicFeedEntry,
+// buildPublicFeed prints the entries as an RSS 2.0 document; sitePath names which
+// of the site's two feeds it is. It depends only on the entries and the site's
+// own texts, so an unchanged feed has unchanged bytes.
+func buildPublicFeed(r *http.Request, sitePath string, only *system_table_tools.PublicArticleDataset, texts publicFeedTexts, entries []publicFeedEntry,
 	languages lang.PageLanguages, feedLanguage, addressLanguage string) rssDocument {
 	baseURL := resolveBaseURL(r)
 	siteName := resolvePageSiteName(r)
@@ -450,7 +470,7 @@ func buildPublicFeed(r *http.Request, only *system_table_tools.PublicArticleData
 		Title: siteName, Link: baseURL + withAddressLanguage("/", addressLanguage, nil),
 		Description: texts.newest + " — " + siteName,
 		Language:    feedLanguage, TTL: 15,
-		Self: rssSelf{Href: baseURL + publicFeedAddress("", addressLanguage), Rel: "self", Type: "application/rss+xml"},
+		Self: rssSelf{Href: baseURL + publicFeedAddress(sitePath, "", addressLanguage), Rel: "self", Type: "application/rss+xml"},
 	}
 	if only != nil {
 		channel.Title = composeBrowserTabTitle("", texts.title, siteName)
@@ -459,7 +479,7 @@ func buildPublicFeed(r *http.Request, only *system_table_tools.PublicArticleData
 		if channel.Description == "" {
 			channel.Description = channel.Title
 		}
-		channel.Self.Href = baseURL + publicFeedAddress(only.PreferredName, addressLanguage)
+		channel.Self.Href = baseURL + publicFeedAddress(publicFeedPath, only.PreferredName, addressLanguage)
 	}
 	channel.Title, channel.Description = feedText(channel.Title), feedHTML(channel.Description)
 	host := baseURL
