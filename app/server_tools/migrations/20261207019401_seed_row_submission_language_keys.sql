@@ -2,7 +2,7 @@
 -- Seeds the two refusals of a resent new-row save in Finnish and English (#194).
 -- Connects the add-row receipt refusals with the request pipeline's reason key.
 -- Preserve previously authored nonblank translations on update and replay.
--- VERSION_DB: 9.13.19
+-- VERSION_DB: 9.13.18
 -- VERSION_DB_OWNER: 20261207019409_record_database_release_row_submission_receipts.sql
 WITH copy(lang_key, fi, en) AS (VALUES
     ('row_submission_attempt_conflict',

@@ -8046,6 +8046,52 @@ WHERE NOT EXISTS (
       AND existing.language_code = resolved.language_code
 );
 
+-- 20261207019401_seed_row_submission_language_keys.sql
+-- Seeds the two refusals of a resent new-row save in Finnish and English (#194).
+-- Connects the add-row receipt refusals with the request pipeline's reason key.
+-- Preserve previously authored nonblank translations on update and replay.
+-- VERSION_DB: 9.13.18
+-- VERSION_DB_OWNER: 20261207019409_record_database_release_row_submission_receipts.sql
+WITH copy(lang_key, fi, en) AS (VALUES
+    ('row_submission_attempt_conflict',
+     'Tämä lomake on jo tallennettu toisenlaisella sisällöllä. Sulje lomake ja tarkista rivi taulukosta.',
+     'This form was already saved with different content. Close the form and check the row in the table.'),
+    ('row_submission_attempt_in_progress',
+     'Lomakkeen edellinen tallennus on vielä kesken. Odota hetki ja tallenna uudelleen.',
+     'The previous save of this form is still in progress. Wait a moment and save again.')
+), written AS (
+    INSERT INTO public.system_lang_keys AS existing (lang_key, fi, en, creation_spec)
+    SELECT lang_key, fi, en, 'Add-row form: refusal of a resent save (#194).' FROM copy
+    ON CONFLICT (lang_key) DO UPDATE
+    SET fi = CASE WHEN NULLIF(btrim(existing.fi), '') IS NULL THEN EXCLUDED.fi ELSE existing.fi END,
+        en = CASE WHEN NULLIF(btrim(existing.en), '') IS NULL THEN EXCLUDED.en ELSE existing.en END
+    WHERE NULLIF(btrim(existing.fi), '') IS NULL OR NULLIF(btrim(existing.en), '') IS NULL
+    RETURNING id, lang_key, fi, en
+), served AS (
+    SELECT * FROM written UNION ALL
+    SELECT k.id, k.lang_key, k.fi, k.en FROM public.system_lang_keys k JOIN copy USING (lang_key)
+    WHERE k.id NOT IN (SELECT id FROM written)
+)
+INSERT INTO public.system_lang_key_translations AS existing
+    (lang_key_id, language_code, translation, source_kind, review_status)
+SELECT s.id, translated.language_code, translated.translation, 'manual', 'approved'
+FROM served s
+CROSS JOIN LATERAL (VALUES ('fi', s.fi), ('en', s.en)) AS translated(language_code, translation)
+JOIN public.system_languages language ON language.language_code = translated.language_code
+WHERE NULLIF(btrim(translated.translation), '') IS NOT NULL
+ON CONFLICT (lang_key_id, language_code) DO UPDATE
+SET translation = EXCLUDED.translation, source_kind = EXCLUDED.source_kind, review_status = EXCLUDED.review_status
+WHERE NULLIF(btrim(existing.translation), '') IS NULL;
+
+INSERT INTO public.system_lang_key_sources
+    (lang_key_id, source_type, source_high, source_low, usage_explanation, last_seen)
+SELECT keys.id, 'code', 'backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_create/add_row_submission_receipt.go', '', source.explanation, CURRENT_DATE
+FROM public.system_lang_keys keys
+JOIN (VALUES
+    ('row_submission_attempt_conflict', 'Refusal when a resent add-row save carries the attempt id of an earlier save with other content.'),
+    ('row_submission_attempt_in_progress', 'Refusal when a resent add-row save gives up waiting for the first attempt with the same id.')
+) AS source(lang_key, explanation) ON source.lang_key = keys.lang_key
+ON CONFLICT (lang_key_id, source_type, source_high) DO NOTHING;
 -- Schema above is imported before registry seeds. This copy follows the
 -- language seeds; upgrades run the complete migration in one transaction.
 WITH authored(lang_key,fi,en,ch,yue) AS (VALUES
@@ -12086,7 +12132,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -12379,9 +12425,12 @@ BEGIN
       ('20261207011140_remove_row_group_memberships_of_deleted_rows.sql', 'a5f0b26f571d33d13cd18872e28419de22737697745216155152b5f6944b9283', 'bootstrap_baseline', 'bootstrap'),
       ('20261207011142_remove_access_rules_of_deleted_rows.sql', 'b681e0397f1a3bf79db13255e5d309f8237ba293ccb91ba2ecc412f2ded0a444', 'bootstrap_baseline', 'bootstrap'),
       ('20261207011145_bind_comments_and_chats_to_dataset_identity.sql', 'cfd060d6b4d80d20188f5d3d71e47dd0758605da18378b8f69fba4ecca05ced5', 'bootstrap_baseline', 'bootstrap'),
-      ('20261207011199_record_database_release_privacy_retention.sql', 'f255a42b1f21ef5410e6fb96db2e8e91a37a2037063af6cdc73244814e35aac5', 'bootstrap_baseline', 'bootstrap')
+      ('20261207011199_record_database_release_privacy_retention.sql', 'f255a42b1f21ef5410e6fb96db2e8e91a37a2037063af6cdc73244814e35aac5', 'bootstrap_baseline', 'bootstrap'),
+      ('20261207019400_create_row_submission_receipts.sql', 'c77767ae1d0c0481d9704de9dc963ceb1135609e46bfc4909e9046886beea37f', 'bootstrap_baseline', 'bootstrap'),
+      ('20261207019401_seed_row_submission_language_keys.sql', '00dc9caa22856762bfa55ba4c0ea08c87a6cca2a9ad51ce4980b7a9a95269819', 'bootstrap_baseline', 'bootstrap'),
+      ('20261207019409_record_database_release_row_submission_receipts.sql', '3617de2ea5b99e9c79c832c6c739ac052ddb3ea3b171dd42899bb65f1b53d006', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.17', 'Filterest generated public bootstrap');
+    VALUES ('9.13.18', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;

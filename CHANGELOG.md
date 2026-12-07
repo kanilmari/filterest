@@ -23,7 +23,9 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 ## [Unreleased]
 
 - Docker installations can select `FILTEREST_LOG_DRIVER=journald` in `keys/docker.env` for both application and database logs, with age retention owned by the host journal. Empty keeps the engine default; other values are refused before setup/start/update-preflight changes settings or containers, and Compose receives the checked value. Applying or rolling back the driver requires a controlled recreation of both containers; removed container logs cannot be recovered by reverting the setting (#178/K624).
-- Pressing Add again after a failed or unanswered save no longer creates a second row or picture. The add-row form sends one attempt id until a save is confirmed; the server keeps a receipt per signed-in person and answers a resend of a save that already succeeded with the first row, refuses the same id with changed content, and saves normally when the first attempt did not commit (#194). Database 9.13.19 (provisional) adds the receipt table.
+- Pressing Add again after a failed or unanswered save no longer creates a second row or picture. The add-row form sends one attempt id until a save is confirmed; the server keeps a receipt per signed-in person and answers a resend of a save that already succeeded with the first row, refuses the same id with changed content, and saves normally when the first attempt did not commit (#194). Requires database version 9.13.18, which adds the receipt table.
+- The readiness and instance status reports (`/system/ready`, `/system/instance-status`) say `startup_maintenance_complete` once the deferred startup maintenance has finished, so a backup can wait until no media files are being written. Readiness and traffic handling are unchanged.
+- A recovery backup reads the database properties it records with one read-only query instead of a temporary function, so taking the backup no longer writes to the database and its quiet-moment check holds. A missing or unsafe input file is refused before the application stops.
 
 ## [9.6.26] - 2026-12-07
 

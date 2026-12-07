@@ -19,11 +19,11 @@ import (
 const SourceSchema = "9.13.10"
 const Mode = "standby-" + SourceSchema
 
-const CurrentSchema = "9.13.17"
+const CurrentSchema = "9.13.18"
 
 // acceptedSchemas lists every reviewed reader schema by name. A new database
 // version is added here explicitly; no pattern or range admits one.
-var acceptedSchemas = [...]string{SourceSchema, "9.13.11", "9.13.12", "9.13.13", CurrentSchema}
+var acceptedSchemas = [...]string{SourceSchema, "9.13.11", "9.13.12", "9.13.13", "9.13.17", CurrentSchema}
 
 type configuration struct {
 	mode, schema, expires string

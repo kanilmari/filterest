@@ -3,7 +3,7 @@
 -- Connects the add-row form's attempt id with the row its first successful save created.
 -- Exists so a resend after a lost reply returns that row instead of saving it again.
 -- The receipt holds identifiers and a content fingerprint only, never the saved content.
--- VERSION_DB: 9.13.19
+-- VERSION_DB: 9.13.18
 -- VERSION_DB_OWNER: 20261207019409_record_database_release_row_submission_receipts.sql
 -- COMPLETION_MARKER: row_submission_receipts_table
 

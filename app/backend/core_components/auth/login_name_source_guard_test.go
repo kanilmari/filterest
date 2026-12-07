@@ -49,6 +49,7 @@ func collectLoginNameSourceGuardFindings(appRoot string) ([]string, error) {
 		"server_tools/versioning/schema_snapshots/db-9.13.12.sql":                   "reviewed function-path-only DB release; schema bytes identical to public bootstrap",
 		"server_tools/versioning/schema_snapshots/db-9.13.13.sql":                   "reviewed dataset share image role DB release (K68); no new login-name access; matches public_bootstrap/schema.sql",
 		"server_tools/versioning/schema_snapshots/db-9.13.17.sql":                   "reviewed Japanese language, strict administrator rule and row updated times DB release (#185, K94, #1041), with privacy retention (K111-K113); K94 moved name protections byte for byte to their own helper; matches public_bootstrap/schema.sql",
+		"server_tools/versioning/schema_snapshots/db-9.13.18.sql":                   "reviewed new-row save receipts DB release (#194); no new login-name access; matches public_bootstrap/schema.sql",
 		"backend/core_components/startup/reserved_test_users.go":                    "exact reserved fixture reconciliation",
 		"backend/core_components/auth/register.go":                                  "registration refusal language keys",
 		"backend/core_components/auth/registration_account.go":                      "validated registration writer and duplicate check",
