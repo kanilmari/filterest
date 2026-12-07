@@ -42,7 +42,10 @@ func defaultViewTestRequest(t *testing.T, db *sql.DB, user int, body string) *ht
 
 func TestDatasetDefaultViewAuthorizationValidationAndReadbackPostgres(t *testing.T) {
 	db := frontPageDisposableDB(t)
+	// User 42 is the administrator: the administrators group, an open account
+	// and administrator access, as the administrator rule requires.
 	frontPageExec(t, db, `UPDATE system_users SET admin_access_allowed=true WHERE id=42;
+	 INSERT INTO system_user_group_memberships(user_id,group_id) VALUES(42,1);
 	 DELETE FROM system_group_table_func_rights rights USING system_functions functions
 	 WHERE rights.function_id=functions.id AND rights.user_group_id=2 AND functions.url_route_endpoint='/ui/view/card';
 	 INSERT INTO public.system_column_details(table_uid,column_name,data_type,co_number)

@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/permissions"
@@ -440,15 +441,10 @@ func viewFieldSetMemberNames(q dbutils.Querier, fieldSetID int64, viewKey string
 	return columns, rows.Err()
 }
 
+// viewFieldSetUserIsAdmin decides who may edit site-wide field sets, article
+// presentations and section defaults: an administrator under the one rule.
 func viewFieldSetUserIsAdmin(q dbutils.Querier, userID int64) (bool, error) {
-	var isAdmin bool
-	err := q.QueryRow(`SELECT EXISTS (
-		SELECT 1
-		FROM public.system_user_group_memberships AS memberships
-		JOIN public.system_user_groups AS groups ON groups.id = memberships.group_id
-		WHERE memberships.user_id = $1 AND groups.name = 'admins'
-	)`, userID).Scan(&isAdmin)
-	return isAdmin, err
+	return administrator_rule.IsAdministrator(q, int(userID))
 }
 
 var errViewFieldSetDatasetForbidden = errors.New("dataset read access denied")
@@ -597,4 +593,20 @@ func personalViewFieldSetOwner(userID int64) sql.NullInt64 {
 		return sql.NullInt64{}
 	}
 	return sql.NullInt64{Int64: userID, Valid: true}
+}
+
+// requestIsAdministrator answers the administrator rule for this request's
+// signed-in user inside a handler that already holds the request transaction.
+// The pipeline decided the rule earlier on this same request (the administrator
+// gate reads it, and the request actor confirms any administrator claim with
+// it, never the cookie alone), so that answer is reused: reading it again
+// through the main pool would take a second connection from the pool the
+// transaction holds, and the transaction itself may be on the basic pool (a
+// request about app_service_catalog), which cannot read account rows. Without
+// an attached actor for this user the rule is read through q.
+func requestIsAdministrator(r *http.Request, q administrator_rule.Querier, userID int) (bool, error) {
+	if actor, ok := dbutils.GetRequestActorContext(r.Context()); ok && actor.UserID == userID {
+		return actor.IsAdmin, nil
+	}
+	return administrator_rule.IsAdministrator(q, userID)
 }

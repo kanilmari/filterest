@@ -4,7 +4,11 @@
 // Exists so stale browser navigation cannot reveal a newly hidden dataset.
 package dataset_visibility
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"easelect/backend/core_components/administrator_rule"
+)
 
 type rowQuerier interface {
 	QueryRow(query string, args ...interface{}) *sql.Row
@@ -19,15 +23,13 @@ func HiddenForUser(db rowQuerier, datasetName string, userID int) (bool, error) 
 	return hidden, err
 }
 
-const hiddenForUserQuery = `
+// Only an administrator under the one administrator rule sees a hidden dataset.
+var hiddenForUserQuery = `
  SELECT EXISTS (
   SELECT 1 FROM public.system_db_tables AS dataset
   WHERE dataset.table_name = $1
     AND COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'
     AND dataset.ui_hidden = TRUE
-    AND NOT EXISTS (
-     SELECT 1 FROM public.system_user_group_memberships AS membership
-     WHERE membership.user_id = $2 AND membership.group_id = 1
-    )
+    AND NOT ` + administrator_rule.Condition("$2") + `
  )
 `

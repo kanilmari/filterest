@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	esessions "easelect/backend/core_components/sessions"
 	"github.com/gorilla/sessions"
 )
@@ -86,7 +87,7 @@ func (c *kindNavigationConn) QueryContext(_ context.Context, q string, args []dr
 			"COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'",
 			"dataset.table_uid > 0",
 			"NOT dataset.ui_hidden OR EXISTS",
-			"admin.user_id = $1 AND admin.group_id = 1",
+			administrator_rule.Condition("$1"),
 		} {
 			if !strings.Contains(q, clause) {
 				c.t.Fatal("catalogue missing read/visibility proof", clause, q)

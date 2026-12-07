@@ -1,9 +1,10 @@
 // verified_actor_role.go
-// Confirms a session's administrator claim against current group membership.
+// Confirms a session's administrator claim against the current administrator rule.
 // Bridges the role string stored in a signed session and the authoritative
-// group-membership reader owned by the core_components package.
-// Exists so taking a person out of the administrator group ends their
-// administrator access on the next request instead of when their session ends.
+// administrator reader owned by the core_components package.
+// Exists so closing an account, turning administrator access off or leaving the
+// administrators group ends administrator access on the next request, not when
+// the session ends.
 package dbutils
 
 import (
@@ -13,10 +14,12 @@ import (
 	"github.com/gorilla/sessions"
 )
 
-// AdminMembershipConfirmer answers whether one user is in the administrator
-// group right now. Only the core_components package can read that membership,
-// and it already imports this package, so the reader is registered here at
-// start-up instead of being imported directly.
+// AdminMembershipConfirmer answers whether one user is an administrator right
+// now under administrator_rule: in the administrators group, with an open
+// account and administrator access. (The name predates the two account facts.)
+// Only the core_components package can read the database, and it already
+// imports this package, so the reader is registered here at start-up instead of
+// being imported directly.
 type AdminMembershipConfirmer func(userID int) (bool, error)
 
 var adminMembershipConfirmer = struct {
@@ -60,14 +63,15 @@ func confirmAdminMembership(userID int) (AdminMembershipConfirmer, bool) {
 //
 // The role is written into the session once, when the person signs in. Every
 // request that decides access from that stored string would keep honouring an
-// administrator who has since been removed from the administrator group, for as
-// long as their session lives. So an administrator claim is confirmed against
-// the current membership on each request, and only an administrator claim: a
+// administrator whose account has since been closed, whose administrator access
+// has been turned off, or who has left the administrators group, for as long as
+// their session lives. So an administrator claim is confirmed against the
+// current rule on each request, in one read, and only an administrator claim: a
 // guest or basic role needs no database round trip and cannot widen access.
 //
-// A claim that cannot be confirmed does not pass. A membership read that fails
-// is treated as "not an administrator", because the alternative would turn a
-// database error into an access grant.
+// A claim that cannot be confirmed does not pass. A read that fails is treated
+// as "not an administrator", because the alternative would turn a database
+// error into an access grant.
 func EffectiveUserRole(userID int, sessionRole string) string {
 	if sessionRole != "admin" {
 		return sessionRole
@@ -87,11 +91,11 @@ func EffectiveUserRole(userID int, sessionRole string) string {
 
 	isAdmin, err := confirm(userID)
 	if err != nil {
-		log.Printf("\033[31merror: could not confirm administrator group membership for user %d: %v; treating the request as basic\033[0m", userID, err)
+		log.Printf("\033[31merror: could not confirm the administrator rule for user %d: %v; treating the request as basic\033[0m", userID, err)
 		return "basic"
 	}
 	if !isAdmin {
-		log.Printf("\033[33mwarning: user %d holds a session that claims the administrator role but is no longer in the administrator group; treating the request as basic\033[0m", userID)
+		log.Printf("\033[33mwarning: user %d holds a session that claims the administrator role but is no longer an administrator (group, open account and administrator access are all required); treating the request as basic\033[0m", userID)
 		return "basic"
 	}
 	return "admin"

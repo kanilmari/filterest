@@ -19,7 +19,7 @@ func TestSetAuthenticatedSessionIdentityStoresResolvedUserRole(t *testing.T) {
 	origGuest := backend.DbGuest
 	origAdmin := backend.DbAdmin
 	origConfidential := backend.DbConfidential
-	database := openCredentialMockDB(t, credentialMockConfig{adminGroupMember: true, authGeneration: 7})
+	database := openCredentialMockDB(t, credentialMockConfig{adminGroupMember: true, adminAllowed: true, authGeneration: 7})
 	backend.DbGuest = database
 	backend.DbAdmin = nil
 	backend.DbConfidential = database

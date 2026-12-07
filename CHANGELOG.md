@@ -27,6 +27,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - An article opened beside the result list is centered together with the list, with equal empty space on both sides, and is at most 840 px wide instead of 1200 px. Single-column and image-first article views are unchanged.
 - The site's RSS feed lists only its articles: the information pages (About, contact, cookies, privacy notice) are left out on every site. They keep their pages, their place in the sitemap and, where dated, their own feed.
 - A second site feed, `/rss-all.xml`, lists the articles together with the information pages, as the site feed did before. It takes the same language choice as `/rss.xml`.
+- An administrator is a member of the administrator group whose account is open and whose administrator access is on, decided by one rule read from the database on every request. Closing an account or turning administrator access off now also ends hidden-dataset visibility, translation and shared field-set editing, development permission recovery and the administrator role of an open session, as account editing and application updates already required. Every current administrator on the production sites already meets the rule. Rights granted to the administrator group through ordinary dataset permissions are unchanged. There is no new database migration.
 
 ## [9.6.24] - 2026-12-07
 

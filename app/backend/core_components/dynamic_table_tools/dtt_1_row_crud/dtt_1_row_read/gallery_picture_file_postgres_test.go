@@ -67,6 +67,8 @@ INSERT INTO note_rows SELECT n, 'Note ' || n, n FROM generate_series(1, 11) n;
 INSERT INTO plain_rows VALUES (1, 'Plain', '26_1_1.png');
 INSERT INTO system_row_access_rules(table_uid, action_id, row_id, user_id, effect) VALUES (22, 1, 102, 43, 'deny'), (22, 1, 102, 1, 'deny');
 INSERT INTO system_user_group_memberships VALUES (43, 1), (44, 1), (1, 1);
+-- User 44 is the administrator: the administrator rule also needs administrator access.
+UPDATE system_users SET admin_access_allowed = true WHERE id = 44;
 INSERT INTO system_group_table_func_rights SELECT 1, f, t FROM (VALUES (1), (2)) x(f) CROSS JOIN (VALUES (23), (24), (25), (26)) d(t);
 -- The RLS pilot reads inside the request's own transaction. Row 1 shows its picture, row 169 hides it.
 ALTER TABLE app_service_catalog ADD COLUMN cached_image text;

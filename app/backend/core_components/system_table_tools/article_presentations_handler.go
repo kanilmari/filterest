@@ -31,7 +31,7 @@ func ArticlePresentationsHandler(w http.ResponseWriter, r *http.Request) {
 		httpresponse.RespondWithError(w, 500, "transaction unavailable")
 		return
 	}
-	admin, err := viewFieldSetUserIsAdmin(tx, int64(actor))
+	admin, err := requestIsAdministrator(r, tx, actor)
 	if err != nil || !admin {
 		httpresponse.RespondWithError(w, 403, "administrator required")
 		return

@@ -26,7 +26,8 @@ const ownerResolverFixture = `
 CREATE TABLE system_users (
     id integer PRIMARY KEY,
     username text NOT NULL UNIQUE,
-    enabled boolean NOT NULL DEFAULT true
+    enabled boolean NOT NULL DEFAULT true,
+    admin_access_allowed boolean NOT NULL DEFAULT false
 );
 CREATE TABLE system_db_tables (
     table_uid bigint PRIMARY KEY,

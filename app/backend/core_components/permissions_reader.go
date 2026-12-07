@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/update_capability"
 )
@@ -93,7 +94,7 @@ func insertPermission(q dbutils.Querier, p Permission) (bool, error) {
 // registered routes are immediately accessible to admins without manual
 // permission grants through the UI.
 func EnsureAdminPermissions(db *sql.DB) error {
-	const adminGroupID = 1
+	adminGroupID := administrator_rule.GroupID
 
 	result, err := db.Exec(`
 		INSERT INTO system_group_table_func_rights
@@ -126,7 +127,7 @@ func EnsureAdminPermissions(db *sql.DB) error {
 // This acts as a startup safety net for tables introduced by migrations or
 // other metadata registration flows outside the runtime create-table handlers.
 func EnsureAdminTablePermissions(db *sql.DB) error {
-	const adminGroupID = 1
+	adminGroupID := administrator_rule.GroupID
 
 	result, err := db.Exec(`
 		INSERT INTO system_group_table_func_rights

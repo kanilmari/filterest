@@ -718,6 +718,7 @@
       "area": "Permissions",
       "paths": [
         "app/backend/core_components/permissions",
+        "app/backend/core_components/administrator_rule",
         "app/backend/core_components/runtime_grants",
         "app/backend/core_components/runtime_grant_mutations",
         "app/backend/core_components/middlewares",

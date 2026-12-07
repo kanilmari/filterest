@@ -6,7 +6,6 @@ package access_control
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,7 @@ import (
 	"strings"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
 	"easelect/backend/core_components/middlewares"
@@ -227,22 +227,15 @@ func userIsAdmin(userID int) bool {
 	return userIsAdminWithQuerier(backend.Db, userID)
 }
 
+// userIsAdminWithQuerier applies the one administrator rule. A read that fails
+// answers "not an administrator": a database error never grants access.
 func userIsAdminWithQuerier(q dbutils.Querier, userID int) bool {
-	var dummy int
-	err := q.QueryRow(
-		`SELECT 1 FROM system_user_group_memberships WHERE user_id = $1 AND group_id = 1`,
-		userID,
-	).Scan(&dummy)
-	if err == sql.ErrNoRows {
-		log.Printf("userIsAdmin: User %d is NOT admin (no rows)", userID)
-		return false
-	}
+	isAdmin, err := administrator_rule.IsAdministrator(q, userID)
 	if err != nil {
-		log.Printf("\033[31merror: %v\033[0m", err)
+		log.Printf("\033[31merror: administrator rule for user %d: %v\033[0m", userID, err)
 		return false
 	}
-	log.Printf("userIsAdmin: User %d IS admin", userID)
-	return true
+	return isAdmin
 }
 
 func adminPermissionRecoveryModeEnabled() bool {

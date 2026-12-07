@@ -77,6 +77,7 @@ func noopHandler(called *bool) http.HandlerFunc {
 type mockConfig struct {
 	adminAllowed  bool
 	adminMember   bool
+	accountClosed bool
 	queryErr      bool
 	membershipErr bool
 }
@@ -126,20 +127,15 @@ func (c *mockConn) Query(query string, args []driver.Value) (driver.Rows, error)
 }
 
 func (c *mockConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
-	if strings.Contains(query, "admin_access_allowed") {
-		if c.cfg.queryErr {
-			return nil, fmt.Errorf("simulated DB error")
-		}
-		return mockBoolRow("admin_access_allowed", c.cfg.adminAllowed), nil
-	}
-	if strings.Contains(query, "FROM system_user_group_memberships") {
+	// The gate reads the one administrator rule: the administrators group, an
+	// open account and administrator access, in one statement.
+	if strings.Contains(query, "administrator_membership.group_id = 1") &&
+		strings.Contains(query, "administrator_account.enabled IS TRUE") &&
+		strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE") {
 		if c.cfg.queryErr || c.cfg.membershipErr {
 			return nil, fmt.Errorf("simulated DB error")
 		}
-		if !c.cfg.adminMember {
-			return &mockRows{cols: []string{"?column?"}, done: true}, nil
-		}
-		return &mockRows{cols: []string{"?column?"}, vals: []driver.Value{int64(1)}}, nil
+		return mockBoolRow("exists", c.cfg.adminAllowed && c.cfg.adminMember && !c.cfg.accountClosed), nil
 	}
 	return nil, fmt.Errorf("unexpected query: %s", query)
 }
@@ -314,6 +310,25 @@ func TestWithAdminUserCheck_FlagWithoutGroupMembershipIsRefused(t *testing.T) {
 	}
 	if body["error"] != "403 - Forbidden (admin access not allowed)" {
 		t.Fatalf("unexpected error body: %#v", body)
+	}
+}
+
+// A member of the administrators group whose account has been closed is not an
+// administrator, even with the flag still on (owner decision K94).
+func TestWithAdminUserCheck_ClosedAccountIsRefused(t *testing.T) {
+	store := setupTestStore(t)
+	setupMockDB(t, mockConfig{adminAllowed: true, adminMember: true, accountClosed: true})
+	req := buildReq(t, store, "/api/admin", 7)
+	rr := httptest.NewRecorder()
+	called := false
+
+	WithAdminUserCheck(noopHandler(&called))(rr, req)
+
+	if called {
+		t.Error("handler must not be called for a closed account")
+	}
+	if rr.Code != http.StatusForbidden {
+		t.Fatalf("status: got %d, want %d", rr.Code, http.StatusForbidden)
 	}
 }
 

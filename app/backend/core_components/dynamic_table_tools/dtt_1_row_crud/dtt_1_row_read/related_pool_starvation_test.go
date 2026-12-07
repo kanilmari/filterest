@@ -201,7 +201,9 @@ func relatedPoolRules() []scriptedRule {
 	}
 	return append(rules,
 		scriptedRule{fragment: "AND column_name = $2", columns: []string{"exists"}, rows: [][]driver.Value{{false}}},
-		scriptedRule{fragment: "SELECT 1 FROM system_user_group_memberships", columns: []string{"member"}, rows: [][]driver.Value{{int64(1)}}},
+		// The standalone administrator rule; the hidden-dataset read embeds the same
+		// condition after "NOT" and is answered by its own rule below.
+		scriptedRule{fragment: "SELECT EXISTS (SELECT 1 FROM public.system_users AS administrator_account", columns: []string{"exists"}, rows: [][]driver.Value{{true}}},
 		scriptedRule{fragment: "ORDER BY c.ordinal_position", columns: []string{"column_name"}, rows: [][]driver.Value{{"id"}, {"parent_rows_id"}}},
 		scriptedRule{fragment: "SELECT c.column_name", columns: []string{"column_name"}},
 		scriptedRule{fragment: "public.app_row_actor_column", columns: []string{"column_name", "role"}},

@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/lang_key_naming"
 	"easelect/backend/core_components/middlewares"
@@ -55,9 +56,8 @@ func readTranslationScope(db dbutils.Querier, userID int) (translationReadScope,
 	if userID <= 0 {
 		return scope, nil
 	}
-	err := db.QueryRow(`SELECT EXISTS (
-		SELECT 1 FROM system_user_group_memberships WHERE user_id = $1 AND group_id = 1
-	)`, userID).Scan(&scope.admin)
+	var err error
+	scope.admin, err = administrator_rule.IsAdministrator(db, userID)
 	if err != nil || scope.admin {
 		return scope, err
 	}

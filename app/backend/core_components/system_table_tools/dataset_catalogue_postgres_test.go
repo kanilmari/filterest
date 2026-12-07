@@ -63,6 +63,9 @@ INSERT INTO system_db_table_aliases VALUES
  (11,'shop-orders',true,true), (11,'old-orders',false,true), (11,'inactive-orders',false,false),
  (13,'hidden-orders',true,true), (14,'private-orders',true,true);
 INSERT INTO system_user_group_memberships VALUES (1,3),(42,2),(99,1);
+-- The administrator rule also needs an open account with administrator access.
+CREATE TABLE system_users (id integer PRIMARY KEY, enabled boolean, admin_access_allowed boolean);
+INSERT INTO system_users VALUES (1,true,false),(42,true,false),(99,true,true);
 INSERT INTO system_functions (id,url_route_endpoint,disabled) VALUES (1,'/api/get-results',NULL), (2,'/api/update-row',false), (3,'/api/get-results',true);
 INSERT INTO system_group_table_func_rights (user_group_id,function_id,target_table_uid) VALUES
  (3,1,11),(2,1,11),(1,1,11), (3,2,12),(2,2,12),(1,2,12),

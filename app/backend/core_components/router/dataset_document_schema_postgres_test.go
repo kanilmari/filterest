@@ -38,6 +38,8 @@ func TestDocumentSchemaPostgresMetadataAndAuditOnlyGrants(t *testing.T) {
 		INSERT INTO system_functions (id,name,url_route_endpoint,disabled,specific_table_related)
 		 VALUES (1,'read','/api/get-results',false,true);
 		INSERT INTO system_user_group_memberships VALUES (1,3),(42,2);
+		CREATE TABLE system_users (id integer PRIMARY KEY, enabled boolean, admin_access_allowed boolean);
+		INSERT INTO system_users VALUES (1,true,false),(42,true,false);
 		INSERT INTO system_group_table_func_rights (function_id,user_group_id,target_table_uid,target_schema_name)
 		 VALUES (1,3,11,'public'),(1,2,11,'public'),(1,3,12,'audit'),(1,2,12,'audit');
 	`); err != nil {

@@ -6,6 +6,7 @@ package access_control
 
 import (
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,7 @@ func TestGetTablesReadableByUserUsesRowReadRouteAndVisibilityPolicy(t *testing.T
 		"function.disabled = false OR function.disabled IS NULL",
 		"membership.user_id = $1",
 		"NOT dataset.ui_hidden OR EXISTS",
-		"admin.user_id = $1 AND admin.group_id = 1",
+		administrator_rule.Condition("$1"),
 		"COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'",
 	} {
 		if !strings.Contains(readableTablesQuery, clause) {

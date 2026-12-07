@@ -132,10 +132,9 @@ func (c agentToolFixtureConn) QueryContext(_ context.Context, query string, _ []
 			return &agentToolFixtureRows{values: []driver.Value{int64(1)}, done: true}, nil
 		}
 		return fixtureRow(int64(1)), nil
-	case strings.Contains(q, "COALESCE(admin_access_allowed, false)"):
+	case strings.Contains(q, "administrator_account.admin_access_allowed IS TRUE"):
+		// The administrator gate reads the one administrator rule.
 		return fixtureRow(f.admin), nil
-	case strings.Contains(q, "SELECT 1 FROM system_user_group_memberships"):
-		return fixtureRow(int64(1)), nil
 	}
 	if !strings.Contains(q, "dev_agent_") {
 		return nil, fmt.Errorf("unexpected middleware query: %s", q)

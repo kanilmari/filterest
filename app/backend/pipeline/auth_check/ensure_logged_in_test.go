@@ -217,11 +217,9 @@ func (c *mockConn) QueryContext(_ context.Context, query string, args []driver.N
 		}
 		return mockBoolRow("boolean_value", c.cfg.adminOnly), nil
 	}
-	if strings.Contains(query, "admin_access_allowed IS TRUE") {
-		return &mockRows{cols: []string{"enabled", "admin_access_allowed"}, vals: []driver.Value{true, c.cfg.adminAllowed}}, nil
-	}
-	if strings.Contains(query, "FROM system_user_group_memberships") {
-		return &mockRows{cols: []string{"membership"}, vals: []driver.Value{int64(1)}, done: !c.cfg.adminMember}, nil
+	if strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE") {
+		// The one administrator rule: group, open account and administrator access together.
+		return mockBoolRow("exists", c.cfg.adminAllowed && c.cfg.adminMember), nil
 	}
 	if strings.Contains(query, "login_to_browse") {
 		if c.cfg.loginToBrowseErr {

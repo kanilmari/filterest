@@ -41,6 +41,8 @@ func uiScanPostgresFixture(t *testing.T) *sql.DB {
  CREATE TABLE system_functions(id integer,url_route_endpoint text,disabled boolean);
  CREATE TABLE system_group_table_func_rights(user_group_id integer,function_id integer,target_table_uid integer);
  INSERT INTO system_user_group_memberships VALUES(1,3);
+ CREATE TABLE system_users(id integer PRIMARY KEY,enabled boolean,admin_access_allowed boolean);
+ INSERT INTO system_users VALUES(1,true,false);
  INSERT INTO system_functions VALUES(1,'/api/get-results',false),(2,'/api/tree_data',false);
  INSERT INTO system_lang_keys(lang_key,en) VALUES('status','Status'),('about','About');
  INSERT INTO system_table_folders VALUES('about');

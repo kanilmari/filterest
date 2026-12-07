@@ -10,8 +10,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/auth/credentials"
 
 	"golang.org/x/crypto/bcrypt"
@@ -80,9 +82,8 @@ func (provisioner *AutomationAccountProvisioner) Status(ctx context.Context) (Au
 		       EXISTS (
 		           SELECT 1
 		           FROM system_user_group_memberships membership
-		           JOIN system_user_groups user_group ON user_group.id = membership.group_id
 		           WHERE membership.user_id = u.id
-		             AND user_group.id = 1
+		             AND membership.group_id = `+strconv.Itoa(administrator_rule.GroupID)+`
 		       ),
 		       COALESCE(credentials.login_verification_method, ''),
 		       COALESCE(credentials.authentication_generation, 0),
@@ -133,6 +134,8 @@ func (provisioner *AutomationAccountProvisioner) Status(ctx context.Context) (Au
 	}
 
 	record.Exists = true
+	// A status report of the parts, not an access decision: requests by this
+	// account are decided by administrator_rule like any other administrator's.
 	record.Ready = record.Enabled && record.AdminGroupMember && record.AdminAccessAllowed &&
 		!record.Privileged && record.VerificationMethod == string(credentials.VerificationNone) &&
 		record.AuthenticationGeneration >= 1 && record.APIOnly

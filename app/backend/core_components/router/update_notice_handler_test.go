@@ -7,14 +7,20 @@ package router
 
 import (
 	"context"
+	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 )
 
@@ -293,33 +299,62 @@ func TestAdminUpdateNoticeStreamRejectsMissingAdminActor(t *testing.T) {
 	}
 }
 
-func TestProductionUpdateNoticeAdminRecheckRequiresEnabledAdminMember(t *testing.T) {
-	originalReadFlags := readProductionUpdateNoticeAdminFlags
-	t.Cleanup(func() { readProductionUpdateNoticeAdminFlags = originalReadFlags })
+// The open stream rechecks the one administrator rule, through the main pool,
+// and passes its answer on unchanged.
+func TestProductionUpdateNoticeAdminRecheckReadsTheAdministratorRule(t *testing.T) {
+	for _, isAdministrator := range []bool{true, false} {
+		recorder := &noticeRuleRecorder{answer: isAdministrator}
+		name := fmt.Sprintf("notice_rule_%v_%d", isAdministrator, time.Now().UnixNano())
+		sql.Register(name, recorder)
+		db, err := sql.Open(name, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		original := backend.Db
+		backend.Db = db
+		permitted, err := productionUpdateNoticeAdminStillAllowed(context.Background(), 42)
+		backend.Db = original
+		_ = db.Close()
+		if err != nil || permitted != isAdministrator {
+			t.Fatalf("admin recheck = (%v, %v), want (%v, nil)", permitted, err, isAdministrator)
+		}
+		if len(recorder.queries) != 1 || !strings.Contains(recorder.queries[0], administrator_rule.Condition("$1")) {
+			t.Fatalf("the recheck did not read the administrator rule once: %q", recorder.queries)
+		}
+	}
+}
 
-	tests := []struct {
-		name          string
-		enabled       bool
-		adminAllowed  bool
-		adminsMember  bool
-		wantPermitted bool
-	}{
-		{name: "all current", enabled: true, adminAllowed: true, adminsMember: true, wantPermitted: true},
-		{name: "disabled", enabled: false, adminAllowed: true, adminsMember: true},
-		{name: "admin access revoked", enabled: true, adminAllowed: false, adminsMember: true},
-		{name: "admin group removed", enabled: true, adminAllowed: true, adminsMember: false},
+type noticeRuleRecorder struct {
+	answer  bool
+	queries []string
+}
+
+func (d *noticeRuleRecorder) Open(string) (driver.Conn, error) { return noticeRuleConn{d}, nil }
+
+type noticeRuleConn struct{ recorder *noticeRuleRecorder }
+
+func (c noticeRuleConn) Prepare(string) (driver.Stmt, error) { return nil, errors.New("unused") }
+func (c noticeRuleConn) Close() error                        { return nil }
+func (c noticeRuleConn) Begin() (driver.Tx, error)           { return nil, errors.New("unused") }
+func (c noticeRuleConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
+	c.recorder.queries = append(c.recorder.queries, query)
+	return &noticeRuleRows{answer: c.recorder.answer}, nil
+}
+
+type noticeRuleRows struct {
+	answer bool
+	done   bool
+}
+
+func (r *noticeRuleRows) Columns() []string { return []string{"exists"} }
+func (r *noticeRuleRows) Close() error      { return nil }
+func (r *noticeRuleRows) Next(values []driver.Value) error {
+	if r.done {
+		return io.EOF
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			readProductionUpdateNoticeAdminFlags = func(context.Context, int) (bool, bool, bool, error) {
-				return test.enabled, test.adminAllowed, test.adminsMember, nil
-			}
-			permitted, err := productionUpdateNoticeAdminStillAllowed(context.Background(), 42)
-			if err != nil || permitted != test.wantPermitted {
-				t.Fatalf("admin recheck = (%v, %v), want (%v, nil)", permitted, err, test.wantPermitted)
-			}
-		})
-	}
+	r.done = true
+	values[0] = r.answer
+	return nil
 }
 
 func TestDrainCancelsBothSSESurfaces(t *testing.T) {

@@ -240,12 +240,10 @@ func (c *acMockConn) QueryContext(_ context.Context, query string, args []driver
 		// Queried twice: once in WithAccessControl, once in userHasFunctionPermissionOnTable.
 		return mockBoolRow("specific_table_related", c.cfg.specificRelated), nil
 
-	case strings.Contains(query, "group_id = 1"):
-		// Admin membership check in userIsAdmin.
-		if c.cfg.isAdmin {
-			return mockOneRow("col"), nil
-		}
-		return mockEmptyRows("col"), nil
+	case strings.HasPrefix(strings.TrimSpace(query), "SELECT EXISTS (SELECT 1 FROM public.system_users AS administrator_account"):
+		// The one administrator rule, read on its own by userIsAdmin. The
+		// catalogue embeds the same condition and is answered further down.
+		return mockBoolRow("exists", c.cfg.isAdmin), nil
 
 	case strings.Contains(query, "system_group_table_func_rights"):
 		// Permission check (table-specific or table-less JOIN query).
@@ -1108,7 +1106,8 @@ func TestWithAccessControl_AdminRecoveryModeRequiresDevFlag(t *testing.T) {
 		isAdmin:           true,  // …but dev recovery mode allows it
 		tableExists:       false,
 	})
-	req := buildReq(t, store, http.MethodGet, "/api/get-results?dataset=mytable", int(1), nil, "")
+	// The guest (user 1) is never an administrator, so the administrator here is user 7.
+	req := buildReq(t, store, http.MethodGet, "/api/get-results?dataset=mytable", 7, nil, "")
 	rr := httptest.NewRecorder()
 	called := false
 
@@ -1186,7 +1185,8 @@ func TestEnsureGuestSession_SetsUserID(t *testing.T) {
 func TestGetTablesVisibleToUser_Admin(t *testing.T) {
 	setupMockDB(t, acMockConfig{isAdmin: true})
 
-	result, err := GetTablesVisibleToUser(backend.Db, 1)
+	// The guest (user 1) is never an administrator, so the administrator here is user 7.
+	result, err := GetTablesVisibleToUser(backend.Db, 7)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

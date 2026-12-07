@@ -4,7 +4,10 @@
 // Keeps write-only grants out of navigation; admin recovery matches row-read access and overrides UI hiding.
 package access_control
 
-import "easelect/backend/core_components/dbutils"
+import (
+	"easelect/backend/core_components/administrator_rule"
+	"easelect/backend/core_components/dbutils"
+)
 
 // GetTablesReadableByUser returns an explicit set even for administrators and
 // guests (user 1). A catalogue is a read surface, not the administration inventory.
@@ -28,7 +31,10 @@ func GetTablesReadableByUser(db dbutils.Querier, userID int) (map[int]bool, erro
 	return readable, rows.Err()
 }
 
-const readableTablesQuery = `
+// Both administrator exceptions, recovery and the hidden-dataset override, use
+// the one administrator rule; a member of the administrators group whose
+// account is closed or whose administrator access is off gets neither.
+var readableTablesQuery = `
 	SELECT DISTINCT dataset.table_uid
 	FROM public.system_db_tables dataset
 	WHERE EXISTS (
@@ -36,10 +42,7 @@ const readableTablesQuery = `
         WHERE function.url_route_endpoint = '/api/get-results'
           AND (function.disabled = false OR function.disabled IS NULL)
           AND (
-            ($2 AND EXISTS (
-                SELECT 1 FROM system_user_group_memberships admin
-                WHERE admin.user_id = $1 AND admin.group_id = 1
-            )) OR EXISTS (
+            ($2 AND ` + administrator_rule.Condition("$1") + `) OR EXISTS (
                 SELECT 1 FROM system_group_table_func_rights rights
                 JOIN system_user_group_memberships membership ON membership.group_id = rights.user_group_id
                 WHERE rights.function_id = function.id
@@ -50,8 +53,5 @@ const readableTablesQuery = `
     )
 	  AND COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'
 	  AND dataset.table_uid > 0
-	  AND (NOT dataset.ui_hidden OR EXISTS (
-		SELECT 1 FROM system_user_group_memberships admin
-		WHERE admin.user_id = $1 AND admin.group_id = 1
-	  ))
+	  AND (NOT dataset.ui_hidden OR ` + administrator_rule.Condition("$1") + `)
 `

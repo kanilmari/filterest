@@ -194,8 +194,9 @@ func (c *authModesMockConn) QueryContext(_ context.Context, query string, args [
 			return authModesBoolRow("boolean_value", !c.cfg.hideLogin), nil
 		}
 		return authModesBoolRow("boolean_value", c.cfg.adminOnly), nil
-	case strings.Contains(query, "admin_access_allowed IS TRUE"):
-		return &authModesMockRows{cols: []string{"enabled", "admin_access_allowed"}, vals: []driver.Value{c.cfg.userExists, c.cfg.adminAllowed}}, nil
+	case strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE"):
+		// The one administrator rule: group, open account and administrator access together.
+		return authModesBoolRow("exists", c.cfg.userExists && c.cfg.adminAllowed && c.cfg.adminMember), nil
 	case strings.Contains(query, "login_to_browse"):
 		return authModesBoolRow("boolean_value", c.cfg.loginToBrowse), nil
 	case strings.Contains(query, "registration_enabled"):

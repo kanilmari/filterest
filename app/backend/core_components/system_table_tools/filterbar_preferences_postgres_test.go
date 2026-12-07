@@ -79,8 +79,11 @@ func TestUserFilterbarPreferencePostgresRequestRoles(t *testing.T) {
 		GRANT SELECT ON public.system_config TO filterbar_basic;
 		GRANT SELECT, INSERT, UPDATE, DELETE ON public.system_user_visual_preferences TO filterbar_basic;
 		CREATE ROLE filterbar_reader LOGIN;
-		GRANT SELECT (id, admin_access_allowed) ON public.system_users TO filterbar_reader;
+		-- The administrator rule reads the account and the administrators group.
+		GRANT SELECT (id, enabled, admin_access_allowed) ON public.system_users TO filterbar_reader;
+		GRANT SELECT ON public.system_user_group_memberships TO filterbar_reader;
 		UPDATE public.system_users SET admin_access_allowed=(id=73) WHERE id IN (42,73);
+		INSERT INTO public.system_user_group_memberships(user_id,group_id) VALUES(73,1);
 		UPDATE public.system_config SET json_value='{"allow_own_order":false}' WHERE key='filterbar_section_layout';`)
 	var socket, port string
 	if err := db.QueryRow(`SELECT current_setting('unix_socket_directories'), current_setting('port')`).Scan(&socket, &port); err != nil {

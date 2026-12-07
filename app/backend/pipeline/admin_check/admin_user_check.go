@@ -16,15 +16,15 @@ import (
 )
 
 // WithAdminUserCheck verifies the current session user can use admin-only routes.
-// It bridges session identity, system_users.admin_access_allowed, the administrator
-// group membership that backend.ResolveUserRole reads, and downstream admin
-// handlers, seeding an admin request actor so the later transaction stage uses the
-// intended role-specific pool.
+// It bridges session identity, the one administrator rule that
+// backend.ResolveUserRole reads (the administrators group, an open account and
+// administrator access), and downstream admin handlers, seeding an admin request
+// actor so the later transaction stage uses the intended role-specific pool.
 //
-// Both authorities must agree. The flag alone used to admit the request, and a
-// resolver that disagreed, or failed, was overridden to the administrator role --
-// so a misconfigured account could pass a gate that every other administrator
-// check in the codebase decides from group membership.
+// The flag alone used to admit the request, and a resolver that disagreed, or
+// failed, was overridden to the administrator role. The gate then read the flag
+// and the membership separately; both now come from the same single read that
+// every other administrator decision uses, so this gate cannot drift from them.
 //
 // The two outcomes stay apart on purpose. An unusable session is an ended sign-in
 // and goes through session_expiry.RespondSignInNoLongerValid, which takes the
@@ -51,34 +51,16 @@ func WithAdminUserCheck(innerHandler http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		var adminAllowed bool
-		err = backend.Db.QueryRow(
-			`SELECT COALESCE(admin_access_allowed, false) FROM system_users WHERE id = $1`,
-			userID,
-		).Scan(&adminAllowed)
-		if err != nil {
-			log.Printf("\033[31m[WithAdminUserCheck] DB error checking admin_access_allowed for user %d: %v\033[0m", userID, err)
-			httpresponse.RespondWithError(w, http.StatusForbidden, "403 - Forbidden")
-			return
-		}
-
-		if !adminAllowed {
-			log.Printf("\033[31m[WithAdminUserCheck] user %d blocked: admin_access_allowed = false\033[0m", userID)
-			httpresponse.RespondWithError(w, http.StatusForbidden, "403 - Forbidden (admin access not allowed)")
-			return
-		}
-
-		// The flag has been read; the group membership decides the rest. A
-		// resolver error refuses the request, because the alternative is to turn
-		// a database failure into administrator access.
+		// A resolver error refuses the request, because the alternative is to
+		// turn a database failure into administrator access.
 		actorRole, roleErr := backend.ResolveUserRole(userID)
 		if roleErr != nil {
-			log.Printf("\033[31m[WithAdminUserCheck] role resolution failed for user %d: %v\033[0m", userID, roleErr)
+			log.Printf("\033[31m[WithAdminUserCheck] administrator rule could not be read for user %d: %v\033[0m", userID, roleErr)
 			httpresponse.RespondWithError(w, http.StatusForbidden, "403 - Forbidden")
 			return
 		}
 		if actorRole != "admin" {
-			log.Printf("\033[31m[WithAdminUserCheck] user %d blocked: admin_access_allowed is set but the administrator group membership is missing\033[0m", userID)
+			log.Printf("\033[31m[WithAdminUserCheck] user %d blocked: not an administrator (the administrators group, an open account and administrator access are all required)\033[0m", userID)
 			httpresponse.RespondWithError(w, http.StatusForbidden, "403 - Forbidden (admin access not allowed)")
 			return
 		}

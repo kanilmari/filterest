@@ -53,8 +53,9 @@ func (rows *treeFixtureRows) Next(destination []driver.Value) error {
 // GetTreeDataHandler itself. Unexpected queries fail instead of reaching a DB.
 func (treeFixtureConnection) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
 	switch {
-	case strings.Contains(query, "FROM system_user_group_memberships"):
-		return &treeFixtureRows{[]string{"admin"}, [][]driver.Value{{int64(1)}}}, nil
+	case strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE"):
+		// The fixture viewer is an administrator under the one administrator rule.
+		return &treeFixtureRows{[]string{"exists"}, [][]driver.Value{{true}}}, nil
 	case strings.Contains(query, "FROM system_table_folders"):
 		return &treeFixtureRows{[]string{"id", "folder_name", "parent_id", "is_current_project"}, [][]driver.Value{
 			{int64(15), "database", nil, false},

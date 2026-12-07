@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/accountwrite"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/auth/credentials"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
@@ -18,6 +19,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -71,9 +73,8 @@ func listAdminUserAuthentication(w http.ResponseWriter, r *http.Request) {
 		       EXISTS (
 		           SELECT 1
 		           FROM system_user_group_memberships membership
-		           JOIN system_user_groups user_group ON user_group.id = membership.group_id
 		           WHERE membership.user_id = u.id
-		             AND user_group.name = 'admins'
+		             AND membership.group_id = `+strconv.Itoa(administrator_rule.GroupID)+`
 		       ),
 		       COALESCE(u.admin_access_allowed, FALSE),
 		       ur.login_verification_method
@@ -239,8 +240,10 @@ func applyAdminUserAuthenticationProvisioning(
 		}
 	}
 
+	// The administrators group is named by its id, the same id every administrator
+	// decision reads; looking it up confirms the group exists before membership.
 	var adminGroupID int64
-	if err := tx.QueryRow(`SELECT id FROM system_user_groups WHERE name = 'admins'`).Scan(&adminGroupID); err != nil {
+	if err := tx.QueryRow(`SELECT id FROM system_user_groups WHERE id = $1`, administrator_rule.GroupID).Scan(&adminGroupID); err != nil {
 		return record, err
 	}
 

@@ -16,6 +16,8 @@ Filterest currently has a useful but incomplete permission model.
 
 The main principal is a `system_users` row. Group membership comes from `system_user_group_memberships`. Anonymous public browsing is represented by the guest user, conventionally `user_id=1`, when `login_to_browse=false`.
 
+An **administrator** is a member of the administrator group (`system_user_groups` id 1, `admins`) whose account is open (`enabled`) and whose administrator access (`admin_access_allowed`) is on. Missing any of the three makes an ordinary account. One rule in `backend/core_components/administrator_rule` decides this for every administrator exception (role resolution, a session's stored administrator role, hidden datasets, translation scope, shared field-set editing, development permission recovery, account editing and the administrator routes), read from the current rows on every request; callers embed its condition in the statement they already run. The guest is never an administrator. Rights granted to the administrator group through `system_group_table_func_rights` are ordinary group grants and follow group membership alone. The database helper `app_is_administrator_account` is not this rule: it marks accounts whose display and login names must differ and stays deliberately broader.
+
 SSO, LDAP, OIDC, SAML, and AD are not yet a full identity-provider layer in the permission model. When implemented, they should map external identities and external groups into internal Filterest users and groups rather than creating a parallel authorization system.
 
 ### Account Names And Account Maintenance

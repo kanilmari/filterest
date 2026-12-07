@@ -78,6 +78,8 @@ INSERT INTO system_config(key,int_value) VALUES('results_load_amount',2);
 CREATE TABLE system_dataset_media(table_uid bigint,media_role text,storage_key text,hidden boolean);
 CREATE TABLE system_dataset_appearance(table_uid bigint,schema_version integer,tab_values jsonb,overrides jsonb,revision bigint);
 INSERT INTO system_user_group_memberships VALUES (2, 1);
+-- The administrator rule also needs administrator access on the account.
+UPDATE system_users SET admin_access_allowed = true WHERE id = 2;
 CREATE TABLE search_scope_rows(id integer PRIMARY KEY, label text, details varchar(80), amount integer,
  owner_id integer REFERENCES system_users(id), published boolean NOT NULL DEFAULT true,
  `+strings.Join(withheld, ", ")+`, search_vector_simple tsvector, embedding_vector vector);

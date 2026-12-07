@@ -50,6 +50,7 @@ func relatedDeliveryPostgres(t *testing.T) *galleryPictureFileProof {
 ALTER TABLE note_rows ADD created text, ADD updated text; UPDATE note_rows SET created='c'||id, updated='u'||id;
 ALTER TABLE holder_rows ADD created text, ADD updated text; UPDATE holder_rows SET created='c', updated='u';
 INSERT INTO system_user_group_memberships VALUES (2, 1);
+UPDATE system_users SET admin_access_allowed = true WHERE id = 2;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO gallery_guest, wl58_reader;`)
 	previous := resolveCurrentUserRole
 	resolveCurrentUserRole = func(user int) (string, error) {

@@ -14,11 +14,8 @@ import (
 
 func TestSEC4TreeIgnoresDisabledFunctionGrants(t *testing.T) {
 	db := queryfixture.Open(t, func(q string, args []driver.NamedValue) (driver.Rows, error) {
-		if strings.Contains(q, "SELECT 1 FROM system_user_group_memberships") {
-			if args[0].Value == int64(99) {
-				return queryfixture.Rows([]string{"admin"}, []driver.Value{int64(1)}), nil
-			}
-			return queryfixture.Rows([]string{"admin"}), nil
+		if strings.Contains(q, "administrator_account.admin_access_allowed IS TRUE") {
+			return queryfixture.Rows([]string{"exists"}, []driver.Value{args[0].Value == int64(99)}), nil
 		}
 		rows := [][]driver.Value{{int64(10)}}
 		if !strings.Contains(q, "f.disabled = false OR f.disabled IS NULL") {

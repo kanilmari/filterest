@@ -58,6 +58,9 @@ CREATE TABLE system_table_folders (id integer, folder_name text, parent_id integ
 CREATE TABLE system_table_views (id bigint, name text);
 CREATE TABLE system_user_group_memberships (user_id integer, group_id integer);
 INSERT INTO system_user_group_memberships VALUES (41, 1);
+-- The administrator rule also needs an open account with administrator access.
+CREATE TABLE system_users (id integer PRIMARY KEY, enabled boolean, admin_access_allowed boolean);
+INSERT INTO system_users VALUES (41, true, true);
 INSERT INTO system_languages VALUES ('fi'), ('en');
 INSERT INTO system_db_tables (table_uid, table_name) VALUES (104, 'orders'), (105, 'empty'), (106, 'system_dataset_media');
 INSERT INTO system_dataset_media (table_uid, media_role, storage_key, original_name, mime_type) VALUES

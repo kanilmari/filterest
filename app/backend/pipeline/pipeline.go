@@ -56,8 +56,9 @@ type RouteProfile struct {
 	// Only non-AlwaysEnforced stages can be skipped.
 	SkipStages map[string]bool
 
-	// AdminOnly marks the route as requiring admin_access_allowed = true.
-	// When true, the "admin_check" stage is activated.
+	// AdminOnly marks the route as requiring an administrator under
+	// administrator_rule (the administrators group, an open account and
+	// administrator access). When true, the "admin_check" stage is activated.
 	AdminOnly bool
 
 	// storageSessionBinding opts StorageProfile into anonymous normalization

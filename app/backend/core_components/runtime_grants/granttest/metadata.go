@@ -14,11 +14,12 @@ import (
 	"easelect/backend/core_components/dbutils"
 )
 
-// ConfirmAdministratorMembership answers the administrator group membership
-// read for the rest of the test. A request's administrator claim is confirmed
-// against the current membership, and a fixture that scripts only the
-// statements its own handler runs has no answer for that one; without this the
-// claim fails closed and the handler under test sees an ordinary user.
+// ConfirmAdministratorMembership answers the administrator rule read (the
+// administrators group, an open account and administrator access) for the rest
+// of the test. A request's administrator claim is confirmed against the current
+// rule, and a fixture that scripts only the statements its own handler runs has
+// no answer for that one; without this the claim fails closed and the handler
+// under test sees an ordinary user.
 func ConfirmAdministratorMembership(t *testing.T) {
 	t.Helper()
 	previous := dbutils.CurrentAdminMembershipConfirmer()

@@ -55,7 +55,7 @@ func decodeDefaultViewRequest(reader io.Reader) (string, *string, error) {
 }
 
 // DatasetDefaultViewHandler serves GET and POST under the administrator pipeline.
-// It also checks the administrator flag itself, so a route grant alone never authorizes a save.
+// It also applies the administrator rule itself, so a route grant alone never authorizes a save.
 func DatasetDefaultViewHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	userID, err := authenticatedViewFieldSetUserID(r)
@@ -78,8 +78,7 @@ func DatasetDefaultViewHandler(w http.ResponseWriter, r *http.Request) {
 		respondDefaultViewError(w, err)
 		return
 	}
-	var admin bool
-	err = q.QueryRow(`SELECT COALESCE(admin_access_allowed,false) FROM public.system_users WHERE id=$1`, userID).Scan(&admin)
+	admin, err := requestIsAdministrator(r, q, userID)
 	if err != nil {
 		respondDefaultViewError(w, err)
 		return

@@ -32,7 +32,7 @@ var matrixANSI = regexp.MustCompile(`\x1b\[[0-9;]*m`)
 // patterns. New diagnostics need review rather than silently becoming DENY.
 var matrixRoutineLogs = regexp.MustCompile(`^(\[GetOrCreateSession\] (session cookie received: [^\n]*\.\.\.|session cookie not found|new session created|session fetched, user_id=[0-9]+|session fetched, but user_id missing)|\[WithAccessControl\]\[[^\]\n]+\] (session-cookie: [^\n]*\.\.\.|session cookie not received|anonymous visitor on a site that requires a sign-in|guest browsing is not allowed on this site)|\[EnsureLoggedIn\] login_to_browse=false → guest session \(user_id=1\))$`)
 
-var matrixDeniedLogs = regexp.MustCompile(`^(\[WithAdminUserCheck\] user [0-9]+ blocked: admin_access_allowed = false|\[userHasFunctionPermissionOnTable\] no (permission row found for route='[^'\n]+'(, table(_uid)?='[^'\n]+')?|tableless function permission found for route='[^'\n]+') \(userID=[0-9]+\))$`)
+var matrixDeniedLogs = regexp.MustCompile(`^(\[WithAdminUserCheck\] user [0-9]+ blocked: not an administrator \(the administrators group, an open account and administrator access are all required\)|\[userHasFunctionPermissionOnTable\] no (permission row found for route='[^'\n]+'(, table(_uid)?='[^'\n]+')?|tableless function permission found for route='[^'\n]+') \(userID=[0-9]+\))$`)
 
 type matrixDiagnostics struct{ decision, diagnostic string }
 

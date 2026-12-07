@@ -19,6 +19,7 @@ import (
 	"time"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/event_bus"
 	"easelect/backend/core_components/httpresponse"
@@ -46,7 +47,6 @@ var (
 	readProductionUpdateNotice             = readProductionUpdateNoticeFromDatabase
 	applyProductionUpdateNotice            = applyProductionUpdateNoticeToDatabase
 	productionUpdateNoticeAdminOK          = productionUpdateNoticeAdminStillAllowed
-	readProductionUpdateNoticeAdminFlags   = readProductionUpdateNoticeAdminFlagsFromDatabase
 )
 
 type productionUpdateNotice struct {
@@ -458,31 +458,9 @@ func adminUpdateNoticeStreamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// productionUpdateNoticeAdminStillAllowed rechecks the open stream against the
+// one administrator rule, so closing the account, turning administrator access
+// off or leaving the administrators group ends the stream at the next recheck.
 func productionUpdateNoticeAdminStillAllowed(ctx context.Context, userID int) (bool, error) {
-	enabled, adminAllowed, adminsMember, err := readProductionUpdateNoticeAdminFlags(ctx, userID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return enabled && adminAllowed && adminsMember, err
-}
-
-func readProductionUpdateNoticeAdminFlagsFromDatabase(ctx context.Context, userID int) (bool, bool, bool, error) {
-	var enabled bool
-	var adminAllowed bool
-	var adminsMember bool
-	err := backend.Db.QueryRowContext(ctx, `
-		SELECT
-			COALESCE(users.enabled, FALSE),
-			COALESCE(users.admin_access_allowed, FALSE),
-			EXISTS (
-				SELECT 1
-				FROM public.system_user_group_memberships AS memberships
-				JOIN public.system_user_groups AS groups
-				  ON groups.id = memberships.group_id
-				WHERE memberships.user_id = users.id
-				  AND groups.name = 'admins'
-			)
-		FROM public.system_users AS users
-		WHERE users.id = $1`, userID).Scan(&enabled, &adminAllowed, &adminsMember)
-	return enabled, adminAllowed, adminsMember, err
+	return administrator_rule.IsAdministrator(dbutils.BindQueryContext(ctx, backend.Db), userID)
 }

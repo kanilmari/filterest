@@ -105,10 +105,14 @@ func articleSectionFixture(t *testing.T) *sql.DB {
  CREATE TABLE system_column_details(column_uid integer,metadata jsonb);
  INSERT INTO system_db_tables VALUES(1,'fixture','public','{"card_style_variant":"modern","layout":"stacked"}'),(2,'other','public','{}'),(3,'private_dataset','public','{}');
  INSERT INTO system_column_details VALUES(1,'{"show_key_on_card":false,"card_element":"details"}');
- INSERT INTO system_user_groups VALUES(1,'guests'),(2,'users'),(3,'admins');
- INSERT INTO system_user_group_memberships VALUES(1,1),(2,2),(42,3);
+ -- As in every installation, the administrators group is id 1 and the
+ -- administrator rule also needs an open account with administrator access.
+ INSERT INTO system_user_groups VALUES(1,'admins'),(2,'users'),(3,'guests');
+ INSERT INTO system_user_group_memberships VALUES(1,3),(2,2),(42,1);
+ CREATE TABLE system_users(id integer PRIMARY KEY,enabled boolean,admin_access_allowed boolean);
+ INSERT INTO system_users VALUES(1,true,false),(2,true,false),(42,true,true);
  INSERT INTO system_functions VALUES(1,'/api/get-results');
- INSERT INTO system_group_table_func_rights VALUES(1,1,1),(1,2,1),(1,3,1),(1,3,2);
+ INSERT INTO system_group_table_func_rights VALUES(1,3,1),(1,2,1),(1,1,1),(1,1,2);
  `)
 	if err != nil {
 		t.Fatal(err)

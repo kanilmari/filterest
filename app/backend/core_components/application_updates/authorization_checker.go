@@ -7,6 +7,7 @@ package application_updates
 import (
 	"context"
 	"database/sql"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/sign_in_revocation"
 	"easelect/backend/core_components/update_capability"
 	"encoding/json"
@@ -21,7 +22,10 @@ func RecheckAuthorization(ctx context.Context, tx *sql.Tx, actor Authorization) 
 	}
 	var enabled, admin bool
 	var generation int64
-	err := tx.QueryRowContext(ctx, `SELECT u.enabled IS TRUE, COALESCE(u.admin_access_allowed,FALSE) AND EXISTS(SELECT 1 FROM public.system_user_group_memberships WHERE user_id=u.id AND group_id=1), c.authentication_generation
+	// The administrator rule decides. Its two account facts are also read on the
+	// locked row itself: after waiting for FOR SHARE, PostgreSQL rechecks the
+	// locked row's own columns, while the rule's subquery still sees the snapshot.
+	err := tx.QueryRowContext(ctx, `SELECT u.enabled IS TRUE, COALESCE(u.admin_access_allowed,FALSE) AND `+administrator_rule.Condition("u.id")+`, c.authentication_generation
 		FROM public.system_users u JOIN restricted.users_restricted c ON c.id=u.id WHERE u.id=$1 FOR SHARE OF u,c`, actor.ActorID).Scan(&enabled, &admin, &generation)
 	if err == sql.ErrNoRows {
 		return refuse("authorization_revoked", http.StatusForbidden)

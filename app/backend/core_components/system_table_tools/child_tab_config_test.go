@@ -93,7 +93,7 @@ func childTabConfigPostgres(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec(`
-CREATE TABLE system_users (id integer PRIMARY KEY, admin_access_allowed boolean);
+CREATE TABLE system_users (id integer PRIMARY KEY, admin_access_allowed boolean, enabled boolean DEFAULT true);
 CREATE TABLE system_user_group_memberships (user_id integer, group_id integer);
 INSERT INTO system_users VALUES (42, true), (43, false);
 INSERT INTO system_user_group_memberships VALUES (42, 1), (43, 2);

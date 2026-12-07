@@ -78,10 +78,9 @@ func (c *loginPolicyConn) QueryContext(_ context.Context, query string, args []d
 		return &loginPolicyRows{names: []string{"boolean_value"}, values: []driver.Value{value}, done: !present}, nil
 	case strings.Contains(query, "SELECT ur.authentication_generation"):
 		return &loginPolicyRows{names: []string{"authentication_generation", "surviving_sign_in_id", "surviving_sign_in_generation"}, values: []driver.Value{c.cfg.generation, c.cfg.survivorID, c.cfg.survivorGeneration}, done: !c.cfg.enabled}, nil
-	case strings.Contains(query, "admin_access_allowed IS TRUE"):
-		return &loginPolicyRows{names: []string{"enabled", "admin_access_allowed"}, values: []driver.Value{c.cfg.enabled, c.cfg.flag}}, nil
-	case strings.Contains(query, "system_user_group_memberships"):
-		return &loginPolicyRows{names: []string{"membership"}, values: []driver.Value{int64(1)}, done: !c.cfg.member}, nil
+	case strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE"):
+		// The one administrator rule: all three facts, one statement.
+		return &loginPolicyRows{names: []string{"exists"}, values: []driver.Value{c.cfg.enabled && c.cfg.flag && c.cfg.member}}, nil
 	}
 	return nil, fmt.Errorf("unexpected policy query")
 }

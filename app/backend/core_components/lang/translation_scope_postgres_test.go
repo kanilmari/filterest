@@ -67,6 +67,9 @@ CREATE TABLE system_db_tables(table_uid integer PRIMARY KEY,table_name text,sche
 CREATE TABLE system_column_details(table_uid integer,column_name text,hide_everywhere boolean DEFAULT false,client_delivery_mode text DEFAULT 'include');
 CREATE TABLE system_table_folders(id serial PRIMARY KEY,folder_name text);
 CREATE TABLE system_user_group_memberships(user_id integer,group_id integer);
+-- The administrator rule also needs an open account with administrator access.
+CREATE TABLE system_users(id integer PRIMARY KEY,enabled boolean,admin_access_allowed boolean);
+INSERT INTO system_users VALUES (1,true,false),(42,true,false),(43,true,false),(99,true,true);
 CREATE TABLE system_functions(id integer PRIMARY KEY,url_route_endpoint text,disabled boolean);
 CREATE TABLE system_group_table_func_rights(user_group_id integer,function_id integer,target_table_uid integer);
 CREATE TABLE system_data_repair_records(migration text,action text,detail jsonb);

@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/auth_generation"
+	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/sign_in_deadline"
 	"easelect/backend/core_components/sign_in_revocation"
 	"github.com/gorilla/sessions"
@@ -69,8 +71,9 @@ func ReadLoginAccessSettings(ctx context.Context, db *sql.DB) (LoginAccessSettin
 }
 
 // UserLoginAllowed verifies current admission after credentials and again before session creation.
-// Between current configuration and persisted identity, administrator-only mode requires an
-// enabled account, canonical admin-group role, and the independent per-user admin-access flag.
+// Between current configuration and persisted identity, administrator-only mode admits only an
+// administrator under the one administrator rule: the administrators group, an open account and
+// the per-user administrator access, read together in one statement.
 func UserLoginAllowed(ctx context.Context, db *sql.DB, userID int) (bool, error) {
 	onlyAdmin, err := ReadOnlyAdminCanLogin(ctx, db)
 	if err != nil {
@@ -82,23 +85,7 @@ func UserLoginAllowed(ctx context.Context, db *sql.DB, userID int) (bool, error)
 	if !onlyAdmin {
 		return true, nil
 	}
-	var enabled, adminAllowed bool
-	err = db.QueryRowContext(ctx, `SELECT enabled IS TRUE, admin_access_allowed IS TRUE
-        FROM system_users WHERE id = $1`, userID).Scan(&enabled, &adminAllowed)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if !enabled || !adminAllowed {
-		return false, nil
-	}
-	role, err := ResolveUserRole(userID)
-	if err != nil {
-		return false, err
-	}
-	return role == "admin", nil
+	return administrator_rule.IsAdministrator(dbutils.BindQueryContext(ctx, db), userID)
 }
 
 // AuthenticatedSessionMatches preserves credential-generation validation and adds current admission.

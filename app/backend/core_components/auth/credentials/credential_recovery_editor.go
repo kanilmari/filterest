@@ -7,6 +7,7 @@ package credentials
 import (
 	"context"
 	"database/sql"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/email"
 	"encoding/json"
 	"errors"
@@ -63,23 +64,19 @@ type Administrator struct {
 }
 
 // LoginReadyAdministratorSource is the one definition of a login-ready administrator account:
-// an enabled account with administrator access that belongs to the canonical 'admins' group,
-// holds restricted credentials and is not an API-only automation account, which no person can
-// sign in with. Recovery listing, locking and counting, the first-run check and the initial-admin
+// an administrator under administrator_rule (an enabled account with administrator access that
+// belongs to the administrators group), which also holds restricted credentials and is not an
+// API-only automation account, which no person can sign in with. The rule's two account facts
+// are also read on u itself: callers lock u (FOR UPDATE OF u, ur), and after a wait PostgreSQL
+// rechecks a locked row's own columns, while the rule's subquery still sees the older snapshot. Recovery listing, locking and counting, the first-run check and the initial-admin
 // bootstrap all read this same FROM ... WHERE fragment over system_users u and restricted.users_restricted ur.
-const LoginReadyAdministratorSource = `
+var LoginReadyAdministratorSource = `
 		FROM system_users u
 		JOIN restricted.users_restricted ur ON ur.id = u.id
-		WHERE u.enabled IS TRUE
+		WHERE ` + administrator_rule.Condition("u.id") + `
+		  AND u.enabled IS TRUE
 		  AND u.admin_access_allowed IS TRUE
-		  AND ur.api_only IS NOT TRUE
-		  AND EXISTS (
-		      SELECT 1
-		      FROM system_user_group_memberships membership
-		      JOIN system_user_groups user_group ON user_group.id = membership.group_id
-		      WHERE membership.user_id = u.id
-		        AND user_group.name = 'admins'
-		  )`
+		  AND ur.api_only IS NOT TRUE`
 
 // InstanceIdentity is the database-owned target information shown before a recovery mutation.
 type InstanceIdentity struct {

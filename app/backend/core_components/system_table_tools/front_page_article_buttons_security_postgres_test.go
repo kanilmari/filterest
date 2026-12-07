@@ -36,7 +36,7 @@ func articleButtonsPostgresFixture(t *testing.T, contexts ...context.Context) (*
 			col.column_name='headline',col.column_name='published'
 			FROM information_schema.columns col JOIN system_db_tables registry ON registry.table_name=col.table_name
 			WHERE col.table_schema='public' AND col.table_name='wl128_article';
-		INSERT INTO system_users(id,username,enabled) VALUES(74,'Fixture administrator',true);
+		INSERT INTO system_users(id,username,enabled,admin_access_allowed) VALUES(74,'Fixture administrator',true,true);
 		INSERT INTO system_user_group_memberships(user_id,group_id) VALUES(74,1),(1,3) ON CONFLICT DO NOTHING;
 		UPDATE system_functions SET disabled=true WHERE url_route_endpoint='/ui/view/article_view';
 		INSERT INTO system_functions(id,name,disabled,specific_table_related,url_route_endpoint)

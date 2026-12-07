@@ -74,7 +74,11 @@ func translationQueries(userID int, loginRequired, admin, tree bool, readable ..
 		queries = append(queries, queuedCleanupQuery{cols: []string{"login_required"}, rows: [][]driver.Value{{loginRequired}}})
 	}
 	if userID > 1 || !loginRequired {
-		queries = append(queries, queuedCleanupQuery{cols: []string{"admin"}, rows: [][]driver.Value{{admin}}})
+		// The guest is never an administrator, so the rule is read only for a
+		// signed-in person.
+		if userID > 1 {
+			queries = append(queries, queuedCleanupQuery{cols: []string{"admin"}, rows: [][]driver.Value{{admin}}})
+		}
 		if !admin {
 			readRows := queuedCleanupQuery{cols: []string{"uid"}}
 			for _, uid := range readable {

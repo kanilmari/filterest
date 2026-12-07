@@ -85,13 +85,9 @@ func (c *registerAdminConn) QueryContext(_ context.Context, q string, args []dri
 		return &authModesMockRows{cols: []string{"authentication_generation", "surviving_sign_in_id", "surviving_sign_in_generation"}, vals: []driver.Value{s.generation, nil, nil}}, nil
 	case strings.Contains(q, "SELECT boolean_value FROM system_config"):
 		return authModesBoolRow("boolean_value", false), nil
-	case strings.Contains(q, "SELECT 1 FROM system_user_group_memberships"):
-		if !s.adminMember {
-			return authModesEmptyRow("one"), nil
-		}
-		return authModesOneRow(), nil
-	case strings.Contains(q, "SELECT COALESCE(admin_access_allowed, false)"):
-		return authModesBoolRow("admin_access_allowed", s.adminAllowed), nil
+	case strings.Contains(q, "administrator_account.admin_access_allowed IS TRUE"):
+		// The one administrator rule: group, open account and administrator access together.
+		return authModesBoolRow("exists", s.enabled && s.adminMember && s.adminAllowed), nil
 	case strings.Contains(q, "SELECT id FROM system_users WHERE username"):
 		return authModesEmptyRow("id"), nil
 	case strings.Contains(q, "SELECT id FROM restricted.users_restricted WHERE email"):
@@ -243,11 +239,8 @@ func TestClosedRegistrationRejectsUntrustedOrStaleAdministratorClaims(t *testing
 		{"generation_read_failed", func(s *registerAdminState, _ map[interface{}]interface{}) {
 			s.failQuery = "SELECT ur.authentication_generation"
 		}},
-		{"role_read_failed", func(s *registerAdminState, _ map[interface{}]interface{}) {
-			s.failQuery = "SELECT 1 FROM system_user_group_memberships"
-		}},
-		{"admin_access_read_failed", func(s *registerAdminState, _ map[interface{}]interface{}) {
-			s.failQuery = "SELECT COALESCE(admin_access_allowed, false)"
+		{"administrator_rule_read_failed", func(s *registerAdminState, _ map[interface{}]interface{}) {
+			s.failQuery = "administrator_account.admin_access_allowed IS TRUE"
 		}},
 	}
 	for _, tc := range cases {

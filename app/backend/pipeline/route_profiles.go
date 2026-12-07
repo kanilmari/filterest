@@ -94,7 +94,7 @@ var AdminNoTxProfile = RouteProfile{
 	AdminOnly:  true,
 }
 
-// AdminProfile requires full access control PLUS admin_access_allowed flag.
+// AdminProfile requires full access control PLUS an administrator under administrator_rule.
 var AdminProfile = RouteProfile{
 	SkipStages: map[string]bool{},
 	AdminOnly:  true,

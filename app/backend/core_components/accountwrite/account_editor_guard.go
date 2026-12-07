@@ -6,13 +6,15 @@ package accountwrite
 
 import (
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/httpresponse"
 	sessions "easelect/backend/core_components/sessions"
 	"net/http"
 )
 
-const administratorAccountSQL = `SELECT COALESCE(admin_access_allowed,false) AND enabled IS TRUE AND EXISTS (SELECT 1 FROM system_user_group_memberships WHERE user_id=$1 AND group_id=1) FROM system_users WHERE id=$1`
+// administratorAccountSQL reads the one administrator rule for the account named by $1.
+var administratorAccountSQL = `SELECT ` + administrator_rule.Condition("$1")
 
 func IsAccountDataset(table string) bool {
 	switch table {
