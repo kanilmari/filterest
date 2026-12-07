@@ -154,6 +154,7 @@ func runDatabaseRetentionAt(ctx context.Context, db *sql.DB, now time.Time) (boo
 	// shared budget before them.
 	runDeletionLogDeleterRetention(ctx, conn, now)
 	runRowGroupMembershipOrphanSweep(ctx, conn)
+	runExpiredVerificationCodeRetention(ctx, now)
 	if err := runAutomaticDataRetentionPolicies(ctx, conn, policies, now); err != nil && policyErr == nil {
 		policyErr = err
 	}

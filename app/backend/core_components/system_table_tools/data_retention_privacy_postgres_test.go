@@ -216,3 +216,62 @@ func TestDailyRetentionClearsTheDeleterAfter90DaysAndKeepsTheRecordPostgres(t *t
 		t.Fatal("the released record was not cleared on a later round", got["held"])
 	}
 }
+
+func signInCodeOwners(t *testing.T, db *sql.DB) map[int]bool {
+	t.Helper()
+	rows, err := db.Query(`SELECT user_id FROM restricted.verification_codes WHERE user_id BETWEEN 9901 AND 9905`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	owners := map[int]bool{}
+	for rows.Next() {
+		var id int
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		owners[id] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return owners
+}
+
+// A one-time code is usable for five minutes, but its row, with the address it
+// was sent to, stayed for good: nothing called the cleanup. The daily round now
+// removes codes that expired more than an hour ago, and keeps a code whose
+// delivery is still under way (it carries no expiry until the e-mail is sent).
+func TestDailyRetentionRemovesExpiredSignInCodesPostgres(t *testing.T) {
+	db, run := privacyRetentionDB(t)
+	stubDeletedStorageSweep(t)
+	oldConfidential := backend.DbConfidential
+	backend.DbConfidential = db
+	t.Cleanup(func() { backend.DbConfidential = oldConfidential })
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	if _, err := db.Exec(`INSERT INTO restricted.verification_codes
+	 (user_id, purpose, code_hash, target_email, created_at, expires_at) VALUES
+	 (9901, 'login', 'h', 'expired@example.invalid', $1::timestamptz - interval '2 hours', $1::timestamptz - interval '115 minutes'),
+	 (9902, 'login', 'h', 'recent@example.invalid', $1::timestamptz - interval '15 minutes', $1::timestamptz - interval '10 minutes'),
+	 (9903, 'login', 'h', 'sending@example.invalid', $1::timestamptz - interval '1 minute', '-infinity'),
+	 (9904, 'login', 'h', 'never-sent@example.invalid', $1::timestamptz - interval '2 hours', '-infinity'),
+	 (9905, 'password_reset', 'h', 'active@example.invalid', $1::timestamptz - interval '1 minute', $1::timestamptz + interval '4 minutes')`, now); err != nil {
+		t.Fatal(err)
+	}
+
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=false WHERE key='automatic_data_retention_enabled'`)
+	run(now)
+	if got := signInCodeOwners(t, db); len(got) != 5 {
+		t.Fatal("codes removed while automatic retention was off", got)
+	}
+
+	frontPageExec(t, db, `UPDATE system_config SET boolean_value=true WHERE key='automatic_data_retention_enabled'`)
+	run(now)
+	got := signInCodeOwners(t, db)
+	if got[9901] || got[9904] {
+		t.Fatal("a code expired or left undelivered over an hour ago was kept", got)
+	}
+	if !got[9902] || !got[9903] || !got[9905] {
+		t.Fatal("a recent, still sending or active code was removed", got)
+	}
+}

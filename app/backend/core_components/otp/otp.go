@@ -464,16 +464,21 @@ func ReserveSend(userID int, profileName ProfileName) (SendReservation, error) {
 	return SendReservation{Allowed: true}, nil
 }
 
-// CleanExpired removes all expired verification codes.
-func CleanExpired() error {
-	result, err := backend.DbConfidential.Exec(
-		`DELETE FROM restricted.verification_codes WHERE expires_at < NOW()`,
-	)
+// RemoveExpiredCodes deletes challenges that both expired and were created
+// before cutoff, and returns how many. The daily retention round calls it, so a
+// used-up code and the address it was sent to do not outlive their purpose.
+// A challenge created with deferred delivery (CreateOTPWithDelivery) carries
+// -infinity as expiry until delivery activates it; its fresh creation time keeps
+// it, and one whose delivery never finished goes once its creation is older than
+// the cutoff.
+func RemoveExpiredCodes(ctx context.Context, cutoff time.Time) (int64, error) {
+	if backend.DbConfidential == nil {
+		return 0, fmt.Errorf("confidential database is not initialized")
+	}
+	result, err := backend.DbConfidential.ExecContext(ctx,
+		`DELETE FROM restricted.verification_codes WHERE expires_at < $1 AND created_at < $1`, cutoff)
 	if err != nil {
-		return fmt.Errorf("failed to clean expired OTPs: %w", err)
+		return 0, fmt.Errorf("remove expired OTPs: %w", err)
 	}
-	if rows, _ := result.RowsAffected(); rows > 0 {
-		logging.Infof("[otp] cleaned %d expired verification codes", rows)
-	}
-	return nil
+	return result.RowsAffected()
 }

@@ -258,6 +258,11 @@ configured or the policy setting cannot be read:
   other delete paths. A table whose rows the round cannot fully see (missing,
   without a whole-number `id`, or with row-level security active) is skipped, and
   a setting's membership stays while its key still names a setting.
+- One-time sign-in and confirmation codes (`restricted.verification_codes`),
+  with the e-mail address each was sent to, are removed once they expired more
+  than an hour ago (`otp.RemoveExpiredCodes`, through the confidential pool). A
+  code created with deferred delivery has no expiry until its e-mail has gone and
+  is kept until its creation is more than an hour old. Counts only are logged.
 - Media in the deleted-files archive (`data/storage_deleted`) is removed for
   good 90 days after it was archived (owner decision K112). This runs after the
   database work, outside its 20-second budget, under a lock of its own held by a
