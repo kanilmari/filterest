@@ -14,7 +14,7 @@ import (
 )
 
 func TestDeleteGenericRowsHappyPath(t *testing.T) {
-	_, tx, state := openDelRowTx(t, nil, []queuedExec{
+	_, tx, state := openDelRowTx(t, membershipCleanupDenied(), []queuedExec{
 		{},                                       // generic delete SAVEPOINT
 		{rowsAffected: 2, setRowsAffected: true}, // DELETE FROM table
 		{},                                       // generic delete RELEASE SAVEPOINT
@@ -53,6 +53,7 @@ func TestDeleteGenericRowsRepeatsLegacyMutationPolicyInDelete(t *testing.T) {
 		{cols: []string{"exists"}, rows: [][]driver.Value{{true}}},
 		{cols: []string{"row_policy_owner_column"}, rows: [][]driver.Value{{"user_id"}}},
 		{cols: []string{"column_name"}, rows: [][]driver.Value{{"id"}, {"user_id"}, {"published"}}},
+		membershipCleanupDenied()[0],
 	}, []queuedExec{
 		{}, // generic delete SAVEPOINT
 		{}, // DELETE
@@ -141,7 +142,7 @@ func TestDeleteGenericRowsRollsBackWhenRowsAffectedFails(t *testing.T) {
 }
 
 func TestDeleteGenericRowsContinuesWhenDeletionLogInsertFails(t *testing.T) {
-	_, tx, state := openDelRowTx(t, nil, []queuedExec{
+	_, tx, state := openDelRowTx(t, membershipCleanupDenied(), []queuedExec{
 		{},                        // generic delete SAVEPOINT
 		{},                        // DELETE FROM table
 		{},                        // generic delete RELEASE SAVEPOINT
@@ -171,7 +172,7 @@ func TestDeleteGenericRowsContinuesWhenDeletionLogInsertFails(t *testing.T) {
 
 func TestDeleteGenericRowsSkipsDeletionLogForSystemTable(t *testing.T) {
 	// When tableName is a system table, logDeletionsToLog skips after the guarded DELETE.
-	_, tx, state := openDelRowTx(t, nil, []queuedExec{
+	_, tx, state := openDelRowTx(t, membershipCleanupDenied(), []queuedExec{
 		{}, // SAVEPOINT
 		{}, // DELETE
 		{}, // RELEASE SAVEPOINT
@@ -238,7 +239,7 @@ func TestDeleteGenericRowsRlsPilotRejectsPartialDelete(t *testing.T) {
 }
 
 func TestDeleteGenericRowsRlsPilotAllowsExactDeleteAndLogsAfterward(t *testing.T) {
-	_, tx, state := openDelRowTx(t, nil, []queuedExec{
+	_, tx, state := openDelRowTx(t, membershipCleanupDenied(), []queuedExec{
 		{},                                       // generic delete SAVEPOINT
 		{rowsAffected: 2, setRowsAffected: true}, // DELETE
 		{},                                       // generic delete RELEASE SAVEPOINT
@@ -270,3 +271,75 @@ func TestDeleteGenericRowsRlsPilotAllowsExactDeleteAndLogsAfterward(t *testing.T
 }
 
 // ── revokeColumnPrivileges tests ───────────────────────────────────────
+
+// membershipCleanupDenied answers the row-group membership privilege check for
+// a pool that may not remove memberships (basic or guest).
+func membershipCleanupDenied() []queuedQuery {
+	return []queuedQuery{{cols: []string{"table_uid", "may_delete"}, rows: [][]driver.Value{{int64(104), false}}}}
+}
+
+// A deleted row's row-group memberships go in the same transaction when the
+// pool may remove them (the administrator pool).
+func TestDeleteGenericRowsRemovesRowGroupMembershipsOfDeletedRows(t *testing.T) {
+	_, tx, state := openDelRowTx(t, []queuedQuery{
+		{cols: []string{"table_uid", "may_delete"}, rows: [][]driver.Value{{int64(104), true}}},
+	}, []queuedExec{
+		{},                                       // generic delete SAVEPOINT
+		{rowsAffected: 2, setRowsAffected: true}, // DELETE FROM table
+		{},                                       // generic delete RELEASE SAVEPOINT
+		{},                                       // row-group memberships DELETE
+		{},                                       // deletion log SAVEPOINT
+		{},                                       // deletion log INSERT
+		{},                                       // deletion log RELEASE SAVEPOINT
+	})
+
+	if err := deleteGenericRows(tx, "users", []int{10, 20}, "42", "admin", 42); err != nil {
+		t.Fatalf("deleteGenericRows returned error: %v", err)
+	}
+	if len(state.queryCalls) != 1 || !strings.Contains(state.queryCalls[0], "has_table_privilege") {
+		t.Fatalf("query calls = %#v, want the membership privilege check", state.queryCalls)
+	}
+	if len(state.execCalls) != 7 || !strings.Contains(state.execCalls[3], "DELETE FROM public.system_row_group_memberships") {
+		t.Fatalf("exec calls = %#v, want memberships removed after the verified DELETE", state.execCalls)
+	}
+}
+
+// A pool without the right to remove memberships still deletes the row; the
+// daily retention round removes its memberships instead.
+func TestDeleteGenericRowsLeavesMembershipsToTheDailyRoundForLimitedPools(t *testing.T) {
+	_, tx, state := openDelRowTx(t, membershipCleanupDenied(), []queuedExec{
+		{}, {rowsAffected: 1, setRowsAffected: true}, {}, {}, {}, {},
+	})
+	// The role decides the row predicate; the pool's database privilege decides the cleanup.
+	if err := deleteGenericRows(tx, "users", []int{10}, "42", "admin", 42); err != nil {
+		t.Fatalf("deleteGenericRows returned error: %v", err)
+	}
+	if len(state.queryCalls) != 1 || len(state.execCalls) != 6 {
+		t.Fatalf("calls = %#v / %#v, want one privilege check and no membership DELETE", state.queryCalls, state.execCalls)
+	}
+	for _, call := range state.execCalls {
+		if strings.Contains(call, "system_row_group_memberships") {
+			t.Fatalf("limited pool tried to remove memberships: %q", call)
+		}
+	}
+}
+
+// A setting's membership also names the setting's key, and a restored setting
+// can carry a stale row number. A keyed membership therefore goes when its key
+// no longer names a setting, whatever its number says.
+func TestDeleteGenericRowsKeepsMembershipsOfSettingsThatStillExist(t *testing.T) {
+	_, tx, state := openDelRowTx(t, []queuedQuery{
+		{cols: []string{"table_uid", "may_delete"}, rows: [][]driver.Value{{int64(7), true}}},
+	}, []queuedExec{
+		{}, {rowsAffected: 1, setRowsAffected: true}, {}, {}, {}, {}, {},
+	})
+	if err := deleteGenericRows(tx, "system_config", []int{10}, "42", "admin", 42); err != nil {
+		t.Fatalf("deleteGenericRows returned error: %v", err)
+	}
+	cleanup := state.execCalls[3]
+	if !strings.Contains(cleanup, "DELETE FROM public.system_row_group_memberships") ||
+		!strings.Contains(cleanup, "memberships.target_stable_key IS NULL AND memberships.row_id = ANY($2::bigint[])") ||
+		!strings.Contains(cleanup, "memberships.target_stable_key IS NOT NULL AND NOT EXISTS") {
+		t.Fatalf("settings cleanup = %q, want keyed memberships decided by their key", cleanup)
+	}
+}

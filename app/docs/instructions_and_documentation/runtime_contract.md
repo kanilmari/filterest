@@ -251,6 +251,13 @@ configured or the policy setting cannot be read:
   the deleting user's identity (`deleted_by` becomes empty); the record itself,
   with the table, row id, time and reason, stays (owner decision K113). This runs
   before the policies, in batches with the same limits as log batches.
+- Row-group memberships whose row no longer exists are removed
+  (`app_prune_orphan_row_group_memberships`). The generic delete removes a row's
+  memberships in its own transaction when its database pool may; this rule
+  covers deletes through the basic and guest pools, foreign-key cascades and
+  other delete paths. A table whose rows the round cannot fully see (missing,
+  without a whole-number `id`, or with row-level security active) is skipped, and
+  a setting's membership stays while its key still names a setting.
 - Media in the deleted-files archive (`data/storage_deleted`) is removed for
   good 90 days after it was archived (owner decision K112). This runs after the
   database work, outside its 20-second budget, under a lock of its own held by a

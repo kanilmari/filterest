@@ -79,6 +79,9 @@ func deleteGenericRows(tx *sql.Tx, tableName string, ids []int, deletedBy, userR
 	if _, err := tx.Exec(`RELEASE SAVEPOINT generic_row_delete`); err != nil {
 		return fmt.Errorf("error releasing delete savepoint for table %s: %w", tableName, err)
 	}
+	if err := removeRowGroupMembershipsOfDeletedRows(tx, tableName, ids); err != nil {
+		return err
+	}
 
 	logDeletionsToLog(tx, tableName, ids, deletedBy)
 	return nil
