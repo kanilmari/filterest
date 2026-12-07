@@ -667,3 +667,46 @@ func TestNormalizeStorageReferenceSupportsCanonicalAndLegacyShapes(t *testing.T)
 		})
 	}
 }
+
+// A dataset's share image is read like its cover: the exact registry entry of a dataset
+// the reader may read. Only its 1200×630 crop is a valid request (K68).
+func TestAuthorizeDatasetShareImageReadsOnlyTheCropOfAReadableDataset(t *testing.T) {
+	share := DatasetMediaStorageReadRequest{TableUID: "104", Role: "share", Variant: "1200x630", Filename: "frame.jpg"}
+	t.Run("allowed", func(t *testing.T) {
+		permissionDB, state := openStorageAuthorizationTestDB(t, []storageAuthorizationQueuedQuery{
+			{
+				contains: "media.storage_key = $3",
+				columns:  []string{"table_name"},
+				rows:     [][]driver.Value{{"app_docs"}},
+			},
+			storagePermissionLookup("app_docs"),
+		})
+		decision, err := AuthorizeDatasetMediaStorageRead(permissionDB, dbutils.NewRequestActorContext(1, "guest"), share)
+		if err != nil || decision != StorageReadAllowed {
+			t.Fatalf("share crop = (%v, %v), want allowed nil", decision, err)
+		}
+		assertStorageAuthorizationQueriesDrained(t, state)
+	})
+	for _, variant := range []string{"original", "1000", "300", "2160"} {
+		t.Run("refuses "+variant, func(t *testing.T) {
+			permissionDB, state := openStorageAuthorizationTestDB(t, nil)
+			request := share
+			request.Variant = variant
+			decision, err := AuthorizeDatasetMediaStorageRead(permissionDB, dbutils.NewRequestActorContext(42, "basic"), request)
+			if err != nil || decision != StorageReadNotFound {
+				t.Fatalf("share %s = (%v, %v), want not-found nil", variant, decision, err)
+			}
+			assertStorageAuthorizationQueriesDrained(t, state)
+		})
+	}
+	t.Run("cover never takes the share frame", func(t *testing.T) {
+		permissionDB, state := openStorageAuthorizationTestDB(t, nil)
+		request := canonicalDatasetMediaStorageRequest()
+		request.Variant = "1200x630"
+		decision, err := AuthorizeDatasetMediaStorageRead(permissionDB, dbutils.NewRequestActorContext(42, "basic"), request)
+		if err != nil || decision != StorageReadNotFound {
+			t.Fatalf("cover 1200x630 = (%v, %v), want not-found nil", decision, err)
+		}
+		assertStorageAuthorizationQueriesDrained(t, state)
+	})
+}

@@ -68,6 +68,16 @@
     border: 1px solid var(--fw-color-border);
 }
 
+/* The share image preview shows the 1200:630 frame of link previews; a centred cover
+   fit matches the server's crop of a newly picked file (K68). */
+.dataset-header-config-media-image--share {
+    max-width: 420px;
+    max-height: none;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    object-position: 50% 50%;
+}
+
 .dataset-header-config-checkbox input {
     margin: 0;
 }

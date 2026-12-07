@@ -415,6 +415,7 @@ export interface DatasetHeaderConfigResponse {
     background_image_path: string;
     cover_image_hidden: boolean;
     background_image_hidden: boolean;
+    share_image_path: string;
 }
 
 export interface ChildTabConfigRow {

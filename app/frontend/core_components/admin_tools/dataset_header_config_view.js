@@ -60,6 +60,9 @@ export async function generate_dataset_header_config_view(
     let loadedDataset = '';
     let loadFailed = false;
     let saving = false;
+    // Counts dataset choices, so a save that finishes after another choice, even of the
+    // same dataset again, neither refills nor closes the editor the admin now works in.
+    let editorSession = 0;
 
     const root = document.createElement('div');
     root.classList.add('dataset-header-config-view', 'fw-container', 'fw-flex', 'fw-flex-col', 'fw-gap-4');
@@ -141,10 +144,21 @@ export async function generate_dataset_header_config_view(
         hideFieldName: 'hide_background_image',
         hideLabelKey: 'dataset_header_config_hide_background_image',
     });
+    // The picture a shared link to this dataset previews (K68): PNG or JPEG, shown as
+    // the 1200 × 630 crop the server makes; it has no hide switch.
+    const shareEditor = createDatasetMediaEditor({
+        titleKey: 'dataset_header_config_share_title',
+        hintKey: 'dataset_header_config_share_hint',
+        fileFieldName: 'share_image',
+        removeFieldName: 'remove_share_image',
+        accept: '.png,.jpg,.jpeg,image/png,image/jpeg',
+        previewClass: 'dataset-header-config-media-image--share',
+    });
 
     formGrid.appendChild(copyCard);
     formGrid.appendChild(coverEditor.wrapper);
     formGrid.appendChild(backgroundEditor.wrapper);
+    formGrid.appendChild(shareEditor.wrapper);
     datasetCard.appendChild(formGrid);
     form.appendChild(datasetCard);
 
@@ -173,10 +187,12 @@ export async function generate_dataset_header_config_view(
         searchPlaceholder: headerText('search'),
         onChange: async (datasetName) => {
             selectedDataset = datasetName || '';
+            editorSession += 1;
             // Drop picked files and removal ticks before loading the next
             // dataset: if that load fails, they must not be saved to it.
             coverEditor.resetSelection();
             backgroundEditor.resetSelection();
+            shareEditor.resetSelection();
             await loadDatasetConfig();
         },
     });
@@ -192,13 +208,18 @@ export async function generate_dataset_header_config_view(
             return;
         }
 
+        // A save answers for the dataset it sent, even if the admin has moved to another one,
+        // and touches the form only if the admin has not chosen a dataset since (K68 review).
+        const submittedDataset = selectedDataset;
+        const submittedSession = editorSession;
         const payload = new FormData();
-        payload.append('dataset_name', selectedDataset);
+        payload.append('dataset_name', submittedDataset);
         appendLangKeyPayload(payload, 'title', titleEditor);
         appendLangKeyPayload(payload, 'slogan', sloganEditor);
         appendLangKeyPayload(payload, 'placeholder', placeholderEditor);
         coverEditor.appendPayload(payload);
         backgroundEditor.appendPayload(payload);
+        shareEditor.appendPayload(payload);
 
         saving = true;
         refreshSaveAvailability();
@@ -212,9 +233,10 @@ export async function generate_dataset_header_config_view(
                 return;
             }
 
-            applyConfigToForm(savedConfig);
+            const sameEditor = editorSession === submittedSession;
+            if (sameEditor) applyConfigToForm(savedConfig);
             syncDatasetPresentationMedia(
-                selectedDataset,
+                submittedDataset,
                 savedConfig.cover_image_path || '',
                 savedConfig.background_image_path || '',
                 savedConfig.cover_image_hidden,
@@ -222,7 +244,9 @@ export async function generate_dataset_header_config_view(
             );
             await translatePage(getLanguageWithBrowserFallback());
             showSuccessToast(headerText('saved'));
-            if (typeof onSaved === 'function') {
+            // Closing or leaving the editor would drop a draft started after this save, also
+            // one started while the page was being translated above, so check again here.
+            if (editorSession === submittedSession && typeof onSaved === 'function') {
                 await onSaved(savedConfig);
             }
         } catch (error) {
@@ -259,6 +283,7 @@ export async function generate_dataset_header_config_view(
             applyLangKeyConfig(placeholderEditor, null);
             coverEditor.applyPath('');
             backgroundEditor.applyPath('');
+            shareEditor.applyPath('');
             return;
         }
 
@@ -296,6 +321,7 @@ export async function generate_dataset_header_config_view(
         applyLangKeyConfig(placeholderEditor, config?.search_placeholder);
         coverEditor.applyPath(config?.cover_image_path || '', config?.cover_image_hidden);
         backgroundEditor.applyPath(config?.background_image_path || '', config?.background_image_hidden);
+        shareEditor.applyPath(config?.share_image_path || '');
     }
 }
 
@@ -366,13 +392,19 @@ function applyPresentationImage(element, enabledClass, propertyName, path, hidde
     );
 }
 
+/**
+ * One dataset image slot. A slot without hideFieldName has no hide switch; accept and
+ * previewClass let a slot narrow the file types and frame its preview.
+ */
 function createDatasetMediaEditor({
     titleKey,
     hintKey,
     fileFieldName,
     removeFieldName,
-    hideFieldName,
-    hideLabelKey,
+    hideFieldName = '',
+    hideLabelKey = '',
+    accept = '.png,.jpg,.jpeg,.webp,.svg,.gif',
+    previewClass = '',
 }) {
     let currentPath = '';
     let currentHidden = false;
@@ -398,7 +430,7 @@ function createDatasetMediaEditor({
     const fileInput = document.createElement('input');
     fileInput.type = 'file';
     fileInput.name = fileFieldName;
-    fileInput.accept = '.png,.jpg,.jpeg,.webp,.svg,.gif';
+    fileInput.accept = accept;
     fileInput.classList.add('fw-form-control');
     fileLabel.append(fileLabelText, fileInput);
     wrapper.appendChild(fileLabel);
@@ -412,13 +444,15 @@ function createDatasetMediaEditor({
     removeLabel.append(removeCheckbox, removeText);
     wrapper.appendChild(removeLabel);
 
-    const hideLabel = document.createElement('label');
-    hideLabel.classList.add('dataset-header-config-checkbox', 'fw-flex', 'fw-gap-2', 'fw-items-center');
     const hideCheckbox = document.createElement('input');
     hideCheckbox.type = 'checkbox';
-    hideCheckbox.name = hideFieldName;
-    hideLabel.append(hideCheckbox, setHeaderText(document.createElement('span'), hideLabelKey));
-    wrapper.appendChild(hideLabel);
+    if (hideFieldName) {
+        const hideLabel = document.createElement('label');
+        hideLabel.classList.add('dataset-header-config-checkbox', 'fw-flex', 'fw-gap-2', 'fw-items-center');
+        hideCheckbox.name = hideFieldName;
+        hideLabel.append(hideCheckbox, setHeaderText(document.createElement('span'), hideLabelKey));
+        wrapper.appendChild(hideLabel);
+    }
 
     function clearPendingPreview() {
         if (!pendingPreviewUrl) return;
@@ -438,6 +472,7 @@ function createDatasetMediaEditor({
         image.src = src;
         image.alt = '';
         image.classList.add('dataset-header-config-media-image');
+        if (previewClass) image.classList.add(previewClass);
         preview.appendChild(image);
         if (hideCheckbox.checked) {
             const badge = setHeaderText(document.createElement('span'), 'dataset_header_config_image_hidden');
@@ -502,7 +537,7 @@ function createDatasetMediaEditor({
         resetSelection,
         appendPayload(payload) {
             payload.append(removeFieldName, removeCheckbox.checked ? 'true' : 'false');
-            payload.append(hideFieldName, hideCheckbox.checked ? 'true' : 'false');
+            if (hideFieldName) payload.append(hideFieldName, hideCheckbox.checked ? 'true' : 'false');
             const [file] = fileInput.files || [];
             if (file) payload.append(fileFieldName, file);
         },

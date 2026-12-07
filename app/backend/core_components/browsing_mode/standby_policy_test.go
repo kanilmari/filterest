@@ -78,7 +78,7 @@ func TestStandbyModeRequiresExactSourceSchema(t *testing.T) {
 // The reader serves the database an update starts from, so every database version
 // must be named before it ships; otherwise the next update has no backup browsing.
 func TestAcceptedSchemasNameTheShippedDatabaseVersion(t *testing.T) {
-	if got := strings.Join(acceptedSchemas[:], " "); got != "9.13.10 9.13.11 9.13.12" {
+	if got := strings.Join(acceptedSchemas[:], " "); got != "9.13.10 9.13.11 9.13.12 9.13.14" {
 		t.Fatal("reviewed reader schemas changed", got)
 	}
 	if Mode != "standby-9.13.10" {
@@ -116,7 +116,7 @@ func TestBrowsingLeaseFailsClosedAndReportsExactSchema(t *testing.T) {
 	}
 	expiry := time.Now().UTC().Add(20 * time.Minute).Format("2006-01-02T15:04:05Z")
 	t.Setenv("FILTEREST_BROWSING_EXPIRES_AT", expiry)
-	for _, mode := range []string{Mode, "standby-9.13.11", "standby-9.13.12"} {
+	for _, mode := range []string{Mode, "standby-9.13.11", "standby-9.13.12", "standby-9.13.14"} {
 		if Configure(mode) != nil || ActiveMode() != mode || Schema() != strings.TrimPrefix(mode, "standby-") || Expiry() != expiry {
 			t.Fatal("schema/expiry binding mismatch")
 		}

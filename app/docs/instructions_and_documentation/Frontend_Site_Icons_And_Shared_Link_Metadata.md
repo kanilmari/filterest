@@ -66,8 +66,9 @@ The share image (K68, owner 2026-12-07) is the picture a shared link previews.
 Each page head takes the first of:
 
 1. a row address's own first picture ([Row addresses](#row-addresses));
-2. the site's share image, the same in every language;
-3. the absolute URL of the same resolved `Favicon128Path` as the document's
+2. on a dataset's pages, that dataset's share image;
+3. the site's share image, the same in every language;
+4. the absolute URL of the same resolved `Favicon128Path` as the document's
    128 px icon link, with the same configured-file, initials and default
    fallback, exactly as before the share image existed.
 
@@ -86,7 +87,13 @@ site that requires signing in, because preview services fetch without a session,
 with `Cache-Control: public, no-cache`; the original and every other file there
 answer 404.
 
-With the share image the head states `og:image:width` 1200, `og:image:height` 630
+A dataset's own share image is set in the dataset header settings (`share_image` and
+`remove_share_image` of `/api/dataset-header-config/save`) with the same file rules and
+crop, stored in `system_dataset_media` with the role `share` (database 9.13.14,
+migration `20261207006800_allow_dataset_share_image.sql`). Only its crop is served, to a
+reader of the dataset, so a dataset visitors cannot read shares nothing outside.
+
+With a share image the head states `og:image:width` 1200, `og:image:height` 630
 and `twitter:card` `summary_large_image`. The icon keeps `summary` and states 128×128
 only for its 128 px variant; a missing variant keeps the resolver's original icon
 without invented dimensions. An article's own picture keeps `summary` and states no

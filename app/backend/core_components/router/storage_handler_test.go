@@ -141,7 +141,16 @@ func TestParseDatasetMediaStoragePathAcceptsOnlyCanonicalRegistryShape(t *testin
 		}
 	}
 
+	// A dataset's share image is reachable only as its 1200×630 crop (K68).
+	if parsed, ok := parseDatasetMediaStoragePath("104/dataset_media/share/1200x630/frame.jpg"); !ok ||
+		parsed.Role != "share" || parsed.Variant != "1200x630" || parsed.Filename != "frame.jpg" {
+		t.Fatalf("share crop parsed as %#v, %v", parsed, ok)
+	}
+
 	for _, input := range []string{
+		"104/dataset_media/share/original/frame.jpg",
+		"104/dataset_media/share/1000/frame.jpg",
+		"104/dataset_media/cover/1200x630/file.png",
 		"104/dataset_media/cover/original",
 		"104/dataset_media/cover/640/file.png",
 		"104/dataset_media/thumbnail/original/file.png",

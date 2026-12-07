@@ -20,6 +20,14 @@ hiding. A successful save updates the active page, settings cache and cached
 navigation tree. This per-image flag is independent of the site palette's
 cover-opacity setting, which can make a loaded cover transparent.
 
+The same registry holds a dataset's optional share image (`media_role` `share`, K68),
+the picture a shared link to the dataset previews. It has no hidden flag in the
+editor, takes one PNG or JPEG of at least 600×315 px under 10 MiB, and is stored as
+its original plus one 1200×630 centre crop (`<table_uid>/dataset_media/share/{original,1200x630}/`).
+Storage serves only the crop, to readers of the dataset. Page heads use it as described
+in [Share image](Frontend_Site_Icons_And_Shared_Link_Metadata.md#share-image); the
+results, navigation and tab-shape readers keep reading only `cover` and `background`.
+
 ## Stored Displayed Image Dimensions
 
 Gallery object metadata can contain the top-level `displayed_image_size` hint:

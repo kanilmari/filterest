@@ -103,10 +103,17 @@ func parseDatasetMediaStoragePath(cleanRel string) (dtt_1_row_read.DatasetMediaS
 	if len(parts) != 5 || !canonicalStorageID(parts[0]) || parts[1] != "dataset_media" {
 		return dtt_1_row_read.DatasetMediaStorageReadRequest{}, false
 	}
-	if parts[2] != "cover" && parts[2] != "background" {
-		return dtt_1_row_read.DatasetMediaStorageReadRequest{}, false
-	}
-	if _, ok := protectedStorageVariants[parts[3]]; !ok {
+	switch parts[2] {
+	case "cover", "background":
+		if _, ok := protectedStorageVariants[parts[3]]; !ok {
+			return dtt_1_row_read.DatasetMediaStorageReadRequest{}, false
+		}
+	case backend.DatasetShareImageRole:
+		// A dataset's share image is delivered only as its 1200×630 crop (K68).
+		if parts[3] != backend.ShareImageVariant {
+			return dtt_1_row_read.DatasetMediaStorageReadRequest{}, false
+		}
+	default:
 		return dtt_1_row_read.DatasetMediaStorageReadRequest{}, false
 	}
 	filename := parts[4]

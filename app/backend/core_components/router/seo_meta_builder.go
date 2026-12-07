@@ -201,6 +201,8 @@ func resolvePageMetaForDataset(r *http.Request, dataset *dataset_routes.DatasetN
 	meta.OGTitle = title
 	meta.OGDescription = description
 	meta.OGType = "website"
+	// K68: a dataset's own share image comes before the site's for its pages.
+	applyShareImage(&meta, baseURL, readDatasetShareImageForPage(r, dataset.TableUID))
 
 	// A row address (/{dataset}/{id}-{slug}) still gets the dataset's head here.
 	// This function does not read rows: an earlier version printed the row's
@@ -247,6 +249,23 @@ func applyArticleHead(meta *pageMeta, document articleDocument, baseURL string) 
 // siteShareImageReader is the settings read behind readSiteShareImageForPage, named
 // so a test can answer it without a database.
 var siteShareImageReader = backend.ReadSiteShareImage
+
+// datasetShareImageReader answers a dataset's cropped share image; a test answers it in memory.
+var datasetShareImageReader = backend.ReadDatasetShareImageVariantKey
+
+// readDatasetShareImageForPage answers the storage key of the dataset's cropped share
+// image, or "" when it has none or it cannot be read: the site's image or icon then stays.
+func readDatasetShareImageForPage(r *http.Request, tableUID int) string {
+	ctx := context.Background()
+	if r != nil {
+		ctx = r.Context()
+	}
+	key, err := datasetShareImageReader(ctx, backend.Db, tableUID)
+	if err != nil {
+		return ""
+	}
+	return key
+}
 
 // readSiteShareImageForPage answers the site's share image, or nil when none is set
 // or the setting cannot be read: a page head never fails for it, and the Home

@@ -147,7 +147,8 @@ describe('dataset_header_config_view', () => {
         expect(container.textContent).not.toContain('Project Banner');
         expect(container.querySelector('input[name="project_banner_image"]')).toBeNull();
         expect(getTitleFiInput(container)?.value).toBe('Tilaukset');
-		expect(container.querySelectorAll('.dataset-header-config-media-card')).toHaveLength(2);
+		// Cover, background and the share image (K68); a dataset without a share image shows no third preview.
+		expect(container.querySelectorAll('.dataset-header-config-media-card')).toHaveLength(3);
 		const previewSources = Array.from(container.querySelectorAll('.dataset-header-config-media-card img'))
 			.map((image) => image.getAttribute('src'));
 		expect(previewSources).toEqual([
@@ -494,7 +495,7 @@ describe('dataset_header_config_view', () => {
         }
     );
 
-    test('copy preserves existing languages and adds image visibility in Finnish and English (K175)', async () => {
+    test('copy preserves existing languages and adds image visibility (K175) and share image (K68) in Finnish and English', async () => {
         endpointRouterMock.mockResolvedValue(['orders']);
         fetchDatasetHeaderConfigMock.mockResolvedValue(buildConfig({ cover_image_path: '' }));
         const { generate_dataset_header_config_view } = await loadModule();
@@ -508,17 +509,128 @@ describe('dataset_header_config_view', () => {
         );
         for (const key of ['dataset_select_target', 'search', 'dataset_header_config_usage_placeholder',
             'dataset_header_config_not_loaded', 'dataset_header_config_no_datasets', 'saved', 'save_failed',
-            'unsaved_changes', 'dataset_header_config_image_hidden']) {
+            'unsaved_changes', 'dataset_header_config_image_hidden', 'dataset_header_config_share_image_invalid']) {
             keys.add(key);
         }
         expect(keys.size).toBeGreaterThan(20);
         for (const key of keys) {
             const languages = ['dataset_header_config_hide_cover_image', 'dataset_header_config_hide_background_image',
-                'dataset_header_config_image_hidden'].includes(key) ? ['fi', 'en'] : ['fi', 'en', 'ch', 'yue'];
+                'dataset_header_config_image_hidden', 'dataset_header_config_share_title', 'dataset_header_config_share_hint',
+                'dataset_header_config_share_image_invalid'].includes(key) ? ['fi', 'en'] : ['fi', 'en', 'ch', 'yue'];
             for (const language of languages) {
                 expect(COPY[key]?.[language], `${key} ${language}`).toMatch(/\S/);
             }
         }
         expect(Object.keys(COPY).filter((key) => !keys.has(key))).toEqual([]);
+    });
+
+    test('the share image slot shows the saved crop, takes only PNG or JPEG and has no hide switch (K68)', async () => {
+        endpointRouterMock.mockResolvedValue(['orders']);
+        const sharePath = '/storage/104/dataset_media/share/1200x630/frame.jpg';
+        fetchDatasetHeaderConfigMock.mockResolvedValue(buildConfig({ share_image_path: sharePath }));
+        saveDatasetHeaderConfigMock.mockResolvedValue({ status: 'ok', config: buildConfig({ share_image_path: '' }) });
+        const { generate_dataset_header_config_view } = await loadModule();
+        const container = document.createElement('div');
+        await generate_dataset_header_config_view(container);
+
+        const shareInput = container.querySelector('input[type="file"][name="share_image"]');
+        expect(shareInput).not.toBeNull();
+        expect(shareInput.accept).toBe('.png,.jpg,.jpeg,image/png,image/jpeg');
+        const card = shareInput.closest('.dataset-header-config-media-card');
+        expect(card.querySelector('h3').textContent).toBe(COPY.dataset_header_config_share_title.en);
+        const preview = card.querySelector('img.dataset-header-config-media-image--share');
+        expect(preview?.getAttribute('src')).toBe(sharePath);
+        expect(card.querySelectorAll('input[type="checkbox"]')).toHaveLength(1);
+        expect(container.querySelector('input[name="hide_share_image"]')).toBeNull();
+
+        pickFile(shareInput, new File(['png'], 'still.png', { type: 'image/png' }));
+        submitForm(container);
+        await flushAsyncWork();
+        const payload = saveDatasetHeaderConfigMock.mock.calls[0][0];
+        expect(payload.get('share_image').name).toBe('still.png');
+        expect(payload.get('remove_share_image')).toBe('false');
+        expect(payload.has('hide_share_image')).toBe(false);
+        expect(payload.get('hide_cover_image')).toBe('false');
+
+        // The saved answer without a share image empties the slot.
+        await flushAsyncWork();
+        expect(card.querySelector('img')).toBeNull();
+    });
+
+    test('a save that finishes after switching datasets leaves the newly shown dataset in the form', async () => {
+        endpointRouterMock.mockResolvedValue(['invoices', 'orders']);
+        const invoices = buildConfig({ dataset_name: 'invoices', title: { ...buildConfig().title, fi: 'Laskut' } });
+        fetchDatasetHeaderConfigMock.mockResolvedValueOnce(buildConfig()).mockResolvedValueOnce(invoices);
+        let finishSave;
+        saveDatasetHeaderConfigMock.mockReturnValue(new Promise((resolve) => { finishSave = resolve; }));
+        localStorage.setItem('table_specs', JSON.stringify({ orders: { table_uid: 104 }, invoices: { table_uid: 105 } }));
+        const { generate_dataset_header_config_view } = await loadModule();
+        const container = document.createElement('div');
+        await generate_dataset_header_config_view(container, { initialDatasetName: 'orders' });
+
+        submitForm(container);
+        await flushAsyncWork();
+        const { onChange } = createVanillaDropdownMock.mock.calls[0][0];
+        await onChange('invoices');
+        expect(getTitleFiInput(container)?.value).toBe('Laskut');
+
+        finishSave({ status: 'ok', config: buildConfig({ share_image_path: '/storage/104/dataset_media/share/1200x630/a.jpg',
+            cover_image_path: '/storage/104/dataset_media/cover/original/saved.webp' }) });
+        await flushAsyncWork();
+        await flushAsyncWork();
+        // The form still shows invoices; the saved orders images went to orders only.
+        expect(getTitleFiInput(container)?.value).toBe('Laskut');
+        expect(container.querySelector('img.dataset-header-config-media-image--share')).toBeNull();
+        const tableSpecs = JSON.parse(localStorage.getItem('table_specs'));
+        expect(tableSpecs.orders.dataset_cover_image_path).toBe('/storage/104/dataset_media/cover/original/saved.webp');
+        expect(tableSpecs.invoices.dataset_cover_image_path).toBeUndefined();
+    });
+
+    test('a late save neither closes nor refills the editor after the admin chose a dataset again', async () => {
+        endpointRouterMock.mockResolvedValue(['invoices', 'orders']);
+        fetchDatasetHeaderConfigMock.mockResolvedValue(buildConfig());
+        let finishSave;
+        saveDatasetHeaderConfigMock.mockReturnValue(new Promise((resolve) => { finishSave = resolve; }));
+        const onSaved = vi.fn();
+        const { generate_dataset_header_config_view } = await loadModule();
+        const container = document.createElement('div');
+        await generate_dataset_header_config_view(container, { initialDatasetName: 'orders', onSaved });
+
+        submitForm(container);
+        await flushAsyncWork();
+        const { onChange } = createVanillaDropdownMock.mock.calls[0][0];
+        await onChange('invoices');
+        await onChange('orders');
+        getTitleFiInput(container).value = 'Uusi luonnos';
+
+        finishSave({ status: 'ok', config: buildConfig() });
+        await flushAsyncWork();
+        await flushAsyncWork();
+        expect(getTitleFiInput(container).value).toBe('Uusi luonnos');
+        expect(onSaved).not.toHaveBeenCalled();
+        expect(showSuccessToastMock).toHaveBeenCalledWith('Saved');
+    });
+
+    test('a dataset chosen while the saved page is being translated keeps the editor open', async () => {
+        endpointRouterMock.mockResolvedValue(['invoices', 'orders']);
+        fetchDatasetHeaderConfigMock.mockResolvedValue(buildConfig());
+        saveDatasetHeaderConfigMock.mockResolvedValue({ status: 'ok', config: buildConfig() });
+        let finishTranslation;
+        translatePageMock.mockReturnValue(new Promise((resolve) => { finishTranslation = resolve; }));
+        const onSaved = vi.fn();
+        const { generate_dataset_header_config_view } = await loadModule();
+        const container = document.createElement('div');
+        await generate_dataset_header_config_view(container, { initialDatasetName: 'orders', onSaved });
+
+        submitForm(container);
+        await flushAsyncWork();
+        await flushAsyncWork();
+        expect(translatePageMock).toHaveBeenCalled();
+        const { onChange } = createVanillaDropdownMock.mock.calls[0][0];
+        await onChange('invoices');
+        finishTranslation();
+        await flushAsyncWork();
+        await flushAsyncWork();
+        expect(onSaved).not.toHaveBeenCalled();
     });
 });

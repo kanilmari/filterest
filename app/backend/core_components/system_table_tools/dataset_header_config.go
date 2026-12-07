@@ -38,7 +38,13 @@ type datasetHeaderConfigResponse struct {
 	BackgroundImagePath   string                  `json:"background_image_path"`
 	CoverImageHidden      bool                    `json:"cover_image_hidden"`
 	BackgroundImageHidden bool                    `json:"background_image_hidden"`
+	// ShareImagePath is the 1200×630 crop a shared link to the dataset previews (K68); "" when unset.
+	ShareImagePath string `json:"share_image_path"`
 }
+
+// datasetShareImageInvalidLangKey names the one message for a share image of the wrong
+// type, size or dimensions; its fallback copy is in dataset_header_config_translation_fallbacks.js.
+const datasetShareImageInvalidLangKey = "dataset_header_config_share_image_invalid"
 
 type datasetHeaderQueryer interface {
 	QueryRow(query string, args ...interface{}) *sql.Row
@@ -70,6 +76,9 @@ func GetDatasetHeaderConfigHandler(w http.ResponseWriter, r *http.Request) {
 
 // SaveDatasetHeaderConfigHandler stores header copy and dataset-specific presentation media.
 // POST /api/dataset-header-config/save
+// Multipart fields cover_image/background_image (with remove_* and hide_*) and share_image
+// (with remove_share_image). The share image takes one PNG or JPEG under 10 MiB of at least
+// 600×315 px and is cropped around its centre to 1200×630 px; it has no hide switch.
 func SaveDatasetHeaderConfigHandler(w http.ResponseWriter, r *http.Request) {
 
 	if err := r.ParseMultipartForm(20 << 20); err != nil {
@@ -114,18 +123,36 @@ func SaveDatasetHeaderConfigHandler(w http.ResponseWriter, r *http.Request) {
 		role        string
 		fileField   string
 		removeField string
-		hideField   string
+		hideField   string // "" for a role that is never hidden
 	}{
+		// The share image goes first: its stricter checks can refuse the request before a
+		// cover or background file, which has no rollback cleanup, is written.
+		{role: backend.DatasetShareImageRole, fileField: "share_image", removeField: "remove_share_image"},
 		{role: "cover", fileField: "cover_image", removeField: "remove_cover_image", hideField: "hide_cover_image"},
 		{role: "background", fileField: "background_image", removeField: "remove_background_image", hideField: "hide_background_image"},
 	} {
 		removeMedia := strings.EqualFold(strings.TrimSpace(r.FormValue(request.removeField)), "true")
-		hideMedia := strings.EqualFold(strings.TrimSpace(r.FormValue(request.hideField)), "true")
+		hideMedia := request.hideField != "" && strings.EqualFold(strings.TrimSpace(r.FormValue(request.hideField)), "true")
 		fileHeader, err := readOptionalMultipartFile(r, request.fileField)
 		if err != nil {
 			log.Printf("\033[31merror: [SaveDatasetHeaderConfigHandler] %s upload read failed: %v\033[0m", request.role, err)
 			httpresponse.RespondWithError(w, http.StatusBadRequest, err.Error())
 			return
+		}
+		shareRole := request.role == backend.DatasetShareImageRole
+		if shareRole && r.MultipartForm != nil && len(r.MultipartForm.File[request.fileField]) > 1 {
+			httpresponse.RespondWithRefusal(w, &httpresponse.Refusal{Status: http.StatusBadRequest, LangKey: datasetShareImageInvalidLangKey, Message: "one share image required"})
+			return
+		}
+		// The share image's replaced files are removed after commit, and a new upload's
+		// files after rollback, as for the site share image (K68).
+		oldShareKey, newShareKey := "", ""
+		if shareRole && (removeMedia || fileHeader != nil) {
+			if oldShareKey, err = lockDatasetShareImageKey(tx, tableUID); err != nil {
+				log.Printf("\033[31merror: [SaveDatasetHeaderConfigHandler] share image read failed: %v\033[0m", err)
+				httpresponse.RespondWithError(w, http.StatusInternalServerError, "error reading dataset media")
+				return
+			}
 		}
 		if removeMedia {
 			if _, err := tx.Exec(`DELETE FROM public.system_dataset_media WHERE table_uid = $1 AND media_role = $2`, tableUID, request.role); err != nil {
@@ -138,8 +165,23 @@ func SaveDatasetHeaderConfigHandler(w http.ResponseWriter, r *http.Request) {
 			savedFile, err := saveDatasetMediaFile(storageDir, tableUID, request.role, fileHeader)
 			if err != nil {
 				log.Printf("\033[31merror: [SaveDatasetHeaderConfigHandler] %s save failed: %v\033[0m", request.role, err)
+				if request.role == backend.DatasetShareImageRole {
+					httpresponse.RespondWithRefusal(w, &httpresponse.Refusal{Status: http.StatusBadRequest, LangKey: datasetShareImageInvalidLangKey, Message: "invalid share image"})
+					return
+				}
 				httpresponse.RespondWithError(w, http.StatusBadRequest, err.Error())
 				return
+			}
+			if shareRole {
+				newShareKey = savedFile.StorageKey
+				cleanup := func() {
+					removePresentationMediaFiles(storageDir, datasetShareImageRoot(tableUID), filepath.Base(newShareKey))
+				}
+				if !dbutils.RegisterAfterRollbackHook(r.Context(), cleanup) {
+					cleanup()
+					httpresponse.RespondWithError(w, http.StatusInternalServerError, "rollback hook unavailable")
+					return
+				}
 			}
 			if _, err := tx.Exec(`
 				INSERT INTO public.system_dataset_media (
@@ -156,12 +198,21 @@ func SaveDatasetHeaderConfigHandler(w http.ResponseWriter, r *http.Request) {
 				httpresponse.RespondWithError(w, http.StatusInternalServerError, "error saving dataset media metadata")
 				return
 			}
-		} else if !removeMedia {
+		} else if !removeMedia && request.hideField != "" {
 			// Update only a stored image: hiding an empty slot must not create media.
 			if _, err := tx.Exec(`UPDATE public.system_dataset_media SET hidden = $3, updated = now()
 				WHERE table_uid = $1 AND media_role = $2`, tableUID, request.role, hideMedia); err != nil {
 				log.Printf("\033[31merror: [SaveDatasetHeaderConfigHandler] %s visibility save failed: %v\033[0m", request.role, err)
 				httpresponse.RespondWithError(w, http.StatusInternalServerError, "error saving dataset media visibility")
+				return
+			}
+		}
+		if oldShareKey != "" && oldShareKey != newShareKey && backend.DatasetShareImageVariantKey(tableUID, oldShareKey) != "" {
+			replaced := filepath.Base(oldShareKey)
+			if !dbutils.RegisterAfterCommitHook(r.Context(), func() {
+				removePresentationMediaFiles(storageDir, datasetShareImageRoot(tableUID), replaced)
+			}) {
+				httpresponse.RespondWithError(w, http.StatusInternalServerError, "commit hook unavailable")
 				return
 			}
 		}
@@ -210,17 +261,25 @@ func readDatasetHeaderConfigWithQueryer(q datasetHeaderQueryer, datasetName stri
 	if err != nil {
 		return datasetHeaderConfigResponse{}, err
 	}
+	var tableUID int
+	var shareStorageKey string
 	if err := q.QueryRow(`
 		SELECT
 			COALESCE(MAX(CASE WHEN media.media_role = 'cover' THEN '/storage/' || media.storage_key END), ''),
 			COALESCE(MAX(CASE WHEN media.media_role = 'background' THEN '/storage/' || media.storage_key END), ''),
 			COALESCE(BOOL_OR(media.hidden) FILTER (WHERE media.media_role = 'cover'), FALSE),
-			COALESCE(BOOL_OR(media.hidden) FILTER (WHERE media.media_role = 'background'), FALSE)
+			COALESCE(BOOL_OR(media.hidden) FILTER (WHERE media.media_role = 'background'), FALSE),
+			MAX(tables.table_uid),
+			COALESCE(MAX(CASE WHEN media.media_role = 'share' THEN media.storage_key END), '')
 		FROM public.system_db_tables AS tables
 		LEFT JOIN public.system_dataset_media AS media ON media.table_uid = tables.table_uid
 		WHERE tables.table_name = $1
-	`, datasetName).Scan(&config.CoverImagePath, &config.BackgroundImagePath, &config.CoverImageHidden, &config.BackgroundImageHidden); err != nil {
+	`, datasetName).Scan(&config.CoverImagePath, &config.BackgroundImagePath, &config.CoverImageHidden, &config.BackgroundImageHidden,
+		&tableUID, &shareStorageKey); err != nil {
 		return datasetHeaderConfigResponse{}, err
+	}
+	if variant := backend.DatasetShareImageVariantKey(tableUID, shareStorageKey); variant != "" {
+		config.ShareImagePath = "/storage/" + variant
 	}
 	return config, nil
 }
@@ -342,6 +401,12 @@ type savedDatasetMediaFile struct {
 }
 
 func saveDatasetMediaFile(storageDir string, tableUID int, role string, fileHeader *multipart.FileHeader) (savedDatasetMediaFile, error) {
+	if role == backend.DatasetShareImageRole {
+		// The share image follows the site share image's rules and has only its crop (K68).
+		root := datasetShareImageRoot(tableUID)
+		return savePresentationMediaFile(storageDir, root, fileHeader, isAllowedShareImageExtension, siteShareImageMaxBytes,
+			func(filename, _ string) error { return createPresentationMediaShareVariant(storageDir, root, filename) })
+	}
 	if role != "cover" && role != "background" {
 		return savedDatasetMediaFile{}, fmt.Errorf("unsupported dataset media role: %s", role)
 	}
@@ -444,4 +509,21 @@ func readOptionalMultipartFile(r *http.Request, fieldName string) (*multipart.Fi
 		return nil, nil
 	}
 	return fileHeaders[0], nil
+}
+
+// datasetShareImageRoot is the storage folder of one dataset's share image files.
+func datasetShareImageRoot(tableUID int) string {
+	return filepath.Join(strconv.Itoa(tableUID), "dataset_media", backend.DatasetShareImageRole)
+}
+
+// lockDatasetShareImageKey reads the stored share image inside the save's transaction and
+// keeps its row locked until commit, so two saves cannot both treat it as theirs to remove.
+func lockDatasetShareImageKey(tx *sql.Tx, tableUID int) (string, error) {
+	var storageKey string
+	err := tx.QueryRow(`SELECT storage_key FROM public.system_dataset_media WHERE table_uid = $1 AND media_role = $2 FOR UPDATE`,
+		tableUID, backend.DatasetShareImageRole).Scan(&storageKey)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return storageKey, err
 }

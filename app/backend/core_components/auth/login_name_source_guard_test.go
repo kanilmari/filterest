@@ -47,6 +47,7 @@ func collectLoginNameSourceGuardFindings(appRoot string) ([]string, error) {
 		"server_tools/versioning/schema_snapshots/db-9.13.10.sql":                   "reviewed payment-ownership DB release (#1005); login-name lines identical to DB 9.13.9",
 		"server_tools/versioning/schema_snapshots/db-9.13.11.sql":                   "reviewed language-key archive DB release (#937); no new login-name access; matches public_bootstrap/schema.sql",
 		"server_tools/versioning/schema_snapshots/db-9.13.12.sql":                   "reviewed function-path-only DB release; schema bytes identical to public bootstrap",
+		"server_tools/versioning/schema_snapshots/db-9.13.14.sql":                   "reviewed dataset share image role DB release (K68); no new login-name access; matches public_bootstrap/schema.sql",
 		"backend/core_components/startup/reserved_test_users.go":                    "exact reserved fixture reconciliation",
 		"backend/core_components/auth/register.go":                                  "registration refusal language keys",
 		"backend/core_components/auth/registration_account.go":                      "validated registration writer and duplicate check",

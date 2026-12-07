@@ -55,3 +55,25 @@ func TestValidateSiteShareImageConfinesKeysAndTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestDatasetShareImageVariantKeyStaysInsideItsDatasetFolder(t *testing.T) {
+	for key, want := range map[string]string{
+		"104/dataset_media/share/original/frame.jpg":  "104/dataset_media/share/1200x630/frame.jpg",
+		"104/dataset_media/share/original/frame.PNG":  "104/dataset_media/share/1200x630/frame.PNG",
+		"105/dataset_media/share/original/frame.jpg":  "",
+		"104/dataset_media/cover/original/frame.jpg":  "",
+		"104/dataset_media/share/original/frame.webp": "",
+		"104/dataset_media/share/original/../x.jpg":   "",
+		"104/dataset_media/share/original/sub/x.jpg":  "",
+		"104/dataset_media/share/original/.jpg":       "",
+		"104/dataset_media/share/1200x630/frame.jpg":  "",
+		"104/7/original/frame.jpg":                    "",
+	} {
+		if got := DatasetShareImageVariantKey(104, key); got != want {
+			t.Errorf("DatasetShareImageVariantKey(104, %q) = %q, want %q", key, got, want)
+		}
+	}
+	if DatasetShareImageVariantKey(0, "0/dataset_media/share/original/frame.jpg") != "" {
+		t.Error("a non-positive dataset must have no share image")
+	}
+}

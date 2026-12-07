@@ -1,5 +1,5 @@
 // storage_dataset_media_authorization.go
-// Authorizes dataset-level cover and background reads against their registry entry.
+// Authorizes dataset-level cover, background and share image reads against their registry entry.
 // Keeps presentation-media access separate from row-scoped storage authorization.
 package dtt_1_row_read
 
@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
 )
 
@@ -72,10 +73,20 @@ func AuthorizeDatasetMediaStorageRead(
 }
 
 func validDatasetMediaStorageReadRequest(request DatasetMediaStorageReadRequest) bool {
-	if !isCanonicalPositiveID(request.TableUID) || !validDatasetMediaVariant(request.Variant) {
+	if !isCanonicalPositiveID(request.TableUID) {
 		return false
 	}
-	if request.Role != "cover" && request.Role != "background" {
+	switch request.Role {
+	case "cover", "background":
+		if !validDatasetMediaVariant(request.Variant) {
+			return false
+		}
+	case backend.DatasetShareImageRole:
+		// Only the crop a link preview uses; the share image's original stays unserved (K68).
+		if request.Variant != backend.ShareImageVariant {
+			return false
+		}
+	default:
 		return false
 	}
 	filename := strings.TrimSpace(request.Filename)

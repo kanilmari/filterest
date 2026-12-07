@@ -172,6 +172,67 @@ func TestMalformedShareImageSettingFallsBackToTheIcon(t *testing.T) {
 	}
 }
 
+func withDatasetShareImage(t *testing.T, keys map[int]string, err error) {
+	t.Helper()
+	for _, key := range keys {
+		storeShareImageCrop(t, key)
+	}
+	previous := datasetShareImageReader
+	datasetShareImageReader = func(_ context.Context, _ *sql.DB, tableUID int) (string, error) { return keys[tableUID], err }
+	t.Cleanup(func() { datasetShareImageReader = previous })
+}
+
+func TestDatasetShareImageComesBeforeTheSitesOnItsPages(t *testing.T) {
+	datasetImage := sitemapTestBaseURL + "/storage/7/dataset_media/share/1200x630/section.jpg"
+	siteImage := sitemapTestBaseURL + "/storage/site_media/share/1200x630/" + shareImageTestFile
+	for _, tc := range []struct {
+		name, page, want, card string
+		readErr                error
+	}{
+		{"section", "/service_catalog?lang=fi", datasetImage, "summary_large_image", nil},
+		{"article without a picture", "/service_catalog/126?lang=en", datasetImage, "summary_large_image", nil},
+		{"article with a picture", "/service_catalog/125-the-newest-service", sitemapTestBaseURL + "/storage/7/125/original/7_125_3.jpg", "summary", nil},
+		{"Home ignores datasets", "/?lang=fi", siteImage, "summary_large_image", nil},
+		{"unreadable dataset image", "/service_catalog", siteImage, "summary_large_image", errors.New("unreadable")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setupArticleSite(t, false)
+			useRealIndexTemplate(t)
+			withSiteShareImage(t, shareImageTestSetting, nil)
+			withDatasetShareImage(t, map[int]string{7: "7/dataset_media/share/1200x630/section.jpg"}, tc.readErr)
+			response := openAsVisitor(t, tc.page)
+			body := response.Body.String()
+			if response.Code != http.StatusOK {
+				t.Fatalf("status = %d", response.Code)
+			}
+			for _, want := range []string{
+				`<meta property="og:image" content="` + tc.want + `">`,
+				`<meta name="twitter:card" content="` + tc.card + `">`,
+			} {
+				if !strings.Contains(body, want) {
+					t.Errorf("page lacks %q", want)
+				}
+			}
+		})
+	}
+}
+
+func TestDatasetShareImageWithoutSiteImageStillReplacesTheIcon(t *testing.T) {
+	setupArticleSite(t, false)
+	useRealIndexTemplate(t)
+	withSiteShareImage(t, nil, nil)
+	withDatasetShareImage(t, map[int]string{7: "7/dataset_media/share/1200x630/section.jpg"}, nil)
+	section := openAsVisitor(t, "/service_catalog").Body.String()
+	if !strings.Contains(section, `<meta property="og:image:width" content="1200">`) ||
+		!strings.Contains(section, "/storage/7/dataset_media/share/1200x630/section.jpg") {
+		t.Errorf("section without a site image does not share its own:\n%s", section)
+	}
+	home := openAsVisitor(t, "/").Body.String()
+	if strings.Contains(home, "dataset_media/share") || !strings.Contains(home, `<meta name="twitter:card" content="summary">`) {
+		t.Error("Home borrowed a dataset's share image")
+	}
+}
+
 func TestAMissingSiteCropKeepsTheIcon(t *testing.T) {
 	setupArticleSite(t, false)
 	useRealIndexTemplate(t)
@@ -193,5 +254,21 @@ func TestAMissingSiteCropKeepsTheIcon(t *testing.T) {
 	home := openAsVisitor(t, "/").Body.String()
 	if strings.Contains(home, "site_media/share") || !strings.Contains(home, `<meta name="twitter:card" content="summary">`) {
 		t.Errorf("a missing site crop must leave the icon:\n%s", home)
+	}
+}
+
+func TestAMissingDatasetCropKeepsTheSitesImage(t *testing.T) {
+	setupArticleSite(t, false)
+	useRealIndexTemplate(t)
+	withSiteShareImage(t, shareImageTestSetting, nil)
+	// The dataset's entry exists but its crop never reached storage.
+	previous := datasetShareImageReader
+	datasetShareImageReader = func(context.Context, *sql.DB, int) (string, error) {
+		return "7/dataset_media/share/1200x630/lost.jpg", nil
+	}
+	t.Cleanup(func() { datasetShareImageReader = previous })
+	section := openAsVisitor(t, "/service_catalog").Body.String()
+	if strings.Contains(section, "lost.jpg") || !strings.Contains(section, "/storage/site_media/share/1200x630/"+shareImageTestFile) {
+		t.Errorf("a missing dataset crop must leave the site's image:\n%s", section)
 	}
 }

@@ -9924,6 +9924,11 @@ INSERT INTO public.system_data_repair_records(migration, action, detail)
 SELECT 'lossless_lang_key_archive', 'completed', jsonb_build_object('file', '20261129009370_keep_every_language_in_lang_key_archive.sql')
 WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records
     WHERE migration = 'lossless_lang_key_archive' AND action = 'completed');
+INSERT INTO public.system_data_repair_records (migration, action, detail)
+SELECT 'dataset_share_image_role', 'completed', jsonb_build_object('file','20261207006800_allow_dataset_share_image.sql')
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.system_data_repair_records WHERE migration='dataset_share_image_role' AND action='completed'
+);
 
 -- Drain article events before the next data migration without changing other constraints.
 DO $article_bundle_seed_boundary$
@@ -10484,7 +10489,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'dataset_share_image_role', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -10764,9 +10769,11 @@ BEGIN
       ('20261129009370_keep_every_language_in_lang_key_archive.sql', '6089ddfea1a906deead56a9051a4aabdc1f366cc31808b920c737e1c462d8b64', 'bootstrap_baseline', 'bootstrap'),
       ('20261129009371_record_database_release_lossless_lang_key_archive.sql', '0245b12d3876e1db4b75280ae1902d25e928791637252e02ee39757cf7aba577', 'bootstrap_baseline', 'bootstrap'),
       ('20261201001040_pin_function_lookup_paths.sql', '086054e87e08ea33b61e54c8da26b31d335d0e76abc6439bd4f2b1142256112f', 'bootstrap_baseline', 'bootstrap'),
-      ('20261201001041_record_database_release_function_lookup_paths.sql', '8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49', 'bootstrap_baseline', 'bootstrap')
+      ('20261201001041_record_database_release_function_lookup_paths.sql', '8b443bedbd1a46cdcbb74ff2d2aef32756b27fd70a54635cf4e1d1a82b43ca49', 'bootstrap_baseline', 'bootstrap'),
+      ('20261207006800_allow_dataset_share_image.sql', '84ab4d445f0abfe44ef07271946e54bad3002e233516ceb1538d834412691bf5', 'bootstrap_baseline', 'bootstrap'),
+      ('20261207006801_record_database_release_dataset_share_image.sql', 'b653c9a49940cc7baa42637fac9d39428b75bd68a3fc47bb909e597b8cafb86c', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.12', 'Filterest generated public bootstrap');
+    VALUES ('9.13.14', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;

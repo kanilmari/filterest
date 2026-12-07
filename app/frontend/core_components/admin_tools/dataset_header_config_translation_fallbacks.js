@@ -4,7 +4,7 @@
 // Bridges the screen with an installation whose language keys are still
 // missing: the site's own reviewed translations always take precedence.
 // Existing copy includes Finnish, English, Chinese (ch) and Cantonese (yue).
-// Image visibility copy is authored in Finnish and English only (K175).
+// Image visibility copy (K175) and share image copy (K68) are authored in Finnish and English only.
 // Shared keys the screen reuses carry the fresh-install
 // copy of public_bootstrap/seed_data.sql, so both read the same. The
 // `key: { fi: ... }` shape is one the startup language-key scan recognises.
@@ -77,6 +77,16 @@ const COPY = {
         en: "Shown subtly behind the result count and dataset content, independently of the hero cover.",
         ch: "淡淡地显示在结果数量和数据集内容后面，与封面图片无关。",
         yue: "淡淡咁顯示喺結果數目同資料集內容後面，同封面圖片無關。",
+    },
+    // Share image copy (K68) is authored in Finnish and English only.
+    dataset_header_config_share_title: { fi: "Aineiston jakokuva", en: "Dataset share image" },
+    dataset_header_config_share_hint: {
+        fi: "Kuva, joka näkyy, kun aineiston tai sen kuvattoman jutun linkki jaetaan somessa. PNG tai JPEG, vähintään 600 × 315 pikseliä ja alle 10 Mt; suositus 1200 × 630. Kuva rajataan keskeltä kokoon 1200 × 630. Ilman sitä jaossa näkyy sivuston jakokuva tai sivustokuvake.",
+        en: "The picture shown when a link to this dataset, or to an article of it without its own picture, is shared on social media. PNG or JPEG, at least 600 × 315 pixels and under 10 MB; 1200 × 630 is recommended. It is cropped around its centre to 1200 × 630. Without it, shares show the site's share image or icon.",
+    },
+    dataset_header_config_share_image_invalid: {
+        fi: "Valitse jakokuvaksi PNG- tai JPEG-kuva, joka on vähintään 600 × 315 pikseliä ja alle 10 Mt.",
+        en: "Choose a PNG or JPEG share image of at least 600 × 315 pixels and under 10 MB.",
     },
     dataset_header_config_replace_image: { fi: "Vaihda kuva", en: "Replace image", ch: "更换图片", yue: "更換圖片" },
     dataset_header_config_hide_cover_image: { fi: "Piilota kansikuva", en: "Hide cover image" },

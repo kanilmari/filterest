@@ -1,6 +1,6 @@
 // site_share_image.go
-// Reads the site's optional link-preview image and the one frame it is shared in.
-// Connects the administrator upload, public storage delivery and every page head.
+// Reads the site's and each dataset's optional link-preview image and the one frame it is shared in.
+// Connects the administrator uploads, storage delivery and every page head.
 // A missing or malformed setting leaves link previews on the site icon, as before (K68).
 package backend
 
@@ -11,10 +11,14 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 
 	"easelect/backend/core_components/system_config_checks"
 )
+
+// DatasetShareImageRole is the dataset image registry's role for a dataset's own share image.
+const DatasetShareImageRole = "share"
 
 // SiteShareImageConfigKey names the settings row that only its administrator API writes;
 // the generic settings writers refuse it (system_config_checks).
@@ -114,4 +118,39 @@ func SiteShareImageVariantKey(image *SiteShareImage) string {
 func SiteShareImageMatches(image *SiteShareImage, key string) bool {
 	variant := SiteShareImageVariantKey(image)
 	return variant != "" && key == variant
+}
+
+// DatasetShareImageVariantKey names the cropped variant of a dataset's stored share
+// image, or "" when the stored key is not exactly <table_uid>/dataset_media/share/original/<file>
+// of an allowed type, so a page head never points at another dataset's or row's file.
+func DatasetShareImageVariantKey(tableUID int, storageKey string) string {
+	if tableUID <= 0 {
+		return ""
+	}
+	folder := path.Join(strconv.Itoa(tableUID), "dataset_media", DatasetShareImageRole)
+	name, found := strings.CutPrefix(storageKey, folder+"/original/")
+	if !found || name == "" || storageKey != path.Clean(storageKey) || strings.ContainsAny(name, `/\`) ||
+		strings.TrimSpace(name) != name || strings.HasPrefix(name, ".") || ShareImageMIMEType(path.Ext(name)) == "" {
+		return ""
+	}
+	return path.Join(folder, ShareImageVariant, name)
+}
+
+// ReadDatasetShareImageVariantKey answers the cropped share image of one dataset, or ""
+// when it has none. A page head shows it only to a reader the page already admitted, and
+// storage serves it only to a reader of that dataset.
+func ReadDatasetShareImageVariantKey(ctx context.Context, db *sql.DB, tableUID int) (string, error) {
+	if db == nil {
+		return "", errors.New("dataset share image database unavailable")
+	}
+	var storageKey string
+	err := db.QueryRowContext(ctx, `SELECT storage_key FROM public.system_dataset_media WHERE table_uid = $1 AND media_role = $2`,
+		tableUID, DatasetShareImageRole).Scan(&storageKey)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return DatasetShareImageVariantKey(tableUID, storageKey), nil
 }
