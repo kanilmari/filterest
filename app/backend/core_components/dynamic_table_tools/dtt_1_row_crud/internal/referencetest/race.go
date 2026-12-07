@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 type barrier struct {
@@ -235,6 +237,7 @@ func cluster(t *testing.T) (*sql.DB, string) {
 	// Tables must precede the resolver because it declares their row types.
 	execSQL(t, owner, metadataFixture)
 	execSQL(t, owner, "CREATE OR REPLACE FUNCTION public.resolve_effective_row_access("+body+"$$;")
+	administratorruletest.Install(t, owner)
 	return owner, dsn
 }
 

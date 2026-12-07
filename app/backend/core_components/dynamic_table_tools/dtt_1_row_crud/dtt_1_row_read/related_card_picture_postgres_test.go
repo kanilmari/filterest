@@ -18,6 +18,8 @@ import (
 
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/media_utils"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 const relatedCardPictureFixture = `
@@ -90,6 +92,7 @@ func relatedCardPicturePostgres(t *testing.T) *sql.DB {
 	if _, err := db.Exec(relatedCardPictureFixture); err != nil {
 		t.Fatalf("load fixture: %v", err)
 	}
+	administratorruletest.Install(t, db)
 	return db
 }
 

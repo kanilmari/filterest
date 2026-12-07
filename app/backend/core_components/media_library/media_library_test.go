@@ -18,6 +18,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 const testAssetID = "174668a1-2efa-45a6-aa6c-d8a4ee8ec069"
@@ -196,6 +198,7 @@ func disposableDB(t *testing.T) *sql.DB {
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { db.Close() })
+	administratorruletest.Install(t, db)
 	return db
 }
 

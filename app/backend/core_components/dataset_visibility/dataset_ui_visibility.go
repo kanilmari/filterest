@@ -19,12 +19,13 @@ type rowQuerier interface {
 // their existing not-found handling.
 func HiddenForUser(db rowQuerier, datasetName string, userID int) (bool, error) {
 	var hidden bool
-	err := db.QueryRow(hiddenForUserQuery, datasetName, userID).Scan(&hidden)
+	err := db.QueryRow(hiddenForUserQuery(), datasetName, userID).Scan(&hidden)
 	return hidden, err
 }
 
 // Only an administrator under the one administrator rule sees a hidden dataset.
-var hiddenForUserQuery = `
+func hiddenForUserQuery() string {
+	return `
  SELECT EXISTS (
   SELECT 1 FROM public.system_db_tables AS dataset
   WHERE dataset.table_name = $1
@@ -33,3 +34,4 @@ var hiddenForUserQuery = `
     AND NOT ` + administrator_rule.Condition("$2") + `
  )
 `
+}

@@ -34,11 +34,11 @@ func TestGetTablesReadableByUserUsesRowReadRouteAndVisibilityPolicy(t *testing.T
 		"function.url_route_endpoint = '/api/get-results'",
 		"function.disabled = false OR function.disabled IS NULL",
 		"membership.user_id = $1",
-		"NOT dataset.ui_hidden OR EXISTS",
+		"NOT dataset.ui_hidden OR " + administrator_rule.Condition("$1"),
 		administrator_rule.Condition("$1"),
 		"COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'",
 	} {
-		if !strings.Contains(readableTablesQuery, clause) {
+		if !strings.Contains(readableTablesQuery(), clause) {
 			t.Fatalf("catalogue does not match row-read policy: missing %q", clause)
 		}
 	}

@@ -129,9 +129,7 @@ func (c *mockConn) Query(query string, args []driver.Value) (driver.Rows, error)
 func (c *mockConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
 	// The gate reads the one administrator rule: the administrators group, an
 	// open account and administrator access, in one statement.
-	if strings.Contains(query, "administrator_membership.group_id = 1") &&
-		strings.Contains(query, "administrator_account.enabled IS TRUE") &&
-		strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE") {
+	if strings.Contains(query, "SELECT public.app_is_administrator_account(") {
 		if c.cfg.queryErr || c.cfg.membershipErr {
 			return nil, fmt.Errorf("simulated DB error")
 		}

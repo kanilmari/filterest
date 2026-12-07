@@ -20,7 +20,7 @@ Run from `app/`, with a new absolute output directory whose parent exists:
 ```sh
 FILTEREST_TEST_DISPOSABLE_POSTGRES=1 \
 FILTEREST_TEST_STANDBY_BROWSER=1 \
-FILTEREST_TEST_BROWSING_SCHEMA=9.13.13 \
+FILTEREST_TEST_BROWSING_SCHEMA=9.13.15 \
 FILTEREST_TEST_BROWSER_OUTPUT=/tmp/filterest-browsing-proof-unique \
 LOG_FORMAT=text \
 go test ./backend/core_components/application_runtime -run '^TestStandbyAuthenticatedBrowsingPostgres$' -count=1 -v
@@ -28,6 +28,6 @@ go test ./backend/core_components/application_runtime -run '^TestStandbyAuthenti
 
 If the installed browser differs from Playwright's default, set `FILTEREST_TEST_CHROMIUM_PATH` to its exact executable. `FILTEREST_TEST_BROWSER_SCRIPT` is an optional absolute override for a reviewed development probe; otherwise the maintained `testing/browser/standby_browsing_probe.cjs` runs. No browser download occurs in the test.
 
-The expected schema must equal the actual fixture ledger. Current bootstrap defaults to 9.13.13. The preserved 9.6.18 source rehearsal checkout uses 9.13.10 and a 9.6.19 checkout uses 9.13.11, with the same opt-in runner and `FILTEREST_TEST_BROWSING_SCHEMA` set to that version; this does not relabel or downgrade a current fixture. All three mode strings still pass the application's explicit compatibility check. Testing the exact published target image against a captured previous-schema site remains a separate release gate.
+The expected schema must equal the actual fixture ledger. Current bootstrap defaults to 9.13.15. The preserved 9.6.18 source rehearsal checkout uses 9.13.10 and a 9.6.19 checkout uses 9.13.11, with the same opt-in runner and `FILTEREST_TEST_BROWSING_SCHEMA` set to that version; this does not relabel or downgrade a current fixture. All three mode strings still pass the application's explicit compatibility check. Testing the exact published target image against a captured previous-schema site remains a separate release gate.
 
 The JSON proof records the observed schema, actual Chromium version, each assertion and unexpected 503 responses. Screenshots show synthetic content only. Checks include direct dataset navigation, real text search, article click/refresh, RSS, original per-role API behavior, guest CSRF+structured POST read, unavailable login/write responses, FI/EN copy, visible notice geometry/hit-testing without covered controls, and an ordinary profile form draft surviving a refused save. A successful current fixture test does not prove a real site's full customized UI or an already-open old-release browser tab.

@@ -53,9 +53,11 @@ INSERT INTO parent_rows_notes VALUES(9,7,'Note');
 INSERT INTO system_foreign_key_relations_1_m VALUES
  (1,22,20,'parent_rows_id','{"file_upload":{"filename_column":"filename","profiles":{"image":{},"attachment":{}}}}');
 INSERT INTO system_functions VALUES(1,'/api/fetch-dynamic-children',false),(2,'/api/get-results',false);
-INSERT INTO system_user_group_memberships VALUES(42,1);
+-- Group 5 is an ordinary readers group; the administrators group (1) holds the same rights,
+-- which count only for an account that meets the administrator rule (K94).
+INSERT INTO system_user_group_memberships VALUES(42,5);
 INSERT INTO system_group_table_func_rights
- SELECT 1,function_id,table_uid FROM (VALUES(1),(2)) f(function_id) CROSS JOIN (VALUES(20),(21),(22)) d(table_uid);
+ SELECT g,function_id,table_uid FROM (VALUES(1),(5)) g(g) CROSS JOIN (VALUES(1),(2)) f(function_id) CROSS JOIN (VALUES(20),(21),(22)) d(table_uid);
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO wl58_reader;
 `
 

@@ -211,7 +211,7 @@ func TestReleaseFunctionReviewSeesEveryKindOfChangePostgres(t *testing.T) {
 		"dynamic column default":        edit("app_request_actor_id()", "current_setting", " current_setting"),
 		"dynamic privileged function":   edit("app_describe_account_name_setting()", "BEGIN", "BEGIN "),
 		"trigger function search path":  `ALTER FUNCTION public.protect_row_creator() SET search_path=public`,
-		"account helper volatility":     `ALTER FUNCTION public.app_is_administrator_account(bigint) VOLATILE`,
+		"account helper volatility":     `ALTER FUNCTION public.app_requires_distinct_account_names(bigint) VOLATILE`,
 		"invoker becomes privileged":    `ALTER FUNCTION public.protect_row_creator() SECURITY DEFINER`,
 		"new unreviewed trigger":        `CREATE FUNCTION public.proof() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RETURN NEW; END'; CREATE TRIGGER proof BEFORE INSERT ON public.system_users FOR EACH ROW EXECUTE FUNCTION public.proof()`,
 		"new unreviewed default":        `CREATE FUNCTION public.proof() RETURNS int LANGUAGE sql AS 'SELECT 1'; CREATE TABLE public.proof_table(id int DEFAULT public.proof())`,

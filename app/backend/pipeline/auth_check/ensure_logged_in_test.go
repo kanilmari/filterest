@@ -217,7 +217,7 @@ func (c *mockConn) QueryContext(_ context.Context, query string, args []driver.N
 		}
 		return mockBoolRow("boolean_value", c.cfg.adminOnly), nil
 	}
-	if strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE") {
+	if strings.Contains(query, "SELECT public.app_is_administrator_account(") {
 		// The one administrator rule: group, open account and administrator access together.
 		return mockBoolRow("exists", c.cfg.adminAllowed && c.cfg.adminMember), nil
 	}

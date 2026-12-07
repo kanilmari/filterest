@@ -19,7 +19,7 @@ import (
 const SourceSchema = "9.13.10"
 const Mode = "standby-" + SourceSchema
 
-const CurrentSchema = "9.13.13"
+const CurrentSchema = "9.13.15"
 
 // acceptedSchemas lists every reviewed reader schema by name. A new database
 // version is added here explicitly; no pattern or range admits one.
@@ -108,7 +108,7 @@ func Allowed(method, path string) bool {
 		return false
 	}
 	switch path {
-	case "/", "/health", "/favicon.ico", "/favicon4S.png", "/manifest.webmanifest", "/robots.txt", "/articles", "/sitemap.xml", "/rss.xml", "/rss-all.xml",
+	case "/", "/health", "/favicon.ico", "/favicon4S.png", "/robots.txt", "/articles", "/sitemap.xml", "/rss.xml",
 		"/api/comments", "/api/view-field-settings/article-section-defaults", "/api/admin/ui-feature-flags", "/api/asset-linking/status",
 		"/config.json", "/api/user-filterbar-preference", "/api/filterbar-section-layout", "/api/view-field-sets",
 		"/api/auth-modes", "/api/product-identity", "/api/csrf-token", "/api/user-profile", "/api/front-page",

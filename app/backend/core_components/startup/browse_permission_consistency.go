@@ -9,6 +9,8 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+
+	"easelect/backend/core_components/administrator_rule"
 )
 
 // EnsureAnonymousBrowseConsistency guards against a broken bootstrap combination:
@@ -50,6 +52,7 @@ func EnsureAnonymousBrowseConsistency(db *sql.DB) error {
 			FROM system_group_table_func_rights gf
 			JOIN system_functions f ON gf.function_id = f.id
 			JOIN system_user_group_memberships ug ON gf.user_group_id = ug.group_id
+			 AND ` + administrator_rule.MembershipCounts("ug") + `
 			WHERE f.url_route_endpoint = '/api/datasets'
 			  AND ug.user_id = 1
 			  AND gf.target_table_uid IS NULL

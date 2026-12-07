@@ -286,7 +286,7 @@ func IsFirstRunAdminSetupPending(ctx context.Context, db *sql.DB) (bool, error) 
 	err := db.QueryRowContext(ctx, `
 		SELECT COALESCE(boolean_value, FALSE)
 		       AND NOT EXISTS (
-				SELECT 1`+credentials.LoginReadyAdministratorSource+`
+				SELECT 1`+credentials.LoginReadyAdministratorSource()+`
 			)
 		FROM system_config
 		WHERE key = $1
@@ -335,7 +335,7 @@ func createFirstRunAdmin(ctx context.Context, db *sql.DB, input firstRunAdminInp
 	}
 
 	var existing int
-	err = tx.QueryRowContext(ctx, `SELECT 1`+credentials.LoginReadyAdministratorSource+` LIMIT 1`).Scan(&existing)
+	err = tx.QueryRowContext(ctx, `SELECT 1`+credentials.LoginReadyAdministratorSource()+` LIMIT 1`).Scan(&existing)
 	if err == nil {
 		return errFirstRunClosed
 	}

@@ -116,8 +116,8 @@ func TestRouteAuthorizationMatrixInfrastructureRefusals(t *testing.T) {
 		signedIn, fail        bool
 		stage                 func(http.HandlerFunc) http.HandlerFunc
 	}{
-		{"administrator query failure", "DENY", "admin_access_allowed", true, true, admin_check.WithAdminUserCheck},
-		{"administrator decision", "DENY", "admin_access_allowed", true, false, admin_check.WithAdminUserCheck},
+		{"administrator query failure", "DENY", "app_is_administrator_account", true, true, admin_check.WithAdminUserCheck},
+		{"administrator decision", "DENY", "app_is_administrator_account", true, false, admin_check.WithAdminUserCheck},
 		{"browsing policy failure", "SIGNIN", "login_to_browse", false, true, auth_check.EnsureLoggedIn},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {

@@ -30,6 +30,8 @@ import (
 
 	"github.com/gorilla/sessions"
 	"github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 const replayFixtureSchema = `
@@ -44,6 +46,9 @@ CREATE TABLE system_group_table_func_rights(user_group_id integer, function_id b
 INSERT INTO system_functions VALUES(1, '/api/get-results', false);
 INSERT INTO system_user_group_memberships VALUES(2, 1);
 INSERT INTO system_group_table_func_rights VALUES(1, 1, 117);
+-- The administrators group's grant counts only for an administrator under the rule.
+CREATE TABLE system_users(id integer PRIMARY KEY, enabled boolean, admin_access_allowed boolean);
+INSERT INTO system_users VALUES(2, true, true);
 CREATE TABLE deletion_log(table_name text, record_id text, deleted_by text, UNIQUE(table_name, record_id));
 CREATE TABLE system_about(id bigint PRIMARY KEY, cached_image text);
 CREATE TABLE system_about_assets(id serial PRIMARY KEY, system_about_id integer REFERENCES system_about(id) ON DELETE CASCADE,
@@ -97,6 +102,7 @@ func replayDisposableDB(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	replayExec(t, db, `INSERT INTO system_foreign_key_relations_1_m VALUES (659, 118, 117, 'system_about_id', 'id', $1)`, string(specs))
+	administratorruletest.Install(t, db)
 	return db
 }
 

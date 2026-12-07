@@ -70,13 +70,15 @@ type Administrator struct {
 // are also read on u itself: callers lock u (FOR UPDATE OF u, ur), and after a wait PostgreSQL
 // rechecks a locked row's own columns, while the rule's subquery still sees the older snapshot. Recovery listing, locking and counting, the first-run check and the initial-admin
 // bootstrap all read this same FROM ... WHERE fragment over system_users u and restricted.users_restricted ur.
-var LoginReadyAdministratorSource = `
+func LoginReadyAdministratorSource() string {
+	return `
 		FROM system_users u
 		JOIN restricted.users_restricted ur ON ur.id = u.id
 		WHERE ` + administrator_rule.Condition("u.id") + `
 		  AND u.enabled IS TRUE
 		  AND u.admin_access_allowed IS TRUE
 		  AND ur.api_only IS NOT TRUE`
+}
 
 // InstanceIdentity is the database-owned target information shown before a recovery mutation.
 type InstanceIdentity struct {
@@ -164,7 +166,7 @@ func (editor *RecoveryEditor) ListEligibleAdministrators(ctx context.Context) ([
 		       ur.login_verification_method,
 		       ur.email,
 		       ur.authentication_generation`+
-		LoginReadyAdministratorSource+`
+		LoginReadyAdministratorSource()+`
 		ORDER BY LOWER(u.username), u.id
 	`)
 	if err != nil {
@@ -384,7 +386,7 @@ func lockEligibleAdministrator(ctx context.Context, tx *sql.Tx, userID int64) (A
 		       ur.login_verification_method,
 		       ur.email,
 		       ur.authentication_generation`+
-		LoginReadyAdministratorSource+`
+		LoginReadyAdministratorSource()+`
 		  AND u.id = $1
 		FOR UPDATE OF u, ur
 	`, userID).Scan(

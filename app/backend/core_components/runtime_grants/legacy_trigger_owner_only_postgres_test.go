@@ -442,7 +442,10 @@ func TestEveryReviewedTriggerDefinerRequiresOwnerOnlyExecution(t *testing.T) {
 		if identity.LegacyTrigger || identity.AccountTrigger || identity.ArticleFunction {
 			continue
 		}
-		if identity.Name != "resolve_effective_row_access" {
+		// The administrator rule (K94) is executable by everyone on purpose: it
+		// answers only true or false, so every request pool can apply the rule
+		// without reading account rows itself.
+		if identity.Name != "resolve_effective_row_access" && identity.Name != "app_is_administrator_account" {
 			t.Error("reviewed definer outside the known kinds; decide its execution rights first", identity.Name, digest)
 		}
 	}

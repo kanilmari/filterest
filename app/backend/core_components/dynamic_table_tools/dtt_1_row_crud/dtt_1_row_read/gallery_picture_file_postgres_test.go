@@ -66,10 +66,11 @@ UPDATE parent_rows SET banner = cached_image, cached_image = NULL WHERE id = 11;
 INSERT INTO note_rows SELECT n, 'Note ' || n, n FROM generate_series(1, 11) n;
 INSERT INTO plain_rows VALUES (1, 'Plain', '26_1_1.png');
 INSERT INTO system_row_access_rules(table_uid, action_id, row_id, user_id, effect) VALUES (22, 1, 102, 43, 'deny'), (22, 1, 102, 1, 'deny');
-INSERT INTO system_user_group_memberships VALUES (43, 1), (44, 1), (1, 1);
--- User 44 is the administrator: the administrator rule also needs administrator access.
+-- The reader and the visitor read through the ordinary readers group 5. User 44 is the
+-- administrator: the administrator rule also needs administrator access.
+INSERT INTO system_user_group_memberships VALUES (43, 5), (44, 1), (1, 5);
 UPDATE system_users SET admin_access_allowed = true WHERE id = 44;
-INSERT INTO system_group_table_func_rights SELECT 1, f, t FROM (VALUES (1), (2)) x(f) CROSS JOIN (VALUES (23), (24), (25), (26)) d(t);
+INSERT INTO system_group_table_func_rights SELECT g, f, t FROM (VALUES (1), (5)) y(g) CROSS JOIN (VALUES (1), (2)) x(f) CROSS JOIN (VALUES (23), (24), (25), (26)) d(t);
 -- The RLS pilot reads inside the request's own transaction. Row 1 shows its picture, row 169 hides it.
 ALTER TABLE app_service_catalog ADD COLUMN cached_image text;
 CREATE TABLE app_service_catalog_assets(id bigint PRIMARY KEY, app_service_catalog_id integer REFERENCES app_service_catalog(id), filename text, asset_kind text, published boolean);
@@ -81,8 +82,8 @@ INSERT INTO app_service_catalog_assets VALUES (9, 1, '3_1_9.png', 'image', true)
 CREATE TABLE app_service_catalog_documents(id bigint PRIMARY KEY, app_service_catalog_id integer REFERENCES app_service_catalog(id), filename text);
 INSERT INTO system_db_tables(table_uid, table_name) VALUES (6, 'app_service_catalog_documents');
 INSERT INTO system_foreign_key_relations_1_m VALUES (4, 6, 3, 'app_service_catalog_id', '{"file_upload":{"enabled":true,"filename_column":"filename","profile_key":"attachment","asset_kinds":["attachment"]}}');
-INSERT INTO system_group_table_func_rights SELECT 1, f, 6 FROM (VALUES (1), (2)) x(f);
-INSERT INTO system_group_table_func_rights SELECT 1, f, t FROM (VALUES (1), (2)) x(f) CROSS JOIN (VALUES (3), (5)) d(t);
+INSERT INTO system_group_table_func_rights SELECT g, f, 6 FROM (VALUES (1), (5)) y(g) CROSS JOIN (VALUES (1), (2)) x(f);
+INSERT INTO system_group_table_func_rights SELECT g, f, t FROM (VALUES (1), (5)) y(g) CROSS JOIN (VALUES (1), (2)) x(f) CROSS JOIN (VALUES (3), (5)) d(t);
 CREATE ROLE gallery_guest LOGIN NOSUPERUSER;
 GRANT USAGE ON SCHEMA public TO gallery_guest;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO gallery_guest, wl58_reader;
@@ -331,7 +332,7 @@ func TestHiddenCardPictureGivesNeitherNameNorFilePostgres(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			if _, err := proof.owner.Exec(`INSERT INTO system_group_table_func_rights VALUES (1, 1, 22), (1, 2, 22)`); err != nil {
+			if _, err := proof.owner.Exec(`INSERT INTO system_group_table_func_rights VALUES (1, 1, 22), (1, 2, 22), (5, 1, 22), (5, 2, 22)`); err != nil {
 				t.Fatal(err)
 			}
 		})

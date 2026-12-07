@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
+
 	"github.com/lib/pq"
 )
 
@@ -31,9 +33,11 @@ func TestReviewedDefinerFunctionsPostgres(t *testing.T) {
 	fixtureExec(t, owner, `CREATE TABLE system_row_access_rules(table_uid bigint,row_id bigint,action_id bigint,effect text,valid_from timestamptz,valid_until timestamptz,user_id bigint,group_id bigint);
  CREATE TABLE system_permission_actions(id bigint,enabled boolean,scope_type text,action_key text);
  CREATE SCHEMA unreviewed_definer`)
+	// The reviewed row access resolver calls the administrator rule.
+	administratorruletest.Install(t, owner)
 	fixtureExec(t, owner, "GRANT SELECT ON ALL TABLES IN SCHEMA public TO "+pq.QuoteIdentifier(auditRole))
 	auditor := connect(auditRole)
-	const reviewedDigest = "8c5a769a59dfaa06a4c1ce947ff562b9"
+	const reviewedDigest = "ab88ccc359a55a70d21f435c02fac92a"
 	identity, ok := reviewedDefinerBodies[reviewedDigest]
 	if !ok {
 		t.Fatal("row-access resolver is absent from the reviewed list")

@@ -16,7 +16,7 @@ func GetTablesReadableByUser(db dbutils.Querier, userID int) (map[int]bool, erro
 	if userID <= 0 {
 		return readable, nil
 	}
-	rows, err := db.Query(readableTablesQuery, userID, adminPermissionRecoveryModeEnabled())
+	rows, err := db.Query(readableTablesQuery(), userID, adminPermissionRecoveryModeEnabled())
 	if err != nil {
 		return nil, err
 	}
@@ -34,7 +34,8 @@ func GetTablesReadableByUser(db dbutils.Querier, userID int) (map[int]bool, erro
 // Both administrator exceptions, recovery and the hidden-dataset override, use
 // the one administrator rule; a member of the administrators group whose
 // account is closed or whose administrator access is off gets neither.
-var readableTablesQuery = `
+func readableTablesQuery() string {
+	return `
 	SELECT DISTINCT dataset.table_uid
 	FROM public.system_db_tables dataset
 	WHERE EXISTS (
@@ -45,6 +46,7 @@ var readableTablesQuery = `
             ($2 AND ` + administrator_rule.Condition("$1") + `) OR EXISTS (
                 SELECT 1 FROM system_group_table_func_rights rights
                 JOIN system_user_group_memberships membership ON membership.group_id = rights.user_group_id
+                 AND ` + administrator_rule.MembershipCounts("membership") + `
                 WHERE rights.function_id = function.id
                   AND rights.target_table_uid = dataset.table_uid
                   AND membership.user_id = $1
@@ -55,3 +57,4 @@ var readableTablesQuery = `
 	  AND dataset.table_uid > 0
 	  AND (NOT dataset.ui_hidden OR ` + administrator_rule.Condition("$1") + `)
 `
+}

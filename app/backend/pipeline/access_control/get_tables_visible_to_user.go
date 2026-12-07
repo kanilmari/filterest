@@ -4,7 +4,11 @@
 // Exists to centralise the per-user table visibility query for the access-control pipeline stage.
 package access_control
 
-import "database/sql"
+import (
+	"database/sql"
+
+	"easelect/backend/core_components/administrator_rule"
+)
 
 // GetTablesVisibleToUser returns table_uids that user can access via any function.
 // Returns nil map for admins, which callers should interpret as "all tables visible".
@@ -19,6 +23,7 @@ func GetTablesVisibleToUser(db *sql.DB, userID int) (map[int]bool, error) {
 		JOIN public.system_db_tables visible_dataset ON visible_dataset.table_uid = gf.target_table_uid
 		JOIN system_functions f ON f.id = gf.function_id
 		JOIN system_user_group_memberships ug ON gf.user_group_id = ug.group_id
+		 AND `+administrator_rule.MembershipCounts("ug")+`
 		WHERE ug.user_id = $1
 		  AND (f.disabled = false OR f.disabled IS NULL)
 		  AND NOT visible_dataset.ui_hidden

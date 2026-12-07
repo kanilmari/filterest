@@ -10,6 +10,7 @@ import (
 	"errors"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 )
 
@@ -23,12 +24,15 @@ const favoriteTargetJoin = `
       AND COALESCE(NULLIF(registry.schema_name, ''), 'public') = 'public'
     JOIN public.system_functions stored ON stored.id::text = favorite.target_key`
 
-const grantedRoutePredicate = `
+func grantedRoutePredicate() string {
+	return `
     EXISTS (SELECT 1 FROM public.system_functions allowed
         JOIN public.system_group_table_func_rights rights ON rights.function_id = allowed.id
         JOIN public.system_user_group_memberships membership ON membership.group_id = rights.user_group_id
+         AND ` + administrator_rule.MembershipCounts("membership") + `
         WHERE membership.user_id = $1 AND allowed.disabled = false
           AND allowed.url_route_endpoint = stored.url_route_endpoint)`
+}
 
 func readFavorites(ctx context.Context, userID int) ([]favorite, error) {
 	rows, err := backend.Db.QueryContext(ctx, `
@@ -37,7 +41,7 @@ func readFavorites(ctx context.Context, userID int) ([]favorite, error) {
                    row_number() OVER (PARTITION BY stored.url_route_endpoint ORDER BY favorite.sort_order, favorite.id) AS position
             FROM public.system_favorites favorite `+favoriteTargetJoin+`
             WHERE favorite.user_id = $1 AND COALESCE(stored.url_route_endpoint, '') <> ''
-              AND `+grantedRoutePredicate+`
+              AND `+grantedRoutePredicate()+`
         ) visible WHERE position = 1 ORDER BY sort_order, id`, userID)
 	if err != nil {
 		return nil, err
@@ -89,6 +93,7 @@ func addFavorite(ctx context.Context, userID int, route string) (favorite, bool,
         WHERE allowed.url_route_endpoint = $2 AND allowed.disabled = false
           AND EXISTS (SELECT 1 FROM public.system_group_table_func_rights rights
             JOIN public.system_user_group_memberships membership ON membership.group_id = rights.user_group_id
+             AND `+administrator_rule.MembershipCounts("membership")+`
             WHERE rights.function_id = allowed.id AND membership.user_id = $1)
         ORDER BY allowed.id LIMIT 1`, userID, route).Scan(&tableUID, &targetKey)
 	if errors.Is(err, sql.ErrNoRows) {

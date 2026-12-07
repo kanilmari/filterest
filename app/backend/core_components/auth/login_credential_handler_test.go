@@ -107,7 +107,7 @@ func (c *credentialMockConn) QueryContext(_ context.Context, query string, args 
 			return nil, errors.New("policy unavailable")
 		}
 		return &credentialMockRows{cols: []string{"boolean_value"}, vals: []driver.Value{c.cfg.adminOnly}}, nil
-	case strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE"):
+	case strings.Contains(query, "SELECT public.app_is_administrator_account("):
 		// The one administrator rule: group, open account and administrator access together.
 		return &credentialMockRows{cols: []string{"exists"}, vals: []driver.Value{!c.cfg.disabled && c.cfg.adminAllowed && c.cfg.adminGroupMember}}, nil
 	case strings.Contains(query, "FROM system_users") && strings.Contains(query, "username"):

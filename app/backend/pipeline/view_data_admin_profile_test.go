@@ -47,7 +47,7 @@ func (viewAdminConn) Close() error              { return nil }
 func (viewAdminConn) Begin() (driver.Tx, error) { return nil, fmt.Errorf("unexpected transaction") }
 func (c viewAdminConn) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
 	switch {
-	case strings.Contains(query, "admin_access_allowed"):
+	case strings.Contains(query, "SELECT public.app_is_administrator_account("):
 		return &viewAdminRows{columns: []string{"admin_access_allowed"}, values: []driver.Value{c.allowed}}, nil
 	case strings.Contains(query, "FROM system_user_group_memberships"):
 		// The gate requires the group membership as well as the flag, so this

@@ -20,6 +20,8 @@ import (
 	"testing"
 
 	_ "github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 // relevanceDB holds three tasks: one whose title matches a word twice, one
@@ -76,6 +78,7 @@ func relevanceDB(t *testing.T) *sql.DB {
     `); err != nil {
 		t.Fatal(err)
 	}
+	administratorruletest.Install(t, db)
 	return db
 }
 

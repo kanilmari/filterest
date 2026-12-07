@@ -11,6 +11,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func articleBaselinePostgres(t *testing.T) (*sql.DB, *sql.DB) {
@@ -58,6 +60,8 @@ func articleBaselinePostgres(t *testing.T) (*sql.DB, *sql.DB) {
 	other := open("fixture_owner", "baseline_other")
 	baselineExec(t, other, articleBaselineFixture)
 	baselineExec(t, other, `UPDATE system_column_field_set_members SET column_width_px=444 WHERE field_set_id=104;`)
+	administratorruletest.Install(t, owner)
+	administratorruletest.Install(t, other)
 	return reader, other
 }
 func baselineExec(t *testing.T, db *sql.DB, query string) {

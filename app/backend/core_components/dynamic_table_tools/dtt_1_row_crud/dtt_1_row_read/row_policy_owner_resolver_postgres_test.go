@@ -18,6 +18,8 @@ import (
 	"testing"
 
 	"github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 const ownerResolverReaderRole = "wl58_reader"
@@ -184,6 +186,7 @@ func ownerResolverPostgres(t *testing.T) (*sql.DB, *sql.DB) {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
+	administratorruletest.Install(t, owner)
 	return owner, open(ownerResolverReaderRole)
 }
 

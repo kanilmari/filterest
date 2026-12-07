@@ -17,6 +17,8 @@ import (
 	"testing"
 
 	_ "github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func routeIdentityDisposableDB(t *testing.T) *sql.DB {
@@ -88,6 +90,7 @@ func routeIdentityDisposableDB(t *testing.T) *sql.DB {
 	`); err != nil {
 		t.Fatal(err)
 	}
+	administratorruletest.Install(t, db)
 	return db
 }
 

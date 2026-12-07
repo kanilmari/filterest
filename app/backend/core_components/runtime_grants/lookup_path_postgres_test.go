@@ -60,6 +60,10 @@ func installEarlierBootstrapFixture(t *testing.T) *sql.DB {
 	}
 	fixtureExec(t, owner, read("public_bootstrap", "schema.sql"))
 	fixtureExec(t, owner, seed)
+	// The later strict administrator rule migration re-creates
+	// resolve_effective_row_access with the pinned path; give it back the path
+	// it had before the lookup path migration.
+	setEarlierLookupPaths(t, owner, "resolve_effective_row_access")
 	return owner
 }
 

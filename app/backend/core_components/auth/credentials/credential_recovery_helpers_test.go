@@ -118,7 +118,7 @@ func (connection *recoveryConnection) QueryContext(
 				identity.InstanceRole,
 			}},
 		}, nil
-	case strings.Contains(query, "FROM system_users u") && !strings.Contains(query, LoginReadyAdministratorSource):
+	case strings.Contains(query, "FROM system_users u") && !strings.Contains(query, LoginReadyAdministratorSource()):
 		return nil, fmt.Errorf("administrator query does not read the shared login-ready definition: %s", query)
 	case strings.Contains(query, "FOR UPDATE OF u, ur"):
 		for _, administrator := range connection.state.loginReadyAdministrators(query) {

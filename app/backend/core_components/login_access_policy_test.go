@@ -78,7 +78,7 @@ func (c *loginPolicyConn) QueryContext(_ context.Context, query string, args []d
 		return &loginPolicyRows{names: []string{"boolean_value"}, values: []driver.Value{value}, done: !present}, nil
 	case strings.Contains(query, "SELECT ur.authentication_generation"):
 		return &loginPolicyRows{names: []string{"authentication_generation", "surviving_sign_in_id", "surviving_sign_in_generation"}, values: []driver.Value{c.cfg.generation, c.cfg.survivorID, c.cfg.survivorGeneration}, done: !c.cfg.enabled}, nil
-	case strings.Contains(query, "administrator_account.admin_access_allowed IS TRUE"):
+	case strings.Contains(query, "SELECT public.app_is_administrator_account("):
 		// The one administrator rule: all three facts, one statement.
 		return &loginPolicyRows{names: []string{"exists"}, values: []driver.Value{c.cfg.enabled && c.cfg.flag && c.cfg.member}}, nil
 	}

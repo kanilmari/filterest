@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/httpresponse"
 	e_sessions "easelect/backend/core_components/sessions"
 	"encoding/json"
@@ -68,6 +69,7 @@ func UserPermissionsHandler(w http.ResponseWriter, r *http.Request) {
         FROM system_group_table_func_rights gf
         JOIN system_functions f ON gf.function_id = f.id
         JOIN system_user_group_memberships ug ON gf.user_group_id = ug.group_id
+         AND ` + administrator_rule.MembershipCounts("ug") + `
         WHERE ug.user_id = $1 AND f.disabled = false
           AND f.url_route_endpoint IS NOT NULL AND f.url_route_endpoint != ''
     `

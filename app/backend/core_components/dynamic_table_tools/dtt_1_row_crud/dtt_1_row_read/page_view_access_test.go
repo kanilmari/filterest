@@ -81,7 +81,7 @@ func (c pagePermissionConn) QueryContext(_ context.Context, query string, args [
 	if strings.Contains(query, "FROM system_functions WHERE") {
 		return &pagePermissionRows{value: c.state.related, ok: !c.state.disabled}, nil
 	}
-	if strings.Contains(query, "group_id = 1") {
+	if strings.HasPrefix(query, "SELECT public.app_is_administrator_account(") {
 		return &pagePermissionRows{value: int64(1), ok: c.state.admin}, nil
 	}
 	return nil, errors.New("row/projection query before Page check")

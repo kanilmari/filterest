@@ -132,7 +132,7 @@ func (c agentToolFixtureConn) QueryContext(_ context.Context, query string, _ []
 			return &agentToolFixtureRows{values: []driver.Value{int64(1)}, done: true}, nil
 		}
 		return fixtureRow(int64(1)), nil
-	case strings.Contains(q, "administrator_account.admin_access_allowed IS TRUE"):
+	case strings.Contains(q, "SELECT public.app_is_administrator_account("):
 		// The administrator gate reads the one administrator rule.
 		return fixtureRow(f.admin), nil
 	}

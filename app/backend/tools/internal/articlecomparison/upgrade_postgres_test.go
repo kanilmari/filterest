@@ -19,6 +19,8 @@ import (
 
 	read "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read"
 	_ "github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func TestArticlePresentationUpgradePostgres(t *testing.T) {
@@ -232,5 +234,7 @@ func upgradeDatabase(t *testing.T) (*sql.DB, *sql.DB) {
 		t.Cleanup(func() { db.Close() })
 		return db
 	}
-	return open("fixture_owner"), open("presentation_reader")
+	owner := open("fixture_owner")
+	administratorruletest.Install(t, owner)
+	return owner, open("presentation_reader")
 }

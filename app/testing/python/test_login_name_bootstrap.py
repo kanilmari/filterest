@@ -83,7 +83,7 @@ def shape(run):
         'triggers',(SELECT jsonb_agg(pg_get_triggerdef(oid) ORDER BY tgname) FROM pg_trigger WHERE tgname LIKE 'app_%names_differ'
             OR tgname='app_account_name_setting_description'),
         'functions',(SELECT jsonb_agg(jsonb_build_array(proname,prosrc,prosecdef,proconfig,proacl::text) ORDER BY proname)
-            FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('app_is_administrator_account',
+            FROM pg_proc WHERE pronamespace='public'::regnamespace AND proname IN ('app_is_administrator_account','app_requires_distinct_account_names',
                 'app_next_admin_display_name','app_enforce_administrator_names_differ','app_describe_account_name_setting','app_check_login_name_protections')),
         'setting',(SELECT jsonb_build_array(boolean_value,json_value,text_value,value_type,creation_spec) FROM system_config WHERE key='display_name_may_equal_login_name'),
         'marker',(SELECT count(*) FROM system_data_repair_records WHERE migration='k116_login_names' AND action='completed'))""")
@@ -92,6 +92,8 @@ def shape(run):
 def test_fresh_bootstrap_and_historical_upgrade_match_and_k3_preserves_reviewed_copy(installed, upgrade):
     for migration in sorted((APP / 'server_tools/migrations').glob('202610050000*.sql')):
         upgrade(migration.read_text())
+    # K94 moved the name protection to its own helper and made the administrator rule strict.
+    upgrade((APP / 'server_tools/migrations/20261207009400_strict_administrator_rule.sql').read_text())
     assert shape(installed) == shape(upgrade)
     for run in (installed, upgrade):
         assert value(run, 'SELECT * FROM app_check_login_name_protections()') == ''

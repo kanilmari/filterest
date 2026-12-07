@@ -20,6 +20,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func TestDefaultSitePresentationSettingsMatchApprovedThemeContract(t *testing.T) {
@@ -223,6 +225,7 @@ func sitePresentationDisposableDB(t *testing.T) *sql.DB {
 	)`); err != nil {
 		t.Fatal(err)
 	}
+	administratorruletest.Install(t, db)
 	return db
 }
 

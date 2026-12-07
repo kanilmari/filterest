@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/update_capability"
 
@@ -256,7 +257,8 @@ func buildRouteTablePermissionQuery(route string, userID int, scope RouteTableSc
 	query := selectClause + `
                  FROM system_group_table_func_rights gf
                  JOIN system_functions f ON gf.function_id = f.id
-                 JOIN system_user_group_memberships ug ON gf.user_group_id = ug.group_id`
+                 JOIN system_user_group_memberships ug ON gf.user_group_id = ug.group_id
+                  AND ` + administrator_rule.MembershipCounts("ug")
 
 	var scopeClause string
 	switch {

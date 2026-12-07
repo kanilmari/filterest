@@ -86,7 +86,7 @@ func (c *kindNavigationConn) QueryContext(_ context.Context, q string, args []dr
 			"membership.user_id = $1",
 			"COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'",
 			"dataset.table_uid > 0",
-			"NOT dataset.ui_hidden OR EXISTS",
+			"NOT dataset.ui_hidden OR " + administrator_rule.Condition("$1"),
 			administrator_rule.Condition("$1"),
 		} {
 			if !strings.Contains(q, clause) {

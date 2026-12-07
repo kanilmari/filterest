@@ -85,7 +85,7 @@ func (c *registerAdminConn) QueryContext(_ context.Context, q string, args []dri
 		return &authModesMockRows{cols: []string{"authentication_generation", "surviving_sign_in_id", "surviving_sign_in_generation"}, vals: []driver.Value{s.generation, nil, nil}}, nil
 	case strings.Contains(q, "SELECT boolean_value FROM system_config"):
 		return authModesBoolRow("boolean_value", false), nil
-	case strings.Contains(q, "administrator_account.admin_access_allowed IS TRUE"):
+	case strings.Contains(q, "SELECT public.app_is_administrator_account("):
 		// The one administrator rule: group, open account and administrator access together.
 		return authModesBoolRow("exists", s.enabled && s.adminMember && s.adminAllowed), nil
 	case strings.Contains(q, "SELECT id FROM system_users WHERE username"):
@@ -240,7 +240,7 @@ func TestClosedRegistrationRejectsUntrustedOrStaleAdministratorClaims(t *testing
 			s.failQuery = "SELECT ur.authentication_generation"
 		}},
 		{"administrator_rule_read_failed", func(s *registerAdminState, _ map[interface{}]interface{}) {
-			s.failQuery = "administrator_account.admin_access_allowed IS TRUE"
+			s.failQuery = "SELECT public.app_is_administrator_account("
 		}},
 	}
 	for _, tc := range cases {

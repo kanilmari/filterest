@@ -14,7 +14,7 @@ import (
 )
 
 // administratorAccountSQL reads the one administrator rule for the account named by $1.
-var administratorAccountSQL = `SELECT ` + administrator_rule.Condition("$1")
+func administratorAccountSQL() string { return `SELECT ` + administrator_rule.Condition("$1") }
 
 func IsAccountDataset(table string) bool {
 	switch table {
@@ -35,7 +35,7 @@ func RequireAdministrator(w http.ResponseWriter, r *http.Request, table string) 
 	if actor, ok := dbutils.GetRequestActorContext(r.Context()); ok && actor.UserID > 1 && actor.IsAdmin && actor.UserRole == "admin" {
 		if backend.Db != nil {
 			var allowed bool
-			err := backend.Db.QueryRowContext(r.Context(), administratorAccountSQL, actor.UserID).Scan(&allowed)
+			err := backend.Db.QueryRowContext(r.Context(), administratorAccountSQL(), actor.UserID).Scan(&allowed)
 			if err == nil && allowed {
 				return nil
 			}
@@ -56,7 +56,7 @@ func RequireAdministrator(w http.ResponseWriter, r *http.Request, table string) 
 			current, err := backend.AuthenticatedSessionMatches(r.Context(), backend.DbConfidential, session, id)
 			if err == nil && current {
 				var allowed bool
-				err = backend.Db.QueryRowContext(r.Context(), administratorAccountSQL, id).Scan(&allowed)
+				err = backend.Db.QueryRowContext(r.Context(), administratorAccountSQL(), id).Scan(&allowed)
 				if err == nil && allowed {
 					return nil
 				}

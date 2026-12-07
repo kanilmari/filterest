@@ -22,7 +22,7 @@ import (
 	"testing"
 )
 
-type latentGrantDriver struct{ grants *int }
+type latentGrantDriver struct{ grants, rule *int }
 type latentGrantRows struct {
 	values []driver.Value
 	done   bool
@@ -35,8 +35,10 @@ func (d latentGrantDriver) Begin() (driver.Tx, error)           { return nil, fm
 func (d latentGrantDriver) QueryContext(_ context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
 	var value driver.Value
 	switch {
-	case strings.Contains(query, "admin_access_allowed"):
+	case strings.HasPrefix(strings.TrimSpace(query), "SELECT public.app_is_administrator_account("):
+		// The account is not an administrator under the one rule.
 		value = false
+		*d.rule++
 	case strings.Contains(query, "specific_table_related"), strings.Contains(query, "login_to_browse"):
 		value = false
 	case strings.Contains(query, "SELECT username"):
@@ -61,8 +63,8 @@ func (r *latentGrantRows) Next(dest []driver.Value) error {
 }
 
 func TestLatentAdminRoutesRefuseExistingNonAdminGrant(t *testing.T) {
-	grants := 0
-	sql.Register("latent_admin_grants", latentGrantDriver{&grants})
+	grants, rule := 0, 0
+	sql.Register("latent_admin_grants", latentGrantDriver{&grants, &rule})
 	db, err := sql.Open("latent_admin_grants", "")
 	if err != nil {
 		t.Fatal(err)
@@ -99,10 +101,13 @@ func TestLatentAdminRoutesRefuseExistingNonAdminGrant(t *testing.T) {
 			}
 			handler = access_control.WithAccessControl(route.path, route.handler, handler)
 			rec := httptest.NewRecorder()
-			before := grants
+			before, ruleBefore := grants, rule
 			handler(rec, req)
 			if grants == before {
 				t.Fatal("existing non-admin grant was not exercised")
+			}
+			if rule == ruleBefore {
+				t.Fatal("the administrator rule was not asked")
 			}
 			if called || rec.Code != 403 {
 				t.Fatalf("handler=%t status=%d want=403", called, rec.Code)

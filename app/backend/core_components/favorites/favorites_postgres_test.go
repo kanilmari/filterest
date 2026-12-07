@@ -19,6 +19,8 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
 	_ "github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func favoritesDisposableDB(t *testing.T) *sql.DB {
@@ -87,6 +89,7 @@ func favoritesDisposableDB(t *testing.T) *sql.DB {
 	oldDB := backend.Db
 	backend.Db = db
 	t.Cleanup(func() { backend.Db = oldDB })
+	administratorruletest.Install(t, db)
 	return db
 }
 

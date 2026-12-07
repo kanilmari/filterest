@@ -20,6 +20,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func admissionPostgres(t *testing.T) *sql.DB {
@@ -57,6 +59,7 @@ func admissionPostgres(t *testing.T) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
+	administratorruletest.Install(t, db)
 	return db
 }
 

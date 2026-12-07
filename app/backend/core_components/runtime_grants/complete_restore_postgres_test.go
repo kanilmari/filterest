@@ -116,8 +116,8 @@ func TestCompleteInstallationRestoresIntoEmptyDatabasePostgres(t *testing.T) {
 	for _, refused := range []struct{ name, database, apply, undo, function string }{
 		{"changed account trigger body", "complete_body", `DO $x$ BEGIN EXECUTE replace(pg_get_functiondef('public.app_describe_account_name_setting()'::regprocedure),'BEGIN','BEGIN '); END $x$`,
 			`DO $x$ BEGIN EXECUTE replace(pg_get_functiondef('public.app_describe_account_name_setting()'::regprocedure),'BEGIN ','BEGIN'); END $x$`, "public.app_describe_account_name_setting()"},
-		{"changed account helper", "complete_helper", `ALTER FUNCTION public.app_is_administrator_account(bigint) VOLATILE`,
-			`ALTER FUNCTION public.app_is_administrator_account(bigint) STABLE`, "public.app_"}, // Both account triggers depend on it; either may be read first.
+		{"changed account helper", "complete_helper", `ALTER FUNCTION public.app_requires_distinct_account_names(bigint) VOLATILE`,
+			`ALTER FUNCTION public.app_requires_distinct_account_names(bigint) STABLE`, "public.app_"}, // Both account triggers depend on it; either may be read first.
 		{"unreviewed account attachment", "complete_attachment", `CREATE TABLE public.complete_attachment(id bigint,username text,admin_access_allowed boolean);
  CREATE TRIGGER moved AFTER UPDATE OF username ON public.complete_attachment FOR EACH ROW EXECUTE FUNCTION public.app_enforce_administrator_names_differ()`,
 			`DROP TABLE public.complete_attachment`, "public.app_enforce_administrator_names_differ()"},

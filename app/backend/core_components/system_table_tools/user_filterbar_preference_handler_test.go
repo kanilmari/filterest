@@ -50,7 +50,7 @@ func (c *filterbarPreferenceConn) QueryContext(_ context.Context, query string, 
 			return queryfixture.Rows([]string{"json"}, []driver.Value{[]byte(f.configJSON)}), nil
 		}
 		return queryfixture.Rows([]string{"json"}, []driver.Value{[]byte(fmt.Sprintf(`{"section_order":["style","views"],"allow_own_order":%t}`, f.allow))}), nil
-	case strings.Contains(query, "admin_access_allowed"):
+	case strings.Contains(query, "SELECT public.app_is_administrator_account("):
 		f.owner = args[0].Value.(int64)
 		return queryfixture.Rows([]string{"admin"}, []driver.Value{f.admin}), nil
 	case strings.Contains(query, "filterbar_order_mode"):

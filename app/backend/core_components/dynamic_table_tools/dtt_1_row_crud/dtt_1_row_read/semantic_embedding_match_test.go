@@ -19,6 +19,8 @@ import (
 
 	_ "github.com/lib/pq"
 	pgvector "github.com/pgvector/pgvector-go"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 // semanticEmbeddingDB starts a disposable PostgreSQL with pgvector and a
@@ -83,6 +85,7 @@ func semanticEmbeddingDB(t *testing.T) *sql.DB {
     `); err != nil {
 		t.Fatal(err)
 	}
+	administratorruletest.Install(t, db)
 	return db
 }
 

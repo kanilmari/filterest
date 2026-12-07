@@ -15,7 +15,7 @@ import (
 )
 
 func TestReviewedDefinerSearchPathIsPinned(t *testing.T) {
-	identity := reviewedDefinerBodies["8c5a769a59dfaa06a4c1ce947ff562b9"]
+	identity := reviewedDefinerBodies["ab88ccc359a55a70d21f435c02fac92a"]
 	definition, _ := pinnedDefinerMigrationFunction(t, identity)
 	encoded := string(reviewedDefinerBodiesJSON())
 	if !strings.Contains(encoded, `"search_path":"search_path=pg_catalog, public, pg_temp"`) || !strings.Contains(definition, "SET search_path = pg_catalog, public, pg_temp\n") {

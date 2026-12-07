@@ -15,7 +15,7 @@ import (
 )
 
 func TestReviewedAccountHelperMatchesMigration(t *testing.T) {
-	_, body, _ := newestDefinerMigrationFunction(t, definerFunctionIdentity{Schema: "public", Name: "app_is_administrator_account"})
+	_, body, _ := newestDefinerMigrationFunction(t, definerFunctionIdentity{Schema: "public", Name: "app_requires_distinct_account_names"})
 	if got := fmt.Sprintf("%x", md5.Sum([]byte(body))); got != reviewedAccountHelperBody {
 		t.Fatalf("administrator helper changed; SQL-path review required: %s", got)
 	}
@@ -31,7 +31,7 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
         CREATE ROLE account_review_table_owner; CREATE ROLE account_review_function_owner; GRANT account_review_table_owner TO account_review_function_owner; CREATE ROLE account_review_basic; CREATE ROLE account_review_guest;
         CREATE ROLE account_review_readonly;CREATE ROLE account_review_confidential;
         CREATE TABLE public.unreviewed_account_attachment(id bigint,username text,admin_access_allowed boolean)`)
-	helper, _, _ := newestDefinerMigrationFunction(t, definerFunctionIdentity{Schema: "public", Name: "app_is_administrator_account"})
+	helper, _, _ := newestDefinerMigrationFunction(t, definerFunctionIdentity{Schema: "public", Name: "app_requires_distinct_account_names"})
 	fixtureExec(t, db, helper)
 	for _, name := range []string{"app_enforce_administrator_names_differ", "app_describe_account_name_setting"} {
 		definition, _, _ := newestDefinerMigrationFunction(t, definerFunctionIdentity{Schema: "public", Name: name})
@@ -130,14 +130,14 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 	}{
 		{"shipped bodies", "", true, true},
 		{"function owner can act as table owner", `ALTER TABLE restricted.users_restricted OWNER TO account_review_table_owner;
-   ALTER FUNCTION public.app_is_administrator_account(bigint) OWNER TO account_review_function_owner;
+   ALTER FUNCTION public.app_requires_distinct_account_names(bigint) OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_describe_account_name_setting() OWNER TO account_review_function_owner;
    GRANT fixture_owner TO account_review_function_owner`, true, true},
 		// fixture_owner is the cluster's superuser and so acts as every role; an ordinary owner shows the refusal.
 		{"function owner cannot act as table owner", `CREATE ROLE account_review_foreign_owner;
    ALTER TABLE restricted.users_restricted OWNER TO account_review_foreign_owner;
-   ALTER FUNCTION public.app_is_administrator_account(bigint) OWNER TO account_review_function_owner;
+   ALTER FUNCTION public.app_requires_distinct_account_names(bigint) OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_function_owner;
    ALTER FUNCTION public.app_describe_account_name_setting() OWNER TO account_review_function_owner;
    GRANT fixture_owner TO account_review_function_owner`, false, false},
@@ -146,7 +146,7 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 		{"runtime can execute function", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO account_review_basic`, false, true},
 		{"public can execute function", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC`, false, true},
 		{"runtime owns function", `ALTER FUNCTION public.app_enforce_administrator_names_differ() OWNER TO account_review_basic`, false, false},
-		{"helper lookup path changed", `ALTER FUNCTION public.app_is_administrator_account(bigint) SET search_path=public`, false, false},
+		{"helper lookup path changed", `ALTER FUNCTION public.app_requires_distinct_account_names(bigint) SET search_path=public`, false, false},
 		{"dump without ACLs", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ(),public.app_describe_account_name_setting() TO PUBLIC`, false, true},
 		{"dump without ACLs, lookup path changed", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC;
    ALTER FUNCTION public.app_enforce_administrator_names_differ() SET search_path=public`, false, false},
@@ -155,10 +155,10 @@ func TestReviewedAccountNameTriggersPostgres(t *testing.T) {
 		{"dump without ACLs, no attachment", `GRANT EXECUTE ON FUNCTION public.app_describe_account_name_setting() TO PUBLIC;
    DROP TRIGGER app_account_name_setting_description ON public.system_config`, true, false},
 		{"dump without ACLs, helper changed", `GRANT EXECUTE ON FUNCTION public.app_enforce_administrator_names_differ() TO PUBLIC;
-   ALTER FUNCTION public.app_is_administrator_account(bigint) SECURITY DEFINER`, false, false},
+   ALTER FUNCTION public.app_requires_distinct_account_names(bigint) SECURITY DEFINER`, false, false},
 		{"reviewed body under another name", `DO $fill$ BEGIN EXECUTE replace((SELECT pg_get_functiondef('public.app_enforce_administrator_names_differ()'::regprocedure)),'app_enforce_administrator_names_differ','account_review_copy'); END $fill$`, true, false},
 		{"reviewed body in another schema", `DO $fill$ BEGIN EXECUTE replace((SELECT pg_get_functiondef('public.app_enforce_administrator_names_differ()'::regprocedure)),'public.app_enforce_administrator_names_differ','restricted.app_enforce_administrator_names_differ'); END $fill$`, true, false},
-		{"helper volatility changed", `ALTER FUNCTION public.app_is_administrator_account(bigint) VOLATILE`, false, false},
+		{"helper volatility changed", `ALTER FUNCTION public.app_requires_distinct_account_names(bigint) VOLATILE`, false, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tx, err := db.Begin()

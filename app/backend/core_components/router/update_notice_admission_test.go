@@ -93,9 +93,10 @@ func (c *noticeAdmissionConn) QueryContext(_ context.Context, q string, _ []driv
 	case strings.Contains(q, "json_value::text"):
 		c.state.reads.Add(1)
 		values = []driver.Value{`{"schema_version":1,"notice_id":"","state":"cleared"}`}
-	case strings.Contains(q, "FROM public.system_users"):
+	case strings.Contains(q, "SELECT public.app_is_administrator_account("):
+		// The stream's recheck reads the one administrator rule.
 		c.state.checks.Add(1)
-		values = []driver.Value{true, true, true}
+		values = []driver.Value{true}
 	}
 	return &noticeAdmissionRows{values: values}, nil
 }

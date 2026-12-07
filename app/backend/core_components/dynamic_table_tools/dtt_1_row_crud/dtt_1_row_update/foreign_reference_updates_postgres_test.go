@@ -19,6 +19,8 @@ import (
 	read "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read"
 	"easelect/backend/core_components/httpresponse"
 	"github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func TestUpdateRowForeignReferenceChangePostgres(t *testing.T) {
@@ -169,6 +171,7 @@ func updateReferencePostgres(t *testing.T) (*sql.DB, *sql.DB) {
 	if _, err := owner.Exec("CREATE OR REPLACE FUNCTION public.resolve_effective_row_access(" + body + "$$;"); err != nil {
 		t.Fatal(err)
 	}
+	administratorruletest.Install(t, owner)
 	return owner, open("update_reference_reader")
 }
 

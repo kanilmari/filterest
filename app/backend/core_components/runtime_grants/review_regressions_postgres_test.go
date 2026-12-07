@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/lib/pq"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 func reviewPostgresFixture(t *testing.T) (*sql.DB, func(string) *sql.DB, RoleConfiguration, string) {
@@ -28,6 +30,8 @@ func reviewPostgresFixture(t *testing.T) (*sql.DB, func(string) *sql.DB, RoleCon
 		t.Fatal(err)
 	}
 	fixtureExec(t, owner, string(fixture))
+	// The reviewed row access resolver calls the administrator rule.
+	administratorruletest.Install(t, owner)
 	return owner, connect, config, auditRole
 }
 
@@ -41,7 +45,7 @@ func TestReviewedDefinerShadowSearchPathPostgres(t *testing.T) {
  INSERT INTO system_permission_actions VALUES(1,true,'row','read');
  INSERT INTO system_row_access_rules VALUES(1,1,1,'allow','2000-01-01',NULL,2,NULL)`)
 	fixtureExec(t, owner, "GRANT SELECT ON ALL TABLES IN SCHEMA public TO "+pq.QuoteIdentifier(auditRole))
-	identity := reviewedDefinerBodies["8c5a769a59dfaa06a4c1ce947ff562b9"]
+	identity := reviewedDefinerBodies["ab88ccc359a55a70d21f435c02fac92a"]
 	definition, _ := pinnedDefinerMigrationFunction(t, identity)
 	fixtureExec(t, owner, definition)
 	auditor := connect(auditRole)

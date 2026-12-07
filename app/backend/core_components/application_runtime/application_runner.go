@@ -18,6 +18,7 @@ import (
 	"time"
 
 	backend "easelect/backend/core_components"
+	"easelect/backend/core_components/administrator_rule"
 	appregistry "easelect/backend/core_components/app_registry"
 	"easelect/backend/core_components/auth"
 	"easelect/backend/core_components/browsing_mode"
@@ -316,6 +317,10 @@ func Run(options Options) {
 		if err := browsing_mode.ValidateDatabase(context.Background(), backend.DbAdmin); err != nil {
 			log.Fatalf("[BROWSING] source database refused: %v", err)
 		}
+		// The standby may predate the database's own administrator rule.
+		if err := administrator_rule.MatchDatabase(context.Background(), backend.DbAdmin); err != nil {
+			log.Fatalf("[BROWSING] administrator rule unavailable: %v", err)
+		}
 		if err := backend.ValidateRuntimeRolePools(context.Background()); err != nil {
 			log.Fatalf("[BROWSING] role pools refused: %v", err)
 		}
@@ -324,12 +329,19 @@ func Run(options Options) {
 		}
 		backend.EnableRuntimeDatabaseAdmission()
 		rate_limiting.InitDevRateLimitingFlag(backend.Db)
-		log.Printf("[BROWSING] standby schema %s; no startup mutations, jobs or integrations", browsing_mode.Schema())
+		log.Printf("[BROWSING] standby schema %s; administrator rule in the database: %v; no startup mutations, jobs or integrations", browsing_mode.Schema(), administrator_rule.RuleInDatabase())
 	} else {
 		if err := runtime_grants.WithStartupBarrier(context.Background(), backend.DbLifecycle, func() error {
 			return runRequiredStartup(requiredStartupSteps(productRoot, options, environmentType))
 		}); err != nil {
 			log.Fatalf("[STARTUP] required initialization failed; site is not ready: %v", err)
+		}
+		// A database the K94 migration has not reached keeps the rule written in Go.
+		if err := administrator_rule.MatchDatabase(context.Background(), backend.DbAdmin); err != nil {
+			log.Fatalf("[STARTUP] administrator rule unavailable: %v", err)
+		}
+		if !administrator_rule.RuleInDatabase() {
+			log.Printf("[STARTUP] warning: the database has no strict administrator rule (migration 20261207009400); using the rule written in Go")
 		}
 		backend.EnableRuntimeDatabaseAdmission()
 		if err := startup.CheckDatabaseVersion(backend.Db, productRoot); err != nil {

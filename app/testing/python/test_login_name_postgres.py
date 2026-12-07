@@ -192,8 +192,13 @@ def test_administrator_helper_public_access_and_next_name_confidential_boundary(
         CREATE ROLE login_guest; CREATE ROLE login_basic; CREATE ROLE login_reader;
         GRANT USAGE ON SCHEMA public TO login_guest,login_basic,login_reader;
         GRANT SELECT ON system_users,system_user_group_memberships TO login_guest,login_basic,login_reader;""")
+    # K94: an administrator needs the group, an open account and administrator
+    # access; the name protection keeps the broader flag-or-group rule.
+    run("INSERT INTO system_users(id,username,admin_access_allowed,enabled) VALUES (45,'strict_admin',true,true),(46,'closed_admin',true,false);"
+        "INSERT INTO system_user_group_memberships(user_id,group_id) VALUES (45,1),(46,1);")
     for role in ('login_guest','login_basic','login_reader'):
-        assert value(run, f'SET ROLE {role}; SELECT app_is_administrator_account(42) AND app_is_administrator_account(43) AND NOT app_is_administrator_account(44)') == 't'
+        assert value(run, f'SET ROLE {role}; SELECT app_requires_distinct_account_names(42) AND app_requires_distinct_account_names(43) AND NOT app_requires_distinct_account_names(44) AND app_requires_distinct_account_names(46)') == 't'
+        assert value(run, f'SET ROLE {role}; SELECT app_is_administrator_account(45) AND NOT app_is_administrator_account(42) AND NOT app_is_administrator_account(43) AND NOT app_is_administrator_account(44) AND NOT app_is_administrator_account(46)') == 't'
         refused(run, f"SET ROLE {role}; SELECT app_next_admin_display_name('admin')", 'permission denied')
         refused(run, f'SET ROLE {role}; SELECT login_name FROM restricted.users_restricted', 'permission denied')
         refused(run, f'SET ROLE {role}; {CHECK}', 'permission denied')
@@ -302,11 +307,11 @@ BREAKS = [
     ("CREATE OR REPLACE TRIGGER app_users_names_differ AFTER UPDATE OF username ON system_users FOR EACH ROW EXECUTE FUNCTION app_enforce_administrator_names_differ()", 'app_users_names_differ'),
     ("CREATE OR REPLACE TRIGGER app_users_names_differ AFTER UPDATE OF username,admin_access_allowed ON system_users FOR EACH STATEMENT EXECUTE FUNCTION app_enforce_administrator_names_differ()", 'app_users_names_differ'),
     ("CREATE OR REPLACE TRIGGER app_users_names_differ AFTER UPDATE OF username,admin_access_allowed ON system_users FOR EACH ROW EXECUTE FUNCTION app_describe_account_name_setting()", 'app_users_names_differ'),
-    ("ALTER FUNCTION app_is_administrator_account(bigint) SECURITY DEFINER", 'app_is_administrator_account'),
+    ("ALTER FUNCTION app_requires_distinct_account_names(bigint) SECURITY DEFINER", 'app_requires_distinct_account_names'),
     ("ALTER FUNCTION app_next_admin_display_name(text,text[]) RESET ALL", 'app_next_admin_display_name'),
     ("ALTER FUNCTION app_enforce_administrator_names_differ() SECURITY INVOKER", 'app_enforce_administrator_names_differ'),
     ("GRANT EXECUTE ON FUNCTION app_check_login_name_protections() TO PUBLIC", 'app_check_login_name_protections'),
-    ("REVOKE EXECUTE ON FUNCTION app_is_administrator_account(bigint) FROM PUBLIC", 'app_is_administrator_account'),
+    ("REVOKE EXECUTE ON FUNCTION app_requires_distinct_account_names(bigint) FROM PUBLIC", 'app_requires_distinct_account_names'),
     ("CREATE ROLE unexpected_reader; GRANT EXECUTE ON FUNCTION app_enforce_administrator_names_differ() TO unexpected_reader", 'app_enforce_administrator_names_differ'),
     ("DELETE FROM system_config WHERE key='display_name_may_equal_login_name'", 'display_name_may_equal_login_name:'),
     ("UPDATE system_config SET value_type=6 WHERE key='display_name_may_equal_login_name'", 'display_name_may_equal_login_name:'),
@@ -363,7 +368,7 @@ def test_k1_and_preflight_accept_shortened_row_actor_trigger(before_k1):
 
 
 @pytest.mark.parametrize('signature,definer,public', [
-    ('app_is_administrator_account(bigint)',False,True),
+    ('app_requires_distinct_account_names(bigint)',False,True),
     ('app_next_admin_display_name(text,text[])',False,True),
     ('app_enforce_administrator_names_differ()',True,False),
     ('app_describe_account_name_setting()',True,False),
@@ -380,7 +385,7 @@ def test_final_check_full_function_contract(named, signature, definer, public, d
     assert signature in value(named, CHECK)
 
 
-@pytest.mark.parametrize('signature', ['app_is_administrator_account(bigint)',
+@pytest.mark.parametrize('signature', ['app_requires_distinct_account_names(bigint)',
     'app_next_admin_display_name(text,text[])','app_enforce_administrator_names_differ()',
     'app_describe_account_name_setting()'])
 def test_final_check_reports_missing_functions_without_raising(named, signature):

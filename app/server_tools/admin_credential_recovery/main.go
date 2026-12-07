@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/auth/credentials"
 
 	_ "github.com/lib/pq"
@@ -47,7 +48,16 @@ func main() {
 	dependencies := commandDependencies{
 		openTerminal: openOperatorTerminal,
 		openDatabase: func(connectionString string) (*sql.DB, error) {
-			return sql.Open("postgres", connectionString)
+			db, err := sql.Open("postgres", connectionString)
+			if err != nil {
+				return nil, err
+			}
+			// A database older than the K94 migration keeps the rule written in Go.
+			if err := administrator_rule.MatchDatabase(context.Background(), db); err != nil {
+				db.Close()
+				return nil, fmt.Errorf("read the administrator rule: %w", err)
+			}
+			return db, nil
 		},
 		lookupEnv: os.Getenv,
 	}

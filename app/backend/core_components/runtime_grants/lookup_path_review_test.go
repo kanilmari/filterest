@@ -93,6 +93,19 @@ func normalizedLookupPath(path string) string {
 // without the statements of one file. A recreated function loses earlier statements.
 func migratedLookupPath(t *testing.T, name, without string) string {
 	t.Helper()
+	return lookupPathAfterMigrations(t, name, func(file string) (use, stop bool) { return file != without, false })
+}
+
+// lookupPathBeforeMigration returns the path the migrations ordered before one
+// file leave on a function: the path a backup taken before that file carries,
+// even when a later migration recreates the function.
+func lookupPathBeforeMigration(t *testing.T, name, before string) string {
+	t.Helper()
+	return lookupPathAfterMigrations(t, name, func(file string) (use, stop bool) { return file != before, file == before })
+}
+
+func lookupPathAfterMigrations(t *testing.T, name string, include func(file string) (use, stop bool)) string {
+	t.Helper()
 	files, err := filepath.Glob(filepath.Join("..", "..", "..", "server_tools", "migrations", "*.sql"))
 	if err != nil || len(files) == 0 {
 		t.Fatal(err)
@@ -100,7 +113,11 @@ func migratedLookupPath(t *testing.T, name, without string) string {
 	create := regexp.MustCompile(`(?is)\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.` + name + `\s*\([^;]*?\bAS\s+\$`)
 	path := ""
 	for _, file := range files {
-		if filepath.Base(file) == without {
+		use, stop := include(filepath.Base(file))
+		if stop {
+			break
+		}
+		if !use {
 			continue
 		}
 		content, err := os.ReadFile(file)
@@ -142,8 +159,9 @@ func configuredLookupPath(config []string) string {
 
 func TestReviewedLookupPathsMatchMigrations(t *testing.T) {
 	functions := reviewedLookupPathFunctions(t)
-	// 22 article functions, the row-access resolver and the two account triggers.
-	if len(functions) != 25 {
+	// 22 article functions, the row-access resolver, the administrator rule
+	// (K94) and the two account triggers.
+	if len(functions) != 26 {
 		t.Fatal("reviewed function closure is incomplete", len(functions))
 	}
 	for name, function := range functions {
@@ -163,7 +181,7 @@ func TestReviewedLookupPathsMatchMigrations(t *testing.T) {
 		if function.PreviousConfig == nil {
 			continue
 		}
-		if got := migratedLookupPath(t, name, lookupPathMigration); got != configuredLookupPath(function.PreviousConfig) || got == path {
+		if got := lookupPathBeforeMigration(t, name, lookupPathMigration); got != configuredLookupPath(function.PreviousConfig) || got == path {
 			t.Errorf("%s: previous path %q differs from the earlier migrations' %q", name, configuredLookupPath(function.PreviousConfig), got)
 		}
 		// Only the path may differ between the two accepted states of a backup.

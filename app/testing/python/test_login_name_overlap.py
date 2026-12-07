@@ -92,7 +92,7 @@ def test_overlapping_names_and_promotion_preserve_invariant(installed, isolation
     assert any(code in result.stderr for code in accepted_errors), result.stderr
     assert 'joined_name' not in result.stderr
     assert value(run, """SELECT count(*) FROM system_users u JOIN restricted.users_restricted c USING (id)
-        WHERE app_is_administrator_account(u.id) AND lower(btrim(u.username))=lower(btrim(c.login_name))""") == '0'
+        WHERE app_requires_distinct_account_names(u.id) AND lower(btrim(u.username))=lower(btrim(c.login_name))""") == '0'
 
 
 def test_two_membership_inserts_do_not_upgrade_foreign_key_locks(installed):

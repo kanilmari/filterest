@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"easelect/backend/core_components/administrator_rule"
 	"easelect/backend/core_components/auth/credentials"
 
 	_ "github.com/lib/pq"
@@ -80,6 +81,10 @@ func run(ctx context.Context, args []string) error {
 
 	if err = db.PingContext(ctx); err != nil {
 		return fmt.Errorf("connect to database: %w", err)
+	}
+	// A database older than the K94 migration keeps the rule written in Go.
+	if err = administrator_rule.MatchDatabase(ctx, db); err != nil {
+		return fmt.Errorf("read the administrator rule: %w", err)
 	}
 
 	result, err := ensureInitialAdmin(ctx, db, cfg)
@@ -306,7 +311,7 @@ func ensureInitialAdmin(ctx context.Context, db *sql.DB, cfg initialAdminConfig)
 func findAnyLoginReadyAdmin(ctx context.Context, db *sql.DB) (existingAdminState, bool, error) {
 	var state existingAdminState
 	err := db.QueryRowContext(ctx, `
-		SELECT u.username`+credentials.LoginReadyAdministratorSource+`
+		SELECT u.username`+credentials.LoginReadyAdministratorSource()+`
 		ORDER BY u.id
 		LIMIT 1
 	`).Scan(&state.username)

@@ -27,6 +27,8 @@ import (
 	e_sessions "easelect/backend/core_components/sessions"
 
 	"github.com/gorilla/sessions"
+
+	"easelect/backend/core_components/administrator_rule/administratorruletest"
 )
 
 const raceReaderRole = "wl124_basic"
@@ -164,6 +166,7 @@ func raceCluster(t *testing.T) (*sql.DB, *sql.DB) {
 			t.Fatalf("%s: %v", statement, err)
 		}
 	}
+	administratorruletest.Install(t, owner)
 	return owner, open(raceReaderRole)
 }
 

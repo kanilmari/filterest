@@ -240,7 +240,7 @@ func (c *acMockConn) QueryContext(_ context.Context, query string, args []driver
 		// Queried twice: once in WithAccessControl, once in userHasFunctionPermissionOnTable.
 		return mockBoolRow("specific_table_related", c.cfg.specificRelated), nil
 
-	case strings.HasPrefix(strings.TrimSpace(query), "SELECT EXISTS (SELECT 1 FROM public.system_users AS administrator_account"):
+	case strings.HasPrefix(strings.TrimSpace(query), "SELECT public.app_is_administrator_account("):
 		// The one administrator rule, read on its own by userIsAdmin. The
 		// catalogue embeds the same condition and is answered further down.
 		return mockBoolRow("exists", c.cfg.isAdmin), nil

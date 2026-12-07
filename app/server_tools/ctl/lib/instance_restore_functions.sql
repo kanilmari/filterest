@@ -90,7 +90,7 @@ BEGIN
        AND t.tgname='app_account_name_setting_description' AND t.tgtype=19)))
  AND EXISTS(SELECT 1 FROM pg_proc helper JOIN pg_namespace ns ON ns.oid=helper.pronamespace
    JOIN pg_language helper_language ON helper_language.oid=helper.prolang
-   WHERE ns.nspname='public' AND helper.proname='app_is_administrator_account'
+   WHERE ns.nspname='public' AND helper.proname='app_requires_distinct_account_names'
    AND oidvectortypes(helper.proargtypes)='bigint' AND NOT helper.prosecdef
    AND helper_language.lanname='sql' AND helper.provolatile='s' AND helper.prorettype='boolean'::regtype AND NOT helper.proretset
    AND helper.proowner=p.proowner AND helper.proconfig=ARRAY['search_path=pg_catalog, public']::text[]

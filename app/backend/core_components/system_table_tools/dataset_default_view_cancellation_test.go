@@ -62,7 +62,7 @@ func (c defaultViewCancellationConn) ExecContext(_ context.Context, query string
 	return driver.RowsAffected(0), nil
 }
 func (c defaultViewCancellationConn) QueryContext(ctx context.Context, query string, _ []driver.NamedValue) (driver.Rows, error) {
-	if strings.Contains(query, "admin_access_allowed") {
+	if strings.Contains(query, "SELECT public.app_is_administrator_account(") {
 		return &rowGroupSQLRows{rows: [][]driver.Value{{true}}, columns: 1}, nil
 	}
 	if strings.Contains(query, "SELECT table_uid FROM public.system_db_tables") {

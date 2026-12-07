@@ -92,7 +92,7 @@ func (c *bootstrapConn) QueryContext(_ context.Context, query string, _ []driver
 	case strings.Contains(query, "FROM system_users u"):
 		// The existing-admin check must ask the shared login-ready question. The answer then follows
 		// PostgreSQL: the automation account counts only when the query fails to exclude API-only accounts.
-		if !strings.Contains(query, credentials.LoginReadyAdministratorSource) {
+		if !strings.Contains(query, credentials.LoginReadyAdministratorSource()) {
 			return nil, fmt.Errorf("existing-admin check does not read the shared login-ready definition: %s", query)
 		}
 		rows := &bootstrapRows{columns: []string{"username"}}

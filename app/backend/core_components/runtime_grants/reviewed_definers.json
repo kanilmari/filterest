@@ -1,17 +1,23 @@
 {
-  "5f737284ad638d3e1b1524394bce619e": {
+  "c6b25b5aa35b58e7ad83c84af865cd8f": {
     "schema": "public",
     "name": "app_enforce_administrator_names_differ",
     "argument_types": "",
     "account_trigger": true,
     "search_path": "search_path=pg_catalog, pg_temp"
   },
-  "8c5a769a59dfaa06a4c1ce947ff562b9": {
+  "ab88ccc359a55a70d21f435c02fac92a": {
     "schema": "public",
     "name": "resolve_effective_row_access",
     "argument_types": "text, bigint, bigint, text, boolean, boolean",
     "search_path": "search_path=pg_catalog, public, pg_temp",
     "previous_search_path": "search_path=pg_catalog, public"
+  },
+  "3bf43eda7846cde27153470aca5bdc86": {
+    "schema": "public",
+    "name": "app_is_administrator_account",
+    "argument_types": "bigint",
+    "search_path": "search_path=pg_catalog, public, pg_temp"
   },
   "9a87d4938809ea845f63e034ddffc75a": {
     "schema": "public",
@@ -20,7 +26,7 @@
     "legacy_trigger": true,
     "search_path": ""
   },
-  "efa90e56ffc584be2e9b15bef03e2a6b": {
+  "44806f39d11e370a05d1b74fa35df317": {
     "schema": "public",
     "name": "app_describe_account_name_setting",
     "argument_types": "",
