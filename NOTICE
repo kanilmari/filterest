@@ -1,10 +1,9 @@
 Filterest
-Copyright 2026 Filterest Oy.
+Copyright 2024-2026 Marko Ilmari.
 
-Filterest is the independently usable public distribution of the platform.
-Its canonical public source is maintained as one complete subtree and mirrored
-to the public Filterest repository. This notice applies only to files included
-in that public source.
+Filterest is an open-source database management application. It is developed
+in this repository, separately from the closed Easelect development shell.
+This notice applies only to the files in this repository.
 
 Filterest's own source is licensed under `GPL-2.0-or-later`. Distributed
 Filterest binaries combine that code with Apache-2.0 components and are
@@ -19,6 +18,15 @@ release assets.
 This repository does not grant rights to non-public source history, private
 apps, private deployments, private API keys, customer data, or non-exported
 assets.
+
+No warranty
+
+Filterest is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. To the extent permitted by applicable law, the copyright
+holder and any other party who modifies or conveys Filterest are not liable for
+any damages arising from its use or inability to use it. See sections 11 and 12
+of the GNU General Public License in `LICENSE` for the full terms.
 
 Trademark policy
 

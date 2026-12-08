@@ -779,5 +779,9 @@ private vulnerability-reporting channel.
 
 Filterest is licensed under the GNU General Public License version 2 or, at
 your option, any later version (`GPL-2.0-or-later`). See `LICENSE` and
-`app/docs/publication/PUBLICATION_CHECKLIST.md`. The source license does not grant
-trademark rights in the `FILTEREST` name or logo.
+`app/docs/publication/PUBLICATION_CHECKLIST.md`. Copyright 2024-2026 Marko Ilmari.
+The source license does not grant trademark rights in the `FILTEREST` name or
+logo, which belong to Filterest Oy (see `NOTICE`).
+
+Filterest is provided without any warranty, to the extent permitted by
+applicable law. See `NOTICE` and sections 11 and 12 of `LICENSE`.
