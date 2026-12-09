@@ -1232,6 +1232,14 @@
     },
     {
       "paths": [
+        "app/server_tools/lib/database_recovery.py",
+        "app/server_tools/lib/database_recovery_counts.py",
+        "app/testing/python/test_database_recovery_extension_drift.py"
+      ],
+      "tests": ["app/testing/python/test_database_recovery_extension_drift.py"]
+    },
+    {
+      "paths": [
         "app/server_tools/migrations/20261015000015_seed_cancel_changes_language_key.sql",
         "app/frontend/core_components/lang/cancel_changes_labels.test.js"
       ],
