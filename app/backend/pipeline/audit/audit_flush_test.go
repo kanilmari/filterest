@@ -259,6 +259,33 @@ func TestFlushCancellationDoesNotBlockWriter(t *testing.T) {
 	}
 }
 
+// TestLostEventsCountsAFailedInsertBeforeTheBarrier covers what an application
+// stop relies on: Flush stays a barrier after a failed batch, and LostEvents
+// tells the stop that the events it waited for were not written.
+func TestLostEventsCountsAFailedInsertBeforeTheBarrier(t *testing.T) {
+	db, state := openAuditFlushDB(func(_ context.Context, handlers []string) error {
+		if strings.HasPrefix(handlers[0], "lost-") {
+			return errors.New("audit table unavailable")
+		}
+		return nil
+	})
+	installAuditFlushDBs(t, db)
+	before := LostEvents()
+	enqueueAuditHandlers("lost", 3)
+	flushAuditForTest(t)
+	if lost := LostEvents() - before; lost != 3 {
+		t.Fatalf("lost events = %d; want the 3 of the failed batch", lost)
+	}
+	written := enqueueAuditHandlers("kept", 2)
+	flushAuditForTest(t)
+	if lost := LostEvents() - before; lost != 3 {
+		t.Fatalf("lost events = %d after a written batch; want still 3", lost)
+	}
+	if got := state.inserted(); !slices.Equal(got, written) {
+		t.Fatalf("inserted = %v", got)
+	}
+}
+
 func TestFlushBeforeInserterStarts(t *testing.T) {
 	mode := os.Getenv("FILTEREST_AUDIT_FLUSH_COLD_START")
 	if mode == "" {

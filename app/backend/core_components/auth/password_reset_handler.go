@@ -20,11 +20,15 @@ import (
 	"easelect/backend/core_components/logging"
 	"easelect/backend/core_components/otp"
 	e_sessions "easelect/backend/core_components/sessions"
+	"easelect/backend/core_components/shutdown_jobs"
 
 	"github.com/gorilla/sessions"
 )
 
 const passwordResetPurpose = "password_reset"
+
+// passwordResetDelivery sends the code the reply has promised; tests replace it.
+var passwordResetDelivery = deliverPasswordReset
 
 type passwordResetOTPRequest struct {
 	Identifier string `json:"identifier"`
@@ -102,7 +106,12 @@ func RequestPasswordResetOTPHandler(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 	}
 	if found {
-		go deliverPasswordReset(userID, userEmail)
+		// The reply has promised a mail, so an application stop waits for the
+		// delivery within its shared work deadline and names it if it overruns.
+		// Go registers the work here, before the goroutine starts.
+		if !shutdown_jobs.Go("password-reset mail", func() { passwordResetDelivery(userID, userEmail) }) {
+			logging.Errorf("[password-reset] mail not sent: the application is stopping")
+		}
 	}
 
 }

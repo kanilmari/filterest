@@ -90,7 +90,7 @@ init_instance_from_bootstrap_seed_profile() {
     fi
 
     if docker inspect "easelect-${instance}-app" >/dev/null 2>&1; then
-        docker stop --time 30 "easelect-${instance}-app" >/dev/null || return 1
+        docker stop --time 40 "easelect-${instance}-app" >/dev/null || return 1
     fi
     echo -e "${BLUE}[2/4] Importing ${seed_profile} bootstrap schema and data...${NC}"
     schema_apply_file="$bootstrap_schema_file"
@@ -130,7 +130,7 @@ init_instance_from_bootstrap_seed_profile() {
     if wait_for_instance_app "$instance" "${APP_PORT:-8090}" 30; then
         echo -e "${GREEN}✅ Instance '${instance}' initialized from ${seed_profile} bootstrap seed.${NC}"
     else
-        docker stop --time 30 "easelect-${instance}-app" >/dev/null 2>&1 || true
+        docker stop --time 40 "easelect-${instance}-app" >/dev/null 2>&1 || true
         echo "Bootstrap imported, but reconciliation/readiness failed; application stopped." >&2
         return 1
     fi

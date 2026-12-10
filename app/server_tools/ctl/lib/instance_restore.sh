@@ -126,7 +126,7 @@ _restore_instance_database_replacement() {
     echo "[6/6] Starting and checking permission reconciliation..."
     if ! filterest_recovery_output "${PROJECT_ROOT:-.}" docker start "easelect-${instance}-app" >/dev/null ||
        ! wait_for_instance_app "$instance" "${APP_PORT:-8082}" 60; then
-        filterest_recovery_output "${PROJECT_ROOT:-.}" docker stop --time 30 "easelect-${instance}-app" >/dev/null 2>&1 || true
+        filterest_recovery_output "${PROJECT_ROOT:-.}" docker stop --time 40 "easelect-${instance}-app" >/dev/null 2>&1 || true
         filterest_recovery_content_to_file "${PROJECT_ROOT:-.}" "$evidence" --append printf '%s\n' 'phase=readiness_failed' || return 1
         echo "Restore imported, but reconciliation/readiness failed; app stopped; original retained as $recovery ($evidence)." >&2
         return 1

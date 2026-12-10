@@ -65,8 +65,8 @@ restore_instance proof "$DUMP_FILE"
         for compressed in (False, True):
             result, commands, imported = self.restore(compressed=compressed)
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertLess(commands.index("exec -i"), commands.index("stop --time 30"))
-            stop = commands.index("stop --time 30")
+            self.assertLess(commands.index("exec -i"), commands.index("stop --time 40"))
+            stop = commands.index("stop --time 40")
             self.assertLess(stop, commands.index("exec -i", stop))
             self.assertLess(commands.index("-d fixture_restore_"), commands.index("start easelect-proof-app"))
             self.assertLess(commands.index("start easelect-proof-app"), commands.index("readiness"))
@@ -87,7 +87,7 @@ restore_instance proof "$DUMP_FILE"
     def test_reconcile_failure_stops_site_and_never_reports_ready(self):
         result, commands, _ = self.restore(ready_status=1)
         self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(commands.count("stop --time 30 easelect-proof-app"), 2)
+        self.assertEqual(commands.count("stop --time 40 easelect-proof-app"), 2)
         self.assertNotIn("restored and reconciled", result.stdout)
 
     def test_wrong_backup_is_refused_before_touching_populated_target(self):

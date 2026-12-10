@@ -139,6 +139,10 @@ _stop_standalone_listener_on_port() {
     local pids=""
     local index=0
     local listening_status=0
+    local stop_grace_seconds=10
+    # Only the already verified backend gets the application's 40 s outer
+    # shutdown window. Vite keeps the existing shorter lifecycle budget.
+    [[ "$role" != backend ]] || stop_grace_seconds=40
 
     filterest_port_is_listening "$port" || listening_status=$?
     case "$listening_status" in
@@ -160,7 +164,7 @@ _stop_standalone_listener_on_port() {
     done
     filterest_stop_listener_pids \
         "$port" "$pids" "Standalone Filterest $role stopped." \
-        "" "" "" "" "" 1
+        "" "" "" "" "" 1 "$stop_grace_seconds"
 }
 
 _stop_standalone_local_runtime() {

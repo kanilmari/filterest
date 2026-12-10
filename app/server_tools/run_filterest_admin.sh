@@ -84,7 +84,10 @@ stop_runtime() {
         return
     fi
     kill -TERM "$pid"
-    for _ in $(seq 1 100); do
+    # The backend may spend 35 s finishing admitted work, audit and pool close.
+    # Keep the same 40 s outer window as Docker, including a 5 s margin; an
+    # updater must not abandon its normal restart while that stop is progressing.
+    for _ in $(seq 1 400); do
         kill -0 "$pid" 2>/dev/null || break
         sleep 0.1
     done
