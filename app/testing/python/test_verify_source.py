@@ -20,6 +20,7 @@ CHECK_SCRIPTS = (
     "scripts/validate_app_db_compatibility.py",
     "public_slice_export/audit_public_bootstrap.py",
     "release/audit_public_demo_assets.py",
+    "release/rolling_contract.py",
     "release/audit_database_changes.py",
     "release/audit_browser_bundle.py",
 )
@@ -66,7 +67,8 @@ def test_every_check_runs_in_order_with_supplied_private_names(tmp_path, capsys)
     ]
     assert arguments["release/audit_browser_bundle.py"] == ["--target", str(target.resolve())]
     assert arguments["release/audit_database_changes.py"] == ["--target", str(target.resolve())]
-    assert "Release source checks passed (8 checks)" in capsys.readouterr().out
+    assert arguments["release/rolling_contract.py"] == ["--check-source", "--target", str(target.resolve())]
+    assert "Release source checks passed (9 checks)" in capsys.readouterr().out
 
 
 def test_failing_database_changes_stop_the_release(tmp_path, capsys):
@@ -84,6 +86,13 @@ def test_the_first_failing_check_stops_the_run(tmp_path, capsys):
     assert verify_source.main(["--target", str(target)]) == 1
     assert [script for script, _ in recorded(calls)] == list(CHECK_SCRIPTS[:3])
     assert "Release source check failed: release ledger." in capsys.readouterr().err
+
+
+def test_rolling_support_failure_stops_before_database_or_browser_checks(tmp_path, capsys):
+    target, calls = stand_in_checkout(tmp_path, failing="release/rolling_contract.py")
+    assert verify_source.main(["--target", str(target)]) == 1
+    assert [script for script, _ in recorded(calls)] == list(CHECK_SCRIPTS[:-2])
+    assert "Release source check failed: rolling-contract support." in capsys.readouterr().err
 
 
 def test_default_target_is_this_checkout() -> None:

@@ -6,7 +6,20 @@
 # Python Test Tiers and Categories
 
 Run these commands from the repository root with the project's Python
-environment. The two execution tiers partition every collected test:
+environment. Use the installation-owned interpreter shown below rather than a sibling
+project's virtualenv: the pinned pytest-xdist plugin is part of this suite's
+requirements, including nested process tests. Put the installation's Go and
+Node executables on `PATH`; an external Node dependency directory also needs the
+absolute `FILTEREST_NODE_MODULES_ROOT`. Direct pytest does not provision these
+tools for you.
+
+Create recovery/installation fixtures with `umask 077`. Their positive paths
+require private files and directories from the start; a permissive inherited
+mask can correctly refuse a fixture before it reaches the behavior under test.
+Keep explicit permission-refusal cases unchanged and do not relax production
+readers or chmod an existing input to get past a refusal.
+
+The two execution tiers partition every collected test:
 
 - `ordinary`: application features, feature-specific migrations and language
   seeds, release assembly/publication, API helpers, agent workflows and remaining
@@ -16,6 +29,7 @@ environment. The two execution tiers partition every collected test:
   installation paths/dependencies and whole-bootstrap migration evidence.
 
 ```bash
+umask 077
 data/runtime/python/venv/bin/python -m pytest app/testing/python --category ordinary
 data/runtime/python/venv/bin/python -m pytest app/testing/python --category heavy-installation
 data/runtime/python/venv/bin/python -m pytest app/testing/python

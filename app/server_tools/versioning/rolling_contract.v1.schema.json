@@ -1,0 +1,411 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://filterest.com/schemas/rolling_contract.v1.schema.json",
+  "title": "Filterest rolling contract v1",
+  "description": "The Go parser is the authority for this contract. The document signs one exact final manifest, complete old/new identities, an inclusive schema window, preparation claims and budgets, rollback and browser/API/asset claims. Cross-field binding, canonical bytes, validity and independent trust are checked by Go. Authentication and build/schema compatibility never authorize writer ownership or rolling serving. R0 has no shared schema change, R1 is expand-compatible, R2 contracts only after dependent versions and rollback windows retire, and R3 uses the offline packet route. Only R0/R1 can pass declared coexistence compatibility; actual preparation/source proofs remain separate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_type",
+    "publisher",
+    "product",
+    "composition_id",
+    "minimum_trust_policy_revision",
+    "created_at",
+    "expires_at",
+    "release_manifest_sha256",
+    "old_build",
+    "new_build",
+    "schema_window",
+    "release_class",
+    "preparation",
+    "rollback",
+    "compatibility"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "contract_type": {
+      "const": "filterest_rolling"
+    },
+    "publisher": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}(?![\\s\\S])",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "product": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}(?![\\s\\S])",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "composition_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,63}(?![\\s\\S])",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "minimum_trust_policy_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 18446744073709551615
+    },
+    "created_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z(?![\\s\\S])",
+      "minLength": 20,
+      "maxLength": 20
+    },
+    "expires_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z(?![\\s\\S])",
+      "minLength": 20,
+      "maxLength": 20
+    },
+    "release_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "old_build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "published_commit",
+        "composition_revision"
+      ],
+      "properties": {
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "build_identity.v1.schema.json"
+            },
+            {
+              "properties": {
+                "artifact_type": {
+                  "const": "runtime"
+                },
+                "channel": {
+                  "const": "stable"
+                },
+                "maturity": {
+                  "const": "published"
+                }
+              }
+            }
+          ]
+        },
+        "published_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])",
+          "minLength": 40,
+          "maxLength": 40
+        },
+        "composition_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      }
+    },
+    "new_build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "identity",
+        "published_commit",
+        "composition_revision"
+      ],
+      "properties": {
+        "identity": {
+          "allOf": [
+            {
+              "$ref": "build_identity.v1.schema.json"
+            },
+            {
+              "properties": {
+                "artifact_type": {
+                  "const": "runtime"
+                },
+                "channel": {
+                  "const": "stable"
+                },
+                "maturity": {
+                  "const": "published"
+                }
+              }
+            }
+          ]
+        },
+        "published_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}(?![\\s\\S])",
+          "minLength": 40,
+          "maxLength": 40
+        },
+        "composition_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        }
+      }
+    },
+    "schema_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_version",
+        "max_version"
+      ],
+      "properties": {
+        "min_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
+        },
+        "max_version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?![\\s\\S])"
+        }
+      }
+    },
+    "release_class": {
+      "enum": [
+        "R0",
+        "R1",
+        "R2",
+        "R3"
+      ]
+    },
+    "preparation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shared_effects",
+        "migrations",
+        "max_lock_wait_ms",
+        "max_lock_hold_ms",
+        "max_total_ms",
+        "registrar_policy_sha256",
+        "grant_policy_sha256"
+      ],
+      "properties": {
+        "shared_effects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "kind",
+              "content_sha256"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}(?![\\s\\S])",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "kind": {
+                "enum": [
+                  "schema_expand",
+                  "schema_contract",
+                  "registrar",
+                  "grants",
+                  "index",
+                  "metadata",
+                  "assets"
+                ]
+              },
+              "content_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+                "minLength": 64,
+                "maxLength": 64
+              }
+            }
+          },
+          "uniqueItems": true
+        },
+        "migrations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "component",
+              "content_sha256",
+              "database_version",
+              "publishes_database_version",
+              "transaction_policy",
+              "error_policy"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "(?:^[0-9]{14}_[a-z0-9_]+\\.sql)$(?![\\s\\S])"
+              },
+              "component": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,63}(?![\\s\\S])",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "content_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "minLength": 64,
+                "maxLength": 64
+              },
+              "database_version": {
+                "type": "string",
+                "pattern": "(?:^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*))$(?![\\s\\S])"
+              },
+              "publishes_database_version": {
+                "type": "boolean"
+              },
+              "transaction_policy": {
+                "type": "string",
+                "enum": [
+                  "runner",
+                  "self_managed"
+                ]
+              },
+              "error_policy": {
+                "type": "string",
+                "enum": [
+                  "required",
+                  "optional"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "publishes_database_version": {
+                      "const": true
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "error_policy": {
+                      "const": "required"
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 0,
+          "uniqueItems": true,
+          "allOf": [
+            {
+              "if": {
+                "minItems": 1
+              },
+              "then": {
+                "contains": {
+                  "properties": {
+                    "publishes_database_version": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "publishes_database_version"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "max_lock_wait_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "max_lock_hold_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "max_total_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "registrar_policy_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "grant_policy_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])",
+          "minLength": 64,
+          "maxLength": 64
+        }
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "eligible",
+        "boundary"
+      ],
+      "properties": {
+        "eligible": {
+          "type": "boolean"
+        },
+        "boundary": {
+          "enum": [
+            "before_target_writes",
+            "while_schema_compatible",
+            "never"
+          ]
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_protocol_version",
+        "old_browser_to_new_api",
+        "new_browser_to_old_api",
+        "asset_retention_seconds",
+        "minimum_asset_generations"
+      ],
+      "properties": {
+        "api_protocol_version": {
+          "const": 1
+        },
+        "old_browser_to_new_api": {
+          "type": "boolean"
+        },
+        "new_browser_to_old_api": {
+          "type": "boolean"
+        },
+        "asset_retention_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 18446744073709551615
+        },
+        "minimum_asset_generations": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 18446744073709551615
+        }
+      }
+    }
+  }
+}

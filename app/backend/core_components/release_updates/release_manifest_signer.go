@@ -36,7 +36,7 @@ func MergeSignatures(envelopes ...*SignatureEnvelopeV1) (*SignatureEnvelopeV1, e
 		return nil, ErrInvalidSignature
 	}
 	merged := &SignatureEnvelopeV1{SchemaVersion: 1, SignatureType: "ed25519_detached", Domain: envelopes[0].Domain, Signatures: []DetachedSignatureV1{}}
-	if merged.Domain != ManifestSignatureDomain && merged.Domain != TrustPolicySignatureDomain {
+	if !supportedSignatureDomain(merged.Domain) {
 		return nil, ErrInvalidSignature
 	}
 	for _, envelope := range envelopes {

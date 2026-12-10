@@ -19,7 +19,7 @@ import (
 	"golang.org/x/term"
 )
 
-const usage = `Usage: release_signing keygen|fingerprint|sign|sign-policy --product filterest|easelect [file options]
+const usage = `Usage: release_signing keygen|fingerprint|sign|sign-policy|sign-rolling --product filterest|easelect [file options]
 Private key path: FILTEREST_RELEASE_SIGNING_KEY_FILE or EASELECT_RELEASE_SIGNING_KEY_FILE.
 Only passphrase-encrypted containers are supported. Passphrases are read without
  echo from the controlling terminal, never flags, environment, files or stdin.
@@ -31,7 +31,8 @@ workstation, outside repositories, with separately protected offline recovery co
 Containers require owner-only permissions except on drvfs/9p, FAT and exFAT.
 All require a regular, bounded, operator/root-owned file without a final symlink.
 Agents and build tools stop at unsigned output; the owner runs signing directly
-in their own terminal. Never pass a passphrase through agent tools or recordings.`
+in their own terminal. Never pass a passphrase through agent tools or recordings.
+sign-rolling additionally requires --manifest-file for the exact final target manifest.`
 
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 
@@ -53,7 +54,7 @@ func runWithPassphraseReader(arguments []string, output io.Writer, readPassphras
 		return 0
 	}
 	command := arguments[0]
-	if command != "keygen" && command != "fingerprint" && command != "sign" && command != "sign-policy" {
+	if command != "keygen" && command != "fingerprint" && command != "sign" && command != "sign-policy" && command != "sign-rolling" {
 		fmt.Fprintln(output, "Failed step 0 (select operation): unknown signing operation")
 		return 2
 	}
@@ -64,6 +65,7 @@ func runWithPassphraseReader(arguments []string, output io.Writer, readPassphras
 	documentPath := flags.String("input-file", "", "Canonical manifest or policy file (sign/sign-policy)")
 	signaturePath := flags.String("output-file", "", "New detached signature output file (sign/sign-policy)")
 	appendPath := flags.String("append-signatures-file", "", "Existing proofs to combine for rotation (sign/sign-policy)")
+	manifestPath := flags.String("manifest-file", "", "Exact canonical target manifest (sign-rolling only)")
 	if err := flags.Parse(arguments[1:]); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Fprintln(output, usage)
@@ -76,6 +78,10 @@ func runWithPassphraseReader(arguments []string, output io.Writer, readPassphras
 	}
 	if flags.NArg() != 0 {
 		fmt.Fprintln(output, "Failed step 0 (parse arguments): unexpected positional arguments")
+		return 2
+	}
+	if (command == "sign-rolling" && *manifestPath == "") || (command != "sign-rolling" && *manifestPath != "") {
+		fmt.Fprintln(output, "Failed step 0 (validate arguments): --manifest-file is required only for sign-rolling")
 		return 2
 	}
 	variable := ""
@@ -164,6 +170,8 @@ func runWithPassphraseReader(arguments []string, output io.Writer, readPassphras
 		if err == nil && manifest.Composition.ID != *product {
 			err = errors.New("signing product does not match manifest composition")
 		}
+	} else if err == nil && command == "sign-rolling" {
+		err = validateRollingSigningInput(data, *manifestPath, *product)
 	} else if err == nil {
 		policy, err = releaseupdates.ParseTrustPolicy(data)
 		if err == nil {
@@ -201,6 +209,8 @@ func runWithPassphraseReader(arguments []string, output io.Writer, readPassphras
 	if err == nil {
 		if command == "sign" {
 			envelope, err = releaseupdates.SignManifest(data, key)
+		} else if command == "sign-rolling" {
+			envelope, err = releaseupdates.SignRollingContract(data, key)
 		} else {
 			envelope, err = releaseupdates.SignTrustPolicy(data, key)
 		}

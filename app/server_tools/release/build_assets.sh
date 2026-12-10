@@ -10,13 +10,16 @@ target=""
 output_dir=""
 check_only=0
 bundle_spec=""
+rolling_spec=""
 published_commit=""
 oci_options=()
+rolling_options=()
 
 usage() {
     cat <<'EOF'
 Usage: ./filterest release build --output-dir PATH [--check-only] [--target PATH]
-       [--bundle-spec PATH --published-commit COMMIT [--oci-archive ARCH=PATH]...]
+       [--bundle-spec PATH --published-commit COMMIT [--oci-archive ARCH=PATH]...
+        [--rolling-spec PATH]]
 
 Builds Linux amd64 and arm64 production binaries plus SHA-256 checksum files
 and a complete license/notice bundle entirely on the local maintainer machine.
@@ -27,6 +30,9 @@ required source files and command availability without creating output. It does
 not certify a clean release source, compiled binary metadata or host ABI.
 For final published bundles, supply reviewed requirements and prebuilt local OCI
 layout tars. Source comes from the exact published Git tree. Output is unsigned;
+--rolling-spec additionally creates a reviewed coexistence-contract draft. It
+requires --bundle-spec and its declared rolling_contract_v1 capability; signing
+and verification still do not authorize parallel runtime activation.
 Publication requires worker review and owner authorization; terminal signing is optional.
 EOF
 }
@@ -184,10 +190,13 @@ while [[ "$#" -gt 0 ]]; do
             check_only=1
             shift
             ;;
-        --bundle-spec|--published-commit|--oci-archive)
+        --bundle-spec|--published-commit|--oci-archive|--rolling-spec)
             [[ "$#" -ge 2 ]] || die "$1 requires a value"
             case "$1" in
                 --bundle-spec) bundle_spec="$2" ;;
+                --rolling-spec)
+                    [[ -n "$2" ]] || die "--rolling-spec requires a nonempty reviewed file path"
+                    rolling_spec="$2" ;;
                 --published-commit) published_commit="$2" ;;
                 --oci-archive) oci_options+=(--oci-archive "$2") ;;
             esac
@@ -209,8 +218,12 @@ target="${target:-$(cd "$script_dir/../../.." && pwd -P)}"
 if [[ -n "$bundle_spec" ]]; then
     [[ -f "$bundle_spec" && ! -L "$bundle_spec" ]] || die "reviewed --bundle-spec file is missing or a symlink"
     [[ "$published_commit" =~ ^[0-9a-f]{40}$ ]] || die "--bundle-spec requires a full --published-commit"
-elif [[ -n "$published_commit" || "${#oci_options[@]}" -gt 0 ]]; then
-    die "--published-commit and --oci-archive require --bundle-spec"
+elif [[ -n "$published_commit" || "${#oci_options[@]}" -gt 0 || -n "$rolling_spec" ]]; then
+    die "--published-commit, --oci-archive and --rolling-spec require --bundle-spec"
+fi
+if [[ -n "$rolling_spec" ]]; then
+    [[ -f "$rolling_spec" && ! -L "$rolling_spec" ]] || die "reviewed --rolling-spec file is missing or a symlink"
+    rolling_options=(--rolling-spec "$rolling_spec")
 fi
 [[ -d "$target" ]] || die "Filterest target directory missing: $target"
 [[ -f "$target/app/VERSION_APP" ]] || die "app/VERSION_APP missing from Filterest target"
@@ -280,7 +293,7 @@ package_release_notices
 if [[ -n "$bundle_spec" ]]; then
     python3 "$script_dir/build_bundle.py" --target "$target_root_abs" \
         --assets-dir "$output_abs" --published-commit "$published_commit" \
-        --bundle-spec "$bundle_spec" "${oci_options[@]}"
+        --bundle-spec "$bundle_spec" "${oci_options[@]}" "${rolling_options[@]}"
 fi
 
 printf 'Local Filterest release assets are ready: %s\n' "$output_abs"

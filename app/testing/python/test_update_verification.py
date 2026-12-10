@@ -267,7 +267,9 @@ def test_capacity_requires_current_space_and_inodes_for_shared_mounts(installati
         free_inodes = 1
     elif change == "aggregate":
         # Each individual allocation fits, but their combined requirement does not.
-        free_bytes = (15 << 20) + 100
+        requirements = manifest["capacity"]
+        reserve = requirements["reserve_bytes"] + (total * requirements["reserve_percent"] + 99) // 100
+        free_bytes = reserve + max(row["bytes"] for row in requirements["allocations"]) + 1
     elif change == "observed_backup":
         observation["capacity_minimums"]["database_backup"]["bytes"] = total
     elif change == "missing_mount":

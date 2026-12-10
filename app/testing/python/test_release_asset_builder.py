@@ -29,6 +29,7 @@ PASSING_CHECK_STANDINS = (
     "scripts/validate_app_db_compatibility.py",
     "public_slice_export/audit_public_bootstrap.py",
     "release/audit_public_demo_assets.py",
+    "release/rolling_contract.py",
     "release/audit_database_changes.py",
     "release/audit_browser_bundle.py",
 )
@@ -462,7 +463,8 @@ def test_reviewed_git_tree_cannot_include_operator_paths_or_silently_omit_source
         source_archive.package_source(root, commit, tmp_path / "source.tar.gz")
 
 
-def test_builder_forwards_unsigned_bundle_contract_after_native_build(release_fixture, tmp_path):
+@pytest.mark.parametrize("with_rolling", [False, True])
+def test_builder_forwards_unsigned_bundle_contract_after_native_build(release_fixture, tmp_path, with_rolling):
     source, _, environment = release_fixture
     binary_dir = Path(environment["PATH"].split(":")[0])
     git = binary_dir / "git"
@@ -489,11 +491,38 @@ exec /usr/bin/python3 "$@"
     python.chmod(0o755)
     spec = tmp_path / "reviewed requirements.json"
     spec.write_text("{}")
+    rolling = tmp_path / "reviewed rolling requirements.json"
+    rolling.write_text("{}")
+    rolling_options = ["--rolling-spec", str(rolling)] if with_rolling else []
     result = run_builder(release_fixture, "--bundle-spec", str(spec), "--published-commit", "a" * 40,
-                         "--oci-archive", "amd64=/outside/prebuilt fixture.tar")
+                         "--oci-archive", "amd64=/outside/prebuilt fixture.tar", *rolling_options)
     assert result.returncode == 0, result.stderr
     forwarded = json.loads(Path(environment["FIXTURE_EVENTS"] + ".bundle").read_text())
     assert forwarded[1:] == ["--target", str(source), "--assets-dir", str(release_fixture[1]),
-        "--published-commit", "a" * 40, "--bundle-spec", str(spec), "--oci-archive", "amd64=/outside/prebuilt fixture.tar"]
+        "--published-commit", "a" * 40, "--bundle-spec", str(spec), "--oci-archive", "amd64=/outside/prebuilt fixture.tar", *rolling_options]
     assert len(list(release_fixture[1].iterdir())) == 14
     assert len(Path(environment["FIXTURE_EVENTS"]).read_text().splitlines()) == 2
+
+
+def test_rolling_spec_cannot_be_ignored_without_bundle_mode(release_fixture, tmp_path):
+    rolling = tmp_path / "rolling.json"; rolling.write_text("{}")
+    result = run_builder(release_fixture, "--check-only", "--rolling-spec", str(rolling))
+    assert result.returncode != 0 and "require --bundle-spec" in result.stderr
+    assert not Path(release_fixture[2]["FIXTURE_EVENTS"]).exists()
+
+
+def test_rolling_spec_requires_a_nonempty_value(release_fixture):
+    result = run_builder(release_fixture, "--rolling-spec", "")
+    assert result.returncode != 0 and "nonempty reviewed file path" in result.stderr
+    assert not Path(release_fixture[2]["FIXTURE_EVENTS"]).exists()
+
+
+@pytest.mark.parametrize("kind", ["missing", "symlink"])
+def test_rolling_spec_path_is_checked_before_compilation(release_fixture, tmp_path, kind):
+    bundle = tmp_path / "bundle.json"; bundle.write_text("{}")
+    rolling = tmp_path / "rolling.json"
+    if kind == "symlink": rolling.symlink_to(bundle)
+    result = run_builder(release_fixture, "--bundle-spec", str(bundle), "--published-commit", "a" * 40,
+                         "--rolling-spec", str(rolling))
+    assert result.returncode != 0 and "reviewed --rolling-spec" in result.stderr
+    assert not Path(release_fixture[2]["FIXTURE_EVENTS"]).exists()

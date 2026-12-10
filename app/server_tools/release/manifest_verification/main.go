@@ -30,6 +30,9 @@ func run(arguments []string, input io.Reader, output, diagnostics io.Writer) int
 }
 
 func inspect(arguments []string, input io.Reader, output io.Writer) error {
+	if len(arguments) > 0 && (arguments[0] == "validate-rolling" || arguments[0] == "verify-rolling" || arguments[0] == "rolling-info") {
+		return inspectRolling(arguments, input, output)
+	}
 	if len(arguments) == 1 && arguments[0] == "inspect-migrations" {
 		data, err := io.ReadAll(io.LimitReader(input, (64<<20)+1))
 		if err != nil || len(data) > 64<<20 {

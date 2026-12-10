@@ -21,6 +21,7 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/httpresponse"
 	productidentity "easelect/backend/core_components/product_identity"
+	"easelect/backend/core_components/rolling_admission"
 	"easelect/backend/core_components/runtimepaths"
 )
 
@@ -216,7 +217,7 @@ func systemInstanceStatusHandler(w http.ResponseWriter, r *http.Request) {
 		DrainSupported:             readiness.DrainSupported,
 		DrainState:                 drainState,
 		APIDrainSupported:          true,
-		AcceptingAPIRequests:       systemDesiredStateAcceptsNewWork(currentSystemDesiredState()),
+		AcceptingAPIRequests:       readiness.AcceptingAPIRequests,
 		ActiveAPIRequests:          currentSystemActiveAPIRequests(),
 		ProcessUptimeSeconds:       int64(now.Sub(systemProcessStartedAt).Seconds()),
 		Time:                       now.Format(time.RFC3339),
@@ -278,6 +279,19 @@ func buildSystemReadinessResponse() systemReadyResponse {
 		if !response.DBCompatible {
 			response.addNotReadyReason("db_version_incompatible")
 		}
+	}
+	if err := rolling_admission.CheckReadiness(identity.BuildID, response.DBVersion); err != nil {
+		reason := "rolling_admission_refused"
+		if errors.Is(err, rolling_admission.ErrInvalidMode) {
+			reason = "rolling_update_mode_invalid"
+		} else if errors.Is(err, rolling_admission.ErrServingNotSupported) {
+			reason = "rolling_serving_not_supported"
+		} else {
+			response.DBCompatible = false
+		}
+		response.AcceptingNewWork = false
+		response.AcceptingAPIRequests = false
+		response.addNotReadyReason(reason)
 	}
 
 	if len(response.Reasons) > 0 {

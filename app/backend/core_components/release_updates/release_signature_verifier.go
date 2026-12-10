@@ -57,10 +57,14 @@ type VerifiedManifest struct {
 
 // ParseSignatures validates a detached envelope without establishing trust.
 func ParseSignatures(data []byte, domain string) (*SignatureEnvelopeV1, error) {
-	if domain != ManifestSignatureDomain && domain != TrustPolicySignatureDomain {
+	if !supportedSignatureDomain(domain) {
 		return nil, ErrInvalidSignature
 	}
 	return parseSignatureEnvelope(data, domain)
+}
+
+func supportedSignatureDomain(domain string) bool {
+	return domain == ManifestSignatureDomain || domain == TrustPolicySignatureDomain || domain == RollingContractSignatureDomain
 }
 
 // VerifyManifest authenticates the exact received bytes with domain + NUL, then

@@ -238,6 +238,19 @@ files byte-for-byte, refusing stale files without replacing them. The current
 compatibility schema snapshot must be copied from generated `schema.sql` and
 checked for byte equality; the contract-type generator has its own `--check`.
 
+The group-ID repair (`20261210000001_complete_user_group_id_generation.sql`)
+runs once in `release_data_migrations`, after the explicit group seed IDs and
+before bootstrap acceptance records the version and migration baseline. It is
+the same transaction body used for upgrades: only a missing allocator receives
+a new table-owned sequence above the existing maximum ID. Existing IDs,
+identities and opaque site defaults are preserved; conflicting definitions
+refuse acceptance. The completion marker is required before bootstrap succeeds.
+Because this allocator depends on seeded IDs, its DDL belongs to this post-seed
+phase rather than a second implementation in `schema.sql`; the versioned schema
+snapshot still follows the byte-equality contract above. The separate release
+owner records version 9.13.19 for upgrades; bootstrap records its selected
+version only after acceptance. The allocator tests cover both paths and restore.
+
 The identity table (`system_database_identity`) is schema owned by migration
 `20261009000079`; its rows are installation state and never public seed data.
 Native setup invokes the migration before inserting the first row when empty.

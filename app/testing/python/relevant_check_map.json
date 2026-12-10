@@ -399,6 +399,7 @@
     {
       "area": "Primary table-header sort",
       "paths": [
+        "app/backend/core_components/startup/dataset_sort_default_lang_key_creator.go",
         "app/frontend/core_components/table_views/table_view/table_header_sort.js",
         "app/frontend/core_components/table_views/table_view/table_structure_builder.js",
         "app/frontend/core_components/table_views/table_view/table_structure_builder.test.js",
@@ -754,9 +755,23 @@
         "app/backend/core_components/migrations",
         "app/backend/core_components/startup",
         "app/backend/core_components/update_capability",
+        "app/backend/core_components/rolling_admission",
         "app/backend/core_components/release_updates"
       ],
       "specs": ["app/testing/e2e/smoke.spec.ts", "app/testing/e2e/G_navigation/G10_dataset_name_pool_access.spec.ts", "app/testing/e2e/E_search_filter/E9_admin_version_info.spec.ts"],
+      "projects": ["mobile-card", "tablet-card", "desktop-card"]
+    },
+    {
+      "area": "User-group ID upgrade and public bootstrap",
+      "paths": [
+        "app/server_tools/migrations/20261210000001_complete_user_group_id_generation.sql",
+        "app/server_tools/migrations/20261210000009_record_database_release_user_group_ids.sql",
+        "app/server_tools/public_bootstrap/generate_bootstrap.py",
+        "app/server_tools/public_bootstrap/seed_data.sql",
+        "app/backend/core_components/migrations/user_group_id_generation_postgres_test.go",
+        "app/testing/python/test_user_group_id_generation.py"
+      ],
+      "specs": ["app/testing/e2e/C_card_view/C17_article_toolbar_group_permissions.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"]
     },
     {
@@ -971,7 +986,25 @@
       ]
     }
   ],
-  "source_guards": [{"paths": ["app/backend/core_components/media_utils/displayed_image_size.go", "app/backend/core_components/media_utils/displayed_image_size_writer.go", "app/backend/core_components/media_utils/image_config.go", "app/backend/core_components/media_utils/jpeg_orientation.go", "app/backend/core_components/media_utils/displayed_image_size_test.go"], "package": "app/backend/core_components/media_utils", "anchor": "app/backend/core_components/media_utils/displayed_image_size_test.go"},
+  "source_guards": [
+    {
+      "paths": ["app/VERSION_DB"],
+      "package": "app/backend/core_components/browsing_mode",
+      "anchor": "app/backend/core_components/browsing_mode/standby_policy_test.go"
+    },
+    {
+      "paths": ["app/VERSION_DB"],
+      "package": "app/backend/core_components/application_runtime",
+      "anchor": "app/backend/core_components/application_runtime/standby_browsing_postgres_test.go"
+    },
+    {
+      "paths": [
+        "app/backend/core_components/rolling_admission"
+      ],
+      "package": "app/backend/core_components/rolling_admission",
+      "anchor": "app/backend/core_components/rolling_admission/admission_test.go"
+    },
+    {"paths": ["app/backend/core_components/media_utils/displayed_image_size.go", "app/backend/core_components/media_utils/displayed_image_size_writer.go", "app/backend/core_components/media_utils/image_config.go", "app/backend/core_components/media_utils/jpeg_orientation.go", "app/backend/core_components/media_utils/displayed_image_size_test.go"], "package": "app/backend/core_components/media_utils", "anchor": "app/backend/core_components/media_utils/displayed_image_size_test.go"},
     {"paths": ["app/backend/core_components/missing_media_check/image_dimensions_backfill.go", "app/backend/core_components/missing_media_check/image_dimensions_galleries.go", "app/backend/core_components/missing_media_check/image_dimensions_handler.go", "app/backend/core_components/missing_media_check/image_dimensions_test.go", "app/backend/core_components/missing_media_check/image_dimensions_postgres_test.go"], "package": "app/backend/core_components/missing_media_check", "anchor": "app/backend/core_components/missing_media_check/image_dimensions_postgres_test.go"},
     {"paths": ["app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_create/displayed_image_size_postgres_test.go"], "package": "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_create", "anchor": "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_create/displayed_image_size_postgres_test.go"},
     {"paths": ["app/backend/core_components/dynamic_table_tools/dtt_asset_linking/displayed_image_size_postgres_test.go"], "package": "app/backend/core_components/dynamic_table_tools/dtt_asset_linking", "anchor": "app/backend/core_components/dynamic_table_tools/dtt_asset_linking/displayed_image_size_postgres_test.go"},
@@ -1057,6 +1090,28 @@
     {"paths": ["app/server_tools/versioning/schema_snapshots"], "package": "app/backend/core_components/auth", "anchor": "app/backend/core_components/auth/login_name_source_guard_test.go"}
   ],
   "python_guards": [
+    {
+      "paths": [
+        "app/backend/core_components/release_updates",
+        "app/server_tools/release/rolling_contract.py",
+        "app/server_tools/release/build_bundle.py",
+        "app/server_tools/release/bundle_contract.py",
+        "app/server_tools/release/bundle_verifier.py",
+        "app/server_tools/release/verify_source.py",
+        "app/server_tools/release/manifest_verification",
+        "app/server_tools/release_signing",
+        "app/server_tools/update_verification",
+        "app/server_tools/versioning/rolling_contract.v1.schema.json",
+        "app/server_tools/versioning/release_signatures.v1.schema.json"
+      ],
+      "tests": [
+        "app/testing/python/test_rolling_contract.py",
+        "app/testing/python/test_release_manifest_contract.py",
+        "app/testing/python/test_release_asset_builder.py",
+        "app/testing/python/test_verify_source.py"
+      ]
+    },
+
     {
       "paths": ["app/server_tools/ctl/lib/common.sh", "app/server_tools/ctl/lib/local.sh"],
       "tests": ["app/testing/python/test_owned_native_ctl.py"]
@@ -1271,7 +1326,8 @@
     }
   ],
   "bootstrap_proofs": [
-    "app/testing/python/test_bootstrap_ledger_postgres.py"
+    "app/testing/python/test_bootstrap_ledger_postgres.py",
+    "app/testing/python/test_user_group_id_generation.py"
   ],
   "file_length_guard": "app/server_tools/scripts/check_file_length.sh",
   "separate_config_checks": [

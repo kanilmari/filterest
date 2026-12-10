@@ -12,6 +12,7 @@ import re
 import stat
 
 from server_tools.release import bundle_contract
+from server_tools.release import rolling_contract
 from server_tools.release.archive_inventory import archive_members, member_bytes, member_digest, open_archive, safe_member_name
 from server_tools.release.asset_verifier import asset_names, sha256
 from server_tools.release.audit_source_boundary import OPERATOR_HOMES
@@ -114,6 +115,7 @@ def inspect_bundle(directory, manifest, baseline, facts, *, bridge):
     bridge = protected_authentication_bridge(bridge, (bundle_contract.APP_ROOT.parent, directory))
     artifacts = {row["name"]: row for row in manifest["artifacts"]}
     expected = set(artifacts) | {MANIFEST_NAME, SIGNATURES_NAME}
+    expected |= rolling_contract.metadata_names(directory, manifest, signed=True)
     hashes, sizes = inventory_hashes(directory, expected, {name: row["size_bytes"] for name, row in artifacts.items()})
     for name, row in artifacts.items():
         if hashes[name] != row["sha256"] or sizes[name] != row["size_bytes"]:

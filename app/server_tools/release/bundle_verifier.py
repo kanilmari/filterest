@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import hashlib
 
 from server_tools.release.archive_inventory import archive_members, open_archive
 from server_tools.release.asset_verifier import asset_names, sha256, verify_assets
@@ -14,6 +15,7 @@ from server_tools.release.oci_archive import identity_labels, verify_oci_archive
 from server_tools.release.prepare_release import regular_path
 from server_tools.release.promote_release import read_identity
 from server_tools.release.source_archive import bind_migrations, verify_source_archive
+from server_tools.release import rolling_contract
 
 
 def source_archive_name(component):
@@ -53,6 +55,7 @@ def verify_bundle_payload(root, directory, commit, manifest, *, signed, componen
         raise BundleError("manifest build identity differs from the published Git ledger")
     artifacts = {item["name"]: item for item in manifest["artifacts"]}
     metadata = {MANIFEST_NAME, SIGNATURES_NAME} if signed else {MANIFEST_NAME}
+    metadata |= rolling_contract.metadata_names(directory, manifest, signed=signed)
     expected = set(artifacts) | metadata
     actual = list(directory.iterdir())
     if {path.name for path in actual} != expected or any(path.is_symlink() or not path.is_file() for path in actual):
@@ -125,12 +128,17 @@ def verify_signed_bundle(root, directory, commit, policy, revision, composition=
     """Require independent authentication before inspecting the manifest's payload instructions."""
     manifest, trust = authenticate_manifest(root, directory, policy, revision, composition)
     report = verify_bundle_payload(root, directory, commit, manifest, signed=True, component_sources=component_sources)
-    if report["manifest_sha256"] != trust["manifest_sha256"]:
-        raise BundleError("authenticated manifest changed during payload verification")
+    rolling_contract.require_authenticated_hashes(trust, report["assets"])
     return {**report, "signature_verification": trust}
 
 
 def verify_unsigned_bundle(root, directory, commit):
     data = regular_path(directory, MANIFEST_NAME).read_bytes()
     manifest = validate_manifest(data)
-    return verify_bundle_payload(root, directory, commit, manifest, signed=False)
+    draft_hashes = rolling_contract.validate_unsigned_metadata(directory, manifest,
+        expected_manifest_sha256=hashlib.sha256(data).hexdigest())
+    report = verify_bundle_payload(root, directory, commit, manifest, signed=False)
+    expected = {MANIFEST_NAME: hashlib.sha256(data).hexdigest(), **draft_hashes}
+    if any(report["assets"].get(name) != digest for name, digest in expected.items()):
+        raise BundleError("unsigned release metadata changed during verification")
+    return report

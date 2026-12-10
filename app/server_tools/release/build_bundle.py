@@ -23,6 +23,7 @@ from server_tools.release.bundle_verifier import native_platform, notice_expande
 from server_tools.release.oci_archive import identity_labels, verify_oci_archive
 from server_tools.release.prepare_release import inspect_source, regular_path
 from server_tools.release.promote_release import validate_published_source
+from server_tools.release import rolling_contract
 from server_tools.release.source_archive import bind_migrations, package_source
 from server_tools.versioning.release_contract_v1 import canonical_json_line
 
@@ -44,7 +45,7 @@ def artifact(path, kind, platform, expanded=None, oci=None):
     return row
 
 
-def build_unsigned_bundle(root, directory, commit, specification, oci_inputs):
+def build_unsigned_bundle(root, directory, commit, specification, oci_inputs, *, rolling_specification=None):
     """Bind generated fields to final P; reviewed compatibility/recovery claims are explicit inputs."""
     root, directory = root.resolve(), directory.resolve()
     if directory == root or root in directory.parents:
@@ -76,6 +77,8 @@ def build_unsigned_bundle(root, directory, commit, specification, oci_inputs):
     # source placeholder supplies a nonempty inventory, not a signing document.
     placeholder = artifact(directory / originals[0], "binary", native_platform("amd64"))
     validate_manifest(canonical_json_line({**manifest, "artifacts": [placeholder]}))
+    if rolling_contract.required(manifest) != (rolling_specification is not None):
+        raise BundleError("rolling specification and required manifest capability must be selected together")
     images = []
     for architecture, input_path in sorted(oci_inputs.items()):
         if architecture not in {"amd64", "arm64"}:
@@ -106,6 +109,10 @@ def build_unsigned_bundle(root, directory, commit, specification, oci_inputs):
     validate_manifest(data)
     with (directory / MANIFEST_NAME).open("xb") as output:
         output.write(data)
+    if rolling_specification is not None:
+        # The contract hashes these final bytes; it is detached metadata rather
+        # than an artifact in the manifest, avoiding a circular digest.
+        rolling_contract.write_unsigned_contract(directory, data, rolling_specification)
     report = verify_unsigned_bundle(root, directory, commit)
     if inspect_source(root, commit):
         raise BundleError("source changed during bundle assembly")
@@ -118,6 +125,7 @@ def parse_args(argv=None):
     parser.add_argument("--published-commit", required=True)
     parser.add_argument("--assets-dir", type=Path, required=True)
     parser.add_argument("--bundle-spec", type=Path, required=True)
+    parser.add_argument("--rolling-spec", type=Path, help="Reviewed rolling-contract requirements; requires its manifest capability")
     parser.add_argument("--oci-archive", action="append", default=[], metavar="ARCH=PATH")
     return parser.parse_args(argv)
 
@@ -138,7 +146,10 @@ def main(argv=None):
         succeeded = 1
         step = "assemble and verify unsigned bundle"
         print("2/2: Assemble and verify unsigned bundle", file=sys.stderr)
-        report = build_unsigned_bundle(args.target, args.assets_dir, args.published_commit, specification, inputs)
+        options = {}
+        if args.rolling_spec is not None:
+            options["rolling_specification"] = json.loads(regular_path(args.rolling_spec.parent, args.rolling_spec.name).read_bytes())
+        report = build_unsigned_bundle(args.target, args.assets_dir, args.published_commit, specification, inputs, **options)
     except Exception as error:
         print(f"NOT completed: {succeeded}/2 steps; failed step ({step}): {error}", file=sys.stderr)
         return 1

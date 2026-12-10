@@ -1,7 +1,7 @@
 // version_check.go
-// Startup check that compares the running application version against the stored database
-// version. Logs a warning or halts startup if there is a version mismatch.
-// Exists to prevent incompatible app and database versions from running silently.
+// Compares database versions with ordinary requirements or signed rolling bounds.
+// Returns incompatibility to its caller; ordinary startup currently logs it.
+// Keeps explicit rolling checks tied to the authenticated build and closed range.
 package startup
 
 import (
@@ -12,6 +12,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	productidentity "easelect/backend/core_components/product_identity"
+	"easelect/backend/core_components/rolling_admission"
 )
 
 // CheckDatabaseVersion compares the required DB version (from VERSION_DB file)
@@ -28,6 +31,9 @@ func CheckDatabaseVersion(db *sql.DB, projectRoot string) error {
 	actualVersion, err := readDatabaseVersion(db)
 	if err != nil {
 		return fmt.Errorf("cannot read database version: %w", err)
+	}
+	if rolling_admission.Enabled() {
+		return rolling_admission.ValidateSchema(productidentity.Detect(projectRoot).BuildID, actualVersion)
 	}
 
 	// 3. Compare versions

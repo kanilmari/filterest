@@ -150,6 +150,52 @@ shared-storage sync startup-failure cleanup that cannot confirm the stop keeps t
 storage/tunnel in place. Only the exact value `1` enables the option; public
 standalone native control already uses this policy without it.
 
+### Signed coexistence checks
+
+`FILTEREST_UPDATE_MODE` accepts an empty value or `single` for the established
+startup, or explicit `rolling` for the signed coexistence preflight. Unknown
+values refuse startup. Protected environment files are loaded before bootstrap
+media, sessions, database connections, migrations, jobs or listeners; a load
+failure refuses without printing the credential-bearing parser input. Missing
+optional environment files retain their established behavior.
+
+Rolling preflight requires these explicit operator settings. It never obtains
+trust or its revision floor from the incoming release:
+
+| Setting | Meaning |
+| --- | --- |
+| `FILTEREST_ROLLING_CONTRACT_FILE` | Absolute path to the externally supplied contract |
+| `FILTEREST_ROLLING_SIGNATURES_FILE` | Detached rolling-contract signature envelope |
+| `FILTEREST_ROLLING_TARGET_MANIFEST_FILE` | Exact later target release manifest |
+| `FILTEREST_ROLLING_TARGET_SIGNATURES_FILE` | Target manifest signature envelope |
+| `FILTEREST_ROLLING_TRUST_POLICY_FILE` | Independently provisioned protected policy, outside source and candidate directories |
+| `FILTEREST_ROLLING_MINIMUM_TRUST_POLICY_REVISION` | Independently retained positive revision floor |
+| `FILTEREST_ROLLING_COMPOSITION` | Independently selected composition scope |
+
+The contract may name this process as its **old** build; its target manifest
+names the **new** build. The complete local build identity must match one pin,
+including its local ledger/version binding and clean executable source stamp.
+A marker, a version alone, a source checkout or an unknown build cannot stand
+in for that evidence. The same strict inclusive schema-window check is used
+by startup version checks and readiness, rather than ordinary startup's
+lower-bound-only comparison. R2 contraction requires retired dependent
+versions and rollback windows; R2 and R3 never pass coexistence compatibility.
+
+**This implementation does not enable rolling serving.** Even valid signed
+compatibility returns `rolling_serving_not_supported` before shared effects.
+Readiness and instance status also report refusal and do not claim to accept
+API work. A separate side-effect-free serving path and database-backed writer
+handover must exist before this gate can open. The preflight does not create
+a writer lease, execute preparation, hot-import a contract into a running
+single-mode process, or switch traffic. Contract claims still need actual
+source/preparation and previous-version compatibility evidence.
+
+The [build guide](../../server_tools/release/BUILDING_LINUX_ASSETS.md#signed-coexistence-contract-metadata)
+owns packaging; the [publication guide](../../server_tools/release/PUBLISHING_RELEASES.md#signing-a-coexistence-contract)
+owns terminal-only signing. Ordinary packet updates do not need a coexistence
+contract. Older software without the verifier must first receive its ordinary
+bridge update; a future contract cannot add verification code to an old binary.
+
 The application startup path can run migration and bootstrap work, permission
 synchronization and deferred metadata refresh. Startup is therefore not a pure
 `serve` operation. Explicit independent `migrate`, `bootstrap` and `serve`

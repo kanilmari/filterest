@@ -56,6 +56,13 @@ func main() {
     } else { proofs, err = release.SignManifest(data, key); must(err) }
     encoded, err := json.Marshal(proofs); must(err)
     must(os.WriteFile(os.Args[3], append(encoded, '\n'), 0600))
+    if len(os.Args) == 8 && os.Args[5] == "rolling-contract-fixture" {
+        // One throwaway key signs both documents; production Python never signs.
+        rolling, err := os.ReadFile(os.Args[6]); must(err)
+        rollingProofs, err := release.SignRollingContract(rolling, key); must(err)
+        encoded, err := json.Marshal(rollingProofs); must(err)
+        must(os.WriteFile(os.Args[7], append(encoded, '\n'), 0600))
+    }
     created, err := time.Parse("2006-01-02T15:04:05Z", manifest.CreatedAt); must(err)
     before := created.Add(-24*time.Hour).Format("2006-01-02T15:04:05Z")
     after := time.Now().UTC().Add(48*time.Hour).Format("2006-01-02T15:04:05Z")
@@ -87,6 +94,9 @@ def bundle_go_tools(tmp_path_factory):
         result = subprocess.run(["go", "build", "-buildvcs=false", "-o", str(output), target], cwd=APP,
                                 env=environment, capture_output=True, timeout=300)
         assert result.returncode == 0, result.stderr.decode()
+        # Installation verification deliberately requires independently owned,
+        # non-writable executable evidence, regardless of the runner's umask.
+        output.chmod(0o700)
     return verifier, signer
 
 
@@ -164,6 +174,9 @@ def unsigned_bundle(release_candidate, tmp_path, local_contract_bridge):
     specification["platform"]["targets"].append({"os": "linux", "architecture": "amd64", "cpu_features": []})
     specification["platform"]["docker"] = {"min_engine_version": "20.10.0", "min_compose_version": "2.20.0"}
     specification["capacity"]["allocations"].append({"purpose": "docker_storage", "bytes": 1048576, "inodes": 100})
+    # This tiny synthetic packet reserves 1% on the test runner. Production
+    # policies are untouched; capacity refusal tests provide explicit boundaries.
+    specification["capacity"]["reserve_percent"] = 1
     preview = {**specification, "published_commit": commit, "version": identity["app_version"], "build_identity": identity}
     oci = tmp_path / "prebuilt-image.tar"
     write_oci(oci, preview)

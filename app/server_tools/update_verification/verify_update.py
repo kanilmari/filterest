@@ -18,6 +18,7 @@ if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
 from server_tools.release.bundle_contract import BundleError, authenticate_manifest
+from server_tools.release.rolling_contract import require_authenticated_hashes
 from server_tools.update_verification.bundle_inspection import inspect_bundle, inventory_hashes
 from server_tools.update_verification.host_requirements import check_capacity, check_platform
 from server_tools.update_verification.installation_evidence import (
@@ -97,9 +98,7 @@ def verify_update(*, bundle, trust_policy, minimum_trust_policy_revision, compos
         step["result"] = "passed"
         step = result["steps"][3]
         payload = inspect_bundle(directory, manifest, baseline_record, facts, bridge=bridge)
-        if (payload["hashes"]["release_manifest.v1.json"] != authentication["manifest_sha256"]
-                or payload["hashes"]["release_signatures.v1.json"] != authentication.get("signatures_sha256")):
-            raise BundleError("manifest or signature envelope changed after authentication")
+        require_authenticated_hashes(authentication, payload["hashes"], signatures_required=True)
         result.update(composition=manifest["composition"], version=manifest["version"],
                       published_commit=manifest["published_commit"], build_identity=manifest["build_identity"],
                       sources=payload["sources"], image=payload["image"], artifacts=payload["hashes"])

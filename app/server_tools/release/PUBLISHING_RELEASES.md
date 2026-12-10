@@ -243,7 +243,7 @@ The owner signs the exact canonical UTF-8 manifest with final LF using:
 
 The signer validates composition/canonical bytes before unlocking and never
 overwrites an output. Signing is domain-separated Ed25519 over the exact bytes,
-including LF. One-image public output now has twenty files. Do not edit the
+including LF. One-image packet output has twenty files. Do not edit the
 manifest or payloads after signing. Only the signed artifacts and public trust
 policy are needed for subsequent verification/publication. Supplied signatures
 retain the existing authentication path and owner authorization by signature;
@@ -258,6 +258,42 @@ group/others, and use no symlink path. Preserve the independent revision floor
 outside release and database-restoration state. Bundled policies and public
 test-only fixture keys cannot establish trust. See [SECURITY.md](../../../SECURITY.md#release-signing-and-trust)
 for rotation, revocation and recovery.
+
+### Signing a coexistence contract
+
+When the [reviewed bundle](BUILDING_LINUX_ASSETS.md#signed-coexistence-contract-metadata)
+requires `rolling_contract_v1`, the owner also signs its completed coexistence
+contract in their own terminal:
+
+```bash
+/outside/reviewed-release-signing sign-rolling --product filterest \
+  --input-file /outside/final-assets/rolling_contract.v1.json \
+  --manifest-file /outside/final-assets/release_manifest.v1.json \
+  --output-file /outside/final-assets/rolling_signatures.v1.json
+```
+
+The existing encrypted key and non-echoing terminal reader are reused. The
+signer validates canonical bytes, composition and the exact target-manifest
+binding before asking for a passphrase. `--manifest-file` is required only for
+this operation. Output remains exclusive; rotation appends only signatures
+from this same `filterest-rolling-contract/v1` domain. Manifest, trust-policy
+and rolling-contract signatures cannot substitute for one another.
+
+Both release and rolling envelopes must pass the independent composition
+policy, current validity/revocation checks and the independently retained
+revision floor. The contract binds complete old/new identities; an old bridge
+binary can verify a later target manifest naming itself as the old participant.
+Bundle keys and a contract's claimed revision are never local trust inputs.
+Publication still authenticates exact files; owner chat approval cannot turn
+a partially signed rolling bundle into an unsigned fallback.
+
+The Go bridge's `rolling-info` describes parser support and explicitly reports
+`rolling_serving_supported: false`. Positive authentication or observed
+`rolling_contract_v1` support is not evidence that serving roles, a single
+writer generation, preparation, or a two-slot traffic switch are implemented.
+Do not enroll that capability on a host merely because a bundle requests it.
+See the [runtime contract](../../docs/instructions_and_documentation/runtime_contract.md#signed-coexistence-checks)
+for the current early refusal and explicit configuration.
 
 ## Installation-host verification and executor contract
 

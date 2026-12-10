@@ -65,6 +65,9 @@ def source_checks(
             "--allow-local-mutable-homes",
             *(f"--forbidden-marker={marker}" for marker in forbidden_markers),
         ]),
+        ("rolling-contract support", [
+            python, str(tools / "release/rolling_contract.py"), "--check-source", "--target", str(target),
+        ]),
         # Slowest checks last: one upgrades the previous release's database, the
         # other rebuilds the frontend before comparing.
         ("database changes", [

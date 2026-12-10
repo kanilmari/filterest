@@ -224,6 +224,50 @@ Follow [worker review, owner chat approval and publication](PUBLISHING_RELEASES.
 Optional owner terminal signing adds the signature envelope; signed managed
 updates still require signing/trust setup before installation-host verification.
 
+## Signed coexistence contract metadata
+
+Optional `--rolling-spec /outside/reviewed-coexistence.json` is available on
+`./filterest release build` and the direct `build_bundle.py` command. It requires
+`--bundle-spec` whose `protocol.required_capabilities` explicitly includes
+`rolling_contract_v1`; selecting only one of these refuses. This capability
+means contract parsing and authentication, not an available rolling executor.
+The normal packet-bundle flow without either remains unchanged.
+
+The reviewed rolling specification contains all fields of
+[rolling_contract.v1.schema.json](../versioning/rolling_contract.v1.schema.json)
+except `schema_version`, `contract_type`, `release_manifest_sha256` and
+`new_build`. The builder derives those four after writing the final manifest.
+Supply the complete old published build identity, its published commit and
+composition revision, scope and validity, the inclusive schema range, release
+class, exact preparation effects/migration route, lock/time budgets, registrar
+and grant-policy digests, rollback boundary and browser/API/asset requirements.
+The migration subset must exactly match that old build's route in the manifest.
+R0 permits compatible non-schema preparation with an unchanged schema window;
+R1 declares expand compatibility. R2 contraction is recorded only for retirement
+of dependent versions/rollback windows, and R3 is offline. Neither R2 nor R3
+authorizes coexistence. Migration hashes or missing migration files do not
+prove the effects compatible; execution/source and previous-version proofs
+remain separate requirements.
+
+`rolling_contract.v1.json` is detached metadata binding the exact completed
+manifest digest. It is not a manifest artifact, avoiding a circular digest.
+Unsigned review output contains that one additional file. Signed output must
+also contain `rolling_signatures.v1.json`; the signed manifest capability
+prevents removing both files and silently treating the bundle as ordinary.
+An orphan signature, absent contract, unknown extra file or mismatched digest
+refuses verification. One-image output is 20 files for an unsigned rolling
+draft and 22 with both signature envelopes. Packet output counts above are
+unchanged.
+
+Go is the semantic and cryptographic authority. Python checks exact inventories
+and reread digests, including the original manifest snapshot for unsigned
+drafts, then uses the same Go bridge for both documents. `verify_source.py`
+also checks that the shipped schema/domain declarations match that bridge.
+No build tool unlocks an owner key. Follow
+[contract signing](PUBLISHING_RELEASES.md#signing-a-coexistence-contract).
+Verified metadata does not make the still-unimplemented serving, writer,
+preparation or traffic-switching paths available.
+
 ## Contract for an embedding composition builder
 
 The later private builder owns its own pinned private commit, increasing

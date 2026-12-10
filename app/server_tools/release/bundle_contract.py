@@ -17,6 +17,7 @@ from server_tools.release.prepare_release import regular_path
 APP_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_NAME = "release_manifest.v1.json"
 SIGNATURES_NAME = "release_signatures.v1.json"
+MAX_SIGNATURE_BYTES = 64 << 10
 
 
 class BundleError(ValueError):
@@ -93,6 +94,12 @@ def authenticate_manifest(root, directory, policy, revision, composition="filter
     # Bind the Python interpretation to exactly the bytes authenticated by Go.
     if hashlib.sha256(data).hexdigest() != report["manifest_sha256"]:
         raise BundleError("manifest changed during signature verification")
-    if "signatures_sha256" in report and hashlib.sha256(bounded_input_bytes(signatures, 64 << 10)).hexdigest() != report["signatures_sha256"]:
+    if "signatures_sha256" in report and hashlib.sha256(bounded_input_bytes(signatures, MAX_SIGNATURE_BYTES)).hexdigest() != report["signatures_sha256"]:
         raise BundleError("signature envelope changed during authentication")
-    return json.loads(data), report
+    manifest_value = json.loads(data)
+    # Import here: rolling metadata reuses this bridge and protected input reader.
+    from server_tools.release.rolling_contract import authenticate_metadata
+    rolling = authenticate_metadata(directory, manifest_value, arguments, report, bridge=bridge)
+    if rolling is not None:
+        report = {**report, "rolling_contract_verification": rolling}
+    return manifest_value, report

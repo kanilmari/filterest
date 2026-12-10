@@ -7,7 +7,7 @@
   "properties": {
     "schema_version": {"const": 1},
     "signature_type": {"const": "ed25519_detached"},
-    "domain": {"type": "string", "enum": ["filterest-release-manifest/v1", "filterest-release-trust-policy/v1"]},
+    "domain": {"type": "string", "enum": ["filterest-release-manifest/v1", "filterest-release-trust-policy/v1", "filterest-rolling-contract/v1"]},
     "signatures": {
       "type": "array",
       "items": {

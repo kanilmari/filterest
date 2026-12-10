@@ -31,6 +31,7 @@ import (
 	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/middlewares/firewall"
 	productidentity "easelect/backend/core_components/product_identity"
+	"easelect/backend/core_components/rolling_admission"
 	"easelect/backend/core_components/router"
 	"easelect/backend/core_components/runtime_grants"
 	"easelect/backend/core_components/runtimepaths"
@@ -216,6 +217,18 @@ func Run(options Options) {
 	if err := runtimepaths.Configure(runtimePaths); err != nil {
 		log.Fatalf("Filterest runtime path configuration failed: %v", err)
 	}
+	// Protected configuration may request rolling mode. Load it before any
+	// bootstrap copy or other shared startup effect; a load failure cannot be
+	// treated as permission to fall back to ordinary mutating startup.
+	environmentType, environmentLoadError := backend.LoadEnvironmentVariablesFromRoot(roots.installationRoot)
+	if environmentLoadError != nil {
+		// A dotenv parser error can contain a credential-bearing source line.
+		log.Fatal("[STARTUP] protected environment could not be loaded; startup refused")
+	}
+	productRoot := resolveProductRoot(options.ProductRoot, roots.installationRoot, roots.applicationRoot)
+	if err := rolling_admission.CheckStartup(productRoot); err != nil {
+		log.Fatalf("[ROLLING] startup refused: %v", err)
+	}
 	if options.MaterializePublicBootstrapMedia && !browsing_mode.Enabled() {
 		createdMediaCount, materializeErr := startup.MaterializePublicBootstrapMedia(runtimePaths)
 		if materializeErr != nil {
@@ -240,22 +253,10 @@ func Run(options Options) {
 	if err := system_table_tools.ConfigureAdditionalLangKeySourceRoots(additionalLangKeySourceRoots); err != nil {
 		log.Fatalf("Additional language-key source root configuration failed: %v", err)
 	}
-	productRoot := resolveProductRoot(
-		options.ProductRoot,
-		roots.installationRoot,
-		roots.applicationRoot,
-	)
 	if err := productidentity.ConfigureApplicationRoot(productRoot); err != nil {
 		log.Fatalf("Filterest product identity root configuration failed: %v", err)
 	}
 	startup.LogApplicationVersion(productRoot)
-
-	environmentType, environmentLoadError := backend.LoadEnvironmentVariablesFromRoot(
-		roots.installationRoot,
-	)
-	if environmentLoadError != nil {
-		log.Printf("Ympäristömuuttujien latausvaroitus: %v", environmentLoadError)
-	}
 
 	port, portError := e_sessions.ResolveHTTPListenPort()
 	if portError != nil {

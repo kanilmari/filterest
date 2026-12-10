@@ -316,7 +316,7 @@ func validateManifestDatabase(m ManifestV1, components map[string]ComponentPinV1
 	previous := ""
 	for i, migration := range db.Migrations {
 		_, owned := components[migration.Component]
-		if !contractMigrationPattern.MatchString(migration.ID) || migration.ID <= previous || !owned || !contractHashPattern.MatchString(migration.ContentSHA256) || !contractVersionPattern.MatchString(migration.DatabaseVersion) || compareContractVersions(migration.DatabaseVersion, db.TargetVersion) > 0 || (migration.TransactionPolicy != "runner" && migration.TransactionPolicy != "self_managed") || (migration.ErrorPolicy != "required" && migration.ErrorPolicy != "optional") {
+		if !validContractMigrationFields(migration) || migration.ID <= previous || !owned || compareContractVersions(migration.DatabaseVersion, db.TargetVersion) > 0 {
 			return errors.New("invalid migration inventory or global order")
 		}
 		if migration.PublishesDatabaseVersion && migration.ErrorPolicy != "required" {
