@@ -281,6 +281,35 @@ toolchains, refresh development dependencies, or generate automated-preview
 credential handoff files; the preview switch is also refused before shutdown.
 These checks keep unscanned archives and retained files out of recovery paths.
 
+### How the application stops
+
+On SIGTERM or SIGINT the application stops in a fixed order
+(`application_runtime/shutdown_controller.go`). It refuses new API requests
+with 503 and ends the two live update streams (`/api/sse/subscribe` and
+`/api/admin/update-notice/stream`), lets its background loops start no new
+pass, waits for the requests it has already admitted and the work they started
+(such as a password-reset mail), writes its audit queue, and only then closes
+its database connections. Requests and their work get 28 seconds together.
+Requests still running then have their connections closed and are cancelled,
+so a save whose transaction runs under its request, as the field-set saves do,
+rolls back instead of committing later; they get 2 more seconds to end, so
+their audit events are written too. A request still running after those 2
+seconds is counted in the failure, which warns that its audit event may be
+missing. The audit write then gets 3 seconds and
+the pool close 2, 35 in all. A save that committed before its deadline stays
+saved even if its answer is cut off. A stop that leaves anything unfinished logs
+`[SHUTDOWN] FAILED` with what was left and exits with code 1; serving that ends
+for any reason other than a stop runs the same stop and also exits with code 1.
+A password-reset mail the provider rejects is logged by the delivery itself, as
+at any other time; the stop counts it as finished. A second signal ends the
+process at once. Docker allows 40 seconds before it
+kills the process: `stop_grace_period` in `docker/docker-compose.yml`, and
+`docker stop --time 40` in the older instance tools; a test keeps both above the
+application's own limit. Native administrator and development backend stops
+also allow 40 seconds before the update proceeds or the listener stop escalates;
+the separate Vite listener retains its 10-second window. A request that arrives during the stop still fails
+until two application copies can hand traffic over (#199).
+
 ### Docker installations
 
 The same command updates a Docker installation in the

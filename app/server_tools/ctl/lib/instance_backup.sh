@@ -238,7 +238,7 @@ restore_instance() {
     
     # SIGTERM drains HTTP requests and stops workers. The database stays up.
     # A failed import or reconciliation leaves the application stopped.
-    if ! filterest_recovery_output "${PROJECT_ROOT:-.}" docker stop --time 30 "easelect-${instance}-app" >/dev/null; then
+    if ! filterest_recovery_output "${PROJECT_ROOT:-.}" docker stop --time 40 "easelect-${instance}-app" >/dev/null; then
         echo "Restore refused: could not stop and drain the application." >&2
         return 1
     fi

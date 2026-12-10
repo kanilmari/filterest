@@ -160,6 +160,19 @@ func systemDrainHandler(w http.ResponseWriter, r *http.Request) {
 	httpresponse.RespondWithJSON(w, http.StatusOK, buildSystemDrainResponse(time.Now().UTC()))
 }
 
+// BeginShutdownDrain puts the process in the draining state when it is told to
+// stop: new API requests get 503 and live update streams end, while requests
+// already admitted finish. The shutdown controller calls it first.
+func BeginShutdownDrain() {
+	setSystemDesiredState(systemDesiredStateDraining)
+}
+
+// ActiveRequests reports the application requests running now, without the
+// health probes, for the shutdown controller's report.
+func ActiveRequests() int {
+	return currentSystemActiveRequests()
+}
+
 func isSystemDrainProtectedAPIRequest(r *http.Request) bool {
 	return r != nil && r.URL != nil && strings.HasPrefix(r.URL.Path, "/api/")
 }

@@ -17,6 +17,7 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/runtime_grants"
+	"easelect/backend/core_components/shutdown_jobs"
 	"easelect/backend/core_components/storagecleanup"
 
 	"github.com/lib/pq"
@@ -85,6 +86,12 @@ func StartAutomaticDataRetentionLoop(db *sql.DB) {
 }
 
 func runAutomaticDataRetentionPass(db *sql.DB) {
+	// An application stop refuses new passes and waits for one already running.
+	done, ok := shutdown_jobs.BeginPass("data retention")
+	if !ok {
+		return
+	}
+	defer done()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	err := runDrainedDataRetentionPass(ctx, db)

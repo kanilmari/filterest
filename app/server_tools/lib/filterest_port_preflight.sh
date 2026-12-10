@@ -268,6 +268,15 @@ filterest_stop_listener_pids() {
     local required_legacy_executable="${7:-}"
     local required_legacy_cwd="${8:-$required_nested_cwd}"
     local use_interactive_snapshot="${9:-0}"
+    # Known backend callers allow the 35 s application shutdown plus margin.
+    # Other listeners, including Vite, retain their existing 10 s window.
+    local stop_grace_seconds="${10:-10}"
+    local stop_grace_ticks=100
+    case "$stop_grace_seconds" in
+        10) ;;
+        40) stop_grace_ticks=400 ;;
+        *) printf 'error: unsupported listener stop window\n' >&2; return 1 ;;
+    esac
     local pid=""
     local pids_to_capture="$pids"
     local identity=""
@@ -373,7 +382,7 @@ filterest_stop_listener_pids() {
             "$port" || return 1
     done
 
-    while (( attempt < 100 )); do
+    while (( attempt < stop_grace_ticks )); do
         all_exited=1
         for index in "${!captured_pids[@]}"; do
             if filterest_process_identity_matches \
@@ -528,7 +537,7 @@ filterest_preflight_stale_checkout_listener() {
     filterest_stop_listener_pids \
         "$port" "$stale_pids" "Continuing Filterest installation." \
         "$stale_identities" "$nested_cwd" \
-        "$nested_executable" "$legacy_executable" "$legacy_cwd"
+        "$nested_executable" "$legacy_executable" "$legacy_cwd" 0 40
 }
 
 filterest_preflight_port() {

@@ -37,6 +37,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # SIGTERM starts an ordered stop that may wait up to 35 s for admitted saves,
+    # promised mail and the audit queue (application_runtime/shutdown_controller.go).
+    # Docker's default 10 s would cut it short.
+    stop_grace_period: 40s
     ports:
       - "${APP_BIND_HOST:-127.0.0.1}:${APP_PORT:-8100}:8082"
     environment:

@@ -1,7 +1,9 @@
 """test_lifecycle_updates.py
 Verify native/Docker update ordering, failures, readiness and exclusive locks.
 Connect the updater to isolated release checkouts and shared recorder fixtures.
-Preserve lifecycle guarantees without real databases, services or network access.
+Preserve lifecycle guarantees without external databases, services or network.
+The native grace-period tests use one owned stdlib HTTP process on loopback;
+Go/PostgreSQL application shutdown has its separate full-backend tests.
 """
 
 from __future__ import annotations
@@ -10,20 +12,91 @@ import fcntl
 import os
 from pathlib import Path
 import re
+import shutil
+import socket
 import stat
 import subprocess
+import sys
 import time
 
 import pytest
 
 from native_lifecycle_fixture import (
+    NativeGracefulHTTP,
+    SOURCE_ROOT,
     assert_calls_in_order,
+    build_native_graceful_http_binary,
     build_update_fixture,
     git_output,
     logged_calls,
     run_update,
     update_backups,
 )
+
+
+@pytest.fixture(scope="module")
+def native_graceful_http_binary(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    if sys.platform != "linux" or shutil.which("go") is None:
+        pytest.skip("the native launcher fixture requires Linux and a local Go compiler")
+    try:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+    except PermissionError:
+        pytest.skip("local HTTP sockets are unavailable in this sandbox; run the native fixture on the host")
+    return build_native_graceful_http_binary(tmp_path_factory.mktemp("native-graceful-http"))
+
+
+def test_native_admin_update_waits_for_admitted_work_beyond_ten_seconds(
+    tmp_path: Path, native_graceful_http_binary: Path,
+) -> None:
+    fixture = build_update_fixture(tmp_path, "admin", real_native_launcher=True)
+    server = NativeGracefulHTTP(fixture, native_graceful_http_binary)
+    try:
+        server.admit_request()
+        completed = run_update(fixture, "--yes", timeout=75)
+        assert completed.returncode == 0, completed.stderr
+        assert "Filterest update completed: 8.51.0" in completed.stdout
+        server.assert_completed_after_long_stop()
+        server.assert_restarted()
+        assert_calls_in_order(logged_calls(fixture), [
+            "native-http stop-requested", "native-http work-completed", "native-http stopped",
+            "pg_dump ", "install_filterest.sh --profile admin", "filterest status",
+        ])
+        assert git_output(server.root, "rev-parse", "HEAD") == fixture["target_commit"]
+        assert len(update_backups(fixture)) == 1
+    finally:
+        server.close()
+
+
+def test_development_stop_waits_for_its_verified_backend_beyond_ten_seconds(
+    tmp_path: Path, native_graceful_http_binary: Path,
+) -> None:
+    fixture = build_update_fixture(tmp_path, "development")
+    server = NativeGracefulHTTP(fixture, native_graceful_http_binary, development=True)
+    # These are the actual ctl functions and identity checks, not a recorder of
+    # the grace argument. Only the shell dispatch above them is outside scope.
+    for relative in ("server_tools/ctl/lib/common.sh", "server_tools/ctl/lib/local.sh", "server_tools/lib/toolchain_version.sh"):
+        destination = server.root / "app" / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(SOURCE_ROOT / relative, destination)
+    environment = dict(server.environment, PROJECT_ROOT=str(server.root),
+        FILTEREST_SOURCE_ROOT=str(server.root / "app"), FILTEREST_RUNTIME_ROOT=str(server.runtime),
+        FILTEREST_BUILD_ROOT=str(server.root / "app"), FILTEREST_STANDALONE_ROOT_CTL="1",
+        EASELECT_RUNTIME_ENV_FILE=str(server.root / "keys/filterest_runtime/runtime_environment.env"),
+        EASELECT_DEV_ENV_FILE=str(server.root / "keys/filterest_runtime/development_environment.env"))
+    try:
+        server.admit_request()
+        stopped = subprocess.run([
+            "bash", "-c", 'set -euo pipefail; source "$1"; source "$2"; _stop_standalone_listener_on_port "$3" backend',
+            "native-stop-test", str(server.root / "app/server_tools/ctl/lib/common.sh"),
+            str(server.root / "app/server_tools/ctl/lib/local.sh"), str(server.port),
+        ], cwd=server.root, env=environment, capture_output=True, text=True, timeout=60)
+        assert stopped.returncode == 0, stopped.stderr
+        assert "Standalone Filterest backend stopped" in stopped.stdout
+        server.assert_completed_after_long_stop()
+        assert "escalating" not in stopped.stdout.lower()
+    finally:
+        server.close()
 
 
 def test_docker_updater_dry_run_calls_no_docker_command(tmp_path: Path) -> None:

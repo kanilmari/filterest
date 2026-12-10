@@ -10,9 +10,14 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import queue
 import shutil
+import signal
 import stat
 import subprocess
+import threading
+import time
+import urllib.request
 from repository_transport_fixture import install_repository_transport
 from server_tools.lib.repository_details import load_repository_details
 
@@ -281,11 +286,13 @@ def git_output(root: Path, *arguments: str) -> str:
     ).stdout.strip()
 
 
-def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=False, target_rename=False, repository=None) -> dict[str, object]:
+def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=False, real_native_launcher=False, target_rename=False, repository=None) -> dict[str, object]:
     """Create an installed 8.50.0 checkout whose origin publishes v8.51.0.
 
     The real updater and Docker runner run against it; Docker, curl, pg_dump,
     the installer, and both native launchers are recorders in one ordered log.
+    real_native_launcher keeps the actual admin runner for stop/start tests;
+    its database, readiness transport and installer remain fixture recorders.
     """
 
     seed = tmp_path / "seed"
@@ -325,6 +332,8 @@ def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=
     ):
         if real_native_installer and recorder.name == "install_filterest.sh":
             shutil.copy2(INSTALLER, recorder)
+        elif real_native_launcher and recorder.name == "run_filterest_admin.sh":
+            shutil.copy2(ADMIN_RUNNER, recorder)
         else:
             recorder.write_text(RECORD_CALL, encoding="utf-8")
         recorder.chmod(0o755)
@@ -401,6 +410,8 @@ def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=
             environment.pop(key, None)
         environment["FILTEREST_TEST_INSTANCE"] = settings["INSTANCE_NAME"]
     else:
+        if real_native_launcher:
+            environment["FILTEREST_TEST_INSTANCE"] = "native-lifecycle-fixture"
         settings = {"DB_ADMIN_USER": "native_admin", "DB_ADMIN_PASSWORD": "native-test-secret"}
         runtime_settings = checkout / "keys/filterest_runtime/runtime_environment.env"
         runtime_settings.parent.mkdir(parents=True)
@@ -427,7 +438,8 @@ def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=
 
 
 def run_update(
-    fixture: dict[str, object], *arguments: str, extra_environment: dict[str, str] | None = None
+    fixture: dict[str, object], *arguments: str, extra_environment: dict[str, str] | None = None,
+    timeout: float | None = None,
 ) -> subprocess.CompletedProcess[str]:
     checkout = fixture["checkout"]
     assert isinstance(checkout, Path)
@@ -440,6 +452,7 @@ def run_update(
         check=False,
         capture_output=True,
         text=True,
+        timeout=timeout,
     )
 
 
@@ -469,4 +482,204 @@ def assert_calls_in_order(calls: list[str], steps: list[str]) -> None:
             -2,
         )
         assert position >= 0, f"{step!r} does not follow the previous step in {calls}"
+
+
+# This is deliberately a small HTTP lifecycle fixture, not a second application
+# shutdown implementation. The real Go/PostgreSQL test covers transactions and
+# audit. Here an actual admitted loopback request keeps a process alive long
+# enough to expose a launcher that still gives it only ten seconds.
+NATIVE_GRACEFUL_HTTP_SOURCE = r'''
+package main
+
+import (
+    "context"
+    "encoding/json"
+    "fmt"
+    "net"
+    "net/http"
+    "os"
+    "os/signal"
+    "path/filepath"
+    "strconv"
+    "sync"
+    "syscall"
+    "time"
+)
+
+func main() {
+    root := os.Getenv("FILTEREST_ROOT")
+    runtime := filepath.Join(root, "data", "runtime")
+    portBytes, err := os.ReadFile(filepath.Join(runtime, "fixture-http-port"))
+    if err != nil { panic(err) }
+    listener, err := net.Listen("tcp", "127.0.0.1:" + string(portBytes))
+    if err != nil { panic(err) }
+    port := listener.Addr().(*net.TCPAddr).Port
+    if err := os.WriteFile(filepath.Join(runtime, "fixture-http-port"), []byte(strconv.Itoa(port)), 0600); err != nil { panic(err) }
+    var mu sync.Mutex
+    record := func(event string) {
+        mu.Lock()
+        defer mu.Unlock()
+        f, err := os.OpenFile(filepath.Join(runtime, "fixture-http-events.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+        if err != nil { panic(err) }
+        defer f.Close()
+        if err := json.NewEncoder(f).Encode(map[string]any{"event": event, "pid": os.Getpid(), "at_ns": time.Now().UnixNano()}); err != nil { panic(err) }
+        if err := f.Sync(); err != nil { panic(err) }
+        if path := os.Getenv("FILTEREST_TEST_LOG"); path != "" {
+            calls, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+            if err != nil { panic(err) }
+            if _, err := fmt.Fprintf(calls, "native-http %s\n", event); err != nil { panic(err) }
+            if err := calls.Close(); err != nil { panic(err) }
+        }
+    }
+    mux := http.NewServeMux()
+    mux.HandleFunc("/ready", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintf(w, "%d", os.Getpid()) })
+    mux.HandleFunc("/save", func(w http.ResponseWriter, r *http.Request) {
+        if r.Method != http.MethodPost { w.WriteHeader(http.StatusMethodNotAllowed); return }
+        record("admitted")
+        // A real, finite request, not a shortened mock clock or a stop hook.
+        time.Sleep(20 * time.Second)
+        if err := os.WriteFile(filepath.Join(runtime, "fixture-work-completed"), []byte("ordinary admitted work completed\n"), 0600); err != nil { panic(err) }
+        record("work-completed")
+        fmt.Fprint(w, "saved")
+    })
+    server := &http.Server{Handler: mux}
+    signals := make(chan os.Signal, 1)
+    signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)
+    go func() { _ = server.Serve(listener) }()
+    record("ready")
+    <-signals
+    record("stop-requested")
+    ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+    defer cancel()
+    if err := server.Shutdown(ctx); err != nil { fmt.Fprintln(os.Stderr, err); os.Exit(1) }
+    record("stopped")
+}
+'''
+
+
+def build_native_graceful_http_binary(root: Path) -> Path:
+    """Compile a stdlib-only, disposable HTTP fixture without network access."""
+
+    root.mkdir(parents=True, exist_ok=True)
+    source = root / "main.go"
+    source.write_text(NATIVE_GRACEFUL_HTTP_SOURCE, encoding="utf-8")
+    binary = root / "native-http-fixture"
+    environment = dict(os.environ, GOTOOLCHAIN="local", GOWORK="off", CGO_ENABLED="0", GOPROXY="off", GOSUMDB="off")
+    for name in ("GOOS", "GOARCH"):
+        environment.pop(name, None)
+    environment["GOCACHE"] = str(root / "go-cache")
+    subprocess.run(
+        ["go", "build", "-o", str(binary), str(source)], cwd=root,
+        env=environment, check=True, capture_output=True, text=True, timeout=120,
+    )
+    return binary
+
+
+class NativeGracefulHTTP:
+    """Own one real HTTP process while actual launcher code stops it normally.
+
+    Reap this child concurrently: an unreaped zombie would make the admin
+    launcher's kill-0 wait look like unfinished work. A later real launcher
+    start is checked over HTTP; cleanup sends only its ordinary stop signal.
+    """
+
+    def __init__(self, fixture: dict[str, object], binary: Path, *, development=False):
+        self.root = fixture["checkout"]
+        assert isinstance(self.root, Path)
+        self.environment = dict(fixture["environment"])  # type: ignore[arg-type]
+        self.runtime = self.root / "data/runtime"
+        # The real recovery launcher refuses writable runtime destinations.
+        # Do not let the test caller's umask weaken this owned fixture's modes.
+        self.runtime.chmod(0o700)
+        destination = self.runtime / "bin" / ("easelect_dev" if development else "filterest-server")
+        destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        destination.parent.chmod(0o700)
+        shutil.copy2(binary, destination)
+        destination.chmod(0o700)
+        self.binary = destination
+        (self.runtime / "fixture-http-port").write_text("0", encoding="utf-8")
+        self.output = (self.runtime / "fixture-process.log").open("wb")
+        self.process = subprocess.Popen(
+            [str(destination)], cwd=self.root, env=self.environment,
+            stdin=subprocess.DEVNULL, stdout=self.output, stderr=self.output,
+        )
+        self.reaper = threading.Thread(target=self.process.wait, daemon=True)
+        self.reaper.start()
+        self.wait_for(lambda: self.events("ready"))
+        self.port = int((self.runtime / "fixture-http-port").read_text())
+        self.url = f"http://127.0.0.1:{self.port}"
+        settings = self.root / "keys/filterest_runtime/runtime_environment.env"
+        settings.write_text(settings.read_text().replace("APP_PORT=58120", f"APP_PORT={self.port}"))
+        pid_file = self.runtime / "filterest-admin.pid"
+        pid_file.write_text(f"{self.process.pid}\n")
+        pid_file.chmod(0o600)
+        self.result: queue.Queue[tuple[int, bytes] | BaseException] = queue.Queue()
+        self.request: threading.Thread | None = None
+
+    def events(self, event: str) -> list[dict[str, object]]:
+        path = self.runtime / "fixture-http-events.jsonl"
+        if not path.exists():
+            return []
+        values = [json.loads(line) for line in path.read_text().splitlines(keepends=True) if line.endswith("\n")]
+        return [value for value in values if value["event"] == event]
+
+    @staticmethod
+    def wait_for(predicate, seconds=10):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            value = predicate()
+            if value:
+                return value
+            time.sleep(0.02)
+        raise AssertionError("the owned native HTTP fixture did not reach its expected state")
+
+    def admit_request(self) -> None:
+        def send():
+            try:
+                request = urllib.request.Request(self.url + "/save", data=b"ordinary synthetic work")
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=60) as reply:
+                    self.result.put((reply.status, reply.read()))
+            except BaseException as error:
+                self.result.put(error)
+        self.request = threading.Thread(target=send, daemon=True)
+        self.request.start()
+        self.wait_for(lambda: self.events("admitted"))
+
+    def assert_completed_after_long_stop(self) -> None:
+        assert self.result.get(timeout=45) == (200, b"saved")
+        self.reaper.join(timeout=45)
+        assert self.process.returncode == 0
+        stopped = self.events("stop-requested")[0]
+        completed = self.events("work-completed")[0]
+        assert int(completed["at_ns"]) - int(stopped["at_ns"]) > 10_000_000_000
+        assert (self.runtime / "fixture-work-completed").read_text() == "ordinary admitted work completed\n"
+        assert self.events("stopped")[0]["pid"] == self.process.pid
+
+    def assert_restarted(self) -> None:
+        def ready():
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(self.url + "/ready", timeout=1) as reply:
+                    return int(reply.read())
+            except OSError:
+                return None
+        current = self.wait_for(ready)
+        assert current != self.process.pid
+        assert int((self.runtime / "filterest-admin.pid").read_text()) == current
+
+    def close(self) -> None:
+        # Only the processes at this fixture's PID file and executable are ours.
+        if self.process.returncode is None:
+            self.process.terminate()
+        self.reaper.join(timeout=45)
+        pid_file = self.runtime / "filterest-admin.pid"
+        if pid_file.exists():
+            pid = int(pid_file.read_text())
+            executable = Path(f"/proc/{pid}/exe")
+            if pid != self.process.pid and executable.exists() and executable.resolve() == self.binary:
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                self.wait_for(lambda: not Path(f"/proc/{pid}").exists() or Path(f"/proc/{pid}/stat").read_text().split(") ", 1)[1][0] == "Z")
+        self.output.close()
 

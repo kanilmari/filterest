@@ -6,14 +6,17 @@ package application_runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -287,7 +290,12 @@ func Run(options Options) {
 	if err := backend.InitDB(); err != nil {
 		log.Fatalf("DB-yhteys epäonnistui: %v", err)
 	}
-	defer backend.CloseDB()
+	// A stop closes the pools in its own order (shutdown_controller.go);
+	// ending.finish closes them only if Run ends without one, and exits with
+	// code 1 after a stop that left work unfinished.
+	closePools := sync.OnceFunc(backend.CloseDB)
+	ending := &runEnding{closePools: closePools, exit: os.Exit}
+	defer ending.finish()
 
 	executablePath, err := os.Executable()
 	if err != nil {
@@ -385,23 +393,36 @@ func Run(options Options) {
 	}
 
 	serverAddress := "0.0.0.0:" + port
+	// Every request's context derives from requestBase, so a stop that runs
+	// out of time can cancel the requests still running.
+	requestBase, cancelRequests := context.WithCancel(context.Background())
+	defer cancelRequests()
 	server := &http.Server{
-		Addr:    serverAddress,
-		Handler: wrappedHandler,
+		Addr:        serverAddress,
+		Handler:     wrappedHandler,
+		BaseContext: func(net.Listener) context.Context { return requestBase },
 	}
 
-	shutdownChannel := make(chan os.Signal, 1)
+	// The first SIGTERM or SIGINT starts the one ordered stop. Serve returns
+	// as soon as it starts, so Run joins it after serving ends; a second
+	// signal ends the process at once for a developer who will not wait.
+	stop := sync.OnceValue(func() error {
+		return stopApplication(processShutdownSteps(server, cancelRequests, closePools), defaultShutdownBudget)
+	})
+	shutdownChannel := make(chan os.Signal, 2)
 	signal.Notify(shutdownChannel, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		signalValue := <-shutdownChannel
 		log.Printf("[INFO] Received signal %v — initiating graceful shutdown…", signalValue)
-		contextWithTimeout, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if err := server.Shutdown(contextWithTimeout); err != nil {
-			log.Printf("[WARN] Graceful shutdown error: %v", err)
-		}
+		go func() {
+			signalValue := <-shutdownChannel
+			log.Printf("[SHUTDOWN] second signal %v: stopping at once without waiting", signalValue)
+			os.Exit(1)
+		}()
+		_ = stop()
 	}()
 
+	var serveErr error
 	if browsingHTTPSocket != "" {
 		listener, cleanup, err := browsing_mode.ListenHTTP(browsingHTTPSocket)
 		if err != nil {
@@ -413,16 +434,16 @@ func Run(options Options) {
 			}
 		}()
 		log.Printf("[BROWSING] HTTP listening on private Unix socket")
-		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
-			log.Printf("[BROWSING] HTTP listener failed: %v", err)
+		if serveErr = server.Serve(listener); serveErr != nil && serveErr != http.ErrServerClosed {
+			log.Printf("[BROWSING] HTTP listener failed: %v", serveErr)
 		}
 	} else if !backend.ShouldServeWithTLS(environmentType, os.Getenv("FILTEREST_LOCAL_TLS")) {
 		log.Printf("[INFO] Server running on port %s (plain HTTP behind nginx TLS-terminator)…", port)
 		if externalPort := os.Getenv("APP_PORT"); externalPort != "" && externalPort != port {
 			log.Printf("[INFO] External port (Docker mapping): %s", externalPort)
 		}
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			fmt.Printf("\033[31mvirhe: %s\033[0m\n", err.Error())
+		if serveErr = server.ListenAndServe(); serveErr != nil && serveErr != http.ErrServerClosed {
+			fmt.Printf("\033[31mvirhe: %s\033[0m\n", serveErr.Error())
 		}
 	} else {
 		if environmentType != "prod" {
@@ -449,11 +470,12 @@ func Run(options Options) {
 		if externalPort := os.Getenv("APP_PORT"); externalPort != "" && externalPort != port {
 			log.Printf("[INFO] External port (Docker mapping): %s → access via https://localhost:%s", externalPort, externalPort)
 		}
-		if err := server.ListenAndServeTLS(certificateFile, keyFile); err != nil && err != http.ErrServerClosed {
-			fmt.Printf("\033[31mvirhe: %s\033[0m\n", err.Error())
+		if serveErr = server.ListenAndServeTLS(certificateFile, keyFile); serveErr != nil && serveErr != http.ErrServerClosed {
+			fmt.Printf("\033[31mvirhe: %s\033[0m\n", serveErr.Error())
 		}
 	}
 
+	ending.afterServe(serveErr, stop)
 	log.Println("[INFO] Server stopped.")
 }
 
@@ -465,5 +487,39 @@ func permissionCleanupApprovedByOperator() bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// runEnding decides how Run ends once its server stops serving.
+type runEnding struct {
+	closePools func()
+	exit       func(code int)
+	stopped    bool // a stop ran and closed the pools, or gave up on them
+	failed     bool
+}
+
+// afterServe joins the stop a signal started, or runs it when serving ended
+// for another reason, so admitted work is never left without one. Returning
+// before the stop ends would end the process under it, as releases up to
+// 9.6.25 did. Serving that ended unexpectedly is a failure too.
+func (e *runEnding) afterServe(serveErr error, stop func() error) {
+	if !errors.Is(serveErr, http.ErrServerClosed) {
+		log.Printf("[SHUTDOWN] serving ended unexpectedly: %v", serveErr)
+		e.failed = true
+	}
+	if err := stop(); err != nil {
+		e.failed = true
+	}
+	e.stopped = true
+}
+
+// finish runs last in Run. It closes the pools only when no stop has: a stop
+// that gave up on a pool close must not be waited for again here.
+func (e *runEnding) finish() {
+	if !e.stopped {
+		e.closePools()
+	}
+	if e.failed {
+		e.exit(1)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
 	"easelect/backend/core_components/runtime_grants"
+	"easelect/backend/core_components/shutdown_jobs"
 
 	"github.com/lib/pq"
 	pgvector "github.com/pgvector/pgvector-go"
@@ -68,7 +69,11 @@ func StartEmbeddingRefreshWorker(db *sql.DB) {
 			ticker := time.NewTicker(embeddingWorkerPollInterval)
 			defer ticker.Stop()
 			for {
-				runEmbeddingRefreshPass(db, GenerateEmbedding)
+				// An application stop refuses new passes and waits for one running.
+				if done, ok := shutdown_jobs.BeginPass("embedding refresh"); ok {
+					runEmbeddingRefreshPass(db, GenerateEmbedding)
+					done()
+				}
 				<-ticker.C
 			}
 		}()
@@ -87,6 +92,13 @@ func embeddingRefreshQueueAvailable(db dbutils.Querier) bool {
 
 func runEmbeddingRefreshPass(db *sql.DB, generate embeddingGenerateFunc) {
 	for processed := 0; processed < embeddingWorkerBatchSize; processed++ {
+		select {
+		case <-shutdown_jobs.Stopping():
+			// A stop lets the current job finish and claims no more; an
+			// unfinished claim is retried when its lease expires.
+			return
+		default:
+		}
 		var job embeddingRefreshJob
 		err := withEmbeddingDatabasePhase(func(ctx context.Context) error {
 			var err error

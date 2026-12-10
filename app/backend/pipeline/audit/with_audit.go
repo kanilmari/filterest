@@ -18,6 +18,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	backend "easelect/backend/core_components"
@@ -58,7 +59,15 @@ const (
 var (
 	eventChan chan auditQueueItem
 	startOnce sync.Once
+	// lostEvents counts events dropped from a full queue or not inserted.
+	lostEvents atomic.Int64
 )
+
+// LostEvents returns how many audit events this process has lost: dropped
+// from a full queue, or in a batch whose insert failed. Flush is a barrier
+// and returns nil after a failed batch, so an application stop compares this
+// count before and after its flush to know whether every event was written.
+func LostEvents() int64 { return lostEvents.Load() }
 
 // A flush barrier shares the event queue so it cannot overtake earlier events.
 type auditQueueItem struct {
@@ -104,6 +113,7 @@ func enqueue(ev AuditEvent) {
 	select {
 	case eventChan <- auditQueueItem{event: ev}:
 	default:
+		lostEvents.Add(1)
 		logging.WarnAttrs(
 			"audit channel full; dropping event",
 			slog.String("handler", ev.HandlerName),
@@ -174,6 +184,7 @@ func nameAuditActors(db *sql.DB, batch []AuditEvent) {
 func flushBatch(batch []AuditEvent) {
 	db := backend.Db
 	if db == nil {
+		lostEvents.Add(int64(len(batch)))
 		return
 	}
 
@@ -239,6 +250,7 @@ func flushBatch(batch []AuditEvent) {
 		VALUES ` + strings.Join(valueStrings, ",")
 
 	if _, err := db.ExecContext(ctx, query, args...); err != nil {
+		lostEvents.Add(int64(len(batch)))
 		logging.ErrorAttrs(
 			"audit batch insert failed",
 			slog.Int("batch_size", len(batch)),
