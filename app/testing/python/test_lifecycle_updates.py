@@ -68,11 +68,18 @@ def test_native_admin_update_waits_for_admitted_work_beyond_ten_seconds(
         server.close()
 
 
+@pytest.mark.parametrize("owned_native", [False, True], ids=["standalone", "embedded-optin"])
 def test_development_stop_waits_for_its_verified_backend_beyond_ten_seconds(
-    tmp_path: Path, native_graceful_http_binary: Path,
+    tmp_path: Path, native_graceful_http_binary: Path, owned_native: bool,
 ) -> None:
     fixture = build_update_fixture(tmp_path, "development")
     server = NativeGracefulHTTP(fixture, native_graceful_http_binary, development=True)
+    if owned_native:
+        (server.root / "VERSION_EASELECT").write_text("owned synthetic fixture\n")
+    settings = server.root / "keys/filterest_runtime/runtime_environment.env"
+    # This fixture has no Vite process; never probe a workstation's default port.
+    with settings.open("a") as out:
+        out.write(f"VITE_DEV_PORT={server.port}\nVITE_HMR_PORT={server.port}\n")
     # These are the actual ctl functions and identity checks, not a recorder of
     # the grace argument. Only the shell dispatch above them is outside scope.
     for relative in ("server_tools/ctl/lib/common.sh", "server_tools/ctl/lib/local.sh", "server_tools/lib/toolchain_version.sh"):
@@ -81,15 +88,25 @@ def test_development_stop_waits_for_its_verified_backend_beyond_ten_seconds(
         shutil.copy2(SOURCE_ROOT / relative, destination)
     environment = dict(server.environment, PROJECT_ROOT=str(server.root),
         FILTEREST_SOURCE_ROOT=str(server.root / "app"), FILTEREST_RUNTIME_ROOT=str(server.runtime),
-        FILTEREST_BUILD_ROOT=str(server.root / "app"), FILTEREST_STANDALONE_ROOT_CTL="1",
+        FILTEREST_BUILD_ROOT=str(server.root / "app"),
+        FILTEREST_STANDALONE_ROOT_CTL="0" if owned_native else "1",
+        FILTEREST_OWNED_NATIVE_CTL="1" if owned_native else "0",
         EASELECT_RUNTIME_ENV_FILE=str(server.root / "keys/filterest_runtime/runtime_environment.env"),
         EASELECT_DEV_ENV_FILE=str(server.root / "keys/filterest_runtime/development_environment.env"))
     try:
         server.admit_request()
         stopped = subprocess.run([
-            "bash", "-c", 'set -euo pipefail; source "$1"; source "$2"; _stop_standalone_listener_on_port "$3" backend',
+            "bash", "-c", '''set -euo pipefail
+source "$1"; source "$2"
+# A routing regression must fail without reaching any real host cleanup tool.
+_stop_local_runtime_components() { echo forbidden-legacy-components >&2; return 99; }
+_stop_local_dev_docker_stack() { echo forbidden-docker >&2; return 99; }
+_free_local_dev_ports() { echo forbidden-broad-ports >&2; return 99; }
+_shared_dev_storage_deactivate_if_enabled() { echo forbidden-storage >&2; return 99; }
+stop_local_runtime
+''',
             "native-stop-test", str(server.root / "app/server_tools/ctl/lib/common.sh"),
-            str(server.root / "app/server_tools/ctl/lib/local.sh"), str(server.port),
+            str(server.root / "app/server_tools/ctl/lib/local.sh"),
         ], cwd=server.root, env=environment, capture_output=True, text=True, timeout=60)
         assert stopped.returncode == 0, stopped.stderr
         assert "Standalone Filterest backend stopped" in stopped.stdout

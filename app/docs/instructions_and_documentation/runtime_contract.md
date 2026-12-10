@@ -136,6 +136,20 @@ Existing public commands remain the entrypoints:
 - `./filterest docker start|stop|status|logs` manages the Docker Compose stack.
 - `./ctl` remains the established native compatibility entrypoint.
 
+An embedding native launcher may export `FILTEREST_OWNED_NATIVE_CTL=1` to
+select the existing exact-process stop policy without selecting a standalone
+Filterest layout. This changes only occupied-backend-port cleanup, native stop
+commands and shared-storage sync startup-failure cleanup. The configured backend must match the
+installation's existing executable, working directory, owner and captured
+process identity; a `go run` temporary binary or an unrelated listener is
+refused without falling back to broad process cleanup. The backend receives
+the existing 40-second outer stop window; configured Vite listeners retain
+10 seconds and their own identity checks. This policy does not stop Docker or
+systemd services, change port defaults or select build/layout settings. A
+shared-storage sync startup-failure cleanup that cannot confirm the stop keeps the backend's shared
+storage/tunnel in place. Only the exact value `1` enables the option; public
+standalone native control already uses this policy without it.
+
 The application startup path can run migration and bootstrap work, permission
 synchronization and deferred metadata refresh. Startup is therefore not a pure
 `serve` operation. Explicit independent `migrate`, `bootstrap` and `serve`
