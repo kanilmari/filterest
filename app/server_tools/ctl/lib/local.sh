@@ -258,6 +258,20 @@ _shared_dev_storage_release() {
 # ------------------------------------------------------------------------------
 # Local mode
 # ------------------------------------------------------------------------------
+_cleanup_failed_local_startup() {
+    local storage_prepared="${1:-false}"
+    if filterest_uses_owned_native_ctl; then
+        # A refused stop leaves a live backend's storage/tunnel in place.
+        _stop_standalone_local_runtime || return 1
+    else
+        _stop_local_runtime_components
+        _free_local_dev_ports
+    fi
+    if [[ "$storage_prepared" == true ]]; then
+        _shared_dev_storage_release || true
+    fi
+}
+
 start_local() {
     if [[ -n "${FILTEREST_RECOVERY_CONTENT_ROOT:-}" ]]; then
         # Compiler/module caches and the workstation runner own opaque retained
@@ -322,7 +336,7 @@ start_local() {
         echo -e "${BLUE}🖥️  Starting ${project_name} locally...${NC}"
     fi
 
-    check_port_available "$preserve_derivative_instances"
+    check_port_available "$preserve_derivative_instances" || return 1
     
     # Check Go
     if ! command -v go &> /dev/null; then
@@ -401,11 +415,7 @@ start_local() {
     if curl -k -s -o /dev/null https://localhost:${PORT}/ --max-time 2 2>/dev/null; then
         if ! _shared_dev_storage_start_sync; then
             echo -e "${RED}❌ Shared-dev storage sync daemon failed to start${NC}"
-            _stop_local_runtime_components
-            _free_local_dev_ports
-            if [[ "$shared_dev_storage_prepared" == true ]]; then
-                _shared_dev_storage_release || true
-            fi
+            _cleanup_failed_local_startup "$shared_dev_storage_prepared" || exit 1
             exit 1
         fi
         if [[ "$frontend_asset_mode" == "source" ]]; then

@@ -1058,6 +1058,10 @@
   ],
   "python_guards": [
     {
+      "paths": ["app/server_tools/ctl/lib/common.sh", "app/server_tools/ctl/lib/local.sh"],
+      "tests": ["app/testing/python/test_owned_native_ctl.py"]
+    },
+    {
       "paths": ["app/server_tools/lib/update_handoff.py", "app/server_tools/run_filterest_docker.sh"],
       "tests": ["app/testing/python/test_update_handoff.py"]
     },

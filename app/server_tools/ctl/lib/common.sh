@@ -67,6 +67,13 @@ filterest_uses_standalone_root_ctl() {
         filterest_is_standalone_public_install
 }
 
+# Embedded native launchers may select the same exact-process stop policy.
+# This does not select a public layout, ports, build flags or Docker lifecycle.
+filterest_uses_owned_native_ctl() {
+    [[ "${FILTEREST_OWNED_NATIVE_CTL:-0}" == "1" ]] ||
+        filterest_uses_standalone_root_ctl
+}
+
 filterest_default_vite_port() {
     if filterest_uses_standalone_root_ctl; then
         printf '%s' "${FILTEREST_STANDALONE_DEFAULT_VITE_PORT:-9100}"
@@ -302,8 +309,8 @@ _free_local_dev_ports() {
 # ------------------------------------------------------------------------------
 stop_local_runtime() {
     echo -e "${YELLOW}🛑 Stopping local $(project_display_name) runtime...${NC}"
-    if filterest_uses_standalone_root_ctl; then
-        _stop_standalone_local_runtime
+    if filterest_uses_owned_native_ctl; then
+        _stop_standalone_local_runtime || return 1
         echo -e "${GREEN}✅ Local standalone Filterest runtime stopped${NC}"
         return
     fi
@@ -319,8 +326,8 @@ stop_local_runtime() {
 # ------------------------------------------------------------------------------
 stop_all() {
     echo -e "${YELLOW}🛑 Stopping all $(project_display_name) instances...${NC}"
-    if filterest_uses_standalone_root_ctl; then
-        _stop_standalone_local_runtime
+    if filterest_uses_owned_native_ctl; then
+        _stop_standalone_local_runtime || return 1
         echo -e "${GREEN}✅ Standalone Filterest runtime stopped${NC}"
         return
     fi
@@ -351,7 +358,7 @@ check_port_available() {
     local preserve_derivative_instances="${1:-false}"
 
     if lsof -i :${PORT} > /dev/null 2>&1; then
-        if filterest_uses_standalone_root_ctl; then
+        if filterest_uses_owned_native_ctl; then
             echo -e "${YELLOW}⚠️  Port ${PORT} is in use. Verifying this installation's backend...${NC}"
             _stop_standalone_listener_on_port "$PORT" backend
             return
