@@ -12123,6 +12123,112 @@ WHERE NOT EXISTS (
     SELECT 1 FROM public.system_data_repair_records WHERE migration='function_lookup_paths' AND action='completed'
 );
 
+-- Drain article events before the next data migration without changing other constraints.
+DO $article_bundle_seed_boundary$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'public.system_db_tables'::regclass
+                 AND conname = 'article_bundle_invariant') THEN
+        SET CONSTRAINTS public.article_bundle_invariant IMMEDIATE;
+        SET CONSTRAINTS public.article_bundle_invariant DEFERRED;
+    END IF;
+END $article_bundle_seed_boundary$;
+-- 20261210000001_complete_user_group_id_generation.sql
+-- Gives a missing group ID allocator to normal name-only administrator writes.
+-- Connects existing group primary keys with a table-owned bigint sequence.
+-- Runs after public seeds too, so preserved explicit group IDs cannot collide.
+-- VERSION_DB: 9.13.19
+-- VERSION_DB_OWNER: 20261210000009_record_database_release_user_group_ids.sql
+-- COMPLETION_MARKER: user_group_id_generation
+
+DO $user_group_id_generation$
+DECLARE
+    id_column record;
+    table_owner name;
+    owned_sequence text;
+    next_id bigint;
+    constant_expression text;
+BEGIN
+    -- One writer/schema barrier covers inspection, the initial floor and DDL.
+    -- Do not consume or reset an existing allocator to test its behaviour.
+    LOCK TABLE public.system_user_groups IN ACCESS EXCLUSIVE MODE;
+    SELECT a.attnum, a.atttypid, a.attnotnull, a.attidentity, a.attgenerated,
+           d.oid AS default_oid, pg_get_expr(d.adbin, d.adrelid) AS default_expression,
+           pg_get_userbyid(c.relowner) AS owner_name
+      INTO id_column
+      FROM pg_catalog.pg_attribute a
+      JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+      LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+     WHERE a.attrelid = 'public.system_user_groups'::regclass
+       AND a.attname = 'id' AND NOT a.attisdropped AND c.relkind = 'r';
+    IF NOT FOUND OR id_column.atttypid <> 'bigint'::regtype
+       OR NOT id_column.attnotnull OR id_column.attgenerated <> '' THEN
+        RAISE EXCEPTION 'user group ID generation: unsupported id column';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+        WHERE conrelid = 'public.system_user_groups'::regclass AND contype = 'p'
+          AND conkey = ARRAY[id_column.attnum]::smallint[]) THEN
+        RAISE EXCEPTION 'user group ID generation: id must be the primary key';
+    END IF;
+    table_owner := id_column.owner_name;
+    owned_sequence := pg_get_serial_sequence('public.system_user_groups', 'id');
+
+    IF id_column.attidentity <> '' THEN
+        IF id_column.default_oid IS NOT NULL OR owned_sequence IS NULL
+           OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend
+             WHERE classid = 'pg_catalog.pg_class'::regclass
+               AND objid = owned_sequence::regclass AND deptype = 'i'
+               AND refclassid = 'pg_catalog.pg_class'::regclass
+               AND refobjid = 'public.system_user_groups'::regclass
+               AND refobjsubid = id_column.attnum) THEN
+            RAISE EXCEPTION 'user group ID generation: ambiguous identity allocator';
+        END IF;
+        -- PostgreSQL already owns this identity. Preserve its definition and state.
+    ELSIF id_column.default_oid IS NOT NULL THEN
+        -- Refuse only recognized constants, never run or classify an authored
+        -- function by its volatility label. Unknown site expressions stay opaque;
+        -- preserving them is not a new claim that they always allocate safe IDs.
+        constant_expression := regexp_replace(id_column.default_expression, '[[:space:]()]', '', 'g');
+        IF constant_expression ~* '^(NULL|[+-]?[0-9]+([.][0-9]+)?|''[+-]?[0-9]+([.][0-9]+)?'')(::(pg_catalog[.])?(smallint|integer|bigint|numeric|int2|int4|int8))*$'
+           OR constant_expression ~ '^[0-9]+([+*/%^-][0-9]+)+$' THEN
+            RAISE EXCEPTION 'user group ID generation: default is not an allocator';
+        END IF;
+        -- Site defaults may be shared sequences or authored allocator functions.
+        -- Preserve their expressions, dependencies, ownership, ACLs and issued IDs.
+    ELSE
+        IF owned_sequence IS NOT NULL
+           OR to_regclass('public.system_user_groups_id_seq') IS NOT NULL THEN
+            RAISE EXCEPTION 'user group ID generation: conflicting sequence; no adoption';
+        END IF;
+        IF EXISTS (SELECT 1 FROM pg_catalog.pg_trigger
+            WHERE tgrelid = 'public.system_user_groups'::regclass
+              AND NOT tgisinternal AND tgenabled <> 'D'
+              AND (tgtype & 7) = 7) THEN
+            RAISE EXCEPTION 'user group ID generation: unreviewed before-insert allocator';
+        END IF;
+        SELECT GREATEST(COALESCE(max(id), 0), 0) INTO next_id
+          FROM public.system_user_groups;
+        IF next_id = 9223372036854775807 THEN
+            RAISE EXCEPTION 'user group ID generation: bigint ID space exhausted';
+        END IF;
+        next_id := next_id + 1;
+        -- START WITH is transactional for this newly created sequence. Never
+        -- setval an existing sequence: its issued/ahead state belongs to the site.
+        EXECUTE format('CREATE SEQUENCE public.system_user_groups_id_seq AS bigint START WITH %s', next_id);
+        EXECUTE format('ALTER SEQUENCE public.system_user_groups_id_seq OWNER TO %I', table_owner);
+        ALTER SEQUENCE public.system_user_groups_id_seq OWNED BY public.system_user_groups.id;
+        ALTER TABLE public.system_user_groups ALTER COLUMN id
+            SET DEFAULT nextval('public.system_user_groups_id_seq'::regclass);
+    END IF;
+
+    INSERT INTO public.system_data_repair_records (migration, action, detail)
+    SELECT 'user_group_id_generation', 'completed',
+           jsonb_build_object('file', '20261210000001_complete_user_group_id_generation.sql')
+     WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records
+        WHERE migration = 'user_group_id_generation' AND action = 'completed');
+END
+$user_group_id_generation$;
+
 -- Generated migration-ledger baseline and version row, written by this acceptance block only after
 -- every completion marker is present and every final check comes back empty. These migrations are
 -- already embodied by this bootstrap. Hashes identify folded-in sources, not executed SQL.
@@ -12132,7 +12238,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths', 'user_group_id_generation']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -12428,9 +12534,11 @@ BEGIN
       ('20261207011199_record_database_release_privacy_retention.sql', 'f255a42b1f21ef5410e6fb96db2e8e91a37a2037063af6cdc73244814e35aac5', 'bootstrap_baseline', 'bootstrap'),
       ('20261207019400_create_row_submission_receipts.sql', 'c77767ae1d0c0481d9704de9dc963ceb1135609e46bfc4909e9046886beea37f', 'bootstrap_baseline', 'bootstrap'),
       ('20261207019401_seed_row_submission_language_keys.sql', '00dc9caa22856762bfa55ba4c0ea08c87a6cca2a9ad51ce4980b7a9a95269819', 'bootstrap_baseline', 'bootstrap'),
-      ('20261207019409_record_database_release_row_submission_receipts.sql', '3617de2ea5b99e9c79c832c6c739ac052ddb3ea3b171dd42899bb65f1b53d006', 'bootstrap_baseline', 'bootstrap')
+      ('20261207019409_record_database_release_row_submission_receipts.sql', '3617de2ea5b99e9c79c832c6c739ac052ddb3ea3b171dd42899bb65f1b53d006', 'bootstrap_baseline', 'bootstrap'),
+      ('20261210000001_complete_user_group_id_generation.sql', '85845a02eeda1de07d0a35af54f1cd56ab211d450e4a30baac11834a15aa844b', 'bootstrap_baseline', 'bootstrap'),
+      ('20261210000009_record_database_release_user_group_ids.sql', 'f44ec6144bd217a2031d460e0854bf1ce774360d5d793a0aab15adc3854a94e9', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.18', 'Filterest generated public bootstrap');
+    VALUES ('9.13.19', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;

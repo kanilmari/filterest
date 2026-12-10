@@ -192,6 +192,8 @@ release_data_migrations = (
     "20261015000012_materialize_article_bundles.sql",
     "20261106000100_move_disclosure_defaults_to_appearance.sql",
     "20261201001040_pin_function_lookup_paths.sql",
+    # Explicit seed IDs must exist before a missing group allocator is floored.
+    "20261210000001_complete_user_group_id_generation.sql",
 )
 # The record of each database release is not run by the bootstrap: the acceptance
 # block below writes the version row of the version this bootstrap is built for.
@@ -221,6 +223,7 @@ release_record_migrations = (
     "20261207010419_record_database_release_row_updated_times.sql",
     "20261207011199_record_database_release_privacy_retention.sql",
     "20261207019409_record_database_release_row_submission_receipts.sql",
+    "20261210000009_record_database_release_user_group_ids.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the
