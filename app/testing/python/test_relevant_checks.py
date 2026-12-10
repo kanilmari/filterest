@@ -248,7 +248,7 @@ def test_fixture_change_sets_have_stable_targets_and_ready_commands(fixture_repo
         "env -u FILTEREST_TEST_DISPOSABLE_POSTGRES -- data/runtime/python/venv/bin/python -m pytest --category ordinary app/testing/python")
     if "go-postgres" in commands:
         assert commands["go-postgres"] == (
-            "(cd app && FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock /tmp/filterest_pg_suites.lock go test "
+            "(cd app && FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock --close /tmp/filterest_pg_suites.lock go test "
             "./backend/core_components/widget -count=1 -run '^(TestWidgetPostgres)$')")
     if "vitest" in commands:
         assert commands["vitest"] == ("./filterest test-unit app/frontend/core_components/widget/importer.test.js "
@@ -258,7 +258,7 @@ def test_fixture_change_sets_have_stable_targets_and_ready_commands(fixture_repo
                                        '--config app/eslint.config.mjs app/frontend/core_components/widget/leaf.js')
     if "python-postgres" in commands:
         assert commands["python-postgres"] == (
-            "FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock /tmp/filterest_pg_suites.lock data/runtime/python/venv/bin/python "
+            "FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock --close /tmp/filterest_pg_suites.lock data/runtime/python/venv/bin/python "
             "-m pytest app/testing/python/test_widget.py")
     if "browser" in commands:
         assert commands["browser"] == ("PLAYWRIGHT_HTML_OPEN=never FILTEREST_E2E_MATRIX=reduced ./filterest test testing/e2e/W_widget.spec.ts "
@@ -408,7 +408,7 @@ def test_cli_json_empty_batch_and_invalid_input():
 def assert_postgres_proof(plan, *paths):
     proof = next(check for check in plan["heavy"] if check["kind"] == "python-postgres")
     assert set(paths) <= set(proof["targets"])
-    assert "FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock /tmp/filterest_pg_suites.lock" in proof["command"]
+    assert "FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock --close /tmp/filterest_pg_suites.lock" in proof["command"]
     assert set(paths) <= set(shlex.split(proof["command"]))
 
 

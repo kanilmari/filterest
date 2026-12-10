@@ -258,7 +258,11 @@ change. Discovery reads literal PostgreSQL opt-ins in executable Python code and
 follows fixture/helper imports through re-exports; filenames and quoted examples
 alone do not declare a PostgreSQL requirement. Opt-in commands keep the shared
 PostgreSQL lock, which the Go PostgreSQL tests still use; the Python harness
-above no longer requires it.
+above no longer requires it. The planner uses `flock --close`: the supervising
+lock process keeps serialization for the whole test command, while a test's
+detached child cannot inherit the lock descriptor and retain it after that
+command exits. A failed test can therefore leave its own evidence without
+blocking every later suite through an orphaned PostgreSQL process.
 Curated browser areas supply specs and explicit projects to the existing
 noninteractive launcher, including phone/tablet/desktop card projects.
 Commands selecting any `testing/e2e/setup/` spec also set

@@ -238,7 +238,7 @@ def make_plan(root: Path, paths: list[str], *, python: str = PYTHON, policy: dic
         if postgres:
             pattern = "^(" + "|".join(postgres) + ")$"
             add("heavy", "go-postgres", [package],
-                f"(cd app && FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock /tmp/filterest_pg_suites.lock go test {shlex.quote(target)} -count=1 -run {shlex.quote(pattern)})",
+                f"(cd app && FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock --close /tmp/filterest_pg_suites.lock go test {shlex.quote(target)} -count=1 -run {shlex.quote(pattern)})",
                 tests=postgres)
 
     # Shared browser/server examples live outside frontend, but their browser
@@ -260,7 +260,7 @@ def make_plan(root: Path, paths: list[str], *, python: str = PYTHON, policy: dic
     if installation:
         heavy = [file.relative_to(root).as_posix() for file in python_files if tier_for_path(file) == "heavy-installation"]
         add("heavy", "python-heavy-installation", heavy,
-            f"FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock /tmp/filterest_pg_suites.lock {python_command} --category heavy-installation app/testing/python")
+            f"FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock --close /tmp/filterest_pg_suites.lock {python_command} --category heavy-installation app/testing/python")
     bootstrap = installation and any(matches(path, prefix) for path in changed for prefix in
                                     ("app/server_tools/migrations", "app/server_tools/public_bootstrap", "app/server_tools/public_slice_export"))
     proofs = (python_postgres_tests(root, changed) | migration_python
@@ -269,7 +269,7 @@ def make_plan(root: Path, paths: list[str], *, python: str = PYTHON, policy: dic
     proofs = {path for path in proofs if not installation or tier_for_path(Path(path)) == "ordinary"}
     if proofs:
         add("heavy", "python-postgres", proofs,
-            f"FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock /tmp/filterest_pg_suites.lock {python_command} " + shlex.join(sorted(proofs)))
+            f"FILTEREST_TEST_DISPOSABLE_POSTGRES=1 flock --close /tmp/filterest_pg_suites.lock {python_command} " + shlex.join(sorted(proofs)))
 
     selected_projects: dict[str, set[str]] = {}
     reduction = load_reduction(root)
