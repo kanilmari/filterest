@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from test_field_settings_language_seed import database  # noqa: F401
+from test_interface_language_seed_981 import JAPANESE_SEED, _current_normalized_copy
 from test_row_actor_support import cluster  # noqa: F401
 
 APP = Path(__file__).resolve().parents[2]
@@ -88,12 +89,29 @@ def test_generated_fresh_install_matches_upgrade_for_table_cell_lines(cluster):
         'copy', (SELECT jsonb_agg(jsonb_build_array(k.lang_key,k.fi,k.en) ORDER BY k.lang_key)
                  FROM system_lang_keys k WHERE k.lang_key IN
                  ('table_view_settings','table_cell_max_lines_label','table_cell_max_lines_help','table_cell_max_lines_invalid')),
-        'translations', (SELECT jsonb_agg(jsonb_build_array(k.lang_key,t.language_code,t.translation) ORDER BY k.lang_key,t.language_code)
+        'translations', (SELECT jsonb_agg(jsonb_build_array(k.lang_key,t.language_code,t.translation,t.source_kind,t.review_status) ORDER BY k.lang_key,t.language_code)
                          FROM system_lang_key_translations t JOIN system_lang_keys k ON k.id=t.lang_key_id
                          WHERE k.lang_key IN ('table_view_settings','table_cell_max_lines_label','table_cell_max_lines_help','table_cell_max_lines_invalid')))
     """
+    # The historical seed owns exactly four reviewed fi/en pairs. Keep that
+    # guarantee before completing the modern package's later Japanese copy.
+    historical = json.loads(cluster(query, 'wo30_upgrade').stdout)
+    assert historical['setting'] == [3, 1]
+    assert len(historical['copy']) == 4 and len(historical['translations']) == 8
+    expected_historical = sorted(
+        [key, locale, text, 'manual', 'approved']
+        for key, (fi, en) in COPY.items() for locale, text in (('fi', fi), ('en', en))
+    )
+    assert historical['translations'] == expected_historical
+    cluster(JAPANESE_SEED.read_text(), 'wo30_upgrade')
     fresh = json.loads(cluster(query, 'wo30_fresh').stdout)
     upgraded = json.loads(cluster(query, 'wo30_upgrade').stdout)
     assert fresh == upgraded
     assert fresh['setting'] == [3, 1]
-    assert len(fresh['copy']) == 4 and len(fresh['translations']) == 8
+    assert len(fresh['copy']) == 4
+    expected_current = sorted(
+        [key, locale, text, source, review]
+        for key, (fi, en) in COPY.items()
+        for locale, (text, source, review) in _current_normalized_copy(key, fi, en).items()
+    )
+    assert fresh['translations'] == expected_current

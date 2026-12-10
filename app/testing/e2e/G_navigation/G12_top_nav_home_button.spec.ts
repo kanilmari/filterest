@@ -2,6 +2,7 @@
 // Proves Home placement, original bar visibility and live authoritative availability.
 // Every Home/settings response is intercepted; no settings POST reaches any server.
 // Before/after screenshots live under test-results; phones keep Home in the menu.
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { installHomePolicy, openHomeProbeDataset, captureHomeProbe, probePhase } from '../helpers/home-policy-fixture';
 import { ensureNavbarVisible } from '../helpers/navbar';
@@ -31,7 +32,7 @@ for (const language of ['fi', 'en']) for (const theme of ['light', 'dark'] as co
       expect(route.request().method()).toBe('GET');
       const response = await route.fetch();
       const data = await response.json();
-      const dataset = data.datasets.find((entry: { dataset_name: string }) => entry.dataset_name === 'app_service_catalog');
+      const dataset = data.datasets.find((entry: { dataset_name: string }) => entry.dataset_name === PUBLIC_SERVICE_CATALOG);
       expect(dataset).toBeTruthy();
       await route.fulfill({ response, json: { ...data, tab_order: null,
         datasets: [{ ...dataset, is_top_level_in_current_project: true }] } });
@@ -41,7 +42,7 @@ for (const language of ['fi', 'en']) for (const theme of ['light', 'dark'] as co
       const response = await route.fetch();
       const data = await response.json();
       const fi = new URL(route.request().url()).searchParams.get('lang') === 'fi';
-      const overrides = { front_page: fi ? 'Etusivu' : 'Home', app_service_catalog: fi
+      const overrides = { front_page: fi ? 'Etusivu' : 'Home', [PUBLIC_SERVICE_CATALOG]: fi
         ? 'Matkailupalvelut ja pitkät paikalliset matkatarjoukset' : 'Travel services and local offers' };
       // Force the old cold-start race, even on a fast local target. Only GET responses change.
       await homeRead; await new Promise(resolve => setTimeout(resolve, 300));
@@ -116,7 +117,7 @@ for (const width of [1920, 1440, 1000]) for (const theme of ['light', 'dark'] as
     for (const menuOpen of [false, true]) {
       await openHomeProbeDataset(page, menuOpen);
       await expect(page.locator('body')).toHaveClass(new RegExp(`\\b${theme}-mode\\b`));
-      const parts = page.locator('#app_service_catalog_tab_parts_container');
+      const parts = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container"));
       const hero = parts.locator('.filterbar-inline-hero');
       await expect(hero).toBeVisible();
       await expect(parts).toHaveAttribute('data-shared-topbar-visible', probePhase === 'before' ? 'false' : 'true');
@@ -213,7 +214,7 @@ for (const width of [375, 390, 768, 1920]) for (const theme of ['light', 'dark']
     await installHomePolicy(context, theme);
     for (const menuOpen of [false, true]) {
       await openHomeProbeDataset(page, menuOpen);
-      const parts = page.locator('#app_service_catalog_tab_parts_container');
+      const parts = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container"));
       if (width <= 700) await expect(parts.locator('.filterbar-inline-hero__top-row .hero-dataset-tabs')).toBeHidden();
       await expect(parts.locator('.top-nav-home-button')).toHaveCount(width > 700 ? 1 : 0);
       if (width <= 700) continue;
@@ -252,7 +253,7 @@ for (const width of [1440, 1000, 390]) {
     const policy = await installHomePolicy(context);
     await openHomeProbeDataset(page, false);
     const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-    const cached = await page.locator('#app_service_catalog_tab_parts_container').elementHandle();
+    const cached = await page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container")).elementHandle();
     const editor = await context.newPage();
     await editor.setViewportSize({ width, height: 1000 });
     try {
@@ -278,7 +279,7 @@ for (const width of [1440, 1000, 390]) {
         await expect(tab.locator('.top-nav-home-button')).toHaveCount(0);
         await expect(tab.locator('#navbarFrontPage a')).toHaveCount(0);
       }
-      expect(await cached!.evaluate(el => el === document.getElementById('app_service_catalog_tab_parts_container'))).toBe(true);
+      expect(await cached!.evaluate((el, fixtureDataset) => el === document.getElementById((fixtureDataset + "_tab_parts_container")), PUBLIC_SERVICE_CATALOG)).toBe(true);
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
       await page.goto('/');
       await expect(page.locator('.content_div:visible')).toBeVisible();
@@ -297,12 +298,25 @@ test('unavailable Home opens normal start without an error; other failures offer
     await openHomeProbeDataset(page, false);
     const home = page.getByTestId('top-nav-home-button').filter({ visible: true });
     await expect(home).toHaveCount(1);
+    // Disabling Home runs the ordinary current-project startup resolver. Read
+    // the real catalogue and rendered order, including fixture-created tabs;
+    // the dataset opened for this Home probe need not be the normal default.
+    const catalogueResponse = await page.request.get('/api/datasets');
+    expect(catalogueResponse.ok()).toBe(true);
+    const catalogue = await catalogueResponse.json() as { datasets: Array<{
+      dataset_name: string; is_top_level_in_current_project: boolean; can_read_rows?: boolean;
+    }> };
+    const currentDatasetNames = catalogue.datasets.filter(item => item.is_top_level_in_current_project
+      && item.dataset_name !== 'system_users' && item.can_read_rows !== false).map(item => item.dataset_name);
+    const normalStartDataset = await page.locator('#navmenu .navtablinks[data-link-dataset]').evaluateAll((tabs, names) =>
+      tabs.map(tab => (tab as HTMLElement).dataset.linkDataset || '').find(name => names.includes(name)) || '', currentDatasetNames);
+    expect(normalStartDataset).not.toBe('');
     if (status === 404) policy.enabled = false; // Stale client, current simulated server off.
     await home.click();
     if (status === 500) {
       await expect(page.locator('.front-page-status button')).toBeVisible();
     } else {
-      await expect(page.locator('#app_service_catalog_container')).toBeVisible();
+      await expect(page.locator(`#${normalStartDataset}_container`)).toBeVisible();
       await expect(page.locator('.top-nav-home-button, #navbarFrontPage a, .front-page-status')).toHaveCount(0);
       expect(await page.evaluate(() => localStorage.getItem('separate_front_page'))).toBe('false');
     }

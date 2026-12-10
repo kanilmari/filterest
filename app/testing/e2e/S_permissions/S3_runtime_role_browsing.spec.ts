@@ -7,13 +7,14 @@
  * or "permission denied", and each role reads through its own database role.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { login, loadCredentials, loadUserCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
 import { switchToView } from '../helpers/view-switch';
 
 // The service catalog is readable by visitors on a standard installation.
-const DATASET = 'app_service_catalog';
+const DATASET = PUBLIC_SERVICE_CATALOG;
 
 /** Collects every server error and every database permission refusal the page meets. */
 function recordServerFailures(page: Page): string[] {
@@ -36,7 +37,7 @@ async function listSearchAndOpenRow(page: Page): Promise<void> {
   await page.goto(`${datasetPath}?search=a`, { waitUntil: 'domcontentloaded' });
   await waitForDataLoaded(page, DATASET);
   await switchToView(page, 'card');
-  await page.waitForSelector('[data-testid="card-item"]', { timeout: 10000 });
+  await page.locator(`#${DATASET}_card_view_container:visible`).locator('[data-testid="card-item"]').first().waitFor({ state: 'visible', timeout: 10000 });
   // Give the page's remaining requests a moment to answer before the failures are read. An
   // administrator keeps a live event stream open, so the network is never idle.
   await page.waitForTimeout(1500);

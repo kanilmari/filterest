@@ -2,6 +2,7 @@
 // Verifies mouse ranges and the phone press-and-hold copy interaction.
 // Connects list cells to a visible, viewport-positioned copy menu and clipboard.
 // Preserves the wide pointer path while phones use their collapsed navigation layout.
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -19,10 +20,10 @@ test.describe('P2 — Select Range', () => {
   });
 
   test('cell range can be selected with mouse', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, "table");
-    const cells = page.locator('table tbody tr:first-child td');
+    const cells = page.locator(`#${PUBLIC_SERVICE_CATALOG}_table_view_container:visible`).locator('table tbody tr:first-child td');
     await expect(cells.first()).toBeVisible({ timeout: 10000 });
     const count = await cells.count();
     if (count < 2) {
@@ -41,8 +42,8 @@ test.describe('P2 — Select Range', () => {
   });
 
   test('list copy menu opens at the pointer while the navigation sidebar is visible', async ({ page }, info) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'normal');
 
     const firstDataRow = page.locator('[id$="_normal_view_container"]:visible .table-component-root .row:not(.header)').first();

@@ -2,6 +2,7 @@
 // Proves Home's stacked compact boxes through response-only fixtures.
 // Reuses the real Home policy helper, shared thumbnails and native application CSS.
 // Keeps owner settings, datasets and language keys untouched in every viewport/theme.
+import { PUBLIC_SERVICE_CATALOG, PUBLIC_DOCUMENTATION } from '../helpers/public-bootstrap-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { installHomePolicy, openHomeProbeDataset } from '../helpers/home-policy-fixture';
 import { datasetAppearanceDefaultsForPlace } from '../../../frontend/shared/dataset_appearance/validator.js';
@@ -95,7 +96,7 @@ for (const width of [390, 1920]) for (const variant of ['standard', 'modern'] as
     const inventory = await page.request.get('/api/datasets');
     expect(inventory.ok()).toBe(true);
     const { datasets: readable } = await inventory.json();
-    const dataset = ['dokumentaatio', 'app_service_catalog'].find(name =>
+    const dataset = [PUBLIC_DOCUMENTATION, PUBLIC_SERVICE_CATALOG].find(name =>
       readable.some((item: { dataset_name: string; can_read_rows?: boolean }) =>
         item.dataset_name === name && item.can_read_rows !== false));
     if (!dataset) throw new Error('The seed must contain a readable example dataset');
@@ -623,7 +624,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
 
 // Filter results: the same listing as Show all, arriving with the filter bar and its filters open.
 // A real readable dataset receives the visitor; Home itself stays a response-only fixture.
-const FILTER_DATASET = 'app_service_catalog';
+const FILTER_DATASET = PUBLIC_SERVICE_CATALOG;
 const FILTER_PANEL = `#${FILTER_DATASET}_filterBar_panel`;
 
 /** The visitor's saved filter-bar and section choices, which the arrival must leave as they were. */

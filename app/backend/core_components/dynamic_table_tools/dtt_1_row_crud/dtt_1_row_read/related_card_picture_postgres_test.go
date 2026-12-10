@@ -116,7 +116,7 @@ func withMediaLibraryAnswer(t *testing.T, allowed bool) {
 	})
 }
 
-func TestDisposableTheArticleReportsThePictureTheCardShows(t *testing.T) {
+func TestDisposableTheArticleReportsThePictureTheCardShowsPostgres(t *testing.T) {
 	db := relatedCardPicturePostgres(t)
 	withMediaLibraryAnswer(t, false)
 	actor := dbutils.NewRequestActorContext(7, "basic")
@@ -161,7 +161,7 @@ func TestDisposableTheArticleReportsThePictureTheCardShows(t *testing.T) {
 
 // A viewer who may open the library pictures keeps them: the language map is reported as
 // stored and the plain library address as it is.
-func TestDisposableTheArticleKeepsLibraryPicturesTheViewerMayOpen(t *testing.T) {
+func TestDisposableTheArticleKeepsLibraryPicturesTheViewerMayOpenPostgres(t *testing.T) {
 	db := relatedCardPicturePostgres(t)
 	withMediaLibraryAnswer(t, true)
 	actor := dbutils.NewRequestActorContext(7, "basic")

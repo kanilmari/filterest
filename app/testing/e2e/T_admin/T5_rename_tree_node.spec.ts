@@ -4,6 +4,7 @@
  * Verifies that tree node rename action can be opened from context menu.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { clickAdminTreeContextMenuItem, openNavTreeContextMenu } from '../helpers/admin-navigation';
@@ -21,8 +22,8 @@ test.describe('T5 — Rename Tree Node', () => {
   });
 
   test('tree node can be renamed', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await openNavTreeContextMenu(page);
 
     const renameOption = page.locator('[data-testid="admin-tree-menu-rename"]');

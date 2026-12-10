@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestReadingHyphenationPersistsIndependentLanguageChoices(t *testing.T) {
+func TestReadingHyphenationPersistsIndependentLanguageChoicesPostgres(t *testing.T) {
 	var notices []string
 	db := translationDisposableDB(t, &notices)
 	ctx := context.Background()

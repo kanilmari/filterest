@@ -2,6 +2,7 @@
 // Verifies the group/site field-assignment administrator without changing saved assignments.
 // Covers real navigation, dataset loading, localization, and explicit light/dark theme overrides.
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { ARTICLE_EDITOR_ROUTE, ARTICLE_VIEWS, articleGet, articlePost, withArticleFixture, openArticleEditor } from '../helpers/article-presentations-fixture';
 import { expect, test, type Page } from '@playwright/test';
 import { expandAdminTreeFolder, openAdminTreeButton } from '../helpers/admin-navigation';
@@ -57,7 +58,7 @@ async function selectFirstDataset(page: Page): Promise<void> {
 async function mockMixedGroupAssignments(page: Page): Promise<void> {
   await page.route('**/api/view-field-sets?*', async (route) => {
     const requestURL = new URL(route.request().url());
-    const dataset = requestURL.searchParams.get('dataset') || 'app_service_catalog';
+    const dataset = requestURL.searchParams.get('dataset') || PUBLIC_SERVICE_CATALOG;
     const viewKey = requestURL.searchParams.get('view_key') || 'card';
     await route.fulfill({
       status: 200,
@@ -181,15 +182,15 @@ test('keeps an exact group target across view changes and closes its portal on n
   await page.reload({ waitUntil: 'domcontentloaded' });
   await waitForAppReady(page);
   await openViewFieldSettings(page);
-  const selectedCatalog = await page.evaluate(() => {
+  const selectedCatalog = await page.evaluate((fixtureDataset) => {
     const label = document.querySelector(
-      '#view_field_assignments_dataset_tree [data-lang-key="app_service_catalog"]'
+      ("#view_field_assignments_dataset_tree [data-lang-key=\"" + fixtureDataset + "\"]")
     );
     const input = label?.closest('.node')?.querySelector('input[type="radio"], input[type="checkbox"]');
     if (!(input instanceof HTMLInputElement)) return false;
     input.click();
     return true;
-  });
+  }, PUBLIC_SERVICE_CATALOG);
   expect(selectedCatalog).toBe(true);
   await expect(page.locator('[data-testid="view-field-assignments-field-list"] > li').first())
     .toBeVisible({ timeout: 15000 });
@@ -275,15 +276,15 @@ test('shows and cycles a deterministic mixed group field without saving', async 
   await waitForAppReady(page);
   await openViewFieldSettings(page);
   await mockMixedGroupAssignments(page);
-  const selectedCatalog = await page.evaluate(() => {
+  const selectedCatalog = await page.evaluate((fixtureDataset) => {
     const label = document.querySelector(
-      '#view_field_assignments_dataset_tree [data-lang-key="app_service_catalog"]'
+      ("#view_field_assignments_dataset_tree [data-lang-key=\"" + fixtureDataset + "\"]")
     );
     const input = label?.closest('.node')?.querySelector('input[type="radio"], input[type="checkbox"]');
     if (!(input instanceof HTMLInputElement)) return false;
     input.click();
     return true;
-  });
+  }, PUBLIC_SERVICE_CATALOG);
   expect(selectedCatalog).toBe(true);
   await expect(page.locator('[data-testid="view-field-assignments-field-list"] > li').first())
     .toBeVisible({ timeout: 15000 });

@@ -1,9 +1,10 @@
 /**
  * S2_permission_check_action.spec.ts
  *
- * Verifies that disabled controls do not trigger actions in the app_service_catalog dataset.
+ * Verifies that disabled controls do not trigger actions in the palvelukatalogi dataset.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -20,8 +21,8 @@ test.describe('S2 — Permission Check Action', () => {
   });
 
   test('disabled elements are not clickable', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     const disabledElements = page.locator('[disabled], .disabled, button:disabled');
     const count = await disabledElements.count();

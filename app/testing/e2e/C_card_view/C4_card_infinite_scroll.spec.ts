@@ -4,7 +4,8 @@
  * Verifies card view behavior when scrolling down for additional card loading.
  */
 
-import { test, expect } from '@playwright/test';
+import { test } from '../helpers/owned-listing-fixture';
+import { expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
 import { switchToView } from '../helpers/view-switch';
@@ -21,11 +22,11 @@ test.describe('C4 — Card Infinite Scroll', () => {
     await login(page, credentials);
   });
 
-  test('scrolling down loads more cards', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+  test('scrolling down loads more cards', async ({ page, ownedListingDataset }) => {
+    await navigateToDataset(page, ownedListingDataset);
     await switchToView(page, 'card');
-    await page.waitForSelector('[data-testid="card-item"]', { timeout: 10000 });
-    const cards = page.locator('[data-testid="card-item"]');
+    await page.locator(`#${ownedListingDataset}_card_view_container:visible`).locator('[data-testid="card-item"]').first().waitFor({ state: 'visible', timeout: 10000 });
+    const cards = page.locator(`#${ownedListingDataset}_card_view_container:visible`).locator('[data-testid="card-item"]');
     const initialCount = await cards.count();
     const beforeScroll = await getActiveScrollableMetrics(page);
     expect(beforeScroll).not.toBeNull();

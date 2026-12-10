@@ -109,8 +109,12 @@ def test_registry_key_NULL_precheck_rolls_back_and_records_nothing(registry_key_
     assert value(prepared, "SELECT to_regprocedure('public.app_check_registry_reference_key()') IS NULL") == 't'
 
 
-def test_registry_key_NULL_precheck_still_refuses_after_completion(registry_key_installed):
-    installed = registry_key_installed
+def test_registry_key_NULL_precheck_still_refuses_after_completion(registry_key_prepared):
+    # Inject corruption only after the actual historical migration has completed.
+    # Today's fresh bootstrap refuses this invalid INSERT earlier through its
+    # article invariants; its normal bootstrap/replay proof remains above.
+    installed = registry_key_prepared
+    installed(registry_key_transaction())
     assert_registry_key_completed(installed)
     installed("ALTER TABLE system_db_tables ALTER COLUMN table_uid DROP NOT NULL; "
               "INSERT INTO system_db_tables (id, table_uid, table_name, schema_name) "

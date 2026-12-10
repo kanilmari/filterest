@@ -89,22 +89,35 @@ def shape(run):
         'marker',(SELECT count(*) FROM system_data_repair_records WHERE migration='k116_login_names' AND action='completed'))""")
 
 
+
+def foreign_copy_snapshot(run):
+    # K1/K3 own FI/EN only. Preserve every already stored foreign-language row,
+    # including copy, provenance and timestamps; do not exclude later Japanese.
+    return value(run, """SELECT jsonb_agg(to_jsonb(t) ORDER BY t.lang_key_id,t.language_code)
+        FROM system_lang_key_translations t WHERE language_code NOT IN ('fi','en')""")
+
+
 def test_fresh_bootstrap_and_historical_upgrade_match_and_k3_preserves_reviewed_copy(installed, upgrade):
     for migration in sorted((APP / 'server_tools/migrations').glob('202610050000*.sql')):
         upgrade(migration.read_text())
     # K94 moved the name protection to its own helper and made the administrator rule strict.
     upgrade((APP / 'server_tools/migrations/20261207009400_strict_administrator_rule.sql').read_text())
     assert shape(installed) == shape(upgrade)
+    # At K3's historical boundary the authored seed has no other language.
+    # A current installation legitimately has later canonical language copy.
+    run = upgrade
+    assert value(run, "SELECT count(*) FROM system_lang_key_translations t JOIN system_lang_keys k ON k.id=t.lang_key_id WHERE k.lang_key='sign_out_other_devices' AND language_code NOT IN ('fi','en')") == '0'
     for run in (installed, upgrade):
+        foreign_before = foreign_copy_snapshot(run)
         assert value(run, 'SELECT * FROM app_check_login_name_protections()') == ''
         assert value(run, "SELECT count(*) FROM system_lang_key_translations t JOIN system_lang_keys k ON k.id=t.lang_key_id WHERE k.lang_key='sign_out_other_devices' AND language_code IN ('fi','en')") == '2'
-        assert value(run, "SELECT count(*) FROM system_lang_key_translations t JOIN system_lang_keys k ON k.id=t.lang_key_id WHERE k.lang_key='sign_out_other_devices' AND language_code NOT IN ('fi','en')") == '0'
         run("UPDATE system_lang_keys SET fi='Sivuston teksti' WHERE lang_key='sign_out_other_devices'; UPDATE system_lang_key_translations SET translation='Site wording' WHERE language_code='en' AND lang_key_id=(SELECT id FROM system_lang_keys WHERE lang_key='sign_out_other_devices'); UPDATE system_config SET boolean_value=false WHERE key='display_name_may_equal_login_name'")
         run(K1.read_text())
         run(K3.read_text())
         assert value(run, "SELECT boolean_value FROM system_config WHERE key='display_name_may_equal_login_name'") == 'f'
         assert value(run, "SELECT fi FROM system_lang_keys WHERE lang_key='sign_out_other_devices'") == 'Sivuston teksti'
         assert value(run, "SELECT translation FROM system_lang_key_translations WHERE language_code='en' AND lang_key_id=(SELECT id FROM system_lang_keys WHERE lang_key='sign_out_other_devices')") == 'Site wording'
+        assert foreign_copy_snapshot(run) == foreign_before
 
 
 @pytest.mark.parametrize('after_upgrade', [False,True])

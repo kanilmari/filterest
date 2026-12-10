@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test';
+import { test } from '../helpers/owned-listing-fixture';
+import { expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
 import { getActiveScrollableMetrics, scrollActiveContentToBottom } from '../helpers/scroll';
@@ -15,13 +16,13 @@ test.describe('Q1 — Infinite Scroll', () => {
     await login(page, credentials);
   });
 
-  test('scrolling down loads more rows', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+  test('scrolling down loads more rows', async ({ page, ownedListingDataset }) => {
+    await navigateToDataset(page, ownedListingDataset);
+    await waitForDataLoaded(page, ownedListingDataset);
     await switchToView(page, 'table');
 
     const rows = page.locator(
-      '#app_service_catalog_table_view_container [data-testid="dataset-view-table"] tbody tr',
+      ("#" + ownedListingDataset + "_table_view_container [data-testid=\"dataset-view-table\"] tbody tr"),
     );
     await expect(rows.first()).toBeVisible({ timeout: 10000 });
 

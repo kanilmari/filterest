@@ -9,6 +9,7 @@ protects reviewed translations, and changes nothing when run again.
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 import re
 
@@ -24,6 +25,7 @@ INTERFACE_SEED = MIGRATIONS / "20260922000005_seed_interface_language_keys_of_9_
 LATE_SEED = MIGRATIONS / "20260922000006_seed_dataset_creation_warning_language_key.sql"
 SCREEN_SEED = MIGRATIONS / "20260922000007_seed_embedding_refresh_and_dataset_header_language_keys.sql"
 SEEDS = (NOTICE_SEED, INTERFACE_SEED, LATE_SEED, SCREEN_SEED)
+JAPANESE_SEED = MIGRATIONS / "20261202001850_add_japanese_interface_language.sql"
 # The seeds that withdraw exactly superseded wording before they fill.
 SUPERSEDING_SEEDS = (INTERFACE_SEED, SCREEN_SEED)
 BOOTSTRAP = APP / "server_tools/public_bootstrap"
@@ -62,6 +64,58 @@ def _literals(block: str, width: int) -> list[tuple[str | None, ...]]:
         tuple(None if value == "NULL" else value[1:-1].replace("''", "'") for value in row)
         for row in re.findall(pattern, block, re.S)
     ]
+
+
+@lru_cache(maxsize=1)
+def _japanese_catalogue() -> dict[str, tuple[str, str]]:
+    """The later migration owns its English guard and Japanese wording once."""
+    block = JAPANESE_SEED.read_text().split(
+        "WITH copy(lang_key, source_en, ja) AS (VALUES", 1
+    )[1].split("\n)\nINSERT INTO public.system_lang_key_translations", 1)[0]
+    rows = {}
+    for key, english, japanese in _literals(block, 3):
+        assert all(isinstance(value, str) for value in (key, english, japanese))
+        assert key not in rows, f"{key} has duplicate Japanese source copy"
+        rows[key] = (english, japanese)
+    assert rows, "Japanese migration has no canonical copy"
+    return rows
+
+
+def _japanese_normalized_copy(key: str, english: str) -> dict[str, tuple[str, str, str]]:
+    """Expected later JA row, with the migration's exact ASCII-space btrim guard."""
+    copy = _japanese_catalogue().get(key)
+    if copy is None or english.strip(" ") != copy[0]:
+        return {}
+    return {"ja": (copy[1], "machine", "needs_review")}
+
+
+def _current_normalized_copy(key: str, fi: str, en: str) -> dict[str, tuple[str, str, str]]:
+    """A closed current map: original reviewed fi/en plus known later JA."""
+    return {"en": (en, "manual", "approved"), "fi": (fi, "manual", "approved"),
+            **_japanese_normalized_copy(key, en)}
+
+
+def _other_locale_snapshot(run, keys) -> str:
+    """A fi/en seed must preserve every other locale row, including its identity."""
+    return run(
+        "SELECT json_agg(stored ORDER BY stored.id) "
+        "FROM system_lang_key_translations AS stored JOIN system_lang_keys AS keys "
+        f"ON keys.id = stored.lang_key_id WHERE keys.lang_key IN ({_key_list(keys)}) "
+        "AND stored.language_code NOT IN ('fi', 'en')"
+    )
+
+
+def test_current_copy_uses_the_canonical_japanese_english_guard():
+    key, (english, japanese) = next(iter(_japanese_catalogue().items()))
+    expected = {"ja": (japanese, "machine", "needs_review")}
+    assert _japanese_normalized_copy(key, " " + english + " ") == expected
+    assert _japanese_normalized_copy(key, "\t" + english) == {}
+    assert _japanese_normalized_copy(key, english + " (site copy)") == {}
+    assert _japanese_normalized_copy("__not_in_the_japanese_catalogue__", english) == {}
+    assert _current_normalized_copy(key, "Fixture fi", english) == {
+        "en": (english, "manual", "approved"), "fi": ("Fixture fi", "manual", "approved"),
+        **expected,
+    }
 
 
 def _authored_rows() -> dict[str, tuple[str, ...]]:
@@ -271,7 +325,7 @@ def test_new_installation_has_every_key_in_every_language(site):
         # seeded earlier keeps the provenance it was written with.
         created_here = site(f"SELECT creation_spec FROM system_lang_keys WHERE lang_key = '{key}'") == row[4]
         if created_here:
-            assert normalized == {"en": (row[1], "manual", "approved"), "fi": (row[0], "manual", "approved")}, key
+            assert normalized == _current_normalized_copy(key, row[0], row[1]), key
 
 
 def test_upgraded_site_ends_like_a_new_installation(site):
@@ -290,11 +344,14 @@ def test_upgraded_site_ends_like_a_new_installation(site):
 
     _upgrade(site)
 
-    assert _state(site, keys) == fresh
     # No other language key changed, and no Chinese locale was written or claimed
     # reviewed: rows the bootstrap seeded earlier (zh-CN, needs_review) stay as they were.
     assert _snapshot(site, f"keys.lang_key NOT IN ({_key_list(keys)})") == untouched_before
     assert site(other_locales) == other_locales_before
+    # Full-current equivalence also includes the normal, later Japanese seed.
+    # Historical preservation above belongs before that additional migration.
+    site(JAPANESE_SEED.read_text())
+    assert _state(site, keys) == fresh
 
 
 def test_reviewed_translations_are_never_overwritten(site):

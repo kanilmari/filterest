@@ -1,3 +1,4 @@
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -15,10 +16,10 @@ test.describe('O4 — Escape Cancel', () => {
   });
 
   test('Escape cancels inline edit', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, "table");
-    const cells = page.locator('table tbody tr:first-child [data-testid^="table-cell-"]');
+    const cells = page.locator(`#${PUBLIC_SERVICE_CATALOG}_table_view_container:visible`).locator('table tbody tr:first-child [data-testid^="table-cell-"]');
     const count = await cells.count();
     let targetCell = null;
     let originalText: string | null = null;

@@ -5,6 +5,7 @@
  * Exists to prevent login handoffs and dormant infinite scroll from corrupting first-load dataset feedback.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { expect, test } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -35,10 +36,10 @@ test.describe('G8 — Dataset URL and initial result count', () => {
   });
 
   test('auth-shell markers never become dataset filters while explicit search remains named', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
-    const params = await page.evaluate(async () => {
+    const params = await page.evaluate(async (fixtureDataset) => {
       window.history.replaceState(
         {},
         '',
@@ -48,19 +49,19 @@ test.describe('G8 — Dataset URL and initial result count', () => {
         '/frontend/core_components/navigation/nav_engine/query_params.js'
       );
       queryState.useUrlParams();
-      return queryState.getParams('app_service_catalog');
-    });
+      return queryState.getParams(fixtureDataset);
+    }, PUBLIC_SERVICE_CATALOG);
 
     expect(params).toEqual({ search: 'service' });
   });
 
   test('shows the first dataset result count without an infinite-scroll callback', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     const initialCount = page.locator(
-      '#app_service_catalog_card_top_controls '
-      + '[data-results-count-for="app_service_catalog"]',
+      ("#" + PUBLIC_SERVICE_CATALOG + "_card_top_controls ")
+      + ("[data-results-count-for=\"" + PUBLIC_SERVICE_CATALOG + "\"]"),
     );
     await expect(initialCount).toBeVisible();
     await expect(initialCount).toHaveText(/^\d+\s+\S+/);

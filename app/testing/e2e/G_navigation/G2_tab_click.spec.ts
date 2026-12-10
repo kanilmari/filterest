@@ -4,6 +4,7 @@
  * Verifies that clicking a tab loads its dataset.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -20,8 +21,8 @@ test.describe('G2 — Tab Click', () => {
   });
 
   test('clicking a tab loads its dataset', async ({ page }) => {
-    // Navigate to app_service_catalog table first
-    await navigateToDataset(page, 'app_service_catalog');
+    // Navigate to palvelukatalogi table first
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
     const tabs = page.locator(
       '[data-testid^="tab-"]:not([data-testid="tab-user"]):not([data-testid="tab-logout"]):not([data-testid="tab-system_about"])',

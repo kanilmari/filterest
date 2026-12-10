@@ -4,6 +4,7 @@
  * Verifies language switching keeps card view stable and cards visible.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -21,9 +22,9 @@ test.describe('C5 — Card Language Refresh', () => {
   });
 
   test('language switch updates card content', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'card');
-    await page.waitForSelector('[data-testid="card-item"]', { timeout: 10000 });
+    await page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]').first().waitFor({ state: 'visible', timeout: 10000 });
     // Switch language through available language controls
     const langBefore = await page.evaluate(() => document.documentElement.lang || 'fi');
     const langBtn = page.locator('[data-testid="language-menu-button"]').first();
@@ -38,7 +39,7 @@ test.describe('C5 — Card Language Refresh', () => {
       }
     }
     // Ensure cards are still visible after language update flow
-    await expect(page.locator('[data-testid="card-item"]').first()).toBeVisible({ timeout: 5000 });
+    await expect(page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]').first()).toBeVisible({ timeout: 5000 });
     expect(typeof langBefore).toBe('string');
   });
 });

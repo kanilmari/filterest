@@ -11,6 +11,7 @@ import re
 import pytest
 
 from test_login_name_postgres import cluster, installed, upgrade, value  # noqa: F401
+from test_interface_language_seed_981 import JAPANESE_SEED
 
 APP = Path(__file__).resolve().parents[2]
 BOOTSTRAP = APP / "server_tools/public_bootstrap"
@@ -76,8 +77,13 @@ def test_first_run_code_upgrade_matches_fresh_and_replay_is_idempotent(installed
     assert value(upgrade, "SELECT count(*) FROM system_db_version WHERE version='9.12.0'") == "0"
     current_db = (APP / "VERSION_DB").read_text().strip()
     assert value(installed, f"SELECT count(*) FROM system_db_version WHERE version='{current_db}'") == "1"
-    initial = copy_shape(installed)
+    # The original migration authors four FI/EN rows at its historical boundary.
+    initial = copy_shape(upgrade)
     assert len(json.loads(initial)) == 4
+    # Today's bootstrap also runs this later canonical language seed. Complete
+    # that step before comparing the entire unfiltered current-language state.
+    upgrade(JAPANESE_SEED.read_text())
+    initial = copy_shape(installed)
     assert copy_shape(upgrade) == initial
     for run in (installed, upgrade):
         assert value(run, "SELECT provolatile FROM pg_proc WHERE oid='public.app_next_admin_display_name(text,text[])'::regprocedure") == "s"

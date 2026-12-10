@@ -1,3 +1,4 @@
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -15,12 +16,12 @@ test.describe('B1 — Column Resize', () => {
   });
 
   test('column can be resized by dragging', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, "table");
 
     // Skip the first th (checkbox column) — use the second data column header
-    const dataHeaders = page.locator('table thead th:nth-child(n+2)');
+    const dataHeaders = page.locator(`#${PUBLIC_SERVICE_CATALOG}_table_view_container:visible`).locator('table thead th:nth-child(n+2)');
     if (!(await dataHeaders.first().isVisible({ timeout: 5000 }).catch(() => false))) {
       test.skip();
       return;
@@ -63,7 +64,7 @@ test.describe('B1 — Column Resize', () => {
       document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 
       return th.offsetWidth > initialWidth;
-    }, 'table thead th:nth-child(2)');
+    }, `#${PUBLIC_SERVICE_CATALOG}_table_view_container table thead th:nth-child(2)`);
 
     expect(widthChanged).toBe(true);
   });

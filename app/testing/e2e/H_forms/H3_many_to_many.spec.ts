@@ -4,6 +4,7 @@
  * Verifies existing-row many-to-many linking in the shared add-row step.
  */
 
+import { PUBLIC_SERVICE_CATALOG, PUBLIC_SERVICE_CATALOG_TITLE_COLUMN } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import {
@@ -26,34 +27,28 @@ test.describe('H3 — Existing relation links', () => {
 
   test('many-to-many links select existing rows and never open a nested create form', async ({ page }) => {
     const relationSelector = 'fieldset[data-relation-kind="many_to_many"]';
-    let form = page.locator('[data-testid="add-row-form"]');
-    let relationPages = form.first().locator(relationSelector);
-    let relationDatasetFound = false;
+    // This public example has registered M:M links; a missing picker is a
+    // fixture/product failure, never a reason to silently omit the proof.
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
+    const formOpenStartedAt = Date.now();
+    await openAddRowForm(page);
+    const form = page.locator('[data-testid="add-row-form"]:visible');
+    await expect(form).toBeVisible({ timeout: 10000 });
+    expect(Date.now() - formOpenStartedAt).toBeLessThan(3000);
+    const relationPages = form.locator(relationSelector);
+    await expect(relationPages).not.toHaveCount(0);
 
-    // Public bootstrap data and the long-lived Easelect development database
-    // use different technical names for the same sample surface. Exercise the
-    // first visible candidate that actually has registered M:M metadata.
-    for (const datasetName of ['app_service_catalog', 'dokumentaatio']) {
-      const tab = page.locator(`[data-testid="tab-${datasetName}"]`).first();
-      if (await tab.count() > 0) {
-        await navigateToDataset(page, datasetName);
-      } else {
-        await page.goto(`/${datasetName}`);
-      }
-      await waitForDataLoaded(page, datasetName);
-      const formOpenStartedAt = Date.now();
-      await openAddRowForm(page);
-      form = page.locator('[data-testid="add-row-form"]');
-      await expect(form.first()).toBeVisible({ timeout: 10000 });
-      expect(Date.now() - formOpenStartedAt).toBeLessThan(3000);
-      relationPages = form.first().locator(relationSelector);
-      if (await relationPages.count() > 0) {
-        relationDatasetFound = true;
-        break;
-      }
-      await page.keyboard.press('Escape');
+    // Forward navigation validates Details. Populate the actual required
+    // language textareas through normal input events before taking that step.
+    const details = form.locator('section[data-section-key="details"]');
+    await expect(details.locator(
+      `fieldset[data-multilingual-column="${PUBLIC_SERVICE_CATALOG_TITLE_COLUMN}"] textarea[required]:visible`,
+    ).first()).toBeVisible();
+    const requiredTextareas = details.locator('textarea[required]:visible');
+    for (const textarea of await requiredTextareas.all()) {
+      await textarea.fill('Browser M:M proof');
     }
-    test.skip(!relationDatasetFound, 'Available sample datasets have no many-to-many relation metadata.');
 
     await goToAddRowSectionContaining(page, relationSelector);
     const relationPage = relationPages.first();
@@ -62,7 +57,7 @@ test.describe('H3 — Existing relation links', () => {
     await expect(relationPage.locator('input[type="radio"][value="new"]')).toHaveCount(0);
     await expect(relationPage.locator('.msd-dropdown-input')).toBeVisible();
     await expect(
-      form.first().locator('button[data-form-section-target="link-existing-data"]'),
+      form.locator('button[data-form-section-target="link-existing-data"]'),
     ).toHaveAttribute('aria-current', 'step');
 
     await relationPage.locator('.msd-dropdown-input').click();

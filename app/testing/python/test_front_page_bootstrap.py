@@ -10,6 +10,7 @@ import subprocess
 
 import pytest
 from test_row_actor_support import cluster as _cluster, installed, upgrade, value  # noqa: F401
+from test_interface_language_seed_981 import JAPANESE_SEED
 
 APP = Path(__file__).resolve().parents[2]
 MIGRATIONS = APP / "server_tools/migrations"
@@ -239,6 +240,9 @@ def test_home_description_fresh_upgrade_repeat_and_reviewed_copy(installed, upgr
     for migration in sorted(MIGRATIONS.glob("202610050000*.sql")):
         upgrade(migration.read_text())
     upgrade(DESCRIPTION.read_text())
+    # Compare complete current copy after the normal later Japanese migration,
+    # rather than comparing an October-only upgrade with today's full package.
+    upgrade(JAPANESE_SEED.read_text())
     query = """SELECT jsonb_agg(jsonb_build_array(k.lang_key,k.fi,k.en,t.language_code,t.translation)
         ORDER BY k.lang_key,t.language_code) FROM system_lang_keys k
         LEFT JOIN system_lang_key_translations t ON t.lang_key_id=k.id

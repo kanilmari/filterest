@@ -5,6 +5,7 @@
  * Navigates to a dataset first to ensure data-lang-key elements are rendered.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -22,7 +23,7 @@ test.describe('M2 — Translation Key Render', () => {
 
   test('data-lang-key elements have translated text', async ({ page }) => {
     // Navigate to a dataset so the full UI renders with lang-key elements
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
     // Wait for translations to load (MutationObserver applies them).
     // Use state: 'attached' because the first [data-lang-key] element in DOM

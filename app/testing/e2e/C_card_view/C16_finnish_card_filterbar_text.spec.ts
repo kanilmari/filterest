@@ -13,6 +13,7 @@ import { openActiveDatasetSearch } from '../helpers/dataset-search';
 import { closeActiveFilterbarIfOpen, revealActiveFilterbarSection, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 import { firstVisibleByTestId } from '../helpers/navigation';
 import { closeBigCard, openBigCard } from '../helpers/view-switch';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 
 // Read-only proof that creation seeds the dataset's own readable label.
 async function readDatasetNameKeyId(request: APIRequestContext, dataset: string): Promise<number | null> {
@@ -28,7 +29,7 @@ async function readDatasetNameKeyId(request: APIRequestContext, dataset: string)
   return rows[0].id;
 }
 
-test('Finnish sort/count/add-row and empty date stay translated in cards and article details', async ({ page }) => {
+test('Finnish sort/count/add-row and empty date stay translated in cards and article details', async ({ page, context }) => {
   test.setTimeout(120_000);
   await login(page, loadCredentials());
   const originalLanguage = await page.evaluate(() => localStorage.getItem('chosen_language'));
@@ -100,12 +101,22 @@ test('Finnish sort/count/add-row and empty date stay translated in cards and art
       await route.fulfill({ response, json: payload });
     });
     await page.evaluate(() => localStorage.setItem('chosen_language', 'fi'));
+    // As in F1, the account preference is authoritative after login. Supply its
+    // normal GET response for this test instead of forcing rendered classes.
+    let requestedTheme: 'light' | 'dark' = 'light';
+    await context.route(url => url.pathname === '/api/user-visual-preference', async route => {
+      expect(route.request().method()).toBe('GET');
+      await route.fulfill({ json: { configured: true, revision: 1, theme_mode: requestedTheme } });
+    });
     for (const theme of ['light', 'dark'] as const) {
+      requestedTheme = theme;
       await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
+      await page.evaluate(chosenTheme => localStorage.setItem('theme', chosenTheme), theme);
       await page.goto(`/${dataset}?view=card&sort_column=__newest&sort_order=DESC`, { waitUntil: 'domcontentloaded' });
       await waitForActiveFilterbarLayout(page);
       // Product source: translation_handler.js:403 sets html.lang in translatePage.
       await expect(page.locator('html')).toHaveAttribute('lang', 'fi');
+      await expect(page.locator('body')).toHaveClass(new RegExp(`${theme}-mode`));
       // Product source: translation_handler.js:316-329 caches the exact served
       // /api/translations responses used by the page, including fixture labels.
       // Existing installations keep authored copy; migration defaults are not
@@ -128,10 +139,6 @@ test('Finnish sort/count/add-row and empty date stay translated in cards and art
         }
         expect(fi[key], `${key} must differ from English on the Finnish page`).not.toBe(en[key]);
       }
-      await page.evaluate(theme => {
-        document.body.classList.remove('light-mode', 'dark-mode', 'system-mode');
-        document.body.classList.add(`${theme}-mode`);
-      }, theme);
       // Product source: dataset_view_printer.js:478 names the controls host;
       // active_filter_tag_printer.js:37 marks its count mirror. The two-row
       // label uses results_count_plural (results_count_printer.js:113).
@@ -189,10 +196,17 @@ test('Finnish sort/count/add-row and empty date stay translated in cards and art
       // Product source: card_element_builder.js:46 supplies the clickable header
       // used by openBigCard; row_article_opener.js:176 marks big-card-container.
       const listUrl = page.url();
-      expect(await openBigCard(page), 'The fixture card must open its article').toBe(true);
+      expect(await openBigCard(page, dataset), 'The fixture card must open its article').toBe(true);
+      const article = page.locator(`#${dataset}_article_view_container:visible [data-testid="big-card-container"]:visible`);
+      await expect(article).toHaveCount(1);
+      // Details are a normally collapsed disclosure. Open the real header
+      // before asserting its contents; retain every empty-value/text oracle.
+      await openArticleDisclosure(page, 'details');
+      await expect(article.locator('[data-article-disclosure-key="details"]'))
+        .toHaveAttribute('data-disclosure-state', 'expanded');
       // Product source: row_article_ui_handler.js:112-118 creates two_line_value,
       // data-column and the same empty-value printer for the article date.
-      const articleDate = page.getByTestId('big-card-container').locator('.two_line_value[data-column="expiry"]');
+      const articleDate = article.locator('.two_line_value[data-column="expiry"]');
       await expect(articleDate).toHaveCount(1);
       await expect(articleDate).toBeVisible();
       await expect(articleDate).toHaveText('—');
@@ -200,6 +214,7 @@ test('Finnish sort/count/add-row and empty date stay translated in cards and art
       await expect(articleDate).not.toHaveAttribute('title', en.unknown);
       await expect(articleDate).toHaveAttribute('aria-label', fi.unknown);
       await expect(articleDate).not.toHaveAttribute('aria-label', en.unknown);
+      await expect(page.locator('body')).toHaveClass(new RegExp(`${theme}-mode`));
       // Phone chrome deliberately hides both close buttons: shared_topbar_visibility_controller.js:
       // 102,115-117 and cards_big.css:338-340. Opening this card pushes a history
       // entry (row_article_opener.js:532-545); browser Back restores the listing

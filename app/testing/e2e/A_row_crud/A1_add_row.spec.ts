@@ -4,6 +4,7 @@
  * Tests add-row form: opens and closes without modifying data.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { firstVisibleByTestId, navigateToDataset, openAddRowForm, waitForDataLoaded } from '../helpers/navigation';
@@ -17,8 +18,8 @@ test.describe('A1 — Add Row', () => {
 
   test.beforeEach(async ({ page }) => {
     await login(page, credentials);
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
   });
 
   test('opens add-row form and closes it', async ({ page }) => {

@@ -80,6 +80,18 @@ func fmtUID(uid int) string { return fmt.Sprint(uid) }
 func TestDatasetAppearancePostgresAdminAndGenericCompatibilityWriters(t *testing.T) {
 	db, uid := datasetAppearanceFixture(t)
 	registerAppearanceTestColumns(t)
+	// This request edits administrator metadata. Keep the fixture's reader42
+	// ordinary and give only this request an account meeting the canonical rule.
+	const adminID = 1042
+	frontPageExec(t, db, `INSERT INTO system_users(id,username,enabled,admin_access_allowed,main_group_id)
+        VALUES(1042,'appearance_fixture_admin',true,true,1);
+        INSERT INTO system_user_group_memberships(user_id,group_id) VALUES(1042,1);`)
+	if role, err := backend.ResolveUserRole(adminID); err != nil || role != "admin" {
+		t.Fatal("appearance fixture administrator did not meet the canonical rule", role, err)
+	}
+	if role, err := backend.ResolveUserRole(42); err != nil || role != "basic" {
+		t.Fatal("appearance fixture reader must remain ordinary", role, err)
+	}
 	// Generic registry writes retain the runtime grant boundary used by all metadata edits.
 	for label, key := range map[string]string{"basic": "DB_BASIC_USER", "guest": "DB_GUEST_USER", "readonly": "DB_READONLY_USER", "confidential": "DB_CONFIDENTIAL_USER"} {
 		name := "wl160_" + label + "_runtime"
@@ -116,7 +128,7 @@ func TestDatasetAppearancePostgresAdminAndGenericCompatibilityWriters(t *testing
 	}
 	body, _ = json.Marshal(map[string]any{"id": registryID, "column": "card_style_variant", "value": "standard", "shared_version": current.SharedVersion, "version": current.Version})
 	lazy = dbutils.NewLazyTx(db)
-	r = frontPageSessionRequest(t, 42, "admin", "POST", "/api/update-row?dataset=system_db_tables")
+	r = frontPageSessionRequest(t, adminID, "admin", "POST", "/api/update-row?dataset=system_db_tables")
 	r.Body = ioBody(string(body))
 	r = r.WithContext(dbutils.SetLazyTx(r.Context(), lazy))
 	w = httptest.NewRecorder()

@@ -2,7 +2,8 @@
 // Verifies rendered sort order and the scoped, persistent sorting defaults.
 // Connects native dropdown interactions with listing and settings API evidence.
 // Keeps timestamp fixtures within the platform-managed create contract.
-import { test, expect } from '@playwright/test';
+import { test } from '../helpers/owned-listing-fixture';
+import { expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
 import { switchToView } from '../helpers/view-switch';
@@ -12,6 +13,8 @@ import {
   dropTempDataset,
   openTempDataset,
 } from '../helpers/temp-dataset';
+
+test.use({ ownedListingRowCount: 8 });
 
 test.describe('FX — Sort Dropdown', () => {
   let credentials: TestCredentials;
@@ -25,16 +28,24 @@ test.describe('FX — Sort Dropdown', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`Newest and Oldest show their primary headers in ${theme} theme`, async ({ page }) => {
+    test(`Newest and Oldest show their primary headers in ${theme} theme`, async ({ page, context, ownedListingDataset }) => {
       // Opposite OS preference proves the application's explicit theme wins.
       await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
-      await page.evaluate((chosenTheme) => {
-        document.body.classList.remove('light-mode', 'dark-mode');
-        document.body.classList.add(`${chosenTheme}-mode`);
+      // The account preference is authoritative after login. Supply its normal
+      // GET response without writing shared settings or forcing rendered classes.
+      await context.route(url => url.pathname === '/api/user-visual-preference', async route => {
+        expect(route.request().method()).toBe('GET');
+        await route.fulfill({ json: { configured: true, revision: 1, theme_mode: theme } });
+      });
+      await context.addInitScript(chosenTheme => {
+        localStorage.setItem('theme', chosenTheme);
       }, theme);
-      await navigateToDataset(page, 'app_service_catalog');
-      await waitForDataLoaded(page, 'app_service_catalog');
+      // Establish the requested theme on a normal entry before measurements;
+      // the Newest-to-Oldest proof below never reloads to repair its rendering.
+      await openTempDataset(page, ownedListingDataset, 'table');
+      await waitForDataLoaded(page, ownedListingDataset);
       await switchToView(page, "table");
+      await expect(page.locator('body')).toHaveClass(new RegExp(`${theme}-mode`));
 
       const sortBtn = page.locator('[data-testid="sort-dropdown-trigger"]:visible').first();
       await expect(sortBtn).toBeVisible({ timeout: 5000 });
@@ -47,7 +58,7 @@ test.describe('FX — Sort Dropdown', () => {
       const sortedResponsePromise = page.waitForResponse((response) => {
         const url = new URL(response.url());
         return url.pathname === '/api/get-results'
-          && url.searchParams.get('dataset') === 'app_service_catalog'
+          && url.searchParams.get('dataset') === ownedListingDataset
           && url.searchParams.get('sort_column') === '__newest'
           && url.searchParams.get('sort_order') === 'DESC'
           && Number(url.searchParams.get('offset') || 0) === 0;
@@ -63,7 +74,7 @@ test.describe('FX — Sort Dropdown', () => {
         effective_sort: { column: string; direction: string } | null;
       };
       expect(effectiveSort).toEqual({ column: 'created', direction: 'DESC' });
-      const table = page.locator('#app_service_catalog_table');
+      const table = page.locator(("#" + ownedListingDataset + "_table"));
       const primaryIndicator = table.getByTestId(`column-sort-${effectiveSort!.column}`);
       const primaryHeader = table.getByTestId(`column-header-${effectiveSort!.column}`);
       await expect(primaryIndicator).toHaveText('▼');
@@ -95,7 +106,7 @@ test.describe('FX — Sort Dropdown', () => {
       });
       expect(data.map((row) => row.id)).toEqual(expectedRows.map((row) => row.id));
       const rows = page.locator(
-        '#app_service_catalog_table_view_container [data-testid="dataset-view-table"] tbody tr',
+        ("#" + ownedListingDataset + "_table_view_container [data-testid=\"dataset-view-table\"] tbody tr"),
       );
       await expect(rows.first()).toBeVisible({ timeout: 10000 });
       await expect.poll(
@@ -111,7 +122,7 @@ test.describe('FX — Sort Dropdown', () => {
       const oldestResponsePromise = page.waitForResponse((response) => {
         const url = new URL(response.url());
         return url.pathname === '/api/get-results'
-          && url.searchParams.get('dataset') === 'app_service_catalog'
+          && url.searchParams.get('dataset') === ownedListingDataset
           && url.searchParams.get('sort_column') === '__newest'
           && url.searchParams.get('sort_order') === 'ASC'
           && Number(url.searchParams.get('offset') || 0) === 0;
@@ -143,10 +154,10 @@ test.describe('FX — Sort Dropdown', () => {
     });
   }
 
-  test('admin can open the scoped default action without changing the saved default', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
-    const defaultUrl = '/api/dataset-sort-default?dataset=app_service_catalog';
+  test('admin can open the scoped default action without changing the saved default', async ({ page, ownedListingDataset }) => {
+    await navigateToDataset(page, ownedListingDataset);
+    await waitForDataLoaded(page, ownedListingDataset);
+    const defaultUrl = ("/api/dataset-sort-default?dataset=" + ownedListingDataset);
     const beforeResponse = await page.request.get(defaultUrl);
     expect(beforeResponse.ok()).toBe(true);
     const savedDefault = await beforeResponse.json();

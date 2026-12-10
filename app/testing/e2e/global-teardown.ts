@@ -161,9 +161,9 @@ async function globalTeardown(config: FullConfig) {
         ...registeredArtifacts.filter(artifact => artifact.kind === 'dataset').map(artifact => artifact.name),
       ]));
       status = 'incomplete: dataset column history read failed';
-      const columnsByDataset = readRecordedDatasetColumns(runDirectory, artifactRun.runId, ownDatasetNames);
+      let columnsByDataset = readRecordedDatasetColumns(runDirectory, artifactRun.runId, ownDatasetNames);
       status = 'incomplete: pre-drop column-key source history read failed';
-      const preDropSources = readRecordedColumnKeySources(runDirectory, artifactRun.runId, ownDatasetNames, columnsByDataset);
+      let preDropSources = readRecordedColumnKeySources(runDirectory, artifactRun.runId, ownDatasetNames, columnsByDataset);
 
       const releasedArtifacts = new Set<string>();
       const releaseConfirmedArtifact = (artifact: RegisteredTestArtifact) => {
@@ -208,6 +208,14 @@ async function globalTeardown(config: FullConfig) {
           `folders=${cleanupSummary.remainingFolderNames.join(', ') || 'none'}`,
         );
       }
+
+      // The global cleanup wrapper also records still-live confirmed datasets
+      // whose per-test cleanup was interrupted. Consume those immutable reads,
+      // retaining the earlier validation before any cleanup could mutate data.
+      status = 'incomplete: dataset column history read failed';
+      columnsByDataset = readRecordedDatasetColumns(runDirectory, artifactRun.runId, ownDatasetNames);
+      status = 'incomplete: pre-drop column-key source history read failed';
+      preDropSources = readRecordedColumnKeySources(runDirectory, artifactRun.runId, ownDatasetNames, columnsByDataset);
 
       status = 'incomplete: language-key inventory read failed';
       const langKeyInventory = await readLangKeyInventoryWithStorageState(baseURL, AUTH_FILE);

@@ -5,6 +5,7 @@
  * Verifies that a visible search input is available after opening panel.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -21,7 +22,7 @@ test.describe('E5 — Search Panel', () => {
   });
 
   test('search panel contains search input', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
     const searchToggle = page.locator('[data-testid="filterbar-toggle"]').first();
 

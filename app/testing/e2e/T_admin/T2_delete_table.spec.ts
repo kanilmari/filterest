@@ -5,6 +5,7 @@
  * Uses sidebar evaluate() pattern for fixed-position admin tree navigation.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { openAdminTreeButton } from '../helpers/admin-navigation';
@@ -105,10 +106,10 @@ test.describe('Dataset Deletion Handling', () => {
       timeout: 15000,
     });
 
-    // Safety check — should not be on app_service_catalog
+    // Safety check — should not be on palvelukatalogi
     const currentUrl = page.url();
-    if (currentUrl.includes('app_service_catalog')) {
-      throw new Error('SAFETY ABORT: Attempting to delete app_service_catalog!');
+    if (currentUrl.includes(PUBLIC_SERVICE_CATALOG)) {
+      throw new Error(("SAFETY ABORT: Attempting to delete " + PUBLIC_SERVICE_CATALOG + "!"));
     }
 
     // 5. Delete the table through the stable toolbar/modal anchors. The panel

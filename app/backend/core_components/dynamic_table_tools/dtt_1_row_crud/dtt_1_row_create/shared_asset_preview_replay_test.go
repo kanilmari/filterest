@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dbutils"
 	dtt_1_row_delete "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_delete"
 	dtt_1_row_update "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_update"
@@ -103,6 +104,14 @@ func replayDisposableDB(t *testing.T) *sql.DB {
 	}
 	replayExec(t, db, `INSERT INTO system_foreign_key_relations_1_m VALUES (659, 118, 117, 'system_about_id', 'id', $1)`, string(specs))
 	administratorruletest.Install(t, db)
+	// The signed-in administrator claim must use the real rule on this fixture,
+	// not a nil process pool that silently downgrades the request to basic.
+	previousRoleDB := backend.DbReaderOnly
+	backend.DbReaderOnly = db
+	t.Cleanup(func() { backend.DbReaderOnly = previousRoleDB })
+	if role, err := backend.ResolveUserRole(2); err != nil || role != "admin" {
+		t.Fatalf("fixture administrator role = %q, error = %v", role, err)
+	}
 	return db
 }
 
@@ -306,7 +315,7 @@ func replayUpdate(t *testing.T, db *sql.DB, databaseRole string, body string) {
 // deleting the upload then cleared it, although 117_4_4.jpg stayed on disk. Under the
 // one card picture rule (K120) the upload no longer replaces the row's picture at all;
 // only a primary mark does, and then the old picture is kept as the first gallery row.
-func TestDisposableReplayUploadThenDeleteKeepsTheOnlyPreviewPicture(t *testing.T) {
+func TestDisposableReplayUploadThenDeleteKeepsTheOnlyPreviewPicturePostgres(t *testing.T) {
 	db := replayDisposableDB(t)
 	paths := replayStorage(t)
 	replayExec(t, db, `INSERT INTO system_about VALUES (4, '117_4_4.jpg')`)
@@ -355,7 +364,7 @@ func TestDisposableReplayUploadThenDeleteKeepsTheOnlyPreviewPicture(t *testing.T
 	}
 }
 
-func TestDisposableReplayUploadToParentWithPicturesKeepsTheGallerysFirst(t *testing.T) {
+func TestDisposableReplayUploadToParentWithPicturesKeepsTheGallerysFirstPostgres(t *testing.T) {
 	db := replayDisposableDB(t)
 	paths := replayStorage(t)
 	replayExec(t, db, `INSERT INTO system_about VALUES (12, '117_12_3.jpg')`)
@@ -371,7 +380,7 @@ func TestDisposableReplayUploadToParentWithPicturesKeepsTheGallerysFirst(t *test
 	}
 }
 
-func TestDisposableReplayRowEditRefreshesThePreviewOfEveryAffectedParent(t *testing.T) {
+func TestDisposableReplayRowEditRefreshesThePreviewOfEveryAffectedParentPostgres(t *testing.T) {
 	db := replayDisposableDB(t)
 	paths := replayStorage(t)
 	replayExec(t, db, `INSERT INTO system_about VALUES (20, '117_20_1.png'), (21, NULL)`)
@@ -399,7 +408,7 @@ func TestDisposableReplayRowEditRefreshesThePreviewOfEveryAffectedParent(t *test
 
 // Marking a picture primary needs no right to insert gallery rows: without it the
 // edit still succeeds and the only-copy preview simply stays.
-func TestDisposableReplayMarkPrimaryWithoutInsertRightKeepsPreview(t *testing.T) {
+func TestDisposableReplayMarkPrimaryWithoutInsertRightKeepsPreviewPostgres(t *testing.T) {
 	db := replayDisposableDB(t)
 	paths := replayStorage(t)
 	replayExec(t, db, `INSERT INTO system_about VALUES (30, '117_30_5.jpg')`)
@@ -408,8 +417,20 @@ func TestDisposableReplayMarkPrimaryWithoutInsertRightKeepsPreview(t *testing.T)
 	replayExec(t, db, `CREATE ROLE gallery_editor`)
 	replayExec(t, db, `GRANT SELECT ON system_db_tables, system_row_actor_columns, system_column_details, system_foreign_key_relations_1_m TO gallery_editor`)
 	replayExec(t, db, `GRANT SELECT, UPDATE, DELETE ON system_about, system_about_assets TO gallery_editor`)
+	assertNoInsert := func(stage string) {
+		t.Helper()
+		var allowed bool
+		if err := db.QueryRow(`SELECT has_table_privilege('gallery_editor', 'public.system_about_assets', 'INSERT')`).Scan(&allowed); err != nil {
+			t.Fatal(err)
+		}
+		if allowed {
+			t.Fatalf("%s: physical gallery_editor role unexpectedly has INSERT", stage)
+		}
+	}
+	assertNoInsert("before update")
 
 	replayUpdate(t, db, "gallery_editor", `{"id":301,"column":"is_primary","value":true}`)
+	assertNoInsert("after update")
 	if got := replayPreview(t, db, 30); got != "117_30_5.jpg" {
 		t.Fatalf("preview = %q, want the untouched only copy", got)
 	}

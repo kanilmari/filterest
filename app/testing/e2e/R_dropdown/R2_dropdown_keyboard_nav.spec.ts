@@ -1,3 +1,4 @@
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -14,8 +15,8 @@ test.describe('R2 — Dropdown Keyboard Navigation', () => {
   });
 
   test('dropdown supports keyboard navigation', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     const triggerManagementButton = page.locator('[data-testid="admin-tree-btn-add_notification_trigger"]');
     await expect(triggerManagementButton).toHaveCount(1, { timeout: 5000 });

@@ -4,6 +4,7 @@
  * Tests card checkbox selection in card view.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -18,8 +19,8 @@ test.describe('A6 — Select Card', () => {
 
   test.beforeEach(async ({ page }) => {
     await login(page, credentials);
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
   });
 
   test('card checkbox selects the card', async ({ page }) => {
@@ -27,9 +28,9 @@ test.describe('A6 — Select Card', () => {
     await switchToView(page, 'card');
 
     // Wait for cards to render
-    await page.waitForSelector('[data-testid="card-item"]', { timeout: 10000 });
+    await page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
-    const firstCard = page.locator('[data-testid="card-item"]').first();
+    const firstCard = page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]').first();
     await expect(firstCard).toBeVisible({ timeout: 5000 });
 
     const cardCheckbox = firstCard.locator('[data-testid="card-select-checkbox"]');

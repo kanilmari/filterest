@@ -2,6 +2,7 @@
 // Measures phone toolbar order, clipping, focus and the unchanged desktop cascade.
 // Run WO37_PROBE_PHASE=before/after on the respective native checkout, --workers=1.
 // Records CSS pixels, hero/search/bar geometry and screenshots under test-results.
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import { assertPhoneHeroSpacing, measurePhoneHeroSpacing } from '../helpers/phon
 import { installHomePolicy, openHomeProbeDataset, captureHomeProbe, probePhase } from '../helpers/home-policy-fixture';
 
 async function measure(page: Page) {
-  return page.locator('#app_service_catalog_tab_parts_container').evaluate(element => {
+  return page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container")).evaluate(element => {
     const hero = element.querySelector('.filterbar-inline-hero')!;
     const scroller = hero.closest('.scrollable_content')!;
     const bar = element.querySelector('.dataset-shared-topbar')!;
@@ -113,7 +114,7 @@ for (const width of [320, 375, 390, 700]) for (const theme of ['light', 'dark'] 
     const sample = await phoneControls(page);
     await info.attach(`${probePhase}-phone-control-boxes`, { body: JSON.stringify(sample, null, 2), contentType: 'application/json' });
     await info.attach(`${probePhase}-phone-hero-gaps`, {
-      body: JSON.stringify(await (probePhase === 'before' ? measurePhoneHeroSpacing : assertPhoneHeroSpacing)(page, 'app_service_catalog'), null, 2),
+      body: JSON.stringify(await (probePhase === 'before' ? measurePhoneHeroSpacing : assertPhoneHeroSpacing)(page, PUBLIC_SERVICE_CATALOG), null, 2),
       contentType: 'application/json',
     });
     if (probePhase === 'before') return;
@@ -184,8 +185,8 @@ for (const width of [1440, 1920]) for (const theme of ['light', 'dark'] as const
     await installHomePolicy(context, theme);
     await openHomeProbeDataset(page, false);
     await page.evaluate(() => document.fonts.ready);
-    const styles = await page.evaluate(() => {
-      const nodes = [...document.querySelectorAll('#app_service_catalog_tab_parts_container :is(.top-nav-home-button, '
+    const styles = await page.evaluate((fixtureDataset) => {
+      const nodes = [...document.querySelectorAll(("#" + fixtureDataset + "_tab_parts_container :is(.top-nav-home-button, ")
         + '.dataset-shared-topbar__inner, .dataset-shared-topbar__slot--start, .dataset-shared-topbar__menu-slot, '
         + '.dataset-shared-topbar__menu-button, .dataset-shared-topbar__site-identity, .filterbar-inline-hero, '
         + '.filter-content-inner, .morphing-header, .morphing-title, .morphing-subtitle, '
@@ -212,7 +213,7 @@ for (const width of [1440, 1920]) for (const theme of ['light', 'dark'] as const
         }
         return { before, after: snapshot(), phoneRules: media.length };
       } finally { media.forEach(({ rule, text }) => { rule.media.mediaText = text; }); }
-    });
+    }, PUBLIC_SERVICE_CATALOG);
     expect(styles.before.length).toBeGreaterThan(0); expect(styles.phoneRules).toBeGreaterThan(0);
     expect(styles.after).toEqual(styles.before);
     const name = `desktop-${width}-${theme}.json`;
@@ -238,7 +239,7 @@ for (const [portraitWidth, portraitHeight] of [[390, 844], [412, 915], [430, 932
       for (const enabled of [false, true]) for (const menuOpen of [false, true]) {
         policy.enabled = enabled;
         await openHomeProbeDataset(page, menuOpen);
-        const parts = page.locator('#app_service_catalog_tab_parts_container');
+        const parts = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container"));
         await expect.poll(async () => {
           const sample = await measure(page);
           return sample.heroVisible && sample.actualBar === sample.expectedBar

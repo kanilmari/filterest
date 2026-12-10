@@ -1,3 +1,4 @@
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -15,10 +16,10 @@ test.describe('P1 — Copy Cells', () => {
   });
 
   test('cells can be selected for copying', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, "table");
-    const cell = page.locator('table tbody tr:first-child td').nth(1);
+    const cell = page.locator(`#${PUBLIC_SERVICE_CATALOG}_table_view_container:visible`).locator('table tbody tr:first-child td').nth(1);
     await expect(cell).toBeVisible({ timeout: 10000 });
     // Valitse solualue
     await cell.click();

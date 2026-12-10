@@ -4,6 +4,7 @@
  * Verifies add-row form opens and renders input controls.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, openAddRowForm, waitForDataLoaded } from '../helpers/navigation';
@@ -20,8 +21,8 @@ test.describe('H1 — Form Fields', () => {
   });
 
   test('form renders different field types', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     await openAddRowForm(page);
 

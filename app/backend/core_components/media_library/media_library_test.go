@@ -234,7 +234,7 @@ SELECT setval(pg_get_serial_sequence('specimen_media','id'),10);
 
 // This real-PG test covers the supported ordinary dataset. It intentionally
 // refuses every row-dependent policy instead of emulating a broader ACL engine.
-func TestDisposableAttachReadRepeatDetachRevocationAndRollback(t *testing.T) {
+func TestDisposableAttachReadRepeatDetachRevocationAndRollbackPostgres(t *testing.T) {
 	db := disposableDB(t)
 	execSQL := func(sql string, args ...interface{}) {
 		t.Helper()
@@ -408,7 +408,7 @@ func TestDisposableAttachReadRepeatDetachRevocationAndRollback(t *testing.T) {
 // A parent whose preview is the only reference to its own stored picture keeps
 // that picture as a gallery row through Attach, gets it back as the preview on
 // Detach, and a parent without a preview returns to having none.
-func TestDisposableAttachDetachKeepsAnOnlyCopyPreview(t *testing.T) {
+func TestDisposableAttachDetachKeepsAnOnlyCopyPreviewPostgres(t *testing.T) {
 	db := disposableDB(t)
 	execSQL := func(sql string, args ...interface{}) {
 		t.Helper()

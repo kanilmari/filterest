@@ -6,28 +6,84 @@
 package otp
 
 import (
+	"context"
 	"database/sql"
-	backend "easelect/backend/core_components"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	backend "easelect/backend/core_components"
 	_ "github.com/lib/pq"
 )
 
-func openDisposableOTPIntegrationDB(t *testing.T) *sql.DB {
+func openDisposableOTPIntegrationDB(t *testing.T) (*sql.DB, string) {
 	t.Helper()
-	dsn := strings.TrimSpace(os.Getenv("EASELECT_OTP_INTEGRATION_DSN"))
-	if dsn == "" {
-		t.Skip("EASELECT_OTP_INTEGRATION_DSN is not set")
+	if os.Getenv("FILTEREST_TEST_DISPOSABLE_POSTGRES") != "1" {
+		t.Skip("set FILTEREST_TEST_DISPOSABLE_POSTGRES=1 for the owned OTP PostgreSQL fixture")
 	}
+	// Follow the account/bootstrapped-startup fixtures: create our own private
+	// Unix-only cluster, never accept an installation or caller-supplied DSN.
+	bin := os.Getenv("PG_TEST_BIN")
+	if bin == "" {
+		bin = "/usr/lib/postgresql/16/bin"
+	}
+	root := t.TempDir()
+	data, socket := filepath.Join(root, "pgdata"), filepath.Join(root, "socket")
+	if err := os.Mkdir(socket, 0700); err != nil {
+		t.Fatal(err)
+	}
+	run := func(name string, args ...string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		output, err := exec.CommandContext(ctx, filepath.Join(bin, name), args...).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%s: %w: %s", name, err, output)
+		}
+		return nil
+	}
+	if err := run("initdb", "-D", data, "-A", "trust", "-U", "otp_fixture_owner", "--no-locale", "--encoding=UTF8"); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := os.Stat(filepath.Join(data, "postmaster.pid")); os.IsNotExist(err) {
+			return
+		}
+		if err := run("pg_ctl", "-D", data, "-m", "immediate", "-w", "stop"); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := run("pg_ctl", "-D", data, "-l", filepath.Join(root, "postgres.log"), "-o", "-h '' -k '"+socket+"' -p 15471", "-w", "start"); err != nil {
+		t.Fatal(err)
+	}
+	ownerDSN := fmt.Sprintf("host=%s port=15471 user=otp_fixture_owner dbname=postgres sslmode=disable connect_timeout=5 statement_timeout=10000 lock_timeout=5000", socket)
+	owner, err := sql.Open("postgres", ownerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close()
+	if _, err := owner.Exec(`CREATE DATABASE otp_disposable`); err != nil {
+		t.Fatal(err)
+	}
+	dsn := strings.Replace(ownerDSN, "dbname=postgres", "dbname=otp_disposable", 1)
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		t.Fatalf("open disposable OTP database: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
+	for _, name := range []string{"schema.sql", "seed_data.sql"} {
+		body, err := os.ReadFile(filepath.Join("..", "..", "..", "server_tools", "public_bootstrap", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(string(body)); err != nil {
+			t.Fatalf("bootstrap %s: %v", name, err)
+		}
+	}
 
 	var databaseName string
 	if err := db.QueryRow(`SELECT current_database()`).Scan(&databaseName); err != nil {
@@ -48,11 +104,11 @@ func openDisposableOTPIntegrationDB(t *testing.T) *sql.DB {
 	if !sibling || !overwrite {
 		t.Fatal("refusing OTP integration mutations without Filterest disposable lifecycle guards")
 	}
-	return db
+	return db, dsn
 }
 
 func TestOTPPostgresAtomicityAndPersistence(t *testing.T) {
-	db := openDisposableOTPIntegrationDB(t)
+	db, dsn := openDisposableOTPIntegrationDB(t)
 	original := backend.DbConfidential
 	backend.DbConfidential = db
 	t.Cleanup(func() { backend.DbConfidential = original })
@@ -188,7 +244,7 @@ func TestOTPPostgresAtomicityAndPersistence(t *testing.T) {
 			t.Fatalf("allowed send reservations = %d, want 3", allowed)
 		}
 
-		secondHandle, err := sql.Open("postgres", os.Getenv("EASELECT_OTP_INTEGRATION_DSN"))
+		secondHandle, err := sql.Open("postgres", dsn)
 		if err != nil {
 			t.Fatalf("open second database handle: %v", err)
 		}

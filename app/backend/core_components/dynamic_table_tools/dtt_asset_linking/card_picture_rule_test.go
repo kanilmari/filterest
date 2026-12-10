@@ -51,7 +51,7 @@ func TestClassifyCardPictureNamesEveryKindOfCurrentPicture(t *testing.T) {
 	}
 }
 
-func TestDisposableAnUploadBecomesTheCardPictureOnlyWhenTheRowHasNone(t *testing.T) {
+func TestDisposableAnUploadBecomesTheCardPictureOnlyWhenTheRowHasNonePostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t)
@@ -86,7 +86,7 @@ func TestDisposableAnUploadBecomesTheCardPictureOnlyWhenTheRowHasNone(t *testing
 	applyAgain(t, db, 3)
 }
 
-func TestDisposablePrimaryWinsAndAKeptPictureStays(t *testing.T) {
+func TestDisposablePrimaryWinsAndAKeptPictureStaysPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t, "117/5/original/117_5_9.jpg")
@@ -139,7 +139,7 @@ func TestDisposablePrimaryWinsAndAKeptPictureStays(t *testing.T) {
 	}
 }
 
-func TestDisposableAnAdoptablePictureIsKeptFirstAndComesBack(t *testing.T) {
+func TestDisposableAnAdoptablePictureIsKeptFirstAndComesBackPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t, "117/4/original/117_4_4.jpg", "117/4/300/117_4_4.jpg")
@@ -180,7 +180,7 @@ func TestDisposableAnAdoptablePictureIsKeptFirstAndComesBack(t *testing.T) {
 	}
 }
 
-func TestDisposableBrokenAndUncheckablePictures(t *testing.T) {
+func TestDisposableBrokenAndUncheckablePicturesPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	useCardPictureFileStates(t, nil, []string{"117/2/original/117_2_4.jpg"})
@@ -196,7 +196,7 @@ func TestDisposableBrokenAndUncheckablePictures(t *testing.T) {
 	}
 }
 
-func TestDisposableSeveralFilesKeepTheirListOrder(t *testing.T) {
+func TestDisposableSeveralFilesKeepTheirListOrderPostgres(t *testing.T) {
 	for _, order := range [][]string{{"117_7_1.png", "117_7_2.png"}, {"117_7_2.png", "117_7_1.png"}} {
 		t.Run(order[0], func(t *testing.T) {
 			db := previewTestDB(t)
@@ -231,7 +231,7 @@ func TestDisposableSeveralFilesKeepTheirListOrder(t *testing.T) {
 	}
 }
 
-func TestDisposableAnOlderPictureRelationFollowsTheRule(t *testing.T) {
+func TestDisposableAnOlderPictureRelationFollowsTheRulePostgres(t *testing.T) {
 	db := previewTestDB(t)
 	if _, err := db.Exec(`
 		CREATE TABLE system_db_tables(table_uid bigint PRIMARY KEY, table_name text, schema_name text);
@@ -278,7 +278,7 @@ func TestDisposableAnOlderPictureRelationFollowsTheRule(t *testing.T) {
 
 // A role that may change gallery rows but not insert them still completes its work;
 // a picture that would need keeping simply stays where it is.
-func TestDisposableWithoutInsertRightThePictureStaysAndTheWorkSucceeds(t *testing.T) {
+func TestDisposableWithoutInsertRightThePictureStaysAndTheWorkSucceedsPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t, "117/4/original/117_4_4.jpg")

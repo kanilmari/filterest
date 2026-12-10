@@ -6,6 +6,7 @@
  * Keeps hidden tools from silently skipping the confirmation proof.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, setFirstVisibleCheckbox, waitForDataLoaded } from '../helpers/navigation';
@@ -24,14 +25,14 @@ test.describe('J3 — Confirm Dialog', () => {
   });
 
   test('confirm dialog appears and can be cancelled', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'table');
-    const firstRow = page.locator('#app_service_catalog_table_view_container [data-testid="dataset-view-table"] tbody tr').first();
+    const firstRow = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_table_view_container [data-testid=\"dataset-view-table\"] tbody tr")).first();
     await expect(firstRow).toBeVisible({ timeout: 10000 });
     const checkbox = firstRow.getByTestId('row-select-checkbox');
     await expect(checkbox).toBeVisible({ timeout: 5000 });
-    await setFirstVisibleCheckbox(page, '#app_service_catalog_table_view_container [data-testid="row-select-checkbox"]');
+    await setFirstVisibleCheckbox(page, ("#" + PUBLIC_SERVICE_CATALOG + "_table_view_container [data-testid=\"row-select-checkbox\"]"));
     await expect(checkbox).toBeChecked();
 
     // Reveal both responsive panel and nested tools without saving their layout.

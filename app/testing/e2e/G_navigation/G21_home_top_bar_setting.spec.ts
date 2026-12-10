@@ -2,6 +2,7 @@
 // Proves the site-wide Home top-bar decision and the administrator toggle.
 // Uses response-only Home policy/settings writes, never the owner's stored settings.
 // Finally restores the simulated policy; context teardown removes every interception.
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { installHomePolicy, openHomeProbeDataset } from '../helpers/home-policy-fixture';
 import { ensureNavbarVisible } from '../helpers/navbar';
@@ -22,7 +23,7 @@ test('Home top-bar opt-in, phone exclusion and disabled admin toggle', async ({ 
       policy.enabled = true; policy.topBarHome = show;
       await page.setViewportSize({ width, height: 1000 });
       await openHomeProbeDataset(page, false);
-      const parts = page.locator('#app_service_catalog_tab_parts_container');
+      const parts = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container"));
       await expect(parts.locator('.top-nav-home-button')).toHaveCount(show && width > 700 ? 1 : 0);
       await expect(page.locator('#navbarFrontPage a')).toHaveAttribute('href', '/');
       if (width <= 700) {

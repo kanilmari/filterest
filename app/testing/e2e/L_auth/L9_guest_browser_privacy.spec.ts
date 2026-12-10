@@ -2,6 +2,7 @@
 // Proves guest browsing has no browser bindings and signed-in replay detection survives.
 // Uses owned API datasets/media, fresh sign-ins and response-only Home/fence policy.
 // Never changes login_to_browse or reads credentials outside loadCredentials().
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import { login, loadCredentials, logout, readSessionInfo } from '../helpers/auth';
 import { openArticleDisclosure } from '../helpers/article-disclosures';
@@ -207,7 +208,7 @@ test.describe('L9 — Guest browser privacy', () => {
     page.on('request', request => { if (new URL(request.url()).pathname === checkPath) checks.push(request.url()); });
     // Authentication entry is the real public root exception on a fenced site.
     // Only auth-modes' response is fenced; no settings POST reaches the owner.
-    await page.goto('/?login-entry=1&redirect=%2Fapp_service_catalog', { waitUntil: 'domcontentloaded' });
+    await page.goto(("/?login-entry=1&redirect=%2F" + PUBLIC_SERVICE_CATALOG), { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('login-form')).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('login_required_for_browse'))).toBe('true');
     const csrf = await page.request.get('/api/csrf-token');

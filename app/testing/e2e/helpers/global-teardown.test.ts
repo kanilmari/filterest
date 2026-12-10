@@ -33,6 +33,7 @@ const registryMocks = vi.hoisted(() => ({
   getCurrentArtifactRun: vi.fn(),
   listRegisteredTestArtifacts: vi.fn(),
   resolveArtifactRegistryRoot: vi.fn(),
+  requireConfirmedTestArtifact: vi.fn(),
   unregisterTestArtifact: vi.fn(),
 }));
 
@@ -60,7 +61,9 @@ vi.mock('./test-artifact-cleanup', () => ({
 }));
 vi.mock('./test-artifact-run-registry', () => registryMocks);
 vi.mock('./storage-state-file', () => storageMocks);
-vi.mock('./lang-key-source-inventory', () => sourceMocks);
+vi.mock('./lang-key-source-inventory', async importOriginal => ({
+  ...await importOriginal<typeof import('./lang-key-source-inventory')>(), ...sourceMocks,
+}));
 vi.mock('./test-artifact-dataset-history', () => historyMocks);
 
 import globalTeardown from '../global-teardown';
@@ -83,6 +86,12 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   registryMocks.resolveArtifactRegistryRoot.mockReturnValue(path.join(AUTH_DIRECTORY, 'artifact-runs'));
+  registryMocks.requireConfirmedTestArtifact.mockImplementation((kind, name) => {
+    const artifact = registryMocks.listRegisteredTestArtifacts().find(item => item.kind === kind && item.name === name);
+    if (!artifact || artifact.status !== 'confirmed' || !Number.isSafeInteger(artifact.serverId) || artifact.serverId <= 0
+      || artifact.runId !== registryMocks.getCurrentArtifactRun()?.runId) throw new Error('Unconfirmed fixture ownership');
+    return artifact;
+  });
   registryMocks.unregisterTestArtifact.mockImplementation((kind, name) => {
     registryMocks.listRegisteredTestArtifacts.mockReturnValue(
       registryMocks.listRegisteredTestArtifacts().filter(artifact => artifact.kind !== kind || artifact.name !== name),
@@ -409,6 +418,8 @@ test('cleanup rejection reports incomplete, preserves ownership and propagates t
 test.each([false, true])('cleanup internal inventory failure is reported (empty registry: %s)', async (emptyRegistry) => {
   prepareOwnedRunWithKeyDrift(retainedKey);
   const { historyFile } = await prepareCompletedOwnershipHistory();
+  // The actual wrapper now reads the same persisted protection set as teardown.
+  fs.writeFileSync(BASELINE_FILE, JSON.stringify(cleanupMocks.validateSyntheticArtifactBaseline.getMockImplementation()!({})));
   if (emptyRegistry) registryMocks.listRegisteredTestArtifacts.mockReturnValue([]);
   const actual = await vi.importActual<typeof import('./test-artifact-cleanup')>('./test-artifact-cleanup');
   const api = fakeApi(emptyRegistry ? {} : { e2e_owned_dataset: { uid: 17 } });
@@ -416,6 +427,17 @@ test.each([false, true])('cleanup internal inventory failure is reported (empty 
   api.get.mockImplementation(async (url, options) => {
     // Exercise the real inventory reader in each cleanup branch, without sockets.
     if (url === '/api/translations?lang=en') return response(null);
+    if (url === '/api/card-visibility/e2e_owned_dataset') return response({ table_name: 'e2e_owned_dataset',
+      dataset_appearance: { dataset_uid: api.datasets.e2e_owned_dataset.uid }, columns: [{ column_name: 'id' }] });
+    const params = options?.params as Record<string, unknown> | undefined;
+    if (url === '/api/get-results' && params?.dataset === 'system_lang_keys') {
+      const key = String(params.lang_key_from);
+      const id = ['id', 'id_asc', 'id_desc', 'search_for_id'].indexOf(key) + 1;
+      return response({ row_count: id > 0 ? 1 : 0, data: id > 0 ? [{ id, lang_key: key }] : [] });
+    }
+    if (url === '/api/get-results' && params?.dataset === 'system_lang_key_sources') return response({ row_count: 1,
+      data: [{ id: 1, lang_key_id: params.lang_key_id_from,
+        source_type: 'column', source_high: 'e2e_owned_dataset', source_low: 'id' }] });
     return get(url, options);
   });
   const dispose = vi.fn().mockResolvedValue(undefined);

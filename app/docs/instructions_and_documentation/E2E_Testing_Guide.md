@@ -227,6 +227,24 @@ server, so signing out of the shared session leaves every later test and the
 global teardown with a refused session, and the teardown then cannot release
 the run record.
 
+### Upgrade effects and the ordinary test baseline
+
+An upgrade can legitimately add missing product translations during normal
+startup maintenance. Prove these effects separately from an ordinary browser
+run: retain the released version's immutable before-state, run the candidate's
+normal startup, and compare the exact permitted additions or fills against that
+state. Include both translation stores, stable identities, authored text and
+provenance, and the database version and migration ledger. Verify the served
+copy explicitly; readiness and `startup_maintenance_complete` alone do not
+prove that the intended text was filled successfully.
+
+After this upgrade-effect proof, capture the ordinary global-setup baseline
+once against the candidate after its maintenance has completed and the needed
+copy has been verified. Keep the released before-state as separate evidence.
+This is a new run, not a rewrite of the old baseline. Do not seed product copy
+from test code, exempt generic product keys from teardown, or relax the
+ordinary ownership and drift checks to accommodate an upgrade.
+
 The same global setup/teardown path owns an exclusive artifact-run registry and a complete pre-run baseline:
 
 - setup never deletes a dataset or folder merely because its name looks synthetic
@@ -235,6 +253,7 @@ The same global setup/teardown path owns an exclusive artifact-run registry and 
 - added language keys use exact generator shapes: dataset keys `D`, `D_front_page`, `add_row_D`, `search_for_D`, `search_slogan_D`, and actual recorded column keys `C`, `C_asc`, `C_desc`, `search_for_C`. Dataset-qualified keys must map to exactly one confirmed run dataset (including completed history); every counting source must belong to it, and empty post-drop evidence needs completed ownership. An `_assets` child needs separate ownership confirmation, explicitly or before its parent's drop through authenticated `/api/asset-linking/status?table=D` metadata linking the exact owned parent and child, with a stable child UID and recorded columns; its parent-reference column belongs to the child. Bare column keys, including C13's shared `parent_ref` and asset-child columns, require complete source inventories from the UID-checked metadata recorder before drops: at least one counting source, all exact recorded run-owned dataset/column pairs. Repeated captures preserve every observation in `dataset-column-key-sources`; identical captures are idempotent. Missing, empty or foreign pre-drop evidence fails even for one owner; current foreign sources still fail. The exact translations reference, `orphan` and `manual_crud` are bookkeeping. Reports name all evidenced bare-key datasets and columns. Baseline names never count as additions. No prefix or suffix grants ownership; missing/unavailable inventories, lookalikes, unrecorded columns, other additions and every removal fail; teardown never deletes language keys
 - all shared temp-dataset drop paths record exact managed-child ownership before deletion, including request-scoped cleanup and post-create compensation. Do not remove asset linkings in per-spec teardown first: the parent-drop API already removes managed children, and removing the linkings erases the attribution evidence. A test that deliberately tests relation removal records ownership before that test action; recorder failures propagate
 - the temp-dataset helper records creation columns immediately after confirming ownership, and reads current columns with a matching dataset UID before dropping a dataset, including managed asset children. Immutable column records survive drops in the run's `dataset-columns` directory. Tests adding columns should confirm the same dataset identity again with the new column names, or capture its current metadata with `recordTestDatasetColumnsFromRequest` before dropping it. Retention reports include `retainedOwnRunLangKeyEvidence` with each key's dataset, recorded column when applicable, ownership history and source-inventory explanation; failures clear accepted evidence and preserve unexplained additions/removals separately
+- interrupted tests may leave confirmed datasets before their per-test recorder runs. The default global cleanup captures their current columns and language-key sources with the same authenticated identity and exact live dataset UID before its first cleanup write. Teardown reads the durable evidence again after cleanup. This grants no authority over planned, unknown, replaced or foreign identities, and does not relax source attribution. Verify this path explicitly with `node server_tools/scripts/vitest_process_runner.mjs run testing/e2e/helpers/global-teardown-interrupted-ownership.test.ts` from `app/`, in addition to the mapped checks and browser regression; the relevant-check planner does not automatically dispatch helper Vitest files
 - teardown prints retained key counts and names, including zero, and writes `retainedOwnRunLangKeyCount` and `retainedOwnRunLangKeys` to `data/testing/e2e/lang-key-retention/<runId>.json` for nightly totals (under `FILTEREST_TEST_RUNTIME_ROOT` when overridden). The report and log include `status` (`complete` or `incomplete: <reason>`). Owned-run failures from preflight through finalization report incomplete with zero accepted keys. A finalization failure rewrites and re-logs the report once, moving earlier accepted keys to `unverifiedOwnRunLangKeys`; a failed rewrite is not retried and cannot replace the finalization error. Report-write/rewrite failures are the reporting boundary. An unreadable baseline reports empty key lists; source-read candidates stay unverified
 - teardown releases each active artifact entry as soon as cleanup confirms absence by its recorded stable identity, even if a later cleanup/inventory read or drift comparison fails. Deletion responses alone do not release entries; the dataset name and UID inventories, folder-id inventory, or group name/id and cascade checks must prove absence. Those confirmations reach teardown before the helper's language-key inventory read, so that read cannot strand proven cleanup. For an absent C17 group whose id was never known, the durable quarantine below replaces id-based proof. Other entries without confirmation remain for stale-run recovery. A failed sequence still keeps the completed ownership history and baseline for inspection; a secondary reporting failure cannot replace the original sequence failure
 - even a history-only run directory blocks startup. After cleanup has started and the report is written/logged, teardown copies an empty failed run's registry history and baseline to `data/testing/e2e/lang-key-retention/<runId>.evidence/` and releases its active run record. A preflight failure starts no cleanup, releases or archives nothing, and leaves the run record and all baseline/ownership evidence in place for inspection. The shared baseline stays until the next setup replaces it and does not block startup; its diagnostic copy survives that replacement. Success releases history and baseline after reporting, as before. A report-write failure keeps the run record and evidence for inspection
@@ -500,6 +519,40 @@ Use the explicit fallback paths only when fallback is the test's real intent:
 - `switchToView(page, viewMode, { allowMissing: true })` only when the test intentionally treats the view as optional and will handle that branch itself
 
 This prevents false-green tests that accidentally exercised the wrong dataset or stayed in the wrong view.
+
+After SPA navigation, bind card, header and cell lookups to the explicitly opened
+dataset and its active view. Other datasets intentionally remain mounted and
+hidden, so a page-global first element can describe a different table. Retain
+SPA/mounted-node proofs; scope portalled menus and editors to their own specific
+overlay when they live outside the dataset surface.
+
+Panel-state proofs establish their starting state with the normal visible controls: an account's shared filterbar memory can override a legacy per-dataset storage hint. For static geometry calibration, also await the maintained `waitForVisiblePageReady` finite-animation predicate after closing a panel; its hidden class alone does not settle the content-width transition. First-painted-frame probes keep sampling throughout that transition instead of waiting it away. Phone edge-to-edge measurements use the owning scrollport's client area while also checking that its outer box spans the viewport; a visible native vertical scrollbar owns its gutter.
+
+### Public Bootstrap Fixture Contracts
+
+Use `testing/e2e/helpers/public-bootstrap-fixture.ts` for public example dataset
+and field references. The helper checks dataset names and row minimums against
+the public bootstrap manifest; its unit test binds field roles to the schema and
+seed. The service catalogue is
+`palvelukatalogi`, with `palvelu` and `kuvaus`; documentation supplies a direct
+service reference and multiple source rows for tests that need those roles.
+Private installation names such as `app_service_catalog` are not portable
+browser defaults. Card presentation roles named `header` and `description`
+remain presentation roles, independently of the physical column names.
+
+Keep guest/basic-user read proofs on the public examples and their registered
+permissions. Sorting and overflow proofs need their own API-created multirow
+listing, rather than assuming a large pre-existing catalogue or weakening the
+count/scroll assertions for the one-row public seed. The shared owned-listing
+fixture uses normal creation, the numeric ownership registry and exact-identity
+cleanup, including after failures; it does not grant name-only deletion rights.
+
+Category and phone-toolbar proofs retain their documented dataset opt-ins. A
+wholly owned disposable installation may provision its own category vocabulary
+and memberships through the normal administrator API before the immutable suite
+baseline. A shared target supplies existing enabled categories; category creation
+has no matching delete API. Stock baseline, ownership and teardown checks remain
+in force for both kinds of target.
 
 ### 0.2 Prefer Temp Datasets For Isolated CRUD And Persistence Flows
 

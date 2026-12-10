@@ -31,6 +31,7 @@ MIGRATIONS = APP / "server_tools/migrations"
 SEED = MIGRATIONS / "20260929000001_seed_connect_two_fields_language_keys.sql"
 RELEASE = MIGRATIONS / "20260929000003_record_database_release_9_9_1.sql"
 DIMENSION_SEED = MIGRATIONS / "20260919000005_seed_dataset_form_dimension_language_keys.sql"
+JAPANESE_SEED = MIGRATIONS / "20261202001850_add_japanese_interface_language.sql"
 BOOTSTRAP = APP / "server_tools/public_bootstrap"
 PANEL = APP / "frontend/core_components/general_tables/dataset_form/dataset_foreign_keys_panel.js"
 # The column labels of the foreign-keys page, which sites hold from before the
@@ -196,9 +197,12 @@ def test_upgraded_site_ends_like_a_new_installation(site):
     untouched_before = _snapshot(site, f"keys.lang_key NOT IN ({_key_list(keys)})")
 
     _upgrade(site)
+    assert _snapshot(site, f"keys.lang_key NOT IN ({_key_list(keys)})") == untouched_before
+    # This compares with today's bootstrap, which also runs the later Japanese
+    # seed. Restore that normal step after the historical 9.9.1 seed here only.
+    site(JAPANESE_SEED.read_text())
 
     assert _state(site, keys) == fresh
-    assert _snapshot(site, f"keys.lang_key NOT IN ({_key_list(keys)})") == untouched_before
     assert site("SELECT count(*) FROM system_db_version WHERE version = '9.9.1'") == "1"
 
 

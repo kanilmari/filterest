@@ -2,22 +2,22 @@
 // Proves fresh dataset/view origins and retained card-list returns.
 // Connects real navigation commits to the visible dataset scroll host.
 // Avoids reading the hidden source tab or letting setup helpers reset the proof.
-import { test, expect } from '@playwright/test';
+import { test } from '../helpers/owned-listing-fixture';
+import { expect } from '@playwright/test';
 import { login } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
 import { switchToView, closeBigCard } from '../helpers/view-switch';
 
-const DATASET = 'app_service_catalog';
-const CARD_HOST = `#${DATASET}_card_view_container`;
-
 test.describe('Q2 — Offset Reset', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, ownedListingDataset }) => {
+    const DATASET = ownedListingDataset;
     await login(page);
     await navigateToDataset(page, DATASET, { allowFallback: false });
     await waitForDataLoaded(page, DATASET);
   });
 
-  test('offset resets when changing table', async ({ page }) => {
+  test('offset resets when changing table', async ({ page, ownedListingDataset }) => {
+    const DATASET = ownedListingDataset;
     const source = page.locator(`#${DATASET}_container .scrollable_content:visible`);
     await expect(source).toHaveCount(1);
     await source.evaluate(element => { element.scrollTop = element.scrollHeight; });
@@ -30,7 +30,9 @@ test.describe('Q2 — Offset Reset', () => {
     await expect.poll(() => destination.evaluate(element => element.scrollTop)).toBe(0);
   });
 
-  test('a newly committed view surface starts at the top', async ({ page }) => {
+  test('a newly committed view surface starts at the top', async ({ page, ownedListingDataset }) => {
+    const DATASET = ownedListingDataset;
+    const CARD_HOST = `#${DATASET}_card_view_container`;
     await switchToView(page, 'card');
     const cards = page.locator(CARD_HOST);
     await cards.evaluate(element => { element.scrollTop = 600; });
@@ -46,7 +48,9 @@ test.describe('Q2 — Offset Reset', () => {
     await expect.poll(() => cards.evaluate(element => element.scrollTop)).toBe(0);
   });
 
-  test('article close and history back/forward keep the mounted card viewport', async ({ page }) => {
+  test('article close and history back/forward keep the mounted card viewport', async ({ page, ownedListingDataset }) => {
+    const DATASET = ownedListingDataset;
+    const CARD_HOST = `#${DATASET}_card_view_container`;
     await switchToView(page, 'card');
     const cards = page.locator(CARD_HOST);
     const firstCard = cards.locator('.card[data-id]').first();

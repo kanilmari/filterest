@@ -6,6 +6,7 @@
  * Protects compact desktop geometry while retaining real mobile touch targets.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -23,7 +24,7 @@ test.describe('E6 — Active Filter Tags', () => {
   });
 
   test('active filter tags appear when filter is set', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
     const activeTagsContainer = page.locator('[data-testid="active-filters"]');
     const filterToggle = page.locator('[data-testid="filterbar-toggle"]').first();
@@ -57,12 +58,12 @@ test.describe('E6 — Active Filter Tags', () => {
           settings.site_values['shared.active_filter_remove_side'] = side;
           await route.fulfill({ response, json: settings });
         });
-        await page.goto('/app_service_catalog?search=chip-proof', { waitUntil: 'domcontentloaded' });
+        await page.goto(("/" + PUBLIC_SERVICE_CATALOG + "?search=chip-proof"), { waitUntil: 'domcontentloaded' });
         await page.evaluate(selectedTheme => {
           document.body.classList.toggle('light-mode', selectedTheme === 'light');
           document.body.classList.toggle('dark-mode', selectedTheme === 'dark');
         }, theme);
-        const row = page.locator('#app_service_catalog_card_top_controls [data-testid="active-filters"]');
+        const row = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_card_top_controls [data-testid=\"active-filters\"]"));
         await expect(row).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-active-filter-remove-side', side);
         await expect(page.locator('[data-testid="active-filters"]:visible')).toHaveCount(1);

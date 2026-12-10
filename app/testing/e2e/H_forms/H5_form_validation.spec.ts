@@ -4,6 +4,7 @@
  * Verifies add-row form validation on empty submit.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, openAddRowForm, waitForDataLoaded } from '../helpers/navigation';
@@ -20,8 +21,8 @@ test.describe('H5 — Form Validation', () => {
   });
 
   test('form shows validation errors on empty submit', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     await openAddRowForm(page);
 

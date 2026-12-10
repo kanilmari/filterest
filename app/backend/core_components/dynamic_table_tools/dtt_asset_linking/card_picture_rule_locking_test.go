@@ -12,7 +12,7 @@ import (
 )
 
 // Two uploads to an empty row at once: the first to be placed stays first.
-func TestDisposableConcurrentUploadsKeepTheFirstPlaced(t *testing.T) {
+func TestDisposableConcurrentUploadsKeepTheFirstPlacedPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t)
@@ -62,7 +62,7 @@ func TestDisposableConcurrentUploadsKeepTheFirstPlaced(t *testing.T) {
 
 // A row given a card-only picture after the selection is not the alignment's to handle:
 // the row is checked again under its lock, and the rule never sees it.
-func TestDisposableAlignmentChecksTheRowAgainUnderTheLock(t *testing.T) {
+func TestDisposableAlignmentChecksTheRowAgainUnderTheLockPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	// The only copy of a picture in the row's own folder: the rule itself would keep it
@@ -84,7 +84,7 @@ func TestDisposableAlignmentChecksTheRowAgainUnderTheLock(t *testing.T) {
 
 // Two deletes at once: the second waits for the first and decides from what the first
 // left, so a deleted picture never stays on the card.
-func TestDisposableConcurrentDeletesLeaveNoDeletedPicture(t *testing.T) {
+func TestDisposableConcurrentDeletesLeaveNoDeletedPicturePostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t)
@@ -136,7 +136,7 @@ func TestDisposableConcurrentDeletesLeaveNoDeletedPicture(t *testing.T) {
 
 // A writer that cannot get the parent's lock in time leaves the card picture as it is,
 // and the caller's own work still commits with the caller's lock wait back in place.
-func TestDisposableALockWaitThatRunsOutLeavesTheCardAndTheWorkIntact(t *testing.T) {
+func TestDisposableALockWaitThatRunsOutLeavesTheCardAndTheWorkIntactPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t)
@@ -186,7 +186,7 @@ func TestDisposableALockWaitThatRunsOutLeavesTheCardAndTheWorkIntact(t *testing.
 }
 
 // A writer waits a bounded time for a parent row, and the caller's own setting comes back.
-func TestDisposableParentLockWaitIsBoundedAndRestored(t *testing.T) {
+func TestDisposableParentLockWaitIsBoundedAndRestoredPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	lockTimeout := func(tx *sql.Tx) int64 {
 		t.Helper()

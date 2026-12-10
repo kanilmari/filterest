@@ -4,8 +4,9 @@
 // Covers collapsed sections, direct controls, dropdown portals and optional views.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { Locator, Page } from '@playwright/test';
-import { switchToView } from './view-switch';
+import { switchToView, openBigCard } from './view-switch';
 import { isVisibleWithin } from './filterbar';
+import { getActiveDatasetContainer } from './active-dataset';
 
 const filterbar = vi.hoisted(() => ({
   open: vi.fn(async () => false), close: vi.fn(), reveal: vi.fn(), layout: vi.fn(async () => {}),
@@ -18,11 +19,17 @@ vi.mock('./filterbar', async importOriginal => ({
   waitForActiveFilterbarLayout: filterbar.layout,
 }));
 vi.mock('./active-dataset', () => ({
-  getActiveDatasetContainer: async (page: Page) => page.locator('#app_service_catalog_tab_parts_container'),
+  getActiveDatasetContainer: vi.fn(async (page: Page, expectedDataset?: string) => {
+    if (expectedDataset && expectedDataset !== 'app_service_catalog') {
+      throw new Error('Requested dataset is not active.');
+    }
+    return page.locator('#app_service_catalog_tab_parts_container');
+  }),
 }));
 vi.mock('@playwright/test', () => {
   const assertion = (locator: DomLocator) => ({
     not: { toHaveClass: async (pattern: RegExp) => expect(locator.element().className).not.toMatch(pattern) },
+    toBeVisible: async () => expect(await locator.isVisible()).toBe(true),
   });
   assertion.poll = (operation: () => Promise<unknown>) => ({
     toBe: async (value: unknown) => expect(await operation()).toBe(value),
@@ -58,6 +65,7 @@ class DomLocator {
     throw error;
   }
   async count() { return this.elements.length; }
+  async getAttribute(name: string) { return this.element().getAttribute(name); }
   async evaluate<T, A>(operation: (element: HTMLElement, argument: A) => T, argument: A) {
     return operation(this.element(), argument);
   }
@@ -85,6 +93,7 @@ function mount(active = true) {
     </div>`).join('');
   const root = new DomLocator([document.body]);
   const page = { locator: (selector: string) => root.locator(selector),
+    waitForTimeout: async () => {},
     evaluate: async (operation: () => unknown) => operation() } as unknown as Page;
   const requested = document.getElementById('app_service_catalog_tab_parts_container')!;
   const otherClick = vi.fn();
@@ -177,4 +186,66 @@ test.each(['timeout', 'strict mode violation'])('visibility wait returns false o
   );
   await expect(isVisibleWithin(locator as unknown as Locator, 25)).resolves.toBe(false);
   expect(waitFor).toHaveBeenLastCalledWith({ state: 'visible', timeout: 25 });
+});
+
+function mountArticleOpener() {
+  const { page, requested } = mount();
+  const oldView = document.getElementById('subscriptions_card_view_container')!;
+  oldView.innerHTML = '<button data-testid="card-item-header">Earlier inactive card</button>';
+  const earlierClick = vi.fn();
+  oldView.querySelector('button')!.addEventListener('click', earlierClick);
+  const wantedView = requested.querySelector('#app_service_catalog_card_view_container')!;
+  wantedView.innerHTML = '<button data-testid="card-item-header">Requested card</button>';
+  document.body.insertAdjacentHTML('beforeend', `
+    <article data-testid="big-card-container" hidden></article>
+    <article id="requested-article" data-testid="big-card-container" hidden></article>`);
+  const article = document.getElementById('requested-article')!;
+  const wantedClick = vi.fn(() => { article.hidden = false; });
+  wantedView.querySelector('button')!.addEventListener('click', wantedClick);
+  return { page, wantedView, article, earlierClick, wantedClick };
+}
+
+test.each([undefined, 'app_service_catalog'])('article opener clicks the active header with target %s', async target => {
+  const { page, article, earlierClick, wantedClick } = mountArticleOpener();
+  const pointer = vi.spyOn(DomLocator.prototype, 'click');
+  const scripted = vi.spyOn(DomLocator.prototype, 'evaluate');
+  expect(await openBigCard(page, target)).toBe(true);
+  expect(article.hidden).toBe(false);
+  expect(wantedClick).toHaveBeenCalledOnce();
+  expect(earlierClick).not.toHaveBeenCalled();
+  expect(pointer).toHaveBeenCalledExactlyOnceWith({ timeout: 5000 });
+  expect(scripted).not.toHaveBeenCalled();
+  if (target) expect(getActiveDatasetContainer).toHaveBeenCalledWith(page, target);
+  else expect(getActiveDatasetContainer).toHaveBeenCalledWith(page);
+});
+
+test('explicit wrong dataset refuses even when another article is already visible', async () => {
+  const { page, article, earlierClick, wantedClick } = mountArticleOpener();
+  article.hidden = false;
+  await expect(openBigCard(page, 'different_dataset')).rejects.toThrow('Requested dataset is not active');
+  expect(earlierClick).not.toHaveBeenCalled(); expect(wantedClick).not.toHaveBeenCalled();
+});
+
+test('default opener still returns false when the active list has no header', async () => {
+  const { page, wantedView, earlierClick } = mountArticleOpener();
+  wantedView.replaceChildren();
+  expect(await openBigCard(page)).toBe(false);
+  expect(earlierClick).not.toHaveBeenCalled();
+});
+
+test('default opener still accepts an already-visible portalled article without a list', async () => {
+  document.body.innerHTML = '<article data-testid="big-card-container"></article>';
+  const root = new DomLocator([document.body]);
+  const page = { locator: (selector: string) => root.locator(selector), waitForTimeout: async () => {} } as unknown as Page;
+  expect(await openBigCard(page)).toBe(true);
+  expect(getActiveDatasetContainer).not.toHaveBeenCalled();
+});
+
+test('a blocked ordinary pointer click fails without a script-click fallback', async () => {
+  const { page, earlierClick, wantedClick } = mountArticleOpener();
+  const scripted = vi.spyOn(DomLocator.prototype, 'evaluate');
+  vi.spyOn(DomLocator.prototype, 'click').mockRejectedValueOnce(new Error('Pointer blocked'));
+  await expect(openBigCard(page, 'app_service_catalog')).rejects.toThrow('Pointer blocked');
+  expect(scripted).not.toHaveBeenCalled();
+  expect(earlierClick).not.toHaveBeenCalled(); expect(wantedClick).not.toHaveBeenCalled();
 });

@@ -5,6 +5,7 @@
  * Confirms filter UI can be opened from dataset view.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -21,7 +22,7 @@ test.describe('E4 — Filter Bar', () => {
   });
 
   test('filter bar opens and shows filter options', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
     const filterToggle = page.locator('[data-testid="filterbar-toggle"]').first();
 

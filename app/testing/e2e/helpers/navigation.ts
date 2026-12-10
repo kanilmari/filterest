@@ -194,7 +194,7 @@ export async function goToAddRowSectionContaining(page: Page, selector: string):
  * `{ allowFallback: true }`.
  *
  * @param page       Playwright page
- * @param tableName  The dataset / table name (e.g. 'app_service_catalog', 'system_users')
+ * @param tableName  The dataset / table name (e.g. 'palvelukatalogi', 'system_users')
  */
 export async function navigateToDataset(
   page: Page,

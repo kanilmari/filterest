@@ -5,6 +5,7 @@
  * compact button mode and wide physical-navbar mode.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -116,11 +117,11 @@ test.describe('G4 — SVG Tab Alignment', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.waitForTimeout(300);
 
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
-    await showTabPresentationForView(page, 'app_service_catalog', 'table');
-    const tableMetrics = await readTabMetrics(page, 'tab-app_service_catalog');
+    await showTabPresentationForView(page, PUBLIC_SERVICE_CATALOG, 'table');
+    const tableMetrics = await readTabMetrics(page, ("tab-" + PUBLIC_SERVICE_CATALOG));
     expect(tableMetrics.centerDelta).toBeLessThanOrEqual(12);
     expect(tableMetrics.leftDelta).toBeLessThanOrEqual(1);
     expect(tableMetrics.rightDelta).toBeGreaterThanOrEqual(1);
@@ -134,20 +135,20 @@ test.describe('G4 — SVG Tab Alignment', () => {
     expect(tableMetrics.topBarBorderRightWidth).toBe('2px');
     expect(tableMetrics.topBarBorderRightStyle).toBe('solid');
 
-    await showTabPresentationForView(page, 'app_service_catalog', 'normal');
-    const listMetrics = await readTabMetrics(page, 'tab-app_service_catalog');
+    await showTabPresentationForView(page, PUBLIC_SERVICE_CATALOG, 'normal');
+    const listMetrics = await readTabMetrics(page, ("tab-" + PUBLIC_SERVICE_CATALOG));
     expect(listMetrics.centerDelta).toBeLessThanOrEqual(12);
     expect(listMetrics.tabPresentation).toBe('button-active');
     expect(Math.abs(listMetrics.tabTopY - tableMetrics.tabTopY)).toBeLessThanOrEqual(2);
 
-    await showTabPresentationForView(page, 'app_service_catalog', 'transposed');
-    const comparisonMetrics = await readTabMetrics(page, 'tab-app_service_catalog');
+    await showTabPresentationForView(page, PUBLIC_SERVICE_CATALOG, 'transposed');
+    const comparisonMetrics = await readTabMetrics(page, ("tab-" + PUBLIC_SERVICE_CATALOG));
     expect(comparisonMetrics.centerDelta).toBeLessThanOrEqual(12);
     expect(comparisonMetrics.tabPresentation).toBe('button-active');
     expect(Math.abs(comparisonMetrics.tabTopY - tableMetrics.tabTopY)).toBeLessThanOrEqual(2);
 
-    await showTabPresentationForView(page, 'app_service_catalog', 'card');
-    const cardMetrics = await readTabMetrics(page, 'tab-app_service_catalog');
+    await showTabPresentationForView(page, PUBLIC_SERVICE_CATALOG, 'card');
+    const cardMetrics = await readTabMetrics(page, ("tab-" + PUBLIC_SERVICE_CATALOG));
     expect(cardMetrics.rightDelta).toBeLessThanOrEqual(3);
     expect(cardMetrics.tabPresentation).toBe('tab-active');
     expect(cardMetrics.outlineD).toMatch(/^M [\d.]+ 1/);
@@ -159,7 +160,7 @@ test.describe('G4 — SVG Tab Alignment', () => {
       document.getElementById('tabs_container')?.classList.add('navbar_hidden');
       window.dispatchEvent(new Event('navbar-visibility-changed'));
     });
-    const overlayMetrics = await readTabMetrics(page, 'tab-app_service_catalog');
+    const overlayMetrics = await readTabMetrics(page, ("tab-" + PUBLIC_SERVICE_CATALOG));
     expect(overlayMetrics.centerDelta).toBeLessThanOrEqual(12);
     expect(overlayMetrics.tabPresentation).toBe('button-active');
   });

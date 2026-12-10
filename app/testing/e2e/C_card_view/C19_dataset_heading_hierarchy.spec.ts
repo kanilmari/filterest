@@ -15,6 +15,7 @@ import { readLangKeyInventory } from '../helpers/test-artifact-cleanup';
 import { getCurrentArtifactRun, listRegisteredTestArtifacts, resolveArtifactRegistryRoot } from '../helpers/test-artifact-run-registry';
 import { readCompletedDatasetNames } from '../helpers/test-artifact-dataset-history';
 import { readRecordedDatasetColumns } from '../helpers/test-artifact-dataset-columns';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 
 type HeadingDatasets = { populated: string; empty: string; flat: string };
 
@@ -63,10 +64,8 @@ const test = base.extend<{ headingDatasets: HeadingDatasets }>({
 
 async function setPageTheme(page: Page, theme: 'light' | 'dark') {
   await waitForActiveFilterbarLayout(page);
-  await page.evaluate(theme => {
-    document.body.classList.remove('light-mode', 'dark-mode', 'system-mode');
-    document.body.classList.add(`${theme}-mode`);
-  }, theme);
+  // The supported account-preference response and localStorage are supplied
+  // before navigation; verify the actual theme instead of forcing DOM classes.
   await expect(page.locator('body')).toHaveClass(new RegExp(`\\b${theme}-mode\\b`));
   await page.evaluate(() => document.fonts.ready);
 }
@@ -108,8 +107,16 @@ test('dataset headings keep their old computed look and follow the real hierarch
     for (const language of ['en', 'fi']) {
       for (const theme of ['light', 'dark'] as const) {
         const prefix = `${language}-${theme}`;
+        // Account preferences win after login. Keep this visual fixture local
+        // to GET responses, following the normal theme startup contract.
+        await page.route(url => url.pathname === '/api/user-visual-preference', async route => {
+          expect(route.request().method()).toBe('GET');
+          await route.fulfill({ json: { configured: true, revision: 1, theme_mode: theme } });
+        });
         await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
-        await page.evaluate(language => localStorage.setItem('chosen_language', language), language);
+        await page.evaluate(({ language, theme }) => {
+          localStorage.setItem('chosen_language', language); localStorage.setItem('theme', theme);
+        }, { language, theme });
         const open = async (dataset: string, view: string) => {
           await page.goto(`/${dataset}?view=${view}`, { waitUntil: 'domcontentloaded' });
           await setPageTheme(page, theme);
@@ -172,22 +179,21 @@ test('dataset headings keep their old computed look and follow the real hierarch
 
         await openTempDatasetRowArticle(page, populated, 1);
         await setPageTheme(page, theme);
-        const attachments = page.getByTestId('big-card-attachments').first();
+        const article = page.locator(`#${populated}_article_view_container:visible [data-testid="big-card-container"]:visible`);
+        await expect(article).toBeVisible();
+        // Article tools start closed. Open this one through its current visible
+        // header rather than the obsolete animated-disclosure expand property.
+        await openArticleDisclosure(page, 'attachments');
+        await expect(article.locator('[data-article-disclosure-key="attachments"]'))
+          .toHaveAttribute('data-disclosure-state', 'expanded');
+        const attachments = article.getByTestId('big-card-attachments');
         await expect(attachments).toBeAttached();
-        // Expand the existing article disclosure for this page only.
-        await attachments.evaluate(async element => {
-          const disclosure = element.closest('.animated-disclosure-section') as HTMLElement & {
-            expand?: (options: { animate: boolean }) => Promise<unknown>;
-          };
-          await disclosure?.expand?.({ animate: false });
-        });
         if (await attachments.getByTestId('big-card-attachments-count').textContent() === '0') {
           await attachments.getByTestId('big-card-attachments-input').setInputFiles({ name: 'heading-proof.pdf',
             mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\nJ17 heading proof\n') });
         }
         await expect(attachments.getByTestId('big-card-attachment-preview-0')).toBeAttached();
-        // Use the native control event even when the article scroll pane is outside this viewport.
-        await attachments.getByTestId('big-card-attachment-preview-0').evaluate((button: HTMLElement) => button.click());
+        await attachments.getByTestId('big-card-attachment-preview-0').click();
         await expect(attachments.getByTestId('big-card-pdf-preview')).not.toHaveAttribute('hidden');
         await expectOutline(attachments, [2, 3]);
         evidence[`${prefix}-attachments`] = await compareHeadingAppearance(attachments.locator('.big_card_attachment_title'));

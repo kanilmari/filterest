@@ -16,6 +16,7 @@ import pytest
 
 from bootstrap_contract_assertions import assert_bootstrap_baseline
 from test_field_settings_language_seed import database  # noqa: F401  (disposable cluster fixture)
+from test_interface_language_seed_981 import _current_normalized_copy, _other_locale_snapshot
 
 APP = Path(__file__).resolve().parents[2]
 MIGRATION = APP / "server_tools/migrations/20260922000001_seed_failure_notice_and_dataset_form_language_keys.sql"
@@ -46,7 +47,8 @@ UPDATE system_lang_key_translations AS stored
    SET translation = CASE stored.language_code WHEN 'fi' THEN keys.fi ELSE keys.en END,
        source_kind = 'legacy_' || stored.language_code
   FROM system_lang_keys AS keys
- WHERE keys.id = stored.lang_key_id AND keys.lang_key IN ('actions', 'table_folder_hint');
+ WHERE keys.id = stored.lang_key_id AND keys.lang_key IN ('actions', 'table_folder_hint')
+   AND stored.language_code IN ('fi', 'en');
 """
 
 
@@ -132,15 +134,14 @@ def test_new_installation_has_every_key_in_every_language(site):
     rows = _authored_rows()
     for key in set(KEYS) - set(SUPERSEDED_KEYS):
         assert _columns(site, key) == rows[key][:4], key
-        assert _normalized(site, key) == {
-            "en": (rows[key][1], "manual", "approved"),
-            "fi": (rows[key][0], "manual", "approved"),
-        }, key
+        assert _normalized(site, key) == _current_normalized_copy(key, *rows[key][:2]), key
 
 
 def test_upgrade_fills_missing_copy_and_replaces_the_exact_placeholder(site):
     site(OLDER_SITE)
     untouched_before = _snapshot(site, f"keys.lang_key NOT IN ({KEY_LIST})")
+    other_locales_before = _other_locale_snapshot(site, KEYS)
+    normalized_before = {key: _normalized(site, key) for key in KEYS}
 
     site(MIGRATION.read_text())
 
@@ -148,24 +149,25 @@ def test_upgrade_fills_missing_copy_and_replaces_the_exact_placeholder(site):
     for key in ("server_error_notice", "network_error_notice", "dataset_column_type_parameters",
                 "table_folder_hint"):
         assert _columns(site, key) == rows[key][:4], key
-        assert _normalized(site, key) == {
+        expected = dict(normalized_before[key])
+        expected.update({
             "en": (rows[key][1], "manual", "approved"),
             "fi": (rows[key][0], "manual", "approved"),
-        }, key
+        })
+        assert _normalized(site, key) == expected, key
     # "actions" already had Finnish and English in both stores: only the
     # missing Chinese and Cantonese columns are filled.
     assert _columns(site, "actions") == ("Toiminnot", "Actions", "操作", "操作")
-    assert _normalized(site, "actions") == {
+    expected_actions = dict(normalized_before["actions"])
+    expected_actions.update({
         "en": ("Actions", "legacy_en", "approved"),
         "fi": ("Toiminnot", "legacy_fi", "approved"),
-    }
-    # No other language key changed, and no Chinese locale was claimed reviewed.
+    })
+    assert _normalized(site, "actions") == expected_actions
+    # This historical fi/en seed must not create or alter any other locale.
+    # Today's bootstrap already carries later JA rows: zero was a stale premise.
     assert _snapshot(site, f"keys.lang_key NOT IN ({KEY_LIST})") == untouched_before
-    assert site(
-        "SELECT count(*) FROM system_lang_key_translations AS stored JOIN system_lang_keys AS keys "
-        f"ON keys.id = stored.lang_key_id WHERE keys.lang_key IN ({KEY_LIST}) "
-        "AND stored.language_code NOT IN ('fi', 'en')"
-    ) == "0"
+    assert _other_locale_snapshot(site, KEYS) == other_locales_before
 
 
 def test_reviewed_translations_are_never_overwritten(site):
@@ -182,6 +184,8 @@ def test_reviewed_translations_are_never_overwritten(site):
         SELECT id, 'fi', 'Sivuston oma virheilmoitus.', 'manual', 'approved'
           FROM system_lang_keys WHERE lang_key = 'server_error_notice';
     """)
+    folder_before = _normalized(site, "table_folder_hint")
+    other_locales_before = _other_locale_snapshot(site, KEYS)
 
     site(MIGRATION.read_text())
 
@@ -190,10 +194,12 @@ def test_reviewed_translations_are_never_overwritten(site):
     assert _columns(site, "table_folder_hint")[:2] == (
         "Ylläpitäjän tarkistama kansiovihje.", rows["table_folder_hint"][1],
     )
-    assert _normalized(site, "table_folder_hint") == {
+    expected_folder = dict(folder_before)
+    expected_folder.update({
         "en": (rows["table_folder_hint"][1], "manual", "approved"),
         "fi": ("Ylläpitäjän tarkistama kansiovihje.", "manual", "approved"),
-    }
+    })
+    assert _normalized(site, "table_folder_hint") == expected_folder
     # The site's own notice stays; only the empty English is filled.
     assert _columns(site, "server_error_notice")[:2] == (
         "Sivuston oma virheilmoitus.", rows["server_error_notice"][1],
@@ -201,16 +207,19 @@ def test_reviewed_translations_are_never_overwritten(site):
     assert _normalized(site, "server_error_notice")["fi"] == (
         "Sivuston oma virheilmoitus.", "manual", "approved",
     )
+    assert _other_locale_snapshot(site, KEYS) == other_locales_before
 
 
 def test_text_that_only_resembles_the_placeholder_is_kept(site):
     site(OLDER_SITE)
     site("UPDATE system_lang_keys SET en = 'Table folder hint.' WHERE lang_key = 'table_folder_hint';")
+    other_locales_before = _other_locale_snapshot(site, KEYS)
 
     site(MIGRATION.read_text())
 
     rows = _authored_rows()
     assert _columns(site, "table_folder_hint")[:2] == (rows["table_folder_hint"][0], "Table folder hint.")
+    assert _other_locale_snapshot(site, KEYS) == other_locales_before
 
 
 def test_running_again_changes_nothing(site):

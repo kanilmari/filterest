@@ -5,6 +5,7 @@
  * Ensures endpoint returns an expected status for current dataset state.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -21,14 +22,14 @@ test.describe('E2 — Vector Search', () => {
   });
 
   test('vector search endpoint responds', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
-    const status = await page.evaluate(async () => {
-      const resp = await fetch('/api/get-results-vector?dataset_name=app_service_catalog&query=test&limit=5', {
+    const status = await page.evaluate(async (fixtureDataset) => {
+      const resp = await fetch(("/api/get-results-vector?dataset_name=" + fixtureDataset + "&query=test&limit=5"), {
         credentials: 'include',
       });
       return resp.status;
-    });
+    }, PUBLIC_SERVICE_CATALOG);
 
     expect([200, 400, 404, 403]).toContain(status);
   });

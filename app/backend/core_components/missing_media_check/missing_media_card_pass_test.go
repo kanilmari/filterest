@@ -45,7 +45,7 @@ func seedCardPassFixture(t *testing.T, storageRoot string) *sql.DB {
 	return db
 }
 
-func TestDisposableCardPassReportsCardPicturesAndCountsThemAsReferences(t *testing.T) {
+func TestDisposableCardPassReportsCardPicturesAndCountsThemAsReferencesPostgres(t *testing.T) {
 	storageRoot := t.TempDir()
 	db := seedCardPassFixture(t, storageRoot)
 	result := runCheckOn(t, db, storageRoot, checkSettings(func(settings *Settings) {
@@ -75,7 +75,7 @@ func TestDisposableCardPassReportsCardPicturesAndCountsThemAsReferences(t *testi
 	}
 }
 
-func TestDisposableNoFileIsCalledUnusedUnlessEveryPictureFieldWasRead(t *testing.T) {
+func TestDisposableNoFileIsCalledUnusedUnlessEveryPictureFieldWasReadPostgres(t *testing.T) {
 	storageRoot := t.TempDir()
 	db := seedCardPassFixture(t, storageRoot)
 	// The gallery pass spends the whole one-row limit, so the card pass cannot read the

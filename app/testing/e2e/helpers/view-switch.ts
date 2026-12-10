@@ -203,46 +203,42 @@ export async function switchToView(
 }
 
 /**
- * Opens a big card view by clicking on the first card in the card view.
+ * Opens an article with a normal pointer click on the active card view's first header.
  * Returns true if the big card was opened, false if no cards are available.
  *
- * This is for specs that run on data they do not own (C2, C3, E10, E11): they
- * take whichever card comes first. C2 and C3 skip when it returns false; E10
- * and E11 require it to open. A spec that
- * creates its own dataset opens a known row instead, with
- * openTempDatasetRowArticle (temp-dataset.ts): a person-like pointer click
- * that also proves nothing covers the card, and that opens a card without a
- * header field from its "Show more" button. This helper's script click proves
- * neither. Moving these specs to the pointer click would change what they
- * test, so it is left as a decision of its own rather than done in passing.
+ * expectedDataset lets a caller require an exact active dataset; without it,
+ * the shared active-dataset resolver uses the current selection. Retained
+ * inactive tabs never supply a header. C2/C3 require the known public seed to
+ * open; no-card false is still available to callers with optional data.
+ * With no explicit target, an already-visible article still returns true; an
+ * explicit target is validated first. Article controls may be portalled, so
+ * visibility is checked separately from the active list container.
+ * Specs that own a known row can use openTempDatasetRowArticle instead, including
+ * its Show more fallback for cards without a header field.
  */
-export async function openBigCard(page: Page): Promise<boolean> {
-  const bigCard = page.locator('[data-testid="big-card-container"]').first();
-  if (await isVisibleWithin(bigCard, 1000)) {
+export async function openBigCard(page: Page, expectedDataset?: string): Promise<boolean> {
+  // An explicit target must be validated even when some article is already open.
+  const requestedContainer = expectedDataset
+    ? await getActiveDatasetContainer(page, expectedDataset) : undefined;
+  const visibleArticle = () => page.locator('[data-testid="big-card-container"]:visible');
+  if (await isVisibleWithin(visibleArticle(), 1000)) {
     await page.waitForTimeout(750);
     return true;
   }
 
-  const cardHeader = page.locator('[data-testid="card-item-header"]').first();
+  const container = requestedContainer ?? await getActiveDatasetContainer(page);
+  const partsId = await container.getAttribute('id');
+  if (!partsId?.endsWith('_tab_parts_container')) {
+    throw new Error('Active dataset has no card-view identity.');
+  }
+  const cardViewId = partsId.slice(0, -'_tab_parts_container'.length) + '_card_view_container';
+  const cardHeader = container
+    .locator(`[id=${JSON.stringify(cardViewId)}]:visible [data-testid="card-item-header"]`).first();
   if (await isVisibleWithin(cardHeader, 5000)) {
-    await cardHeader.scrollIntoViewIfNeeded().catch(() => {});
-
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await cardHeader.evaluate((element) => {
-        (element as HTMLElement).click();
-      });
-
-      if (await isVisibleWithin(bigCard, 3000)) {
-        await page.waitForTimeout(750);
-        return true;
-      }
-
-      await page.waitForTimeout(250);
-    }
-
-    await expect(bigCard).toBeVisible({
-      timeout: 5000,
-    });
+    await cardHeader.scrollIntoViewIfNeeded();
+    await cardHeader.click({ timeout: 5000 });
+    await expect(visibleArticle()).toBeVisible({ timeout: 5000 });
+    await page.waitForTimeout(750);
     return true;
   }
   return false;

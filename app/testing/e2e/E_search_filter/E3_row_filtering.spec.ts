@@ -5,6 +5,7 @@
  * Verifies filter interaction does not break UI rendering.
  */
 
+import { PUBLIC_SERVICE_CATALOG, PUBLIC_SERVICE_CATALOG_TITLE_COLUMN } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import {
@@ -26,20 +27,20 @@ test.describe('E3 — Row Filtering', () => {
   });
 
   test('filter reduces visible rows', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'table');
 
-    const rows = page.locator('#app_service_catalog_table_view_container [data-testid="dataset-view-table"] tbody tr');
+    const rows = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_table_view_container [data-testid=\"dataset-view-table\"] tbody tr"));
     await expect(rows.first()).toBeVisible({ timeout: 10000 });
     const initialCount = await rows.count();
 
     const headerFilterRow = await openColumnFilterAccordion(
       page,
-      'app_service_catalog',
-      'header',
+      PUBLIC_SERVICE_CATALOG,
+      PUBLIC_SERVICE_CATALOG_TITLE_COLUMN,
     );
-    const filterInput = headerFilterRow.locator('#app_service_catalog_header');
+    const filterInput = headerFilterRow.locator(("#" + PUBLIC_SERVICE_CATALOG + '_' + PUBLIC_SERVICE_CATALOG_TITLE_COLUMN));
     await expect(filterInput).toBeVisible({ timeout: 5000 });
     await expect(filterInput).toHaveValue('');
 

@@ -20,6 +20,10 @@ export async function measurePhoneHeroSpacing(page: Page, dataset: string) {
       return { x: box.x, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
     };
     const box = rect(hero), content = rect(inner), heading = rect(header), tools = rect(section);
+    const scrollport = hero.closest<HTMLElement>('.scrollable_content');
+    if (!scrollport) throw new Error('Phone hero has no owning scrollport.');
+    const scrollBox = rect(scrollport);
+    const scrollStyle = getComputedStyle(scrollport);
     const titleBox = rect(title), sloganBox = rect(slogan), searchBox = rect(search);
     const style = getComputedStyle(section);
     const searchStyle = getComputedStyle(search);
@@ -33,7 +37,14 @@ export async function measurePhoneHeroSpacing(page: Page, dataset: string) {
         outerMargins: [searchStyle.marginTop, searchStyle.marginRight, searchStyle.marginBottom, searchStyle.marginLeft] },
       outerMargins: [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft],
       padding: style.padding, border: style.borderTopWidth, viewportWidth: innerWidth,
-      pageWidth: document.documentElement.scrollWidth };
+      pageWidth: document.documentElement.scrollWidth,
+      scrollport: { ...scrollBox, contentLeft: scrollBox.x + scrollport.clientLeft,
+        contentRight: scrollBox.x + scrollport.clientLeft + scrollport.clientWidth,
+        clientWidth: scrollport.clientWidth, offsetWidth: scrollport.offsetWidth,
+        borderLeft: Number.parseFloat(scrollStyle.borderLeftWidth),
+        borderRight: Number.parseFloat(scrollStyle.borderRightWidth),
+        overflowY: scrollStyle.overflowY, scrollbarWidth: scrollStyle.scrollbarWidth,
+        verticalOverflow: scrollport.scrollHeight > scrollport.clientHeight } };
   });
 }
 
@@ -64,8 +75,22 @@ export async function assertPhoneHeroSpacing(page: Page, dataset: string) {
   expect(sample.search.x).toBeGreaterThanOrEqual(0);
   expect(sample.search.right).toBeLessThanOrEqual(sample.viewportWidth);
   expect(sample.pageWidth).toBeLessThanOrEqual(sample.viewportWidth);
+  // Edge-to-edge means the entire usable scrollport; a visible native vertical
+  // scrollbar owns its gutter and must not be covered by the tools box.
+  expect(sample.scrollport.x).toBeCloseTo(0, 1);
+  expect(sample.scrollport.right).toBeCloseTo(sample.viewportWidth, 1);
+  expect(sample.scrollport.borderLeft).toBe(0);
+  expect(sample.scrollport.borderRight).toBe(0);
+  const gutter = sample.scrollport.offsetWidth - sample.scrollport.clientWidth;
+  expect(gutter).toBeGreaterThanOrEqual(0);
+  if (gutter > 0) {
+    expect(sample.scrollport.verticalOverflow, 'A gutter needs actual overflowing content.').toBe(true);
+    expect(sample.scrollport.overflowY).toMatch(/^(auto|scroll)$/);
+    expect(sample.scrollport.scrollbarWidth).not.toBe('none');
+  }
   expect(sample.section.x).toBeCloseTo(0, 1);
-  expect(sample.section.x + sample.section.width).toBeCloseTo(sample.viewportWidth, 1);
+  expect(sample.section.x).toBeCloseTo(sample.scrollport.contentLeft, 1);
+  expect(sample.section.x + sample.section.width).toBeCloseTo(sample.scrollport.contentRight, 1);
   expect(Number.parseFloat(sample.border)).toBeGreaterThan(0);
   expect(Number.parseFloat(sample.padding)).toBeGreaterThan(0);
   return sample;

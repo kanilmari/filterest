@@ -5,12 +5,14 @@
  * overlay and that the navbar close state remains animated instead of snapping.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { closeActiveFilterbarIfOpen, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 
-const DATASET = process.env.FILTEREST_E2E_TOPBAR_DATASET || 'app_service_catalog';
-const DATASET_ADDRESS = '/' + (DATASET === 'app_service_catalog' ? 'service_catalog' : encodeURIComponent(DATASET));
+const DATASET = process.env.FILTEREST_E2E_TOPBAR_DATASET || PUBLIC_SERVICE_CATALOG;
+// Exercise the real dataset address; a private installation's alias is not a public fixture.
+const DATASET_ADDRESS = '/' + encodeURIComponent(DATASET);
 const datasetHost = (page: Page) => page.locator(`[id="${DATASET}_container"]:not(.hidden)`);
 const menuButton = (page: Page) => datasetHost(page).getByTestId('shared-topbar-menu-button');
 const NARROW_WIDTHS = [320, 375, 480, 768, 1024, 1099];

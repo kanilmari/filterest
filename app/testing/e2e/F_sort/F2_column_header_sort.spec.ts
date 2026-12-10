@@ -2,6 +2,7 @@
 // Verifies the column click cycle and its accessible direction in both themes.
 // Connects header interactions to refreshed table semantics and rendered rows.
 // Keeps sort changes observable without fixed timing waits.
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -25,8 +26,8 @@ test.describe('FX — Column Header Sort', () => {
         document.body.classList.remove('light-mode', 'dark-mode');
         document.body.classList.add(`${chosenTheme}-mode`);
       }, theme);
-      await navigateToDataset(page, 'app_service_catalog');
-      await waitForDataLoaded(page, 'app_service_catalog');
+      await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+      await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
       await switchToView(page, 'table');
 
       // Start from a semantic choice so the first header click always means ASC,
@@ -34,7 +35,7 @@ test.describe('FX — Column Header Sort', () => {
       const sortBtn = page.locator('[data-testid="sort-dropdown-trigger"]:visible').first();
       await sortBtn.click();
       await page.locator('[data-testid="sort-dropdown-option-newest-desc"]:visible').first().click();
-      const table = page.locator('#app_service_catalog_table');
+      const table = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_table"));
       await expect(table.getByTestId('column-header-created')).toHaveAttribute('aria-sort', 'descending');
       await expect(table.getByTestId('column-header-created')).toHaveAttribute('data-aria-label-lang-key', 'sort_newest');
 

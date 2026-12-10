@@ -42,6 +42,13 @@ func TestMovePathToDeletedStorageCopiesDirectoryAcrossFilesystems(t *testing.T) 
 	if err := os.WriteFile(sourceFile, []byte("recoverable bytes"), 0640); err != nil {
 		t.Fatalf("os.WriteFile source: %v", err)
 	}
+	// Establish the preservation fixture independently of the runner's umask.
+	if err := os.Chmod(sourceFile, 0640); err != nil {
+		t.Fatalf("os.Chmod source: %v", err)
+	}
+	if mode := fileMode(t, sourceFile); mode != 0640 {
+		t.Fatalf("source fixture mode = %o, want 640", mode)
+	}
 
 	if err := MovePathToDeletedStorage(
 		filepath.Join(StorageRootDir, "104", "41"),

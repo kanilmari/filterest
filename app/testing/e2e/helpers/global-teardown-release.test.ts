@@ -33,7 +33,10 @@ vi.mock('./test-artifact-cleanup', async (importOriginal) => ({
   },
   readLangKeyInventoryWithStorageState: api.inventory,
 }));
-vi.mock('./lang-key-source-inventory', () => ({ readLangKeySourcesWithStorageState: api.sources }));
+vi.mock('./lang-key-source-inventory', async importOriginal => ({
+  ...await importOriginal<typeof import('./lang-key-source-inventory')>(),
+  readLangKeySourcesWithStorageState: api.sources,
+}));
 
 import globalTeardown from '../global-teardown';
 import {
@@ -58,6 +61,33 @@ const summary = {
   deletedDatasets: ['e2e_cleanup_confirmed'], deletedFolders: ['e2e_folder_confirmed'], deletedLangKeys: [],
   remainingDatasetNames: [], remainingFolderNames: [], remainingSyntheticLangKeys: [], totalLangKeyCount: 1,
 };
+
+/** Ordinary current-UID metadata and complete source reads for real global cleanup. */
+function withColumnEvidence(server: ReturnType<typeof fakeApi>) {
+  const get = server.get.getMockImplementation()!;
+  const columnKeys = ['id', 'id_asc', 'id_desc', 'search_for_id'];
+  server.get.mockImplementation(async (url, options) => {
+    if (url.startsWith('/api/card-visibility/')) {
+      const name = decodeURIComponent(url.slice('/api/card-visibility/'.length));
+      expect(server.datasets[name]).toBeDefined();
+      return response({ table_name: name, dataset_appearance: { dataset_uid: server.datasets[name].uid },
+        columns: [{ column_name: 'id' }] });
+    }
+    const params = options?.params as Record<string, unknown> | undefined;
+    if (url === '/api/get-results' && params?.dataset === 'system_lang_keys') {
+      const key = String(params.lang_key_from);
+      const id = columnKeys.indexOf(key) + 1;
+      return response({ row_count: id > 0 ? 1 : 0, data: id > 0 ? [{ id, lang_key: key }] : [] });
+    }
+    if (url === '/api/get-results' && params?.dataset === 'system_lang_key_sources') {
+      const data = Object.keys(server.datasets).map((name, index) => ({ id: index + 1,
+        lang_key_id: params.lang_key_id_from, source_type: 'column', source_high: name, source_low: 'id' }));
+      return response({ row_count: data.length, data });
+    }
+    return get(url, options);
+  });
+  return server;
+}
 
 beforeEach(() => {
   fs.rmSync(runtime.root, { recursive: true, force: true });
@@ -168,7 +198,7 @@ test('cleanup rejection has no confirmation and preserves all active entries', a
 
 test('a real cleanup inventory failure after confirmed absence still permits a NEW run', async () => {
   const actual = await vi.importActual<typeof import('./test-artifact-cleanup')>('./test-artifact-cleanup');
-  const server = fakeApi({ e2e_cleanup_confirmed: { uid: 17 } });
+  const server = withColumnEvidence(fakeApi({ e2e_cleanup_confirmed: { uid: 17 } }));
   const get = server.get.getMockImplementation()!;
   server.get.mockImplementation(async (url, options) =>
     url === '/api/translations?lang=en' ? response(null) : get(url, options));
@@ -195,7 +225,7 @@ test('a later cleanup verification failure retains only entries without absence 
   registerTestArtifact('dataset', 'e2e_cleanup_unconfirmed');
   confirmTestArtifact('dataset', 'e2e_cleanup_unconfirmed', 20);
   const actual = await vi.importActual<typeof import('./test-artifact-cleanup')>('./test-artifact-cleanup');
-  const server = fakeApi({ e2e_cleanup_confirmed: { uid: 17 }, e2e_cleanup_unconfirmed: { uid: 20 } });
+  const server = withColumnEvidence(fakeApi({ e2e_cleanup_confirmed: { uid: 17 }, e2e_cleanup_unconfirmed: { uid: 20 } }));
   const get = server.get.getMockImplementation()!;
   const post = server.post.getMockImplementation()!;
   server.post.mockImplementation(async (url, options) =>
@@ -257,7 +287,7 @@ test('an already absent dataset is released even when another dataset drop fails
   registerTestArtifact('dataset', 'e2e_cleanup_unconfirmed');
   confirmTestArtifact('dataset', 'e2e_cleanup_unconfirmed', 20);
   const actual = await vi.importActual<typeof import('./test-artifact-cleanup')>('./test-artifact-cleanup');
-  const server = fakeApi({ e2e_cleanup_unconfirmed: { uid: 20 } });
+  const server = withColumnEvidence(fakeApi({ e2e_cleanup_unconfirmed: { uid: 20 } }));
   server.post.mockResolvedValueOnce(response({ message: 'cleanup refused' }, 500));
   const context = vi.spyOn(playwrightRequest, 'newContext')
     .mockResolvedValue(Object.assign(server.request, { dispose: vi.fn().mockResolvedValue(undefined) }));

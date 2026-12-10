@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func TestDisposableStartupAlignmentFixesOnlyGalleryChoicesAndRepeatsNothing(t *testing.T) {
+func TestDisposableStartupAlignmentFixesOnlyGalleryChoicesAndRepeatsNothingPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t, "117/5/original/117_5_9.jpg")
@@ -65,7 +65,7 @@ func TestDisposableStartupAlignmentFixesOnlyGalleryChoicesAndRepeatsNothing(t *t
 
 // A restore never overwrites a picture the rule keeps, an empty cell included; an only
 // copy in the row's own folder becomes a gallery row first, or stays when it cannot.
-func TestDisposableARestoreNeverOverwritesAPictureTheRuleKeeps(t *testing.T) {
+func TestDisposableARestoreNeverOverwritesAPictureTheRuleKeepsPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	usePreviewFiles(t, "117/5/original/117_5_9.jpg", "117/3/original/117_3_3.jpg", "117/6/original/117_6_6.jpg")
@@ -121,7 +121,7 @@ func TestDisposableARestoreNeverOverwritesAPictureTheRuleKeeps(t *testing.T) {
 	}
 }
 
-func TestDisposableFileMovesSkipFilesStillReferenced(t *testing.T) {
+func TestDisposableFileMovesSkipFilesStillReferencedPostgres(t *testing.T) {
 	db := previewTestDB(t)
 	seedPreviewFixture(t, db)
 	previewExec(t, db, `INSERT INTO about VALUES (4, '117_4_4.jpg'), (5, '117_5_3.png')`)

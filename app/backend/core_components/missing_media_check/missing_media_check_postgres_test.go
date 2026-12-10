@@ -134,7 +134,7 @@ func visitedRowIDs(t *testing.T, db *sql.DB, parent string, budget DatasetBudget
 	return ids
 }
 
-func TestDisposableEvenSampleReachesTheNewestRowAndCountsWhatItChecked(t *testing.T) {
+func TestDisposableEvenSampleReachesTheNewestRowAndCountsWhatItCheckedPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	storageRoot := t.TempDir()
 	addMediaDataset(t, db, 101, "photos", 40, "public", "filename")
@@ -168,7 +168,7 @@ func TestDisposableEvenSampleReachesTheNewestRowAndCountsWhatItChecked(t *testin
 // A dataset counted for a full read that grows before it is read keeps to its planned
 // rows: the run's limit, the card pass's share included, holds, and the dataset is not
 // called complete, so no file can be called unused on a partial read.
-func TestDisposableADatasetThatGrewAfterItsCountKeepsTheRowLimit(t *testing.T) {
+func TestDisposableADatasetThatGrewAfterItsCountKeepsTheRowLimitPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	storageRoot := t.TempDir()
 	addMediaDataset(t, db, 101, "photos", 12, "public", "filename")
@@ -193,7 +193,7 @@ func TestDisposableADatasetThatGrewAfterItsCountKeepsTheRowLimit(t *testing.T) {
 
 // A gallery row whose file could not be looked at, for example on an unreadable disk,
 // is counted as unchecked and never called missing, as the card pass does.
-func TestDisposableAGalleryFileThatCouldNotBeCheckedIsNotCalledMissing(t *testing.T) {
+func TestDisposableAGalleryFileThatCouldNotBeCheckedIsNotCalledMissingPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	addMediaDataset(t, db, 101, "photos", 3, "public", "filename")
 	result := Result{}
@@ -214,7 +214,7 @@ func TestDisposableAGalleryFileThatCouldNotBeCheckedIsNotCalledMissing(t *testin
 	}
 }
 
-func TestDisposableRandomSampleRepeatsFromTheStoredSeed(t *testing.T) {
+func TestDisposableRandomSampleRepeatsFromTheStoredSeedPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	addMediaDataset(t, db, 101, "photos", 400, "public", "filename")
 	budget := DatasetBudget{Dataset: "photos", AssetTable: "photos_assets", RowCount: 400, PlannedRows: 25}
@@ -239,7 +239,7 @@ func TestDisposableRandomSampleRepeatsFromTheStoredSeed(t *testing.T) {
 	}
 }
 
-func TestDisposableSmallDatasetIsReadCompletelyPageByPage(t *testing.T) {
+func TestDisposableSmallDatasetIsReadCompletelyPageByPagePostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	addMediaDataset(t, db, 201, "archive", 2500, "public", "filename")
 	mediaCheckExec(t, db, `UPDATE archive_assets SET filename = '  ' WHERE id = 2500`)
@@ -256,7 +256,7 @@ func TestDisposableSmallDatasetIsReadCompletelyPageByPage(t *testing.T) {
 	}
 }
 
-func TestDisposableHugeDatasetIsEstimatedAndNeverComplete(t *testing.T) {
+func TestDisposableHugeDatasetIsEstimatedAndNeverCompletePostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	addMediaDataset(t, db, 301, "huge", 1500, "public", "filename")
 	mediaCheckExec(t, db, `ANALYZE huge_assets`)
@@ -272,7 +272,7 @@ func TestDisposableHugeDatasetIsEstimatedAndNeverComplete(t *testing.T) {
 	}
 }
 
-func TestDisposableUnreachableDatasetsAreListedWithTheirReason(t *testing.T) {
+func TestDisposableUnreachableDatasetsAreListedWithTheirReasonPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	addMediaDataset(t, db, 101, "photos", 3, "public", "filename")
 	addMediaDataset(t, db, 401, "ghost", 3, "archive", "filename")
@@ -296,7 +296,7 @@ func TestDisposableUnreachableDatasetsAreListedWithTheirReason(t *testing.T) {
 	}
 }
 
-func TestDisposableAnExpiredClockLeavesDatasetsUnreachedByTime(t *testing.T) {
+func TestDisposableAnExpiredClockLeavesDatasetsUnreachedByTimePostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	addMediaDataset(t, db, 101, "photos", 3, "public", "filename")
 	startedAt := time.Date(2026, 9, 29, 12, 0, 0, 0, time.UTC)
@@ -327,7 +327,7 @@ func useBackendDB(t *testing.T, db *sql.DB) {
 	t.Cleanup(func() { backend.Db = previous })
 }
 
-func TestDisposableSettingsRowIsCreatedReadAndItsProblemReported(t *testing.T) {
+func TestDisposableSettingsRowIsCreatedReadAndItsProblemReportedPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	useBackendDB(t, db)
 	ctx := context.Background()
@@ -373,7 +373,7 @@ func TestDisposableSettingsRowIsCreatedReadAndItsProblemReported(t *testing.T) {
 	}
 }
 
-func TestDisposableFailedAndCrashedRunsAreStored(t *testing.T) {
+func TestDisposableFailedAndCrashedRunsAreStoredPostgres(t *testing.T) {
 	db := mediaCheckDisposableDB(t)
 	useBackendDB(t, db)
 	previous := runCheck

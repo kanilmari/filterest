@@ -4,6 +4,7 @@
  * Verifies that the browser forward button navigates forward in session history.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -21,7 +22,7 @@ test.describe('G5 — History Forward', () => {
 
   test('browser forward button navigates forward in history', async ({ page }) => {
     // Navigate to table A
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
     const urlA = page.url();
 
     // Navigate to table B (home / root)
@@ -33,7 +34,7 @@ test.describe('G5 — History Forward', () => {
 
     // Go back to A: the browser loads its document again (no back-forward cache) and the dataset settles.
     await page.goBack({ waitUntil: 'domcontentloaded' });
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     expect(page.url()).not.toBe(urlB);
 
     // Go forward to B, and Home loads without a failure.

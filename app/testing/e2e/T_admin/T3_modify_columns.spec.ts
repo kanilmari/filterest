@@ -6,6 +6,7 @@
  * Keeps schema and presentation regressions visible without changing shared fixtures.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -94,8 +95,8 @@ test.describe('T3 — Modify Columns', () => {
   });
 
   test('admin can open column management', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     // Column management shares Delete's default-collapsed tools disclosure.
     const toolsSection = await revealActiveFilterbarSection(page, 'tools');

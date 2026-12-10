@@ -14,6 +14,7 @@ import type { RegisteredTestArtifact } from './test-artifact-run-registry';
 import { cleanupRegisteredTestGroups, validateRegisteredTestGroups } from './test-artifact-groups';
 import { fetchCsrfTokenForRequest } from './temp-dataset';
 import { readDatasetTableUIDFromRequest } from './test-artifact-dataset-identity-reader';
+import { recordTestDatasetColumnsFromRequest } from './test-artifact-dataset-column-recorder';
 import { normalizeE2EBaseURL } from './test-artifact-run-target';
 import {
   requestTestArtifactResponse, readTestArtifactText, parseTestArtifactJson, testArtifactFailure,
@@ -639,6 +640,23 @@ export async function cleanupSyntheticTestArtifactsWithStorageState(
 ): Promise<SyntheticTestCleanupSummary> {
   const requestContext = await createAuthenticatedRequestContext(baseURL, storageStatePath);
   try {
+    const validatedBaseline = validateSyntheticArtifactBaseline(baseline);
+    const confirmedDatasets = validateConfirmedTestArtifacts(
+      artifacts.filter(artifact => artifact.kind !== 'group'), validatedBaseline,
+    ).filter(artifact => artifact.kind === 'dataset');
+    if (confirmedDatasets.length > 0) {
+      await assertAuthenticatedCleanupIdentity(requestContext, validatedBaseline);
+      const currentDatasets: RegisteredTestArtifact[] = [];
+      // Validate the entire current set before source reads or any cleanup writes.
+      for (const artifact of confirmedDatasets) {
+        if (await validateRegisteredDatasetIdentity(requestContext, artifact)) currentDatasets.push(artifact);
+      }
+      // Interrupted per-test cleanup never recorded these sources. Capture them
+      // while exact confirmed identities and their column metadata still exist.
+      for (const artifact of currentDatasets) {
+        await recordTestDatasetColumnsFromRequest(requestContext, artifact.name);
+      }
+    }
     return await cleanupSyntheticTestArtifacts(requestContext, baseline, artifacts, onConfirmedAbsent);
   } finally {
     await requestContext.dispose();

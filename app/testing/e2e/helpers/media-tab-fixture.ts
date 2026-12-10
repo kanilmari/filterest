@@ -2,12 +2,13 @@
 // Supplies media-shaped Home and dataset GET responses without saving settings.
 // Shared by G18 and the uncommitted WO102 before/after screenshot probe.
 // Uses default signed-in storageState, or none for a visitor; only read-only permission POSTs may pass.
+import { PUBLIC_SERVICE_CATALOG } from './public-bootstrap-fixture';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import homeDefinition from '../../../frontend/shared/front_page_presentation/definition.json';
 import { waitForAppReady } from './navigation';
 import { closeActiveFilterbarIfOpen } from './filterbar';
 
-export const MEDIA_DATASET = 'app_service_catalog';
+export const MEDIA_DATASET = PUBLIC_SERVICE_CATALOG;
 export const PLAIN_DATASET = 'system_about';
 /** The media dataset's picture: shown or hidden background, or a cover shown in both themes, only in the dark
  * theme or in neither (hidden by its theme switches). */

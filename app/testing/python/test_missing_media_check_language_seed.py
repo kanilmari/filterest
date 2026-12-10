@@ -18,8 +18,10 @@ import pytest
 from bootstrap_contract_assertions import assert_bootstrap_baseline
 from test_field_settings_language_seed import database  # noqa: F401  (disposable cluster fixture)
 from test_interface_language_seed_981 import (
+    JAPANESE_SEED,
     STRING,
     _columns,
+    _current_normalized_copy,
     _js_string,
     _key_list,
     _literal,
@@ -193,10 +195,7 @@ def test_bootstrap_runs_the_seed_in_upgrade_order_and_baselines_it():
 def test_new_installation_has_every_key_in_every_language(site):
     for key, row in _authored_rows().items():
         assert _columns(site, key) == row[:4], key
-        assert _normalized(site, key) == {
-            "en": (row[1], "manual", "approved"),
-            "fi": (row[0], "manual", "approved"),
-        }, key
+        assert _normalized(site, key) == _current_normalized_copy(key, *row[:2]), key
 
 
 def test_upgraded_site_ends_like_a_new_installation(site):
@@ -207,8 +206,11 @@ def test_upgraded_site_ends_like_a_new_installation(site):
 
     _upgrade(site)
 
-    assert _state(site, keys) == fresh
     assert _snapshot(site, f"keys.lang_key NOT IN ({_key_list(keys)})") == untouched_before
+    # Current equivalence includes the normal later Japanese copy; historical
+    # preservation above is checked before that additional migration can fill.
+    site(JAPANESE_SEED.read_text())
+    assert _state(site, keys) == fresh
     assert site("SELECT count(*) FROM system_db_version WHERE version = '9.9.2'") == "1"
 
 

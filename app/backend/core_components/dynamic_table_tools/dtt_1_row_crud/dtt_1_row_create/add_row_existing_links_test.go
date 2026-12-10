@@ -6,11 +6,8 @@ package dtt_1_row_create
 
 import (
 	"context"
-	"database/sql"
 	"database/sql/driver"
 	dtt_models "easelect/backend/core_components/dynamic_table_tools/dtt_models"
-	"os"
-	"strings"
 	"testing"
 )
 
@@ -184,21 +181,10 @@ func TestForeignKeyMissingValueSemantics(t *testing.T) {
 	}
 }
 
-// The optional integration target is a disposable /tmp cluster only. This test
-// never connects to the native application database or uses real ticket data.
+// The maintained opt-in fixture creates and cleans its own socket-only cluster.
+// The same normalization/default/FK and rollback checks need no external target.
 func TestForeignKeyMainInsertInIsolatedPostgres(t *testing.T) {
-	socket := os.Getenv("FILTEREST_ADD_ROW_TEST_SOCKET")
-	if socket == "" {
-		t.Skip("isolated PostgreSQL fixture not requested")
-	}
-	if !strings.HasPrefix(socket, "/tmp/filterest-add-row-") || !strings.HasSuffix(socket, "/socket") {
-		t.Fatal("test requires its disposable /tmp socket")
-	}
-	db, err := sql.Open("postgres", "host="+socket+" port=54491 dbname=postgres user=user sslmode=disable")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
+	db := replayDisposableDB(t)
 	tx, err := db.Begin()
 	if err != nil {
 		t.Fatal(err)

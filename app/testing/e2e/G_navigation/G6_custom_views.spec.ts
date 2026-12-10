@@ -4,6 +4,7 @@
  * Verifies that custom views UI is accessible or that the API endpoint responds.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -20,7 +21,7 @@ test.describe('G6 — Custom Views', () => {
   });
 
   test('custom views button opens view selector or API responds', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
 
     const viewButton = page.locator('[data-testid="view-dropdown-more-trigger"]').first();
 

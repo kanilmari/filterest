@@ -4,6 +4,7 @@
  * Verifies that add-row action opens a modal dialog.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { firstVisibleByTestId, navigateToDataset, openAddRowForm, waitForDataLoaded } from '../helpers/navigation';
@@ -20,8 +21,8 @@ test.describe('J1 — Modal Open', () => {
   });
 
   test('modal opens when triggered', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await openAddRowForm(page);
     const modal = firstVisibleByTestId(page, 'modal-container');
     await expect(modal).toBeVisible({ timeout: 5000 });

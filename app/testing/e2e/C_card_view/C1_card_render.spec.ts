@@ -1,9 +1,10 @@
 /**
  * C1_card_render.spec.ts
  *
- * Verifies that card view renders visible cards for the app_service_catalog dataset.
+ * Verifies that card view renders visible cards for the palvelukatalogi dataset.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -21,9 +22,9 @@ test.describe('C1 — Card View Render', () => {
   });
 
   test('card view renders cards', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'card');
-    const cards = page.locator('[data-testid="card-item"]');
+    const cards = page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]');
     await expect(cards.first()).toBeVisible({ timeout: 10000 });
     const count = await cards.count();
     expect(count).toBeGreaterThan(0);

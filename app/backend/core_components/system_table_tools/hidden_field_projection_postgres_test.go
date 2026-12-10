@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	backend "easelect/backend/core_components"
 	read "easelect/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read"
 	"easelect/backend/core_components/middlewares"
 )
@@ -31,6 +32,7 @@ func hiddenProjectionPostgres(t *testing.T) (*sql.DB, context.Context) {
 	db := frontPageDisposableDB(t)
 	frontPageExec(t, db, `
  UPDATE system_users SET admin_access_allowed=true WHERE id=73;
+ INSERT INTO system_user_group_memberships(user_id,group_id) VALUES(73,1);
  INSERT INTO system_user_group_memberships(user_id,group_id)
  SELECT 1,2 WHERE NOT EXISTS(SELECT 1 FROM system_user_group_memberships WHERE user_id=1 AND group_id=2);
  CREATE TABLE b325_places(id integer PRIMARY KEY,title text,position point,private_position point,server_position point);
@@ -59,6 +61,11 @@ func hiddenProjectionPostgres(t *testing.T) (*sql.DB, context.Context) {
 	var superuser, admin bool
 	if err := reader.QueryRowContext(ctx, `SELECT rolsuper FROM pg_roles WHERE rolname=current_user`).Scan(&superuser); err != nil || superuser {
 		t.Fatal("reader must not be a superuser", superuser, err)
+	}
+	// The visibility-save actor needs both administrator access and membership;
+	// reader42 continues to exercise every response through the ordinary pool.
+	if role, err := backend.ResolveUserRole(73); err != nil || role != "admin" {
+		t.Fatal("visibility fixture administrator did not meet the canonical rule", role, err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT COALESCE(admin_access_allowed,false) FROM system_users WHERE id=42`).Scan(&admin); err != nil || admin {
 		t.Fatal("basic fixture must not be an administrator", admin, err)

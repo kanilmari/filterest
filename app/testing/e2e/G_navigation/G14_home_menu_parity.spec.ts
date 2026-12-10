@@ -2,11 +2,12 @@
 // Compares native Home with the existing service catalogue, in both menu states.
 // Home policy and appearance use response-only fixtures; no settings are saved.
 // Measures each menu against the bar that owns its controls and checks the shared outside-click rule.
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { closeActiveFilterbarIfOpen, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 
-const DATASET = process.env.FILTEREST_E2E_TOPBAR_DATASET || 'app_service_catalog';
+const DATASET = process.env.FILTEREST_E2E_TOPBAR_DATASET || PUBLIC_SERVICE_CATALOG;
 const FILTER_CONTROL = '[data-testid="filterbar-toggle"]:visible, .hide_filter_bar_button:visible, .show_filter_bar_button:visible';
 const MENU_CONTROL = '#hideMenuButton:visible, #showMenuButton:visible, [data-navbar-menu-button="true"]:visible';
 // The shell's own best-effort background POSTs on every page load (browser identity, OID refresh, translation

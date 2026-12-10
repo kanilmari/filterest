@@ -6,6 +6,7 @@
  * Preserves shared rows and saved layout while proving real deletion.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, setFirstVisibleCheckbox, waitForDataLoaded } from '../helpers/navigation';
@@ -30,14 +31,14 @@ test.describe('A3 — Delete Rows', () => {
   });
 
   test('selecting a row shows delete button', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'table');
 
-    const firstRowCheckbox = page.locator('#app_service_catalog_table_view_container [data-testid="row-select-checkbox"]:visible').first();
+    const firstRowCheckbox = page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_table_view_container [data-testid=\"row-select-checkbox\"]:visible")).first();
 
     await expect(firstRowCheckbox).toBeVisible({ timeout: 10000 });
-    await setFirstVisibleCheckbox(page, '#app_service_catalog_table_view_container [data-testid="row-select-checkbox"]');
+    await setFirstVisibleCheckbox(page, ("#" + PUBLIC_SERVICE_CATALOG + "_table_view_container [data-testid=\"row-select-checkbox\"]"));
     await expect(firstRowCheckbox).toBeChecked();
 
     // The tools disclosure is collapsed by default on every viewport.

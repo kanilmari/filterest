@@ -20,6 +20,7 @@ import { recordTestDatasetOwnershipFromRequest } from '../helpers/test-artifact-
 import { listRegisteredTestArtifacts } from '../helpers/test-artifact-run-registry';
 import { resolveFilterestTestRuntimeRoot } from '../helpers/test-runtime-paths';
 import { waitForVisiblePageReady } from '../../../server_tools/lib/browser_view_readiness.mjs';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 
 const phase = process.env.WO32_PROBE_PHASE || 'after';
 if (!['before', 'after'].includes(phase)) throw new Error('WO32_PROBE_PHASE must be before or after');
@@ -315,9 +316,16 @@ for (const device of ['desktop', 'phone'] as const) {
           await openTempDatasetRowArticle(page, dataset, 1);
           await expect(page.locator('body')).toHaveClass(new RegExp(`${theme}-mode`));
         });
-        const article = page.locator('[data-testid="big-card-container"]');
+        const article = page.locator(`#${dataset}_article_view_container:visible [data-testid="big-card-container"]:visible`);
+        await expect(article).toBeVisible();
         await expect(article.locator('[data-testid="row-article-inline-media"]')).toBeVisible();
         await test.step('Capture carousel first and last', async () => {
+          // Main inline media and the gallery are separate article tools. The
+          // gallery starts closed; enabled hidden arrows are not scroll targets.
+          await openArticleDisclosure(page, 'images');
+          await expect(article.locator('[data-article-disclosure-key="images"]'))
+            .toHaveAttribute('data-disclosure-state', 'expanded');
+          await waitForVisiblePageReady(page);
           const carousel = article.locator('.big_card_thumbnail_row');
           await expect(arrow(carousel, 'next', true)).toBeEnabled();
           await expect(arrow(carousel, 'previous', true)).toBeDisabled();

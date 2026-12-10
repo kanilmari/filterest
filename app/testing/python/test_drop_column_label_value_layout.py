@@ -123,6 +123,11 @@ def test_complete_release_upgrade_preserves_visibility_and_site_choice_and_recor
         );
         INSERT INTO system_db_tables(table_uid,table_name)
         VALUES(50001,'system_wl52_visibility_fixture');
+        -- Complete the real physical id column with 00082's canonical fields.
+        -- Its legitimate missing-metadata repair is outside WL52 visibility loss.
+        INSERT INTO system_column_details(table_uid,column_name,data_type,co_number,
+            card_element,show_key_on_card,editable_in_ui)
+        VALUES(50001,'id','integer',1,'details',NULL,true);
         INSERT INTO system_column_details(table_uid,column_name,show_key_on_card,show_value_on_card,
             hide_everywhere,hide_on_small_card,hide_false_null_on_sml_crd,hide_false_null_on_big_crd,
             hide_on_bg_crd_if_not_own,hide_in_filter_panel,label_value_layout)
@@ -137,8 +142,22 @@ def test_complete_release_upgrade_preserves_visibility_and_site_choice_and_recor
             coalesce(json_value->'shared','{}'::jsonb) || '{"label_value_layout":"inline"}'::jsonb)
         WHERE key='dataset_cover_theme_config';
     """)
-    visibility = """SELECT jsonb_agg(to_jsonb(details)-'label_value_layout' ORDER BY column_uid)
+    # 00080 changes these managed timestamps from naive Europe/Helsinki values
+    # to timestamptz. Compare their exact numeric instants, retaining every field
+    # and microsecond rather than excluding timestamp metadata from the proof.
+    visibility = """SELECT jsonb_agg((to_jsonb(details)-'label_value_layout') || jsonb_build_object(
+        'created', CASE WHEN pg_typeof(details.created)='timestamp without time zone'::regtype
+            THEN extract(epoch FROM details.created AT TIME ZONE 'Europe/Helsinki')
+            ELSE extract(epoch FROM details.created) END,
+        'updated', CASE WHEN pg_typeof(details.updated)='timestamp without time zone'::regtype
+            THEN extract(epoch FROM details.updated AT TIME ZONE 'Europe/Helsinki')
+            ELSE extract(epoch FROM details.updated) END) ORDER BY column_uid)
         FROM system_column_details AS details WHERE table_uid=50001"""
+    timestamp_types = """SELECT jsonb_object_agg(column_name,data_type) FROM information_schema.columns
+        WHERE table_schema='public' AND table_name='system_column_details'
+          AND column_name IN ('created','updated')"""
+    assert json.loads(value(upgrade, timestamp_types)) == {
+        "created": "timestamp without time zone", "updated": "timestamp without time zone"}
     site = "SELECT json_value FROM system_config WHERE key='dataset_cover_theme_config'"
     ledger = """SELECT jsonb_object_agg(filename, to_jsonb(entry))
         FROM system_schema_migrations AS entry"""
@@ -191,6 +210,8 @@ func main() {
                                 env=environment, capture_output=True, text=True)
         assert result.returncode == 0, result.stdout + result.stderr
         _assert_retired(upgrade)
+        assert json.loads(value(upgrade, timestamp_types)) == {
+            "created": "timestamp with time zone", "updated": "timestamp with time zone"}
         assert value(upgrade, visibility) == before_visibility
         # WL160 moves this legacy choice into version-two site defaults. The
         # full release must preserve its meaning, then keep that storage stable.

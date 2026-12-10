@@ -14,16 +14,29 @@ import {
 import { buildTempDatasetName, createTempDataset, dropTempDataset, fetchCsrfTokenForRequest, openTempDataset } from '../helpers/temp-dataset';
 import { waitForAppReady } from '../helpers/navigation';
 
-// A shared dataset may have no cover, or have it hidden. Give cover assertions
-// their own real uploaded image; never manufacture the cover class in the DOM.
+// Other mounted datasets retain hidden palettes. Bind to the owned identity;
+// keep its hidden node addressable so close/teardown assertions retain their meaning.
+const paletteFor = (page: Page, dataset: string) => page.locator(
+  `[data-testid="dataset-cover-test-palette"][data-dataset-name="${dataset}"]`,
+);
+const paletteButtonFor = (page: Page, dataset: string) => page.locator(
+  `#${dataset}_tab_parts_container:visible [data-testid="dataset-cover-test-palette-button"]:visible`,
+);
+
+// Every palette test owns its dataset, searchable card and real uploaded cover;
+// it needs no private seed table and never manufactures the cover class in the DOM.
 const test = base.extend<{ coverDataset: string; selectTheme: (theme: 'light' | 'dark') => Promise<void> }>({
   coverDataset: async ({ page }, use) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await waitForAppReady(page);
     const name = buildTempDatasetName('e2e_palette_cover');
-    await createTempDataset(page, { datasetName: name, columns: { id: 'SERIAL', title: 'TEXT' } });
+    await createTempDataset(page, {
+      datasetName: name,
+      columns: { id: 'SERIAL', title: 'TEXT' },
+      seedRows: [{ title: 'chip-proof palette card' }],
+    });
     try {
-      await openTempDataset(page, name, 'card', { expectEmpty: true });
+      await openTempDataset(page, name, 'card');
       const style = await revealActiveFilterbarSection(page, 'style');
       const headerButton = style.getByTestId('dataset-header-config-hero-button');
       await headerButton.click();
@@ -115,12 +128,12 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
     getComputedStyle(element, '::before').maskImage
   ))).toContain('linear-gradient');
 
-  const styleSection = await revealActiveFilterbarSection(page, 'style');
-  const button = styleSection.getByTestId('dataset-cover-test-palette-button');
+  await revealActiveFilterbarSection(page, 'style');
+  const button = paletteButtonFor(page, coverDataset);
   await expect(button).toBeVisible({ timeout: 10_000 });
   await button.click();
 
-  const panel = page.locator('[data-testid="dataset-cover-test-palette"]');
+  const panel = paletteFor(page, coverDataset);
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId('dataset-cover-test-palette-scope-tab')).toBeChecked();
   const ovalEnabled = panel.locator('[data-testid="dataset-cover-test-palette-mask-enabled"]');
@@ -196,7 +209,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
   await selectTheme('light');
 
   const defaultHeight = (await hero.boundingBox())!.height;
-  const heroHeight = page.locator('[data-testid="dataset-cover-test-palette-hero-height"]');
+  const heroHeight = panel.locator('[data-testid="dataset-cover-test-palette-hero-height"]');
   await heroHeight.evaluate((input: HTMLInputElement) => {
     input.value = '0';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -211,7 +224,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
     expect(defaultHeight - zeroExtraHeight).toBeCloseTo(Number(presentation.tab_values['shared.hero_extra_height']), 0);
   }
 
-  const ovalPosition = page.locator(
+  const ovalPosition = panel.locator(
     '[data-testid="dataset-cover-test-palette-oval-position-y"]'
   );
   await ovalPosition.evaluate((input: HTMLInputElement) => {
@@ -222,7 +235,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
     getComputedStyle(element, '::before').maskImage
   ))).toContain('65%');
 
-  const overlay = page.locator('[data-testid="dataset-cover-test-palette-overlay-opacity"]');
+  const overlay = panel.locator('[data-testid="dataset-cover-test-palette-overlay-opacity"]');
   await overlay.evaluate((input: HTMLInputElement) => {
     input.value = '0.35';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -233,7 +246,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
     background: getComputedStyle(element, '::after').backgroundColor,
   }))).toMatchObject({ configuredOpacity: '0.35' });
 
-  const bottomFade = page.locator('[data-testid="dataset-cover-test-palette-hero-bottom-fade"]');
+  const bottomFade = panel.locator('[data-testid="dataset-cover-test-palette-hero-bottom-fade"]');
   await bottomFade.evaluate((input: HTMLInputElement) => {
     input.value = '80';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -242,7 +255,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
     getComputedStyle(element, '::after').maskImage
   ))).toContain('80px');
 
-  const cardImageWidth = page.locator('[data-testid="dataset-cover-test-palette-card-image-width"]');
+  const cardImageWidth = panel.locator('[data-testid="dataset-cover-test-palette-card-image-width"]');
   await cardImageWidth.evaluate((input: HTMLInputElement) => {
     input.value = '360';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -254,7 +267,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
   await panel.getByTestId('dataset-cover-test-palette-scope-site').check();
   await expect(panel.getByTestId('dataset-cover-test-palette-theme-controls')).toHaveCount(0);
   await expect(ovalEnabled).toBeHidden();
-  const activeTabFade = page.locator('[data-testid="dataset-cover-test-palette-active-tab-fade"]');
+  const activeTabFade = panel.locator('[data-testid="dataset-cover-test-palette-active-tab-fade"]');
   await activeTabFade.evaluate((input: HTMLInputElement) => {
     input.value = '42';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -262,7 +275,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
   await expect.poll(async () => page.evaluate(() => (
     getComputedStyle(document.documentElement).getPropertyValue('--navtab-active-fade-width').trim()
   ))).toBe('42px');
-  const activeTabMaximumOpacity = page.locator(
+  const activeTabMaximumOpacity = panel.locator(
     '[data-testid="dataset-cover-test-palette-active-tab-max-opacity"]'
   );
   await expect(activeTabMaximumOpacity).toHaveValue(String(presentation.site_values['shared.active_tab_max_opacity']));
@@ -275,7 +288,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
       .getPropertyValue('--navtab-active-max-opacity').trim()
   ))).toBe('0.2');
 
-  const glowIntensity = page.locator(
+  const glowIntensity = panel.locator(
     '[data-testid="dataset-cover-test-palette-active-tab-glow-intensity"]'
   );
   await glowIntensity.evaluate((input: HTMLInputElement) => {
@@ -287,7 +300,7 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
       .getPropertyValue('--navtab-active-glow-intensity').trim()
   ))).toBe('0.15');
 
-  const brandColor = page.locator('[data-testid="dataset-cover-test-palette-brand-color"]');
+  const brandColor = panel.locator('[data-testid="dataset-cover-test-palette-brand-color"]');
   await brandColor.evaluate((input: HTMLInputElement) => {
     input.value = '#cc3366';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -318,18 +331,18 @@ test('admin cover palette is protected, movable, resizable, themed, and live-onl
   expect(resized.height).toBeCloseTo(360, 0);
 });
 
-test('selected-chip side previews both DOM orders, resets, saves and survives reload', async ({ page }) => {
+test('selected-chip side previews both DOM orders, resets, saves and survives reload', async ({ page, coverDataset }) => {
   test.setTimeout(60_000);
   const original = await loadSitePresentationSettings(page.request);
   const savedSide = (original.site_values['shared.active_filter_remove_side'] || 'start') as 'start' | 'end';
   const chosenSide = savedSide === 'start' ? 'end' : 'start';
   try {
-    await page.goto('/app_autojen_vanteet?search=chip-proof', { waitUntil: 'domcontentloaded' });
-    const chip = page.locator('[data-testid="active-filter-item"]').filter({ hasText: 'chip-proof' }).first();
+    await page.goto(`/${coverDataset}?search=chip-proof`, { waitUntil: 'domcontentloaded' });
+    const chip = page.locator(`#${coverDataset}_tab_parts_container [data-testid="active-filter-item"]`).filter({ hasText: 'chip-proof' }).first();
     await expect(chip).toBeVisible();
     await revealActiveFilterbarSection(page, 'style');
-    await page.locator('[data-testid="dataset-cover-test-palette-button"]').click();
-    const panel = page.locator('[data-testid="dataset-cover-test-palette"]');
+    await paletteButtonFor(page, coverDataset).click();
+    const panel = paletteFor(page, coverDataset);
     await panel.getByTestId('dataset-cover-test-palette-scope-site').check();
     const select = panel.locator('[data-testid="dataset-cover-test-palette-active-filter-remove-side"]');
     await select.evaluate(element => { element.closest('details')!.open = true; });
@@ -373,12 +386,12 @@ test('selected-chip side previews both DOM orders, resets, saves and survives re
     await expect(panel.locator('[data-testid="dataset-cover-test-palette-save"]')).toBeEnabled();
     // A fresh load by the raw dataset name. The page may have rewritten its address to the public alias, and
     // reloading an alias within the alias registry's 60 s freshness window lands on Home (a separate, older issue).
-    await page.goto('/app_autojen_vanteet?search=chip-proof', { waitUntil: 'domcontentloaded' });
+    await page.goto(`/${coverDataset}?search=chip-proof`, { waitUntil: 'domcontentloaded' });
     await expect(chip).toBeVisible();
     await expect(chip).toHaveAttribute('data-remove-side', chosenSide);
     expect(await order()).toBe(chosenSide === 'start' ? 'BUTTON' : 'SPAN');
     await revealActiveFilterbarSection(page, 'style');
-    await page.locator('[data-testid="dataset-cover-test-palette-button"]').click();
+    await paletteButtonFor(page, coverDataset).click();
     await expect(panel.getByTestId('dataset-cover-test-palette-scope-tab')).toBeChecked();
     await panel.getByTestId('dataset-cover-test-palette-scope-site').check();
     await expect(select).toHaveValue(chosenSide);
@@ -387,16 +400,16 @@ test('selected-chip side previews both DOM orders, resets, saves and survives re
   }
 });
 
-test('dataset card palette saves style and detail columns through the administrator appearance route and survives reload', async ({ page }) => {
+test('dataset card palette saves style and detail columns through the administrator appearance route and survives reload', async ({ page, coverDataset }) => {
   test.setTimeout(60_000);
-  const datasetName = 'app_autojen_vanteet';
+  const datasetName = coverDataset;
   const original = (await loadDatasetCardVisibility(page.request, datasetName)).dataset_appearance;
   const chosenStyle = original.effective.shared.card_style_variant === 'modern' ? 'standard' : 'modern';
   const chosenColumns = original.effective.shared.card_detail_columns === 1 ? 2 : 1;
   const paths = ['shared.card_style_variant', 'shared.card_detail_columns'];
   const address = `/${datasetName}?view=card`;
   const card = page.locator(`#${datasetName}_card_view_container .card[data-card-presentation-view="card"]`).first();
-  const panel = page.getByTestId('dataset-cover-test-palette');
+  const panel = paletteFor(page, datasetName);
   const style = panel.getByTestId('dataset-cover-test-palette-card-style');
   const columns = panel.getByTestId('dataset-cover-test-palette-card-detail-columns');
   const save = panel.getByTestId('dataset-cover-test-palette-save');
@@ -411,7 +424,7 @@ test('dataset card palette saves style and detail columns through the administra
     await page.goto(address, { waitUntil: 'domcontentloaded' });
     await expect(card).toBeVisible();
     await revealActiveFilterbarSection(page, 'style');
-    await page.getByTestId('dataset-cover-test-palette-button').click();
+    await paletteButtonFor(page, datasetName).click();
     await style.evaluate(element => { element.closest('details')!.open = true; });
     await expect(style).toBeEnabled();
     await expect(columns).toBeEnabled();
@@ -452,7 +465,7 @@ test('dataset card palette saves style and detail columns through the administra
     expect(reloaded.effective.shared.card_style_variant).toBe(chosenStyle);
     expect(reloaded.effective.shared.card_detail_columns).toBe(chosenColumns);
     await revealActiveFilterbarSection(page, 'style');
-    await page.getByTestId('dataset-cover-test-palette-button').click();
+    await paletteButtonFor(page, datasetName).click();
     await style.evaluate(element => { element.closest('details')!.open = true; });
     await expect(style).toHaveValue(chosenStyle);
     await expect(columns).toHaveValue(String(chosenColumns));
@@ -464,10 +477,10 @@ test('dataset card palette saves style and detail columns through the administra
 // The common shell must keep the dataset's unsaved preview when closed and release it on navigation.
 test('shared palette shell keeps dataset preview through close and restores saved values on teardown', async ({ page, coverDataset }) => {
   const saved = (await loadDatasetCardVisibility(page.request, coverDataset)).dataset_appearance;
-  const styleSection = await revealActiveFilterbarSection(page, 'style');
-  const button = styleSection.getByTestId('dataset-cover-test-palette-button');
+  await revealActiveFilterbarSection(page, 'style');
+  const button = paletteButtonFor(page, coverDataset);
   await button.click();
-  const panel = page.getByTestId('dataset-cover-test-palette');
+  const panel = paletteFor(page, coverDataset);
   const input = panel.getByTestId('dataset-cover-test-palette-hero-height');
   const hero = page.locator(`#${coverDataset}_tab_parts_container .filterbar-inline-hero--has-cover`);
   const savedHeight = (await hero.boundingBox())!.height;
@@ -521,8 +534,8 @@ test('two empty datasets keep separate covers, inherit site defaults and retain 
       created.push(name);
       await openTempDataset(page, name, 'card', { expectEmpty: true });
       await revealActiveFilterbarSection(page, 'style');
-      await page.getByTestId('dataset-cover-test-palette-button').click();
-      const panel = page.getByTestId('dataset-cover-test-palette');
+      await paletteButtonFor(page, name).click();
+      const panel = paletteFor(page, name);
       await expect(panel.getByTestId('dataset-cover-test-palette-scope-tab')).toBeChecked();
       await panel.getByTestId('dataset-cover-test-palette-hero-height').evaluate((el: HTMLInputElement, value) => {
         el.value = String(value); el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -542,7 +555,7 @@ test('two empty datasets keep separate covers, inherit site defaults and retain 
         'shared.hero_extra_height': name === names[0] ? 80 : 120,
       } });
     }
-    const panel = page.getByTestId('dataset-cover-test-palette');
+    const panel = paletteFor(page, names[1]);
     await panel.getByTestId('dataset-cover-test-palette-scope-site').check();
     await expect(panel.getByTestId('dataset-cover-test-palette-image-opacity')).toBeHidden();
     await panel.getByTestId('dataset-cover-test-palette-card-image-width').evaluate((el: HTMLInputElement, value) => {
@@ -560,8 +573,8 @@ test('two empty datasets keep separate covers, inherit site defaults and retain 
       expect(appearance.effective.shared.card_image_width).toBe(name === names[0] ? chosenWidth : initialWidth);
       expect(appearance.sources[path]).toBe(name === names[0] ? 'default' : 'override');
     }
-    const styleSection = await revealActiveFilterbarSection(page, 'style');
-    await styleSection.getByTestId('dataset-cover-test-palette-button').click();
+    await revealActiveFilterbarSection(page, 'style');
+    await paletteButtonFor(page, names[1]).click();
     await panel.locator(`[data-appearance-path="${path}"] button`).evaluate((el: HTMLButtonElement) => el.click());
     expect((await loadDatasetCardVisibility(page.request, names[1])).dataset_appearance.overrides[path]).toBe(initialWidth);
     const removal = page.waitForResponse(res => res.url().endsWith('/api/admin/dataset-appearance') && res.request().method() === 'POST');
@@ -573,16 +586,16 @@ test('two empty datasets keep separate covers, inherit site defaults and retain 
   }
 });
 
-test('phone palette keeps native scope keyboard focus and actions reachable in FI/EN over opposite OS themes', async ({ page }) => {
+test('phone palette keeps native scope keyboard focus and actions reachable in FI/EN over opposite OS themes', async ({ page, coverDataset }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 375, height: 740 });
   for (const theme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
-    await page.goto('/app_autojen_vanteet', { waitUntil: 'domcontentloaded' });
+    await page.goto(`/${coverDataset}`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(value => { document.body.classList.remove('light-mode', 'dark-mode'); document.body.classList.add(`${value}-mode`); }, theme);
-    const styleSection = await revealActiveFilterbarSection(page, 'style');
-    await styleSection.getByTestId('dataset-cover-test-palette-button').click();
-    const panel = page.getByTestId('dataset-cover-test-palette');
+    await revealActiveFilterbarSection(page, 'style');
+    await paletteButtonFor(page, coverDataset).click();
+    const panel = paletteFor(page, coverDataset);
     const tab = panel.getByTestId('dataset-cover-test-palette-scope-tab');
     const site = panel.getByTestId('dataset-cover-test-palette-scope-site');
     await tab.focus(); await page.keyboard.press('ArrowRight'); await expect(site).toBeChecked(); await expect(site).toBeFocused();
@@ -605,6 +618,6 @@ test('phone palette keeps native scope keyboard focus and actions reachable in F
     expect(grids.every(columns => columns === 1)).toBe(true);
     await panel.getByTestId('dataset-cover-test-palette-close').click();
     await revealActiveFilterbarSection(page, 'style');
-    await page.getByTestId('dataset-cover-test-palette-button').click(); await expect(tab).toBeChecked();
+    await paletteButtonFor(page, coverDataset).click(); await expect(tab).toBeChecked();
   }
 });

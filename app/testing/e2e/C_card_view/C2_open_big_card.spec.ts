@@ -4,6 +4,7 @@
  * Verifies opening the big card modal from card view.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset } from '../helpers/navigation';
@@ -21,14 +22,11 @@ test.describe('C2 — Open Big Card', () => {
   });
 
   test('clicking a card opens big card modal', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'card');
-    await page.waitForSelector('[data-testid="card-item"]', { timeout: 10000 });
-    const opened = await openBigCard(page);
-    if (!opened) {
-      test.skip();
-      return;
-    }
+    await page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]').first().waitFor({ state: 'visible', timeout: 10000 });
+    const opened = await openBigCard(page, PUBLIC_SERVICE_CATALOG);
+    expect(opened, 'The known public fixture card must open its article').toBe(true);
     await expect(
       page.locator('[data-testid="big-card-container"]'),
     ).toBeVisible({ timeout: 5000 });

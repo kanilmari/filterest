@@ -5,6 +5,7 @@
  * Registers and removes the exact folder id so the test cannot leave persistent data behind.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { clickAdminTreeContextMenuItem, openNavTreeContextMenu } from '../helpers/admin-navigation';
@@ -81,8 +82,8 @@ test.describe('T4 — Create Folder', () => {
     let artifactRegistered = false;
     let primaryError: unknown = null;
 
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     try {
       await openNavTreeContextMenu(page);

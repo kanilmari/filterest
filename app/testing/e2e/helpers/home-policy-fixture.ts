@@ -2,6 +2,7 @@
 // Simulates Home policy and content through browser responses, never server writes.
 // Shared by WO37 layout and historical phone measurements on any native test target.
 // Browser context teardown discards routes and local menu/theme preferences.
+import { PUBLIC_SERVICE_CATALOG } from './public-bootstrap-fixture';
 import { expect, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { waitForAppReady } from './navigation';
 import { closeActiveFilterbarIfOpen } from './filterbar';
@@ -66,9 +67,9 @@ export async function openHomeProbeDataset(page: Page, menuOpen: boolean, view =
     localStorage.setItem('navVisibleNarrow', String(open));
     localStorage.setItem('navVisibleWide', String(open));
   }, menuOpen);
-  await page.goto(`/app_service_catalog?view=${view}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/${PUBLIC_SERVICE_CATALOG}?view=${view}`, { waitUntil: 'domcontentloaded' });
   await waitForAppReady(page);
-  await expect(page.locator('#app_service_catalog_tab_parts_container')).toBeVisible();
+  await expect(page.locator(("#" + PUBLIC_SERVICE_CATALOG + "_tab_parts_container"))).toBeVisible();
   await closeActiveFilterbarIfOpen(page);
   if (!assertMenu) return;
   await expect(page.locator('#navbar')).toHaveClass(menuOpen ? /^(?!.*collapsed)/ : /collapsed/);

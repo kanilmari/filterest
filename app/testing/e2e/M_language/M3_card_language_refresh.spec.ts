@@ -5,6 +5,7 @@
  * Combines dataset navigation, card view switch, and language switching checks.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { switchToView } from '../helpers/view-switch';
@@ -22,11 +23,11 @@ test.describe('M3 — Card Language Refresh', () => {
   });
 
   test('card view refreshes on language change', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, 'card');
 
-    const cards = page.locator('[data-testid="card-item"]');
+    const cards = page.locator(`#${PUBLIC_SERVICE_CATALOG}_card_view_container:visible`).locator('[data-testid="card-item"]');
     if (await cards.first().isVisible({ timeout: 5000 }).catch(() => false)) {
       // Vaihda kieli
       const langSelector = page.locator('[data-testid="language-menu-button"]');

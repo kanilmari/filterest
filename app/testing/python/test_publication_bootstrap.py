@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 
 from test_field_settings_language_seed import database
+from test_interface_language_seed_981 import _japanese_normalized_copy
 
 APP = Path(__file__).resolve().parents[2]
 BOOTSTRAP = APP / 'server_tools/public_bootstrap'
@@ -71,6 +72,10 @@ def test_publication_fresh_install_and_replay_postgres(database):
         for locale, text in (('fi', fi), ('en', en), ('zh-CN', ch), ('zh-TW', yue), ('zh-HK', yue)):
             status = 'approved' if locale in ('fi', 'en') else 'needs_review'
             expected.append('|'.join((key, locale, text, 'manual', status)))
+        # Current packages also carry the later guarded Japanese machine copy.
+        # Compare the complete result, including that row's provenance/review.
+        for locale, (text, source, status) in _japanese_normalized_copy(key, en).items():
+            expected.append('|'.join((key, locale, text, source, status)))
     key_list = ','.join("'" + key + "'" for key in keys)
     query = ("SELECT k.lang_key || '|' || t.language_code || '|' || t.translation || '|' || "
              "t.source_kind || '|' || t.review_status FROM system_lang_key_translations t "

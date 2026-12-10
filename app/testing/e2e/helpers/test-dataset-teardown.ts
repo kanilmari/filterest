@@ -56,7 +56,7 @@ export async function freshAdminRequest(playwright: RequestProvider, info: TestI
   });
 }
 
-async function removeOwnedDataset(request: APIRequestContext, entry: OwnedDataset) {
+export async function removeOwnedDataset(request: APIRequestContext, entry: OwnedDataset) {
   // createTempDataset confirms ownership before seeding/cache hydration. Recover
   // that identity if it threw before the caller could record its successful return.
   const registered = listRegisteredTestArtifacts().find(item => item.kind === 'dataset' && item.name === entry.name);

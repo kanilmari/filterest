@@ -3,12 +3,13 @@
 // Exercises an existing readable dataset on the native instance without data writes.
 // Requires FILTEREST_E2E_TOPBAR_DATASET; preserves shared layout with temporary reveals.
 import { expect, test, type Page } from '@playwright/test';
-import { revealActiveFilterbarSection, waitForActiveFilterbarLayout } from '../helpers/filterbar';
+import { closeActiveFilterbarIfOpen, revealActiveFilterbarSection, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 import { assertPhoneHeroSpacing } from '../helpers/phone-hero-spacing';
 import { installHomePolicy } from '../helpers/home-policy-fixture';
 import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest } from '../helpers/temp-dataset';
 import { installMediaTabFixture, MEDIA_DATASET } from '../helpers/media-tab-fixture';
 import { translationDictionary } from '../helpers/translation-dictionary';
+import { waitForVisiblePageReady } from '../../../server_tools/lib/browser_view_readiness.mjs';
 
 // Keep the real scrollbar thumb available to the native pointer proof.
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
@@ -136,7 +137,15 @@ test.describe('guest phone toolbar and style controls', () => {
       await expect(toggle).toHaveAttribute('data-aria-label-lang-key', 'filterbar_hide_search');
       await expect(toggle).toHaveAttribute('aria-pressed', 'true');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      expect(await geometry(page)).toEqual(before); await expect(identity).toBeHidden();
+      // K101's accepted phone search takes the filter cell while open
+      // (f607ac08); closing below must restore the exact original geometry.
+      await expect(bar.getByTestId('filterbar-toggle')).toBeHidden();
+      const openedGeometry = await geometry(page);
+      expect(openedGeometry.menu).toEqual(before.menu);
+      expect(openedGeometry.listingTop).toBe(before.listingTop);
+      expect(openedGeometry.search).toEqual({ ...before.search,
+        x: before.filter.x + before.filter.width - before.search.width });
+      await expect(identity).toBeHidden();
       await input.fill('Turku'); await expect(heroInput).toHaveValue('Turku'); const url = page.url();
       await input.press('Escape'); await expect(input).toBeHidden(); await expect(toggle).toBeFocused();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -304,6 +313,9 @@ test.describe('dataset toolbar scroll boundary', () => {
     }, longDataset);
     await page.goto(`/${longDataset}?view=card`);
     const parts = page.locator(`[id="${longDataset}_tab_parts_container"]`);
+    // Shared account memory can override the old per-dataset storage hint.
+    await waitForActiveFilterbarLayout(page, parts);
+    await closeActiveFilterbarIfOpen(page, parts);
     const hero = parts.locator('.filterbar-inline-hero');
     const owner = hero.locator('xpath=parent::*[contains(@class, "scrollable_content")]');
     const bar = parts.locator('.dataset-shared-topbar');
@@ -421,6 +433,9 @@ test('#999: exactly one reachable menu and filter control in all panel combinati
   }, dataset);
   await page.goto(`/${dataset}?view=card`);
   const parts = page.locator(`[id="${dataset}_tab_parts_container"]`);
+  // Establish the requested starting state through its real panel control.
+  await waitForActiveFilterbarLayout(page, parts);
+  await closeActiveFilterbarIfOpen(page, parts);
   const bar = parts.locator('.dataset-shared-topbar');
   const menu = '#showMenuButton, #hideMenuButton, [data-testid="shared-topbar-menu-button"]';
   const filter = '[data-testid="filterbar-toggle"], .hide_filter_bar_button';
@@ -468,12 +483,36 @@ test('#1017: dataset navigation centers on the toolbar and clears either limitin
   test.skip(info.project.metadata.screenWidth !== 'desktop' || info.project.metadata.cardView === 'big', 'Measured horizontal dataset navigation.');
   const dataset = DATASET || MEDIA_DATASET;
   if (!DATASET) await installMediaTabFixture(page, page.context(), 1440, 'light');
+  // This is the all-fit centering case, not the overflow/trailing-hide case.
+  // Project only two real readable destinations in this browser response so
+  // unrelated long test-table labels cannot consume its measured free space.
+  await page.route(/\/api\/datasets(?:\?.*)?$/, async route => {
+    expect(route.request().method()).toBe('GET');
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    const payload = await response.json();
+    const entries = payload.datasets as Array<{ dataset_name: string; is_top_level_in_current_project: boolean;
+      is_in_current_project?: boolean; can_read_rows?: boolean }>;
+    expect(Array.isArray(entries)).toBe(true);
+    const current = entries.find(entry => entry.dataset_name === dataset
+      && entry.is_top_level_in_current_project && entry.is_in_current_project !== false && entry.can_read_rows !== false);
+    const peer = entries.filter(entry => entry.dataset_name !== dataset
+      && entry.is_top_level_in_current_project && entry.is_in_current_project !== false && entry.can_read_rows !== false
+      && !['system_users', 'system_about'].includes(entry.dataset_name))
+      .sort((left, right) => left.dataset_name.length - right.dataset_name.length)[0];
+    expect(current).toBeTruthy();
+    expect(peer, 'The all-fit proof requires a second readable current-project dataset.').toBeTruthy();
+    await route.fulfill({ response, json: { ...payload, tab_order: null, datasets: [current, peer] } });
+  });
   await page.addInitScript(name => {
     localStorage.setItem('navVisibleNarrow', 'false');
     localStorage.setItem('navVisibleWide', 'false');
     localStorage.setItem(`${name}_filterbar_visible`, 'false');
   }, dataset);
   await page.goto(`/${dataset}?view=card`);
+  // The navigation geometry requires the closed-panel starting state.
+  await waitForActiveFilterbarLayout(page);
+  await closeActiveFilterbarIfOpen(page);
   const inner = page.locator(`[id="${dataset}_tab_parts_container"] .dataset-shared-topbar[data-topbar-mode="hero"] .dataset-shared-topbar__inner`);
   const tabs = inner.locator('.hero-dataset-tabs');
   await expect(tabs.locator('.hero-dataset-tabs__button[data-dataset][aria-current="page"]')).toBeVisible();
@@ -490,8 +529,29 @@ test('#1017: dataset navigation centers on the toolbar and clears either limitin
     const width = last - first;
     return { offset: (first + last) / 2 - midpoint, leftGap: first - left.right,
       rightGap: right.left - last, halfSpace: (box.width - width - 40) / 2,
-      visible: rects.length, total: destinations.length };
+      visible: rects.length, total: destinations.length,
+      calibration: {
+        bar: [box.x, box.y, box.width, box.height],
+        start: [left.x, left.y, left.width, left.height],
+        end: [right.x, right.y, right.width, right.height],
+        nav: (() => { const nav = bar.querySelector<HTMLElement>('.hero-dataset-tabs')!;
+          const rect = nav.getBoundingClientRect(); const css = getComputedStyle(nav);
+          return { rect: [rect.x, rect.y, rect.width, rect.height], offset: css.getPropertyValue('--dataset-navigation-offset'),
+            columnGap: css.columnGap, justifyContent: css.justifyContent }; })(),
+        edges: ['start', 'end'].map(slot => {
+          const css = getComputedStyle(bar.querySelector(`.dataset-shared-topbar__slot--${slot}`)!);
+          return { slot, width: css.width, minWidth: css.minWidth, boxSizing: css.boxSizing };
+        }),
+        children: destinations.map(item => { const rect = item.getBoundingClientRect();
+          return { dataset: (item as HTMLElement).dataset.dataset || null, home: item.classList.contains('top-nav-home-button'),
+            hidden: (item as HTMLElement).hidden, rect: [rect.x, rect.y, rect.width, rect.height] }; }),
+      } };
   });
+  // Closing the real panel changes the content width for 700ms. Calibrate
+  // this static edge experiment only after the canonical finite-animation
+  // readiness predicate settles it, then require natural centering too.
+  await waitForVisiblePageReady(page);
+  await expect.poll(async () => Math.abs((await measure()).offset)).toBeLessThan(1);
   const original = await measure();
   expect(original.total).toBeGreaterThan(1);
   expect(original.visible).toBe(original.total);
@@ -511,8 +571,18 @@ test('#1017: dataset navigation centers on the toolbar and clears either limitin
   ] as const) {
     await test.step(label, async () => {
       await setEdges(left, right);
-      await expect.poll(async () => Math.abs((await measure()).offset - expected)).toBeLessThan(1);
+      const pollSnapshots: Array<Awaited<ReturnType<typeof measure>>> = [];
+      await expect.poll(async () => {
+        const sample = await measure(); pollSnapshots.push(sample);
+        return Math.abs(sample.offset - expected);
+      }).toBeLessThan(1);
       const position = await measure();
+      // Diagnostic only: bind the SAME snapshot used by the unchanged gap
+      // assertions, together with every offset-poll sample and its calibration.
+      await info.attach(`navigation calibration ${label}`, {
+        body: JSON.stringify({ label, requestedEdges: [left, right], expected, original, pollSnapshots, position }, null, 2),
+        contentType: 'application/json',
+      });
       expect(position.visible).toBe(original.total);
       expect(position.leftGap).toBeGreaterThanOrEqual(19);
       expect(position.rightGap).toBeGreaterThanOrEqual(19);

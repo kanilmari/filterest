@@ -1,5 +1,5 @@
 // E19_shared_filter_section.spec.ts
-// Proves one shaded sort/actions/categories section from its first visible load frame.
+// Proves one theme-surface sort/actions/categories section from its first visible load frame.
 // Connects a temporary dataset, an existing category and explicit application themes.
 // Keeps shared categories unchanged and removes the dataset and its memberships on failure too.
 import { expect, test, type Page } from '@playwright/test';
@@ -11,7 +11,19 @@ import { waitForActiveFilterbarLayout } from '../helpers/filterbar';
 import { waitForVisiblePageReady } from '../../../server_tools/lib/browser_view_readiness.mjs';
 
 type Category = { id: number; enabled: boolean; classification_id: number | null };
-type Sample = { rect: number[]; rows: number };
+type AncestorSample = {
+  tag: string; id: string; classes: string; display: string; visibility: string; opacity: string;
+  contentVisibility: string; overflowX: string; overflowY: string; clipPath: string; rect: number[];
+};
+type Sample = {
+  time: number; rect: number[] | null; rows: number; paintable: boolean;
+  cssVisible: boolean; paintIntersection: number[]; ancestors: AncestorSample[];
+  bootPending: boolean; actualLanguage: string; bodyClasses: string; viewport: number[];
+  actualView: string | null; partsId: string | null; partsClasses: string | null;
+  panelMode: string | null; panelClasses: string | null;
+  panelVisibility: string | null; panelOpacity: string | null; panelWidth: number | null;
+  reservedWidth: string | null;
+};
 type ProbeWindow = Window & { __wo22SectionProbe?: { samples: Sample[]; running: boolean } };
 
 /** Observe from document startup, before waiting for fonts or layout readiness. */
@@ -22,10 +34,51 @@ async function installLoadProbe(page: Page, dataset: string) {
     const sample = () => {
       if (!probe.running) return;
       const section = document.getElementById(`${datasetName}_dataset_filter_section`);
-      if (section && !section.hidden && section.getClientRects().length) {
-        const box = section.getBoundingClientRect();
-        probe.samples.push({ rect: [box.x, box.y, box.width, box.height], rows: section.children.length });
+      const box = section?.getBoundingClientRect();
+      const ancestors: AncestorSample[] = [];
+      // Start with the viewport, then intersect actual ancestor scroll/clip
+      // boxes. Layout can exist inside an unpainted or fully clipped shell.
+      let left = Math.max(0, box?.left ?? 0), top = Math.max(0, box?.top ?? 0);
+      let right = Math.min(innerWidth, box?.right ?? 0), bottom = Math.min(innerHeight, box?.bottom ?? 0);
+      for (let node = section; node; node = node.parentElement) {
+        const style = getComputedStyle(node), bounds = node.getBoundingClientRect();
+        ancestors.push({ tag: node.tagName, id: node.id, classes: node.className,
+          display: style.display, visibility: style.visibility, opacity: style.opacity,
+          contentVisibility: style.contentVisibility, overflowX: style.overflowX,
+          overflowY: style.overflowY, clipPath: style.clipPath,
+          rect: [bounds.x, bounds.y, bounds.width, bounds.height] });
+        if (node !== section) {
+          if (/^(auto|scroll|hidden|clip)$/.test(style.overflowX)) {
+            left = Math.max(left, bounds.left + node.clientLeft);
+            right = Math.min(right, bounds.left + node.clientLeft + node.clientWidth);
+          }
+          if (/^(auto|scroll|hidden|clip)$/.test(style.overflowY)) {
+            top = Math.max(top, bounds.top + node.clientTop);
+            bottom = Math.min(bottom, bounds.top + node.clientTop + node.clientHeight);
+          }
+        }
       }
+      // Native visibility includes inherited CSS visibility and zero ancestor
+      // opacity. Any nonzero opacity is eligible immediately: visible entrance
+      // motion is not hidden behind readiness, font or animation waits.
+      const cssVisible = section?.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true,
+        contentVisibilityAuto: true }) ?? false;
+      const parts = section?.closest<HTMLElement>('.tab_parts_container');
+      const panel = document.getElementById(`${datasetName}_filterBar_panel`);
+      const panelStyle = panel ? getComputedStyle(panel) : null;
+      probe.samples.push({ time: performance.now(),
+        rect: box ? [box.x, box.y, box.width, box.height] : null,
+        rows: section?.children.length ?? 0,
+        paintable: cssVisible && right > left && bottom > top,
+        cssVisible, paintIntersection: [left, top, Math.max(0, right - left), Math.max(0, bottom - top)], ancestors,
+        bootPending: document.documentElement.hasAttribute('data-shell-boot-pending'),
+        actualLanguage: document.documentElement.lang, bodyClasses: document.body?.className ?? '',
+        viewport: [innerWidth, innerHeight], actualView: new URLSearchParams(location.search).get('view'),
+        partsId: parts?.id ?? null, partsClasses: parts?.className ?? null,
+        panelMode: parts?.dataset.filterbarPanelMode ?? null, panelClasses: panel?.className ?? null,
+        panelVisibility: panelStyle?.visibility ?? null, panelOpacity: panelStyle?.opacity ?? null,
+        panelWidth: panel?.getBoundingClientRect().width ?? null,
+        reservedWidth: parts ? getComputedStyle(parts).getPropertyValue('--filterbar-content-reserved-width').trim() : null });
       requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
@@ -114,24 +167,24 @@ async function assertSection(page: Page, dataset: string, width: number) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const context = canvas.getContext('2d')!;
-    const brightness = (colour: string) => {
+    const renderedColour = (colour: string) => {
       context.clearRect(0, 0, 1, 1); context.fillStyle = colour; context.fillRect(0, 0, 1, 1);
-      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return r + g + b;
+      return [...context.getImageData(0, 0, 1, 1).data];
     };
-    // WO46: the shade is a subtle step below the theme's own surface (--bg_color_2) in BOTH themes; the dark theme's
-    // old near-black shade below --bg_color_extreme was the "too dramatic" look the owner removed.
-    const surface = brightness(style.getPropertyValue('--bg_color_2'));
-    const shade = brightness(style.backgroundColor);
+    // #1031 replaced the former darker shade with the current theme surface at
+    // every width (owner-approved preview, commit 4ca43354). Compare rendered
+    // RGBA pixels, not colour syntax or a brightness sum that can hide a hue change.
+    const surface = renderedColour(style.getPropertyValue('--bg_color_2'));
+    const background = renderedColour(style.backgroundColor);
     return { left: box.left, right: box.right, radius: Number.parseFloat(style.borderRadius), paintedRows,
       separateRows: rows[0].bottom < rows[1].top && rows[1].bottom < rows[2].top,
-      darker: shade < surface,
+      themeSurface: background.every((channel, index) => channel === surface[index]),
       outside: !element.querySelector('.active_filters, .results_count'),
       order: element.querySelector('.filterbar-inline-hero-sort-row') === element.children[0]
         && element.querySelector('.filterbar-inline-hero-filter-actions') === element.children[1]
         && element.querySelector('.row-group-facets') === element.children[2] };
   });
-  expect(geometry).toMatchObject({ paintedRows: 1, separateRows: true, darker: true, outside: true, order: true });
+  expect(geometry).toMatchObject({ paintedRows: 1, separateRows: true, themeSurface: true, outside: true, order: true });
   // K465: the panel and its controls share the search tools' one radius token (variables.css), not a literal.
   const token = await section.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--search_tools_radius')));
   expect(token).toBeGreaterThan(0);
@@ -222,10 +275,20 @@ test('hero search and shared filter section stay stable at desktop/320–700 px 
         const frame = () => --remaining ? requestAnimationFrame(frame) : resolve();
         requestAnimationFrame(frame);
       }));
-      const samples = await page.evaluate(() => {
+      const allSamples = await page.evaluate(() => {
         const probe = (window as ProbeWindow).__wo22SectionProbe!;
         probe.running = false;
         return probe.samples;
+      });
+      const samples = allSamples.filter((sample): sample is Sample & { rect: number[] } =>
+        sample.paintable && sample.rect !== null);
+      // Preserve every hidden/pre-reveal frame and its requested iteration even
+      // if the first visible geometry assertion aborts this test. Box existence
+      // alone is not visibility: shell-boot CSS deliberately retains layout.
+      await test.info().attach(`first-visible section ${width}px ${theme} ${language}`, {
+        body: JSON.stringify({ width, theme, language,
+          firstPaintableIndex: allSamples.findIndex(sample => sample.paintable), allSamples }, null, 2),
+        contentType: 'application/json',
       });
       expect(samples.length).toBeGreaterThan(2);
       expect(samples.every(sample => sample.rows === 3), 'Every visible load frame contains all three rows.').toBe(true);

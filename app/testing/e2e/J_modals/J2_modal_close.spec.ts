@@ -5,6 +5,7 @@
  * Prevents a briefly hidden loading dialog from concealing a later re-open.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect, type Page } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { firstVisibleByTestId, navigateToDataset, openAddRowForm, waitForDataLoaded } from '../helpers/navigation';
@@ -33,8 +34,8 @@ test.describe('J2 — Modal Close', () => {
   });
 
   test('modal closes with X button', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await openAddRowForm(page);
     const modal = firstVisibleByTestId(page, 'modal-container');
     await expect(modal).toBeVisible({ timeout: 5000 });
@@ -49,8 +50,8 @@ test.describe('J2 — Modal Close', () => {
   });
 
   test('modal closes with Escape key', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await openAddRowForm(page);
     const modal = firstVisibleByTestId(page, 'modal-container');
     await expect(modal).toBeVisible({ timeout: 5000 });

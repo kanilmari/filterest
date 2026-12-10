@@ -23,6 +23,13 @@ func writeArchiveTestFile(t *testing.T, path, contents string) {
 	if err := os.WriteFile(path, []byte(contents), 0640); err != nil {
 		t.Fatal(err)
 	}
+	// Establish the preservation fixture independently of the runner's umask.
+	if err := os.Chmod(path, 0640); err != nil {
+		t.Fatal(err)
+	}
+	if mode := fileMode(t, path); mode != 0640 {
+		t.Fatalf("source fixture mode = %o, want 640", mode)
+	}
 }
 
 func assertArchiveTestFile(t *testing.T, path, want string) {

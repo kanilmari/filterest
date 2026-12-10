@@ -1,3 +1,4 @@
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -15,11 +16,11 @@ test.describe('B3 — Column Reorder', () => {
   });
 
   test('columns can be reordered by drag and drop', async ({ page }) => {
-    await navigateToDataset(page, 'app_service_catalog');
-    await waitForDataLoaded(page, 'app_service_catalog');
+    await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
+    await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
     await switchToView(page, "table");
 
-    const headers = page.locator('th, .column-header, [data-column-header]');
+    const headers = page.locator(`#${PUBLIC_SERVICE_CATALOG}_table_view_container:visible`).locator('th, .column-header, [data-column-header]');
     await expect(headers.first()).toBeVisible({ timeout: 10000 });
 
     const count = await headers.count();

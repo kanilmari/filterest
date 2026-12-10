@@ -5,6 +5,7 @@
  * Keeps refresh coverage active across responsive layouts without changing saved sections.
  */
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
@@ -12,7 +13,7 @@ import { revealActiveFilterbarSection } from '../helpers/filterbar';
 
 test.describe('V1 — Table Refresh', () => {
   let credentials: TestCredentials;
-  const datasetName = 'app_service_catalog';
+  const datasetName = PUBLIC_SERVICE_CATALOG;
 
   test.beforeAll(() => {
     credentials = loadCredentials();
