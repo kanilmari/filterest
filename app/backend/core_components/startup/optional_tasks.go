@@ -69,6 +69,9 @@ func runDeferredStartupMaintenance(projectRoot string, appDBCompatibilityManifes
 	EnsureVerificationSetupLangKeys(backend.Db)
 	EnsureViewSelectorLangKeys(backend.Db)
 	EnsureArticleRecordBarLangKeys(backend.Db)
+	if err := EnsureDatasetSortDefaultLangKeys(backend.Db); err != nil {
+		log.Printf("[STARTUP] sorting-default interface copy incomplete: %v", err)
+	}
 	EnsureStartupJapaneseCopy(backend.Db)
 	EnsureFilterestBusinessID(backend.Db)
 
