@@ -19,6 +19,7 @@ import { READER_VIEW_ROUTES, readC17AccessRows, assertNoLeftoverC17ReaderGroups,
 const teardown = testDatasetTeardown(test);
 
 const ARTICLE = '.active_row_article';
+const PAGE_VIEW = { name: 'ui.view.image_first_page_view', endpoint: '/ui/view/image_first_page_view' };
 const BODY_TEXT = 'Article text stays visible';
 const PHOTO = '/frontend/icons/general/table-tools-icon.svg';
 type ThemePreference = { theme_mode: string; configured: boolean; revision: number };
@@ -129,6 +130,19 @@ async function readReaderEndpoints(reader: Page): Promise<string[]> {
   const { endpoints } = await response.json() as { endpoints: string[] };
   expect(Array.isArray(endpoints)).toBe(true);
   return [...endpoints].sort();
+}
+
+async function grantReaderView(admin: Page, access: ReaderAccess, route: { name: string; endpoint: string }): Promise<void> {
+  const fn = await readAccessRow(admin, 'system_functions', { name: route.name });
+  expect(fn).toMatchObject({ url_route_endpoint: route.endpoint, disabled: false, specific_table_related: false });
+  const fields = { user_group_id: access.groupId!, function_id: fn!.id };
+  expect(await readAccessRow(admin, 'system_group_table_func_rights', fields)).toBeNull();
+  const owned = { functionId: fn!.id, grantId: null as number | null };
+  access.viewGrants.push(owned); // Track even if the request commits but its reply fails.
+  await addAccessRow(admin, 'system_group_table_func_rights', { ...fields, target_schema_name: 'public', target_table_uid: null });
+  const actual = await readAccessRow(admin, 'system_group_table_func_rights', fields);
+  expect(actual).toMatchObject({ ...fields, target_schema_name: 'public', target_table_uid: null });
+  owned.grantId = actual!.id;
 }
 
 /** Adds explicit views to an isolated reader group; toolbar defaults stay under test. */
@@ -370,30 +384,55 @@ test('C17: administrator, reader and anonymous visitor receive their own article
     for (const [theme, language] of [['light', 'fi'], ['dark', 'en']] as const) {
       await withPinnedAccountTheme(reader, theme, () => proveDeniedArticleOpeners(reader!, parent, theme, language));
     }
-    const articleFunction = await readAccessRow(page, 'system_functions', { name: 'ui.view.article_view' });
-    expect(articleFunction).toMatchObject({ disabled: false, specific_table_related: false });
-    const addedArticleGrant = { functionId: articleFunction!.id, grantId: null as number | null };
-    readerAccess.viewGrants.push(addedArticleGrant); // Cleanup owns partial setup as well.
-    await addAccessRow(page, 'system_group_table_func_rights', {
-      user_group_id: readerAccess.groupId, function_id: addedArticleGrant.functionId,
-      target_schema_name: 'public', target_table_uid: null,
-    });
-    const grantedArticle = await readAccessRow(page, 'system_group_table_func_rights', {
-      user_group_id: readerAccess.groupId!, function_id: addedArticleGrant.functionId,
-    });
-    expect(grantedArticle).toMatchObject({ target_schema_name: 'public', target_table_uid: null });
-    addedArticleGrant.grantId = grantedArticle!.id;
-    // A fresh server bootstrap sees the added right; classic title and IFAV image paths keep their behavior.
+    const classic = READER_VIEW_ROUTES.find(route => route.endpoint === '/ui/view/article_view')!;
+    await grantReaderView(page, readerAccess, classic);
+    const readerEndpoints = [...new Set([...originalReaderEndpoints, ...READER_VIEW_ROUTES.map(route => route.endpoint)])];
+    // The title opens the classic article on all widths. A card photo opens
+    // Page on phones, where its distinct permission must still be checked.
+    const phone = reader.viewportSize()!.width <= 700;
+    if (phone) expect(originalReaderEndpoints).not.toContain(PAGE_VIEW.endpoint);
     await withPinnedAccountTheme(reader, 'light', async () => {
       await reader!.emulateMedia({ colorScheme: 'dark' });
       await reader!.goto(`/${parent}?view=card`);
       await reader!.locator(`#${parent}_container [data-testid="card-item-header"]`).first().click();
       await expect(reader!.locator(ARTICLE)).toBeVisible();
-      await reader!.goto(`/${parent}?view=card`);
-      await reader!.locator(`#${parent}_container [data-image-first-src]`).first().click();
-      await expect(reader!.locator('[data-testid="image-first-view"]')).toBeVisible();
+      const openCard = async () => {
+        await reader!.goto(`/${parent}?view=card`);
+        await waitForActiveFilterbarLayout(reader!);
+        return reader!.locator(`#${parent}_container .card[data-id="1"] [data-card-list-image]`).first();
+      };
+      const viewer = reader!.getByTestId('image-first-view');
+      if (phone) {
+        await test.step('Classic permission alone cannot open the phone Page from a card photo', async () => {
+          expect(await readReaderEndpoints(reader!)).toEqual([...readerEndpoints].sort());
+          const image = await openCard();
+          const notice = reader!.locator('[data-lang-key="article_view_permission_missing"]');
+          await expect(notice).toHaveCount(0);
+          await expect(image).toHaveAttribute('data-article-access', 'denied');
+          const cardUrl = reader!.url();
+          await image.click();
+          await expect(notice).toBeVisible();
+          await expect(notice).toContainText('do not have permission');
+          await expect(viewer).toHaveCount(0);
+          await expect(reader!.locator(ARTICLE)).toHaveCount(0);
+          expect(reader!.url()).toBe(cardUrl);
+        });
+        await grantReaderView(page, readerAccess, PAGE_VIEW);
+        readerEndpoints.push(PAGE_VIEW.endpoint);
+      }
+      await test.step('The explicit view permission opens the correct photo presentation', async () => {
+        const image = await openCard();
+        await expect(image).toHaveAttribute('data-article-access', 'allowed');
+        await image.click();
+        await expect(viewer).toBeVisible();
+        await expect(viewer).toHaveAttribute('data-article-presentation', phone ? 'image_first_page_view' : 'image_first_view');
+        if (phone) {
+          await expect(viewer.locator('.image_first_view_article_content')).toContainText(BODY_TEXT);
+          await expect(viewer.locator('.row_article_page_image img')).toBeVisible();
+        }
+      });
     });
-    expect(await readReaderEndpoints(reader)).toEqual([...new Set([...originalReaderEndpoints, ...READER_VIEW_ROUTES.map(route => route.endpoint)])].sort());
+    expect(await readReaderEndpoints(reader)).toEqual([...readerEndpoints].sort());
     const guests = await readAccessRow(page, 'system_user_groups', { name: 'guests' });
     expect(guests).not.toBeNull();
     guestGroupId = guests!.id;
