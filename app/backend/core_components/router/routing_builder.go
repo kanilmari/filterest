@@ -400,6 +400,7 @@ func defaultSpecificTableRelated(handlerName string) bool {
 		"dtt_1_row_read.CommentCreateHandler",
 		"dtt_1_row_read.CommentDeleteHandler",
 		"dtt_1_row_read.CommentCountHandler",
+		"dtt_1_row_read.RowAIConversationHandler",
 		// An attached image belongs to the administrator who uploaded it, not to
 		// any one dataset, so its permission is not dataset-scoped either.
 		"dtt_1_row_read.ChatAttachmentHandler":

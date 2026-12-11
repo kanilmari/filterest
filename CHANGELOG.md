@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Signed-in readers with AI access can open a private conversation on a supported row. Deleting the row removes those conversations with it. Dataset-level conversations are unchanged (K124). Requires database 9.13.21.
+
 - Deleting a dataset row removes comments that are definitely linked to that row, in the same transaction. Comments without a confirmed dataset identity and dataset-level conversations are not changed (K124).
 - The All articles menu opens the article index inside the application without a page reload. Direct links and browsers without JavaScript still receive the readable article list and its existing search metadata (K66/K67).
 - Administrators can show configured article buttons on every page, including sites without a separate Home page. Each viewer sees only articles they can open.

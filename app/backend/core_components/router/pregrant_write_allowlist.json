@@ -9,6 +9,13 @@
     "reason": "Stores only the signed-in user’s conversation; the handler binds conversation ownership to the session."
   },
   {
+    "path_pattern": "/api/app/ai-chat/row-conversation",
+    "handler_name": "dtt_1_row_read.RowAIConversationHandler",
+    "profile": "login_only",
+    "methods": ["POST"],
+    "reason": "Rechecks the existing AI route and exact row read grants. Writes only the requesting account’s private, row-bound conversation and never modifies a dataset row."
+  },
+  {
     "path_pattern": "/api/check-fingerprint",
     "handler_name": "auth.CheckFingerprintHandler",
     "profile": "public",

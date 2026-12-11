@@ -79,7 +79,8 @@ var metadataRoutes = map[string]bool{
 	// filterbar_ai_facade_handler.go:123,133,734 and read_update_columns.go:85,95: Db metadata only.
 	"/api/app/ai-chat/capabilities": true,
 	// ai_chat_conversation_handler.go:176,207: Db reads/upserts ai_chat_conversations, not dataset rows.
-	"/api/app/ai-chat/conversation": true,
+	"/api/app/ai-chat/conversation":     true,
+	"/api/app/ai-chat/row-conversation": true, // Owner-only chat storage after explicit AI and exact-row read checks.
 	// filterbar_ai_site_assistant_approval.go:69,87,99: socket and in-memory delegation;
 	// approved API calls run separately as the asking administrator.
 	"/api/app/ai-chat/site-assistant-approval": true,

@@ -294,6 +294,26 @@ Shared asset-linking is now visible in multiple frontend surfaces, not only the 
 -   Generic related-row UI must not surface media relations as ordinary child tabs. Filter `relation_kind=shared_asset|image_asset` out before rendering related tabs or child-tab-config candidate lists.
 
 
+### Private row AI conversation
+
+The related-tab bar lets a signed-in reader with the existing AI query and
+row read grants explicitly open a separate conversation on a supported row.
+It is private to that account, not a shared row comment or the filter bar's
+dataset conversation. The tab sends only the question and recent private
+messages to the configured answerer, not any row fields, row identifiers, or a
+dataset query. The UI explains this before sending and holds no transcript in
+browser storage. The server keeps the latest twelve question–answer pairs.
+
+The server gives registered ordinary public tables with a single numeric
+`id` key a private row-lifetime token on demand. A saved row conversation
+requires the same token and revision, so neither a delayed response nor
+another tab can write to a replacement row. Row deletion removes the private
+conversations for all viewers in the same transaction. An explicit change
+to the row's key retires its old token too. A dataset dropped through the
+application removes its row anchors by registry identity. Existing dataset
+conversations and the separate backup and retention policies are unchanged.
+Direct operator TRUNCATE is not a supported row deletion path.
+
 ### Page-sized article
 
 A row-specific `/<preferred-name>/<id>?view=image_first_page_view` address, a

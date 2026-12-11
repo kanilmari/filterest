@@ -72,6 +72,10 @@ func RegisterAppRoutes() {
 		dtt_1_row_read.FilterbarAIConversationHandler,
 		"dtt_1_row_read.FilterbarAIConversationHandler", http.MethodGet, http.MethodPut)
 
+	functionRegisterHandler("/api/app/ai-chat/row-conversation",
+		dtt_1_row_read.RowAIConversationHandler,
+		"dtt_1_row_read.RowAIConversationHandler", http.MethodPost)
+
 	// ============================================================
 	// Future Apps
 	// ============================================================

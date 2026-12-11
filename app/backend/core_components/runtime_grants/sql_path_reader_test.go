@@ -16,7 +16,13 @@ import (
 
 func TestReviewedDefinerBodiesMatchNewestMigrations(t *testing.T) {
 	for digest, identity := range reviewedDefinerBodies {
-		_, body, migration := newestDefinerMigrationFunction(t, identity)
+		historical := ""
+		// 9.13.20 is a supported source for rolling/restore operations. Its
+		// exact body remains reviewed, but it does not replace the newest one.
+		if digest == "3c953f3ff07d3c416dc5d7fff9f352d8" && identity.RowCommentDelete {
+			historical = "20261211012400_delete_comments_with_parent_rows.sql"
+		}
+		_, body, migration := definerMigrationFunction(t, identity, historical)
 		if got := fmt.Sprintf("%x", md5.Sum([]byte(body))); got != digest {
 			t.Errorf("%s: %s.%s body requires review: got %s, listed %s", filepath.Base(migration), identity.Schema, identity.Name, got, digest)
 		}
@@ -28,6 +34,11 @@ func TestReviewedDefinerBodiesMatchNewestMigrations(t *testing.T) {
 // other statements in the audit fixture.
 func newestDefinerMigrationFunction(t *testing.T, identity definerFunctionIdentity) (definition, body, migration string) {
 	t.Helper()
+	return definerMigrationFunction(t, identity, "")
+}
+
+func definerMigrationFunction(t *testing.T, identity definerFunctionIdentity, historical string) (definition, body, migration string) {
+	t.Helper()
 	files, err := filepath.Glob(filepath.Join("..", "..", "..", "server_tools", "migrations", "*.sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +46,9 @@ func newestDefinerMigrationFunction(t *testing.T, identity definerFunctionIdenti
 	pattern := regexp.MustCompile(`(?is)\bCREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+` + regexp.QuoteMeta(identity.Schema+"."+identity.Name) + `\s*\([^;]*?\bAS\s+(\$(?:[a-z_][a-z_0-9]*)?\$)`)
 	// Glob returns migration filenames in lexical order, matching their timestamps.
 	for i := len(files) - 1; i >= 0; i-- {
+		if historical != "" && filepath.Base(files[i]) != historical {
+			continue
+		}
 		data, err := os.ReadFile(files[i])
 		if err != nil {
 			t.Fatal(err)

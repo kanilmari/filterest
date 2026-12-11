@@ -86,6 +86,7 @@ var legacyMethodNotAllowedResponses = map[string]methodNotAllowedResponse{
 	"dtt_1_row_read.FilterbarAICapabilitiesHandler":            {Message: "only GET accepted"},
 	"dtt_1_row_read.FilterbarAICodexQueryHandler":              {Message: "only POST accepted"},
 	"dtt_1_row_read.FilterbarAIConversationHandler":            {Message: "only GET and PUT accepted"},
+	"dtt_1_row_read.RowAIConversationHandler":                  {Message: "only POST accepted", NoStore: true},
 	"dtt_1_row_read.FilterbarAIQueryHandler":                   {Message: "only POST accepted"},
 	"dtt_1_row_read.GetIntelligentResultsHandlerWrapper":       {Message: "only GET accepted"},
 	"dtt_1_row_read.SiteAssistantApprovalHandler":              {Message: "only POST accepted", NoStore: true},

@@ -1905,6 +1905,53 @@
       ]
     },
     {
+      "path_pattern": "/api/app/ai-chat/row-conversation",
+      "match_type": "exact",
+      "handler_name": "dtt_1_row_read.RowAIConversationHandler",
+      "methods": [
+        "POST"
+      ],
+      "method_source": "route_registration",
+      "scenarios": [
+        {
+          "name": "production",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "development",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "api_language",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "instance_info",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        }
+      ]
+    },
+    {
       "path_pattern": "/api/app/ai-chat/site-assistant-approval",
       "match_type": "exact",
       "handler_name": "dtt_1_row_read.SiteAssistantApprovalHandler",

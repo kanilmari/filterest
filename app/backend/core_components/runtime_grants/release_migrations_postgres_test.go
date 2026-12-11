@@ -185,8 +185,16 @@ func releaseFunctionProblems(t *testing.T, db *sql.DB, config RoleConfiguration,
  SELECT count(*) FROM (`+reviewedDefinerFunctionsSQL+`) accepted`, string(reviewedDefinerBodiesJSON())).Scan(&accepted); err != nil {
 		t.Fatal(err)
 	}
-	if accepted != len(reviewedDefinerBodies) || shipped != len(reviewedDefinerBodies) {
-		problems = append(problems, fmt.Sprintf("privileged functions: %d shipped, %d accepted by review, %d listed", shipped, accepted, len(reviewedDefinerBodies)))
+	// One reviewed signature can have multiple valid bodies across released
+	// schemas. Count signatures, not fingerprints, while still requiring every
+	// installed body to match the exact reviewed definition.
+	type signature struct{ schema, name, args string }
+	signatures := map[signature]bool{}
+	for _, entry := range reviewedDefinerBodies {
+		signatures[signature{entry.Schema, entry.Name, entry.ArgumentTypes}] = true
+	}
+	if accepted != len(signatures) || shipped != len(signatures) {
+		problems = append(problems, fmt.Sprintf("privileged functions: %d shipped, %d accepted by review, %d listed", shipped, accepted, len(signatures)))
 	}
 	return problems
 }

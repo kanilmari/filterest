@@ -97,6 +97,7 @@ language_seed_migrations = (
     "20261121000175_seed_bar_surface_language_keys.sql",
     "20261207011100_replace_login_privacy_acceptance_with_link.sql",
     "20261207019401_seed_row_submission_language_keys.sql",
+    "20261211012501_seed_row_ai_conversation_text.sql",
 )
 # A setting an upgrade adds is added for a new installation by the same file, so
 # the default is written once and an upgraded site and a new one start with the
@@ -160,6 +161,7 @@ repair_schema_migrations = (
     "20261207011145_bind_comments_and_chats_to_dataset_identity.sql",
     "20261207019400_create_row_submission_receipts.sql",
     "20261211012400_delete_comments_with_parent_rows.sql",
+    "20261211012500_add_row_ai_conversations.sql",
 )
 # Complete the physical actor columns after development tables and support functions,
 # before schema privileges. The data step later registers the same columns.
@@ -226,6 +228,7 @@ release_record_migrations = (
     "20261207019409_record_database_release_row_submission_receipts.sql",
     "20261210000009_record_database_release_user_group_ids.sql",
     "20261211012409_record_database_release_row_comment_cleanup.sql",
+    "20261211012509_record_database_release_row_ai_conversations.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the

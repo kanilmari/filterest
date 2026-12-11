@@ -44,6 +44,8 @@ ALLOWED_SCHEMA_TABLES = {
     "public.system_comments",
     "public.system_row_groups",
     "public.system_row_submission_receipts",
+    "public.system_row_ai_chat_anchors",
+    "public.system_row_ai_conversations",
     "public.system_row_group_memberships",
     "public.system_column_field_set_members",
     "public.system_column_field_sets",

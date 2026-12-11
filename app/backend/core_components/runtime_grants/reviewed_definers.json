@@ -1,4 +1,11 @@
 {
+  "a6de57326e1384c7bd6c0a7bc6efd3b3": {
+    "schema": "public",
+    "name": "app_remove_deleted_row_comments",
+    "argument_types": "",
+    "row_comment_delete": true,
+    "search_path": "search_path=pg_catalog, pg_temp"
+  },
   "3c953f3ff07d3c416dc5d7fff9f352d8": {
     "schema": "public",
     "name": "app_remove_deleted_row_comments",

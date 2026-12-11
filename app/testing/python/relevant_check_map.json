@@ -940,10 +940,23 @@
       "none": "Internal libraries and transport policy use Go tests and consumer proofs; no isolated browser surface."
     },
     {
+      "area": "Private row AI conversation",
+      "paths": [
+        "app/frontend/core_components/ai_features/table_chat/row_ai_conversation_view.js",
+        "app/frontend/core_components/table_views/card_view/row_article_child_tabs.js",
+        "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/row_ai_conversation_handler.go",
+        "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/row_ai_conversation_store.go",
+        "app/server_tools/migrations/20261211012500_add_row_ai_conversations.sql",
+        "app/testing/e2e/C_card_view/C37_row_ai_conversation.spec.ts"
+      ],
+      "specs": ["app/testing/e2e/C_card_view/C37_row_ai_conversation.spec.ts"],
+      "projects": ["mobile-card", "desktop-card"]
+    },
+    {
       "area": "Assistant",
       "paths": ["app/frontend/core_components/ai_features", "app/frontend/reusable_components/ai_features", "app/backend/core_components/site_assistant"],
       "specs": [],
-      "none": "Assistant boundaries have Go and Vitest proofs; no maintained chat browser spec exists. E2_vector_search tests dataset search, not the assistant."
+      "none": "Assistant boundaries have Go and Vitest proofs; other chat modes have no maintained browser spec. E2_vector_search tests dataset search, not the assistant."
     },
     {
       "area": "Payment provider",

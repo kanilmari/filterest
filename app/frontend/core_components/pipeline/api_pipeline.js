@@ -137,6 +137,7 @@ export const MANIFEST_BACKED_ENDPOINT_ROUTE_HANDLERS = Object.freeze({
     aiChatQuery: 'dtt_1_row_read.FilterbarAIQueryHandler',
     aiChatCodexQuery: 'dtt_1_row_read.FilterbarAICodexQueryHandler',
     aiChatConversation: 'dtt_1_row_read.FilterbarAIConversationHandler',
+    rowAIConversation: 'dtt_1_row_read.RowAIConversationHandler',
     aiChatSiteAssistantApproval: 'dtt_1_row_read.SiteAssistantApprovalHandler',
     aiChatAttachment: 'dtt_1_row_read.ChatAttachmentHandler',
     saveOpenAIAPIKey: 'router.saveOpenAIAPIKeyHandler',

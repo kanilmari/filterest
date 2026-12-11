@@ -14,6 +14,8 @@ var InternalRegistryTables = []string{
 	"system_dataset_namespace_lock",
 	"system_dataset_appearance",
 	"system_row_submission_receipts",
+	"system_row_ai_chat_anchors",
+	"system_row_ai_conversations",
 }
 
 // IsInternalRegistryTable checks the same list supplied to registry queries.

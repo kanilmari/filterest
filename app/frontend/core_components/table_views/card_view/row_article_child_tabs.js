@@ -13,6 +13,7 @@ import { format_column_name } from './card_field_formatter.js';
 import { DATASET_PREFIX, setParams } from '../../navigation/nav_engine/query_params.js';
 import { getTranslationForKey } from '../../lang/translation_handler.js';
 import {
+    hasRoutePermission,
     hasDatasetPermission,
     primeDatasetPermissions,
     primeMultipleDatasetPermissions,
@@ -44,6 +45,8 @@ import {
     renderTaskTodoCheckboxList,
 } from './row_article_task_todo_list.js';
 import { persistRowArticleViewRestoreState } from './row_article_view_restore_state.js';
+import { mountRowAIConversation, rowChatText } from '../../ai_features/table_chat/row_ai_conversation_view.js';
+import { getSessionGeneration } from '../../auth/session_generation_store.js';
 
 /**
  * Builds a horizontal tab bar for FK-referring tables plus the comments tab.
@@ -64,12 +67,16 @@ export async function buildRowArticleRelatedTabs(
     preferred_active_tab_key = null,
     options = {}
 ) {
+    if (preferred_active_tab_key === '__row_ai_chat') preferred_active_tab_key = null;
     const appearanceTokens = new Map([[table_name, datasetAppearanceState.capture(table_name)],
         ...related_tables.map(table => [table.dataset, table.appearanceToken || datasetAppearanceState.capture(table.dataset)])]);
     const appearanceIsCurrent = (name = table_name) => [table_name, name].every(key => datasetAppearanceState.isCurrent(appearanceTokens.get(key)));
     const renderableRelatedTables = related_tables.filter((relatedTable) => !isBridgeRelationTable(relatedTable));
     let tabsWithRows = renderableRelatedTables.filter((relatedTable) => getRelatedTableRowCount(relatedTable) > 0);
     const has_comments = !!current_user_id;
+    const rowChatGeneration = getSessionGeneration();
+    const hasRowChat = Number(current_user_id) > 1 && /^-?\d+$/.test(String(row_id))
+        && hasRoutePermission('/api/app/ai-chat/query');
 
     if (tabsWithRows.length === 0 && !has_comments) {
         return null;
@@ -127,7 +134,7 @@ export async function buildRowArticleRelatedTabs(
     });
 
     const comments_hidden = configMap.__comments?.hidden;
-    if (tabsWithRows.length === 0 && (!has_comments || comments_hidden)) {
+    if (tabsWithRows.length === 0 && (!has_comments || comments_hidden) && !hasRowChat) {
         return null;
     }
 
@@ -195,7 +202,9 @@ export async function buildRowArticleRelatedTabs(
         tab_content.querySelectorAll('.related_tab_panel').forEach((tabPanel) => tabPanel.classList.remove('active'));
         btn.classList.add('active');
         panel.classList.add('active');
-        persistRowArticleViewRestoreState(table_name, row_id, { relatedTabKey: btn.dataset.tabKey });
+        if (btn.dataset.tabKey !== '__row_ai_chat') {
+            persistRowArticleViewRestoreState(table_name, row_id, { relatedTabKey: btn.dataset.tabKey });
+        }
     };
 
     let first_tab = true;
@@ -508,9 +517,33 @@ export async function buildRowArticleRelatedTabs(
         tab_content.appendChild(panel);
     }
 
+    if (hasRowChat) {
+        const button = rowChatText(document.createElement('button'), 'row_ai_chat_title', 'Row AI conversation');
+        button.type = 'button';
+        button.classList.add('related_tab_button', 'child_tab_button');
+        button.dataset.tabKey = '__row_ai_chat';
+        const panel = document.createElement('div');
+        panel.classList.add('related_tab_panel', 'child_tab_panel');
+        panel.dataset.tabKey = button.dataset.tabKey;
+        let mounted = false;
+        const open = () => {
+            activate_tab(button, panel);
+            if (mounted || getSessionGeneration() !== rowChatGeneration) return;
+            mounted = true;
+            // Restore-state clicks can occur while the article is being inserted.
+            queueMicrotask(() => mountRowAIConversation(panel, table_name, row_id, Number(current_user_id),
+                () => appearanceIsCurrent() && getSessionGeneration() === rowChatGeneration));
+        };
+        button.addEventListener('click', open);
+        tab_bar.appendChild(button);
+        tab_content.appendChild(panel);
+    }
+
     container.appendChild(tab_bar);
     container.appendChild(tab_content);
-    clickFallbackRelatedTabIfNoneActive(tab_bar);
+    if (tab_bar.querySelector('button:not([data-tab-key="__row_ai_chat"])')) {
+        clickFallbackRelatedTabIfNoneActive(tab_bar);
+    }
     return container;
 }
 
