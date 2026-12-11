@@ -16,7 +16,7 @@ function storage() {
     return { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 }
 function boot(options = {}) {
-    const dom = new JSDOM(`<html data-shell-boot-pending ${options.documentFailed ? 'data-shell-boot-document-failed' : ''} data-shell-boot-get="${options.get !== false}" data-shell-boot-dev="${!!options.dev}" data-shell-boot-probe="--filterest-shell-css-applied"><body><main data-shell-boot-content><button>Raw</button></main><div id="shell-boot-notice" hidden><p id="shell-boot-loading" hidden>Loading</p><div id="shell-boot-failed" hidden><button id="shell-boot-reload">Reload</button></div><p id="shell-boot-unsupported" hidden>Unsupported</p></div></body></html>`, { url: options.url || 'https://localhost:8082/?lang=fi#row' });
+    const dom = new JSDOM(`<html data-shell-boot-pending ${options.documentFailed ? 'data-shell-boot-document-failed' : ''} ${options.held ? 'data-shell-boot-article="held"' : ''} data-shell-boot-get="${options.get !== false}" data-shell-boot-dev="${!!options.dev}" data-shell-boot-probe="--filterest-shell-css-applied"><body>${options.held ? '<main data-server-article data-public-articles><a href="/articles/news">News</a></main>' : ''}<main data-shell-boot-content><button>Raw</button></main><div id="shell-boot-notice" hidden><p id="shell-boot-loading" hidden>Loading</p><div id="shell-boot-failed" hidden><button id="shell-boot-reload">Reload</button></div><p id="shell-boot-unsupported" hidden>Unsupported</p></div></body></html>`, { url: options.url || 'https://localhost:8082/?lang=fi#row' });
     const document = dom.window.document;
     const createElement = document.createElement.bind(document);
     document.createElement = (tag) => {
@@ -62,6 +62,52 @@ function boot(options = {}) {
 }
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-10-06T09:00:00Z')); harnesses = []; });
 afterEach(() => { harnesses.forEach((h) => h.dom.window.close()); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+describe('article index hand-over (K66)', () => {
+    const article = (h) => h.document.documentElement.getAttribute('data-shell-boot-article');
+    test('the server list stays held through reveal until the application has taken it over', () => {
+        const h = boot({ held: true });
+        h.css(); h.window.__filterestShellBoot.evaluated(); h.window.__filterestShellBoot.ready();
+        // The shell is revealed, but the list stays the page while the application has not taken it over.
+        expect(h.pending()).toBe(false); expect(article(h)).toBe('held');
+        vi.advanceTimersByTime(60000); expect(article(h)).toBe('held'); expect(h.window.location.reload).not.toHaveBeenCalled();
+        h.window.__filterestShellBoot.articlesAdopted();
+        expect(article(h)).toBe(null);
+    });
+    test('a take-over before reveal waits for the shell and the cap', () => {
+        const h = boot({ held: true });
+        h.window.__filterestShellBoot.articlesAdopted();
+        expect(article(h)).toBe('held');
+        h.css(); h.window.__filterestShellBoot.evaluated();
+        vi.advanceTimersByTime(4400); expect(article(h)).toBe('held');
+        vi.advanceTimersByTime(100); expect(h.pending()).toBe(false); expect(article(h)).toBe(null);
+    });
+    test('a slow or stuck start never hides the list behind the loading notice', () => {
+        const h = boot({ held: true });
+        vi.advanceTimersByTime(3000); expect(h.notice('loading')).toBe(true);
+        // The notice is the slim one above the list (shell_boot_recovery.css), and the list stays held.
+        expect(article(h)).toBe('held');
+    });
+    test('a failed start shows the list with the failure notice', () => {
+        const h = boot({ held: true, get: false });
+        h.emit('error', { target: h.required('script') }); vi.advanceTimersByTime(2000);
+        expect(h.notice('failed')).toBe(true); expect(article(h)).toBe('visible');
+    });
+    test('a start that recovers after the failure notice keeps the list until the take-over', () => {
+        const h = boot({ held: true, get: false });
+        h.emit('error', { target: h.required('script') }); vi.advanceTimersByTime(2000);
+        expect(article(h)).toBe('visible');
+        h.css(); h.window.__filterestShellBoot.evaluated(); h.window.__filterestShellBoot.ready();
+        // The shell is revealed, but the application has not shown its list: the server's list stays the page.
+        expect(h.pending()).toBe(false); expect(h.notice('failed')).toBe(false); expect(article(h)).toBe('held');
+        h.window.__filterestShellBoot.articlesAdopted();
+        expect(article(h)).toBe(null);
+    });
+    test('an ordinary page never waits for a take-over', () => {
+        const h = boot(); h.css(); h.window.__filterestShellBoot.evaluated(); h.window.__filterestShellBoot.ready();
+        expect(article(h)).toBe(null);
+    });
+});
+
 describe('shell gates and visible time', () => {
     test.each(['css', 'evaluation'])('requires both gates when %s arrives first', (first) => {
         const h = boot(); h.window.__filterestShellBoot.ready();   // the translation pass is done; only the gates wait

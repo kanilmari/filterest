@@ -40,6 +40,7 @@ import { resolveFilterBarElement } from "../../filterbar/filterbar_engine/filter
 import { createSymbolMaskElement } from "../../../reusable_components/symbol_asset_resolver.js";
 import { isSeparateFrontPageEnabled, openFrontPage } from "../../front_page/front_page_navigation.js";
 import { renderNavbarFrontPage } from "../../front_page/navbar_front_page.js";
+import { publicArticlesOwnsEntry } from "../../public_articles/public_articles_state.js";
 
 /** User friendly tabs **/
 // Imports and SVG paths defined already...
@@ -271,6 +272,10 @@ export async function initTabs({ dataAlreadyLoaded = false, preloadedContentTabl
 
     if (opensHome) {
         await openFrontPage({ replace: true });
+        return;
+    }
+    // The article index the startup took over (K66) stays: no tab opens over it.
+    if (publicArticlesOwnsEntry()) {
         return;
     }
 

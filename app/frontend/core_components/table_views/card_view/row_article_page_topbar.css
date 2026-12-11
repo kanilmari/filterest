@@ -1,0 +1,121 @@
+/* row_article_page_topbar.css
+ * Styles the page bar shared by the Page article and the article index (row_article_page_topbar.js).
+ * Takes the application's own bar controls and, on phones, its edge-to-edge cell model (owner 4.12.2026).
+ * The host decides where the bar sticks; hiding moves it with a transform only, so the content never jumps.
+ */
+.row_article_page_topbar {
+    position: sticky;
+    inset-block-start: 0;
+    /* Above an article panel (z-index 1) that scrolls beneath it. */
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 70px;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 12px 12px;
+    /* Solid, like the application's bars while an article is open (D4). */
+    background: var(--bg_color);
+    border-block-end: 1px solid var(--border_color);
+    transition: transform 200ms ease;
+}
+
+.row_article_page_topbar.row_article_page_topbar--hidden {
+    transform: translateY(calc(-100% - 2px));
+}
+
+.row_article_page_topbar__identity {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* The shared title hides itself on phones inside the application's bar; here it is the bar's name. */
+.row_article_page_topbar .row_article_page_topbar__title {
+    display: block;
+    padding-inline-start: 0;
+}
+
+.row_article_page_topbar__icon {
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    background-color: var(--text_color);
+}
+
+.row_article_page_topbar__end {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-inline-start: auto;
+}
+
+/* Cells keep their size; the name between them gives way. */
+.row_article_page_topbar .row_article_page_topbar__cell {
+    flex: 0 0 auto;
+}
+
+.row_article_page_topbar .row_article_page_topbar__close {
+    font-size: 1.6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .row_article_page_topbar {
+        transition: none;
+    }
+}
+
+/* Phones: the application's phone bar model, its buttons edge-to-edge cells of the bar without margins. */
+@media (width <= 700px) {
+    .row_article_page_topbar {
+        --row-article-page-topbar-divider: 1px solid color-mix(in srgb, var(--border_color) 50%, transparent);
+        align-items: stretch;
+        gap: 0;
+        min-height: 48px;
+        padding: env(safe-area-inset-top, 0) 0 0;
+    }
+    /* [type] outweighs the hosted filter toggle's and the shared menu button's own sizing. */
+    .row_article_page_topbar .row_article_page_topbar__cell[type="button"] {
+        flex: 0 0 52px;
+        width: 52px;
+        height: 47px;
+        min-height: 47px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        backdrop-filter: none;
+    }
+    /* The menu cell at the start, the close and filter cells at the end, each behind a thin divider. */
+    .row_article_page_topbar > .row_article_page_topbar__cell[type="button"] {
+        border-inline-end: var(--row-article-page-topbar-divider);
+    }
+    .row_article_page_topbar__end > .row_article_page_topbar__cell[type="button"] {
+        border-inline-start: var(--row-article-page-topbar-divider);
+    }
+    .row_article_page_topbar .row_article_page_topbar__close {
+        font-size: 1.75rem;
+    }
+    .row_article_page_topbar .row_article_page_topbar__cell[type="button"]:focus-visible {
+        outline-offset: -3px;
+    }
+    .row_article_page_topbar__identity {
+        gap: 8px;
+        padding-inline: 12px 8px;
+    }
+    .row_article_page_topbar .row_article_page_topbar__title {
+        font-size: 1.25rem;
+    }
+    .row_article_page_topbar__icon {
+        width: 1.5rem;
+        height: 1.5rem;
+    }
+    .row_article_page_topbar__end {
+        gap: 0;
+    }
+}

@@ -274,10 +274,49 @@ notice; with JavaScript it stays hidden unless the application cannot start, in
 which case it appears under the slim failure notice
 (`frontend_assets/shell_boot_recovery.css/js`). `/articles` lists each menu
 dataset's newest articles and `/articles/{dataset}?page=N` all of them, 20 per
-page, as ordinary documents with no application script (`public_articles.html`);
-a site that requires signing in has no such pages. The plain copy and the lists link
+page; a site that requires signing in has no such pages. The plain copy and the lists link
 in the language they are shown in, when it has addresses of its own, and the lists
 answer `Vary: Accept-Language`. The menu links to the index
 under the dataset tabs (`navbar_all_articles_link.js`, D4) in the application's
 active language, when the site can be browsed without signing in. A custom static Home (`tryServeCustomRoot`) adds the
 link through its own document.
+
+### The article index inside the application
+
+The article index is part of the application at its own addresses (owner K66,
+4.12.2026). `publicArticlesHandler` still decides the status (200, 301 for a
+dataset's other names, 404, 503), the cache headers and every head field, and
+`router/public_articles_shell.go` prints them into `index.html`: the title,
+description, canonical, robots and RSS link of the former plain page, and no
+social card or language links, which that page never had, and the former
+page's single icon link. The root element names the site and its large icon
+(`data-site-name`, `data-site-icon`, read by `site_identity_reader.js` and
+`site_favicon_reader.js`) because the social card field and the second icon
+link that otherwise carry them are absent. The list is printed into the
+readable fallback block (`[data-public-articles]`), so without JavaScript the
+page reads as before; the page's "Skip to content" link leads to that list
+(`#server-article`) until the application is on screen, and to the
+application's content region after that (`skip_to_content_link.js`).
+
+With JavaScript the startup guard keeps that list in sight
+(`data-shell-boot-article="held"`) until the application shows the same list in
+its own view (`core_components/public_articles/`), so a slow or blocked request
+never leaves the screen empty. The view takes over the printed list without a
+request; paging, the dataset lists, a language change and Back/Forward fetch the
+server's own page for the address and show its list, so the server remains the
+one list builder, with the visitor's rights. The list's links stay real links:
+an index address opens in place, an article or a dataset through the
+application's history restoration, and anything else (the feed, another site, a
+modified click) the browser's way. If the page does not come within ten
+seconds, the browser loads the address; an answer that arrives after the reader
+has moved to another history entry changes nothing. The site root link loads as
+a page, because the root's own page depends on the site's Home settings. A dataset or alias named `articles`
+keeps those addresses on the server and in the application.
+
+The view uses the Page article's top bar (`buildPageTopBar` in
+`row_article_page_topbar.js`, styles in `row_article_page_topbar.css`): menu,
+title and filter button, hidden while reading down. The filter button opens a
+choice of the list's datasets in the application's action menu
+(`anchored_action_menu.js`) and then the chosen dataset with its filter bar
+open, the way Home's Filter results link does (`openDatasetFiltersAfterPage`,
+K67); a dataset's own list opens its dataset at once.

@@ -3,7 +3,7 @@
 <!-- Bridges server language/nonce data and the essential stylesheet/module gates. -->
 <!-- Keeps unfinished controls hidden until the application can take over. -->
 <!DOCTYPE html>
-<html lang="{{.LangCode}}" data-shell-boot-pending data-shell-boot-get="{{.ShellBoot.IsGET}}" data-shell-boot-dev="{{.IsDev}}" data-shell-boot-probe="--filterest-shell-css-applied">
+<html lang="{{.LangCode}}" data-shell-boot-pending data-shell-boot-get="{{.ShellBoot.IsGET}}" data-shell-boot-dev="{{.IsDev}}" data-shell-boot-probe="--filterest-shell-css-applied"{{if .PlainArticlesPage}} data-shell-boot-article="held" data-site-name="{{.SiteName}}" data-site-icon="{{.Favicon128Path}}" data-site-icon-dark="{{.Favicon128DarkPath}}"{{end}}>
 
 <head>
     <meta charset="UTF-8">
@@ -21,9 +21,10 @@
     <link rel="canonical" href="{{.CanonicalURL}}">
     {{range .Alternates}}<link rel="alternate" hreflang="{{.Lang}}" href="{{.URL}}">
     {{end}}
-    {{if and .FeedURL (not .RobotsNoIndex)}}<link rel="alternate" type="application/rss+xml" title="{{.SiteName}}" href="{{.FeedURL}}">{{end}}
+    {{if and .FeedURL (not .RobotsNoIndex)}}<link rel="alternate" type="application/rss+xml" title="{{if .FeedTitle}}{{.FeedTitle}}{{else}}{{.SiteName}}{{end}}" href="{{.FeedURL}}">{{end}}
     {{if .RobotsNoIndex}}<meta name="robots" content="noindex, nofollow">{{end}}
 
+    {{if not .PlainArticlesPage}}<!-- The article index keeps the plain page's head: no social card fields (K66). -->
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="{{.OGType}}">
     <meta property="og:title" content="{{.OGTitle}}">
@@ -43,6 +44,7 @@
     <meta name="twitter:title" content="{{.OGTitle}}">
     <meta name="twitter:description" content="{{.OGDescription}}">
     <meta name="twitter:image" content="{{.OGImage}}">
+    {{end}}
 
     <!-- Add to home screen for Safari on iOS -->
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,12 +61,12 @@
     <!-- First Runissa valittu käyttötarkoitus; ei muuta prosessin turvallisuustasoa. -->
     <meta name="installation-environment" content="{{.InstallationEnvironment}}">
 
-    <link rel="icon" type="image/png" sizes="16x16" href="{{.FaviconPath}}">
+    {{if .PlainArticlesPage}}<link rel="icon" href="{{.FaviconPath}}">{{else}}<link rel="icon" type="image/png" sizes="16x16" href="{{.FaviconPath}}">
     <link rel="icon" type="image/png" sizes="128x128" href="{{.Favicon128Path}}" data-home-dark-href="{{.Favicon128DarkPath}}">
     {{if .Favicon32Path}}<link rel="icon" type="image/png" sizes="32x32" href="{{.Favicon32Path}}">{{end}}
     {{if .Favicon48Path}}<link rel="icon" type="image/png" sizes="48x48" href="{{.Favicon48Path}}">{{end}}
     {{if .AppleTouchIconPath}}<link rel="apple-touch-icon" sizes="180x180" href="{{.AppleTouchIconPath}}">{{end}}
-    {{if .ManifestPath}}<link rel="manifest" href="{{.ManifestPath}}">{{end}}
+    {{if .ManifestPath}}<link rel="manifest" href="{{.ManifestPath}}">{{end}}{{end}}
     {{/* dev_error_forwarder is now loaded as ES module import in main.js */}}
     <script id="site-presentation-bootstrap" nonce="{{ .CSPNonce }}">
     // First paint uses only validated local cache; no network dependency before CSS.
@@ -106,22 +108,22 @@
 </head>
 
 <body data-maintenance-browsing-notice="{{.ShellBoot.Texts.ReadOnlyBrowsing}}">
-    <a id="skipToContentLink" class="skip-to-content-link" href="#tabs_container" data-lang-key="skip_to_content">Skip to content</a>
+    <a id="skipToContentLink" class="skip-to-content-link" href="{{if .PlainArticlesPage}}#server-article{{else}}#tabs_container{{end}}" data-lang-key="skip_to_content">Skip to content</a>
     {{if .ShellBoot.ReadOnlyBrowsing}}<aside class="maintenance-browsing-banner" role="status">{{.ShellBoot.Texts.ReadOnlyBrowsing}}</aside>{{end}}
     <div id="shell-boot-notice" role="status" aria-live="polite" aria-atomic="true" hidden>
         <p id="shell-boot-loading" hidden>{{.ShellBoot.Texts.Loading}}</p>
         <div id="shell-boot-failed" hidden>
-            <h1>{{.ShellBoot.Texts.FailedTitle}}</h1>
+            {{if .PlainArticlesPage}}<p class="shell-boot-failed-title">{{.ShellBoot.Texts.FailedTitle}}</p>{{else}}<h1>{{.ShellBoot.Texts.FailedTitle}}</h1>{{end}}
             <p>{{.ShellBoot.Texts.FailedMessage}}</p>
             <button type="button" id="shell-boot-reload">{{.ShellBoot.Texts.Reload}}</button>
         </div>
         <p id="shell-boot-unsupported" hidden>{{.ShellBoot.Texts.BrowserUnsupported}}</p>
     </div>
     {{with .ServerFallback}}
-    <noscript><div class="shell-boot-noscript shell-boot-noscript--slim"><p>{{$.ShellBoot.Texts.JavaScriptRequired}}</p></div></noscript>
+    {{if not .Articles}}<noscript><div class="shell-boot-noscript shell-boot-noscript--slim"><p>{{$.ShellBoot.Texts.JavaScriptRequired}}</p></div></noscript>{{end}}
     <!-- Readable without the application (WL175): shown when JavaScript is off or the application cannot start;
          otherwise hidden (shell_boot_recovery.css). Filled only with what a signed-out visitor may read. -->
-    <main id="server-article" class="server-article" data-server-article>
+    <main id="server-article" class="server-article" data-server-article{{if .Articles}} data-public-articles{{end}}>
         {{with .Article}}
         <article>
             {{if .Title}}<h1>{{.Title}}</h1>{{end}}
@@ -138,6 +140,28 @@
                 {{end}}
             </ul>
         </section>
+        {{end}}
+        {{with .Articles}}<!-- The article index or one dataset's list, as the plain page printed it (K66); the application takes it over. -->
+        <h1>{{.Heading}}</h1>
+        {{if .PageLabel}}<p class="page-label">{{.PageLabel}}</p>{{end}}
+        {{range .Sections}}
+        <section>
+            {{if .Title}}<h2><a href="{{.URL}}">{{.Title}}</a></h2>{{end}}
+            {{if .Description}}<p class="section-description">{{.Description}}</p>{{end}}
+            <ul>
+                {{range .Articles}}<li><a href="{{.URL}}">{{.Title}}</a>{{if .Excerpt}}<span class="excerpt">{{.Excerpt}}</span>{{end}}</li>
+                {{end}}
+            </ul>
+            {{if .MoreURL}}<p><a href="{{.MoreURL}}">{{.MoreLabel}}</a></p>{{end}}
+        </section>
+        {{end}}
+        {{if .EmptyText}}<p>{{.EmptyText}}</p>{{end}}
+        {{if or .PreviousURL .NextURL}}
+        <nav class="public-articles-paging" aria-label="{{.Heading}}">
+            {{if .PreviousURL}}<a href="{{.PreviousURL}}" rel="prev">{{.PreviousLabel}}</a>{{end}}
+            {{if .NextURL}}<a href="{{.NextURL}}" rel="next">{{.NextLabel}}</a>{{end}}
+        </nav>
+        {{end}}
         {{end}}
         <nav class="server-article-links">
             {{range .Links}}<a href="{{.URL}}">{{.Label}}</a>

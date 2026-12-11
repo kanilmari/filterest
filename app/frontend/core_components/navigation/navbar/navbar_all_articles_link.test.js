@@ -19,7 +19,12 @@ vi.mock('../../table_views/dataset_value_localizer.js', () => ({
     },
 }));
 
+const opening = vi.hoisted(() => ({ openPublicArticles: vi.fn(async () => ({ abort: false })), closeOverlay: vi.fn() }));
+vi.mock('../../public_articles/public_articles_navigation.js', () => ({ openPublicArticles: opening.openPublicArticles }));
+vi.mock('../menu_button/navbar_visibility_handler.js', () => ({ closeOverlayNavbarOnNavigation: opening.closeOverlay }));
+
 const { articleIndexAddress, renderNavbarAllArticlesLink } = await import('./navbar_all_articles_link.js');
+const { clearDatasetAccessRegistry, primeDatasetAccessRegistry } = await import('../nav_engine/dataset_access_registry.js');
 const examples = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)),
     '../../../../testing/shared_contracts/page_link_language_examples.json'), 'utf8')).pageLinkLanguage;
 
@@ -78,5 +83,43 @@ describe('renderNavbarAllArticlesLink', () => {
         renderNavbarAllArticlesLink({ tabs });
         renderNavbarAllArticlesLink({ tabs });
         expect(document.querySelectorAll('#navbarAllArticles a')).toHaveLength(1);
+    });
+});
+
+describe('opening the index from the menu (K66)', () => {
+    const tabs = [{ dataset: 'travel_deals', isProjectTable: true }];
+    function clickLink(options = {}) {
+        const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...options });
+        document.querySelector('#navbarAllArticles a').dispatchEvent(click);
+        return click;
+    }
+
+    beforeEach(() => {
+        document.body.innerHTML = '<nav id="navbarAllArticles" hidden></nav>';
+        localStorage.clear();
+        site.published = ['en', 'fi'];
+        clearDatasetAccessRegistry();
+        opening.openPublicArticles.mockClear();
+        opening.closeOverlay.mockClear();
+        renderNavbarAllArticlesLink({ tabs });
+    });
+
+    test('a plain click opens the index in the application at the link\'s address', async () => {
+        primeDatasetAccessRegistry({ datasets: [{ dataset_name: 'travel_deals', table_uid: 3 }] });
+        const click = clickLink();
+        expect(click.defaultPrevented).toBe(true);
+        expect(opening.closeOverlay).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(opening.openPublicArticles).toHaveBeenCalledWith('/articles?lang=fi'));
+    });
+
+    test.each([
+        ['the catalogue is not known yet', null, {}],
+        ['a dataset named "articles" owns the address', [{ dataset_name: 'articles', table_uid: 4 }], {}],
+        ['the click asks for a new tab', [], { ctrlKey: true }],
+    ])('the browser follows the link when %s', async (_why, datasets, options) => {
+        if (datasets) primeDatasetAccessRegistry({ datasets });
+        expect(clickLink(options).defaultPrevented).toBe(false);
+        await Promise.resolve();
+        expect(opening.openPublicArticles).not.toHaveBeenCalled();
     });
 });

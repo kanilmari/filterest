@@ -5,6 +5,7 @@ package router
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,16 +22,17 @@ import (
 func setupPlainArticlePages(t *testing.T, loginToBrowse bool, count int) {
 	t.Helper()
 	setupArticleSite(t, loginToBrowse)
-	source, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "public_articles.html"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(localFrontendDir, "public_articles.html"), source, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	// The plain pages are printed inside the application document (K66).
+	useRealIndexTemplate(t)
 	original := publicArticlesLoginToBrowse
 	publicArticlesLoginToBrowse = func() (bool, error) { return loginToBrowse, nil }
 	t.Cleanup(func() { publicArticlesLoginToBrowse = original })
+	stubPlainArticleLists(t, count)
+}
+
+// stubPlainArticleLists answers the visitor reads with one published dataset of `count` articles.
+func stubPlainArticleLists(t *testing.T, count int) {
+	t.Helper()
 	publicArticlesDatasetsReader = func(context.Context) ([]system_table_tools.PublicArticleDataset, error) {
 		return []system_table_tools.PublicArticleDataset{{TableUID: 7, Name: "app_service_catalog", PreferredName: "service_catalog"}}, nil
 	}
@@ -68,8 +70,10 @@ func TestPlainIndexListsNewestArticlesWithOrdinaryLinks(t *testing.T) {
 			t.Errorf("index lacks %q", want)
 		}
 	}
-	if strings.Count(body, `<li>`) != publicArticlesIndexPerDataset || strings.Contains(body, "<script src") {
-		t.Errorf("index shows %d articles (want %d) or loads the application", strings.Count(body, `<li>`), publicArticlesIndexPerDataset)
+	// The list is the readable page until the application has taken it over (K66).
+	if strings.Count(body, `<li>`) != publicArticlesIndexPerDataset || !strings.Contains(body, `data-shell-boot-article="held"`) ||
+		!strings.Contains(body, `data-public-articles`) {
+		t.Errorf("index shows %d articles (want %d) or does not hold its list for the application", strings.Count(body, `<li>`), publicArticlesIndexPerDataset)
 	}
 }
 
@@ -171,5 +175,107 @@ func TestPlainIndexNeverTakesOverADatasetNamedArticles(t *testing.T) {
 	response := openPlainPage(t, "/articles")
 	if strings.Contains(response.Body.String(), "<h1>All articles</h1>") {
 		t.Fatalf("the plain index answered an address an existing dataset owns: %d", response.Code)
+	}
+}
+
+func TestPlainPagesAnswerTemporarilyUnavailableWhenTheyCannotBeRead(t *testing.T) {
+	setupPlainArticlePages(t, false, 25)
+	publicArticlesDatasetsReader = func(context.Context) ([]system_table_tools.PublicArticleDataset, error) {
+		return nil, errors.New("database unavailable")
+	}
+	if code := openPlainPage(t, "/articles").Code; code != http.StatusServiceUnavailable {
+		t.Errorf("datasets unreadable: status %d, want 503", code)
+	}
+
+	stubPlainArticleLists(t, 25)
+	publicArticlesListReader = func(context.Context, system_table_tools.PublicArticleDataset, int, int, string) ([]system_table_tools.PublicArticle, bool, error) {
+		return nil, false, errors.New("list unavailable")
+	}
+	for _, target := range []string{"/articles", "/articles/service_catalog"} {
+		if code := openPlainPage(t, target).Code; code != http.StatusServiceUnavailable {
+			t.Errorf("%s with the list unreadable: status %d, want 503", target, code)
+		}
+	}
+
+	stubPlainArticleLists(t, 25)
+	if err := os.Remove(filepath.Join(localFrontendDir, "index.html")); err != nil {
+		t.Fatal(err)
+	}
+	response := openPlainPage(t, "/articles")
+	if response.Code != http.StatusServiceUnavailable || strings.Contains(response.Body.String(), "<h1>") {
+		t.Errorf("document unreadable: status %d body %q", response.Code, response.Body.String())
+	}
+}
+
+func TestPlainPagesKeepTheirCacheAndLanguageHeaders(t *testing.T) {
+	setupPlainArticlePages(t, false, 3)
+	for _, target := range []string{"/articles", "/articles/service_catalog", "/articles/unknown_dataset"} {
+		response := openPlainPage(t, target)
+		if response.Header().Get("Cache-Control") != "no-cache" || !strings.Contains(response.Header().Get("Vary"), "Accept-Language") {
+			t.Errorf("%s: Cache-Control %q Vary %q", target, response.Header().Get("Cache-Control"), response.Header().Get("Vary"))
+		}
+	}
+	if contentType := openPlainPage(t, "/articles").Header().Get("Content-Type"); contentType != "text/html; charset=utf-8" {
+		t.Errorf("Content-Type %q", contentType)
+	}
+}
+
+// The head of the article index is the plain page's: its search fields and RSS link, and
+// no social card or language links, which the plain page never had (K66).
+func TestPlainPageHeadKeepsOnlyThePlainSearchFields(t *testing.T) {
+	setupPlainArticlePages(t, false, 3)
+	body := openPlainPage(t, "/articles").Body.String()
+	head := body[:strings.Index(body, "</head>")]
+	for _, want := range []string{
+		`<html lang="en"`, `<title>All articles — `, `<meta name="description" content="All articles — `,
+		`<link rel="canonical" href="` + sitemapTestBaseURL + `/articles?lang=en">`,
+		`<link rel="alternate" type="application/rss+xml" title="`,
+	} {
+		if !strings.Contains(head, want) {
+			t.Errorf("head lacks %q", want)
+		}
+	}
+	for _, unwanted := range []string{`hreflang=`, `property="og:`, `name="twitter:`, `name="robots"`, `rel="manifest"`, `rel="apple-touch-icon"`} {
+		if strings.Contains(head, unwanted) {
+			t.Errorf("head has %q, which the plain page did not", unwanted)
+		}
+	}
+	// One icon link, as the plain page had; the site name and large icon the application
+	// needs without social card fields or a second icon link are on the root element.
+	if strings.Count(head, `rel="icon"`) != 1 || !strings.Contains(head, `<link rel="icon" href="`) {
+		t.Errorf("head icon links differ from the plain page's single link")
+	}
+	if !strings.Contains(body, `data-site-name="`) || !strings.Contains(body, `data-site-icon="`) {
+		t.Error("the document does not name the site and its icon for the application")
+	}
+	// Without JavaScript the content region is hidden, so the skip link leads to the list itself.
+	if !strings.Contains(body, `id="skipToContentLink" class="skip-to-content-link" href="#server-article"`) ||
+		!strings.Contains(body, `<main id="server-article"`) {
+		t.Error("the skip link does not lead to the article list")
+	}
+}
+
+func TestPlainPagesStayOutOfSearchWhenIndexingIsOff(t *testing.T) {
+	setupPlainArticlePages(t, false, 3)
+	setupRootHandlerMockDBWithConfig(t, rootHandlerMockConfig{indexingOff: true})
+	stubPlainArticleLists(t, 3)
+	for _, target := range []string{"/articles", "/articles/service_catalog"} {
+		response := openPlainPage(t, target)
+		body := response.Body.String()
+		if response.Code != http.StatusOK || !strings.Contains(body, `<meta name="robots" content="noindex, nofollow">`) ||
+			strings.Contains(body, "application/rss+xml") || strings.Contains(body, "(RSS)") {
+			t.Errorf("%s: status %d, robots or feed wrong:\n%s", target, response.Code, body)
+		}
+	}
+}
+
+func TestPlainPagesAnswerHeadLikeGet(t *testing.T) {
+	setupPlainArticlePages(t, false, 3)
+	for target, want := range map[string]int{"/articles": http.StatusOK, "/articles/unknown_dataset": http.StatusNotFound} {
+		response := httptest.NewRecorder()
+		publicArticlesHandler(response, httptest.NewRequest(http.MethodHead, target, nil))
+		if response.Code != want {
+			t.Errorf("HEAD %s: status %d, want %d", target, response.Code, want)
+		}
 	}
 }

@@ -1,10 +1,12 @@
 // navbar_all_articles_link.js
 // Renders the menu's "All articles" link to the plain article index (/articles, WL175, owner decision D4).
 // Bridges the accepted main dataset tabs, the browse-without-sign-in setting, the language catalogue and the translation dictionary.
-// An ordinary link: the plain index needs no application JavaScript, so the browser opens it as a new page.
+// An ordinary link that the application opens in place (K66); a modified click, or an address a dataset owns, loads as a page.
 import { bindDatasetLanguageRenderer } from '../../table_views/dataset_value_localizer.js';
 import { getTranslationForKey } from '../../lang/translation_handler.js';
 import { getUiLanguageOptions } from '../../lang/ui_language_catalog.js';
+import { resolveDataset } from '../nav_engine/dataset_access_registry.js';
+import { closeOverlayNavbarOnNavigation } from '../menu_button/navbar_visibility_handler.js';
 
 /** True when visitors may browse without signing in, as the auth-mode handler stored it. */
 function siteIsBrowsableWithoutSignIn() {
@@ -55,6 +57,19 @@ export function renderNavbarAllArticlesLink({ tabs = [] } = {}) {
         const text = getTranslationForKey('public_articles_all', { countUsage: false, language });
         if (link.textContent !== text) link.textContent = text;
         if (container.getAttribute('aria-label') !== text) container.setAttribute('aria-label', text);
+    });
+    link.addEventListener('click', event => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        // A dataset or alias named "articles" keeps the address, and an unknown owner loads as a page.
+        const owner = resolveDataset({ name: 'articles' }).status;
+        if (owner === 'found' || owner === 'not_ready') return;
+        event.preventDefault();
+        closeOverlayNavbarOnNavigation(event);
+        const target = new URL(link.href, window.location.href);
+        // Loaded on first use, so the menu does not pull in the navigation engine.
+        void import('../../public_articles/public_articles_navigation.js')
+            .then(({ openPublicArticles }) => openPublicArticles(target.pathname + target.search))
+            .catch(() => window.location.assign(target.href));
     });
     container.append(link);
 }

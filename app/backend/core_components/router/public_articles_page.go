@@ -1,23 +1,19 @@
 // public_articles_page.go
-// Serves the plain article pages (/articles, /articles/{dataset}) and the readable fallback inside the application page.
-// Between the visitor reader (system_table_tools) and two templates: public_articles.html and index.html's fallback block.
-// Exists so articles can be read and found through ordinary links without the application's JavaScript (WL175, D1, D4).
+// Serves the article index (/articles, /articles/{dataset}) and the readable fallback inside the application page.
+// Between the visitor reader (system_table_tools) and index.html, whose fallback block prints both (public_articles_shell.go).
+// Exists so articles can be read and found through ordinary links without the application's JavaScript (WL175, D1, D4, K66).
 package router
 
 import (
 	"context"
-	"html/template"
 	"log"
 	"net/http"
 	"net/url"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
-	backend "easelect/backend/core_components"
 	"easelect/backend/core_components/dataset_routes"
-	frontendassets "easelect/backend/core_components/frontend_assets"
 	"easelect/backend/core_components/lang"
 	"easelect/backend/core_components/middlewares"
 	"easelect/backend/core_components/system_table_tools"
@@ -86,10 +82,13 @@ type serverFallbackArticle struct {
 type serverFallback struct {
 	Article *serverFallbackArticle
 	List    *publicArticlesSection
-	Links   []publicNavigationLink
+	// Articles is the whole article index or one dataset's list (/articles), printed
+	// as the plain page printed it (public_articles_shell.go, K66).
+	Articles *publicArticlesPageData
+	Links    []publicNavigationLink
 }
 
-// publicArticlesPageData fills public_articles.html.
+// publicArticlesPageData is one article index page: its head fields and its list (public_articles_shell.go).
 type publicArticlesPageData struct {
 	CSPNonce        string
 	LangCode        string
@@ -97,8 +96,6 @@ type publicArticlesPageData struct {
 	MetaDescription string
 	CanonicalURL    string
 	RobotsNoIndex   bool
-	SiteName        string
-	FaviconPath     string
 	Heading         string
 	Sections        []publicArticlesSection
 	EmptyText       string
@@ -202,10 +199,10 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 	baseURL := resolveBaseURL(r)
 	siteName := resolvePageSiteName(r)
 	allLabel := publicArticlesText(language, "public_articles_all")
+	// The site name and icons come from the application document's own page data (public_articles_shell.go).
 	data := publicArticlesPageData{
-		CSPNonce: middlewares.GetCSPNonce(r), LangCode: language, SiteName: siteName,
+		CSPNonce: middlewares.GetCSPNonce(r), LangCode: language,
 		RobotsNoIndex: !isIndexingAllowed(),
-		FaviconPath:   frontendassets.NewSiteFaviconData(localFrontendDir, siteName, configuredFaviconReader(r.Context(), backend.Db)).FaviconPath,
 	}
 
 	if rest == "" {
@@ -311,17 +308,7 @@ func publicArticlesHandler(w http.ResponseWriter, r *http.Request) {
 		data.EmptyText = publicArticlesText(language, "public_articles_none")
 	}
 	data.Links = append(data.Links, publicNavigationLink{URL: withAddressLanguage("/", linkLanguage, nil), Label: siteName})
-
-	tpl, err := template.ParseFiles(filepath.Join(localFrontendDir, "public_articles.html"))
-	if err != nil {
-		log.Printf("\033[31m[publicArticlesHandler] template: %v\033[0m", err)
-		http.Error(w, "temporarily unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := tpl.Execute(w, data); err != nil {
-		log.Printf("\033[31m[publicArticlesHandler] render: %v\033[0m", err)
-	}
+	renderPublicArticlesShell(w, r, data)
 }
 
 // articlesNameIsOwnedByADataset reports whether a dataset or alias already

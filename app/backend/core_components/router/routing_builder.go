@@ -44,6 +44,10 @@ type indexTemplateData struct {
 	ServerFallback          *serverFallback // readable content outside the application shell (WL175)
 	ImportsCSSPath          string
 	MainBundlePath          string
+	// PlainArticlesPage marks the article index (/articles), which keeps the plain
+	// page's head and readable list inside the application document (K66).
+	PlainArticlesPage bool
+	FeedTitle         string // the RSS link's title; "" names the site
 }
 
 // getSiteName returns the administrator-owned site name before deployment fallbacks.

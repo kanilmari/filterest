@@ -110,6 +110,24 @@ describe("browser tab title ownership", () => {
         expect(document.title).toBe("Travel deals — fintravel.fi");
     });
 
+    test("keeps the article index's own server title while the index owns the entry (K66)", async () => {
+        window.history.replaceState({}, "", "/articles?page=2");
+        const { updateBrowserTabTitle } = await loadTitleWriter();
+        const articleIndex = await import("../../public_articles/public_articles_state.js");
+        articleIndex.setPublicArticlesShown({ address: "/articles?page=2", title: "Sivu 2 — Kaikki artikkelit — fintravel.fi" });
+
+        await updateBrowserTabTitle();
+        expect(document.title).toBe("Sivu 2 — Kaikki artikkelit — fintravel.fi");
+
+        // Once the reader is somewhere else the index no longer speaks for the title.
+        window.history.replaceState({}, "", "/travel_deals");
+        translations.set("travel_deals_front_page", "Matkatarjoukset");
+        mountDataset("travel_deals");
+        await updateBrowserTabTitle({ dataset: "travel_deals" });
+        expect(document.title).toBe("Matkatarjoukset — fintravel.fi");
+        articleIndex.setPublicArticlesShown(null);
+    });
+
     test("replaces a title left behind by another dataset", async () => {
         translations.set("travel_deals_front_page", "Matkatarjoukset");
         mountDataset("travel_deals");

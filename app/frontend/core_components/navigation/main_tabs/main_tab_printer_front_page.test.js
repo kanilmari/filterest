@@ -177,6 +177,20 @@ describe("initTabs", () => {
         expect(handle_all_navigation).not.toHaveBeenCalled();
     });
 
+    test('the article index the startup took over stays: no tab opens over it (K66)', async () => {
+        history.replaceState({}, '', '/articles');
+        const articleIndex = await import('../../public_articles/public_articles_state.js');
+        articleIndex.setPublicArticlesShown({ address: '/articles', title: 'Kaikki artikkelit' });
+        try {
+            const { initTabs } = await import('./main_tab_printer.js');
+            await initTabs();
+            expect(handle_all_navigation).not.toHaveBeenCalled();
+            expect(location.pathname).toBe('/articles');
+        } finally {
+            articleIndex.setPublicArticlesShown(null);
+        }
+    });
+
     test('Home setting off keeps the first-tab fallback and hides the static region', async () => {
         const { initTabs } = await import('./main_tab_printer.js');
         await initTabs();

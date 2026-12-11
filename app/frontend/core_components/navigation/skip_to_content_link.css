@@ -24,6 +24,7 @@
 }
 
 /* The content region takes focus only from the link; it needs no ring of its own. */
-#tabs_container:focus {
+#tabs_container:focus,
+#server-article:focus {
     outline: none;
 }

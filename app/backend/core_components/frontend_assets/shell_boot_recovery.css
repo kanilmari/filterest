@@ -75,16 +75,25 @@ html[data-shell-boot-theme="dark"] #shell-boot-notice {
 [data-server-article] li { padding: 8px 0; }
 [data-server-article] a { color: var(--server-article-link); }
 [data-server-article] .server-article-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 24px; }
-html[data-shell-boot-script]:not([data-shell-boot-article="visible"]) [data-server-article] { display: none !important; }
+[data-server-article] h2 { font-size: 1.3rem; margin: 32px 0 8px; }
+[data-server-article] h2 a { color: inherit; }
+[data-server-article] .excerpt { display: block; font-size: 0.95rem; margin-top: 4px; opacity: 0.8; }
+[data-server-article] .public-articles-paging { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 24px; }
+#shell-boot-notice .shell-boot-failed-title { font-size: 1.25rem; font-weight: 700; margin: 0 0 12px; }
+/* "held" (the article index, K66): the server's list stays the page until the application has taken it over. */
+html[data-shell-boot-script]:not([data-shell-boot-article="visible"], [data-shell-boot-article="held"]) [data-server-article] { display: none !important; }
 html[data-shell-boot-pending]:not([data-shell-boot-script]) [data-shell-boot-content],
-html[data-shell-boot-article="visible"] [data-shell-boot-content] { display: none !important; }
+html[data-shell-boot-article="visible"] [data-shell-boot-content],
+html[data-shell-boot-article="held"] [data-shell-boot-content] { display: none !important; }
 html:not([data-shell-boot-script]), html:not([data-shell-boot-script]) body,
-html[data-shell-boot-article="visible"], html[data-shell-boot-article="visible"] body {
+html[data-shell-boot-article="visible"], html[data-shell-boot-article="visible"] body,
+html[data-shell-boot-article="held"], html[data-shell-boot-article="held"] body {
     overflow: auto !important;
     height: auto !important;
     position: static !important;
 }
-.shell-boot-noscript--slim, html[data-shell-boot-article="visible"] #shell-boot-notice {
+.shell-boot-noscript--slim, html[data-shell-boot-article="visible"] #shell-boot-notice,
+html[data-shell-boot-article="held"] #shell-boot-notice {
     position: static !important;
     inset: auto;
     padding: 12px 16px;
