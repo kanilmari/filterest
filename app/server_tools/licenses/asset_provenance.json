@@ -847,7 +847,7 @@
       "component": "Google Material Icons and Symbols",
       "kind": "embedded-icon-source",
       "path": "app/frontend/templates/login.html",
-      "sha256": "79febb3ffbcefc42fa341079ad76863df3ac34d037edcb01f3df6a18e2581cdf"
+      "sha256": "05700a47b5548f9645dd9c040020d90e72535324b5f7c009b8e44e3e63718fb5"
     },
     {
       "component": "Filterest demo placeholder images",
