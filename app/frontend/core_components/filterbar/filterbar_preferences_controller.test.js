@@ -214,6 +214,43 @@ test('a shared save rejects stale shared reads while keeping a fresh personal re
     expect(controller.getFilterbarPreferences().loaded).toBe(true);
 });
 
+test.each(['blur', 'focus'])('a window %s keeps the loaded layout for its subscribers until the focus refresh', async reason => {
+    localStorage.setItem('button_state', 'logout');
+    const controller = await import('./filterbar_preferences_controller.js');
+    await controller.loadFilterbarPreferences();
+    const loadedState = controller.getFilterbarPreferences();
+    const seen = [];
+    destroy.push(controller.subscribeFilterbarPreferences(state => seen.push(state.loaded)));
+    mocks.generation += 1;
+    for (const callback of mocks.sessionSubscribers) callback(reason);
+    expect(seen).toEqual([]);
+    expect(controller.getFilterbarPreferences().shared).toEqual(loadedState.shared);
+    expect(controller.getFilterbarPreferences().loaded).toBe(true);
+    expect(controller.getFilterbarPreferences().ownAllowed).toBe(false);
+    // An account change is never carried over.
+    mocks.generation += 1;
+    for (const callback of mocks.sessionSubscribers) callback('session-invalidated');
+    expect(seen).toEqual([false]);
+    expect(controller.getFilterbarPreferences().shared.field_selector_admin_only).toBe(null);
+});
+
+test('a focus refresh that cannot verify the kept layout forgets it', async () => {
+    localStorage.setItem('button_state', 'logout');
+    const controller = await import('./filterbar_preferences_controller.js');
+    await controller.loadFilterbarPreferences();
+    const seen = [];
+    destroy.push(controller.subscribeFilterbarPreferences(state => seen.push(state.loaded)));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mocks.api.mockRejectedValue(new Error('layout unavailable'));
+    mocks.generation += 1;
+    for (const callback of mocks.sessionSubscribers) callback('focus');
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(seen).toEqual([false]));
+    expect(controller.getFilterbarPreferences().personal)
+        .toEqual({ order_mode: 'shared', visibility_memory: 'shared', own_order_allowed: false });
+    expect(controller.getFilterbarPreferences().shared.field_selector_admin_only).toBe(null);
+});
+
 test('a session change discards both old read values and its queued refresh without clearing a new load', async () => {
     localStorage.setItem('button_state', 'logout');
     const controller = await import('./filterbar_preferences_controller.js'); await controller.loadFilterbarPreferences();

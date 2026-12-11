@@ -12,7 +12,13 @@ import { showSuccessToast } from "../../../reusable_components/notifications/toa
 import { showConfirmModal, showInputModal } from "../../../reusable_components/modal/confirm_modal_builder.js";
 import { createMultiselectDropdown } from "../../../reusable_components/multiselect_dropdown/multiselect_dropdown_builder.js";
 import { getFilterbarPreferences, subscribeFilterbarPreferences } from "../filterbar_preferences_controller.js";
-import { getSessionGeneration } from "../../auth/session_generation_store.js";
+import {
+    getSessionGeneration,
+    getVerifiedSessionIdentity,
+    subscribeToVerifiedSessionIdentity,
+    revalidateSessionIdentity,
+    subscribeToSessionGeneration,
+} from "../../auth/session_generation_store.js";
 import { buildFilterbarDisclosureSection } from "../filterbar_section_heading_builder.js";
 import {
     assignPersonalViewFieldSet,
@@ -42,6 +48,14 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     let effectiveScope = "metadata";
     let canEditPersonal = false;
     let canEditSiteDefault = false;
+    // The verified viewer the server answered for when it granted site-default rights.
+    let grantedViewer = null;
+    // The session generation into which a window focus change carried that answer,
+    // and whether the server must be asked again after a withdrawal.
+    let carriedGeneration = -1;
+    let askAgain = false;
+    // Whether the shown answer was read before any viewer was verified (review 2.12.2026).
+    let answeredUnverified = false;
     let serverCollectionsAvailable = false;
     let fieldSetGeneration = getSessionGeneration();
     let picker = null;
@@ -70,7 +84,8 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
 
     function updateSelectorVisibility(state = getFilterbarPreferences()) {
         const policy = state.shared.field_selector_admin_only;
-        const verifiedAdmin = canEditSiteDefault && fieldSetGeneration === getSessionGeneration();
+        const current = getSessionGeneration();
+        const verifiedAdmin = canEditSiteDefault && (fieldSetGeneration === current || carriedGeneration === current);
         row.hidden = !state.loaded || !(policy === false || (policy === true && verifiedAdmin));
         if (row.hidden) picker?.close?.();
     }
@@ -222,6 +237,9 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
 
     function render() {
         if (destroyed) return;
+        // The layout can retain its heading briefly while a new generation
+        // rechecks the viewer. Never leave previous controls interactive then.
+        content.inert = carriedGeneration === getSessionGeneration();
         modeButton.hidden = !serverCollectionsAvailable || !canEditSiteDefault;
         sourceStatus.hidden = !serverCollectionsAvailable;
         select.hidden = !serverCollectionsAvailable || !canEditPersonal;
@@ -298,10 +316,24 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
 
     async function reload({ applyEffective = false } = {}) {
         const generation = getSessionGeneration();
-        if (fieldSetGeneration !== generation) canEditSiteDefault = false;
+        if (fieldSetGeneration !== generation && carriedGeneration !== generation) canEditSiteDefault = false;
         fieldSetGeneration = generation;
+        const requestViewer = getVerifiedSessionIdentity();
         const response = await getViewFieldSets(tableName, viewKey);
         if (destroyed || generation !== getSessionGeneration()) return;
+        if (requestViewer !== getVerifiedSessionIdentity()) {
+            // The answer may belong to the previous account. Discard it and ask
+            // again for the current verified viewer.
+            canEditSiteDefault = false;
+            editingSiteDefault = false;
+            grantedViewer = null;
+            updateSelectorVisibility();
+            render();
+            loadCollections(applyEffective);
+            return;
+        }
+        askAgain = false;
+        carriedGeneration = -1;
         serverCollectionsAvailable = true;
         fieldSets = Array.isArray(response?.field_sets) ? response.field_sets : [];
         activeFieldSetID = response?.active_field_set_id ?? null;
@@ -310,6 +342,10 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
         effectiveScope = normalizeEffectiveFieldSetScope(response?.effective_scope);
         canEditPersonal = response?.can_edit_personal === true;
         canEditSiteDefault = response?.can_edit_site_default === true;
+        // The viewer verified when asking (and unchanged when answered) owns the grant.
+        grantedViewer = canEditSiteDefault && requestViewer !== null ? requestViewer : null;
+        // An answer read before any viewer was verified is checked again once one is.
+        answeredUnverified = requestViewer === null;
         if (!canEditSiteDefault) editingSiteDefault = false;
         updateSelectorVisibility();
         const availableColumns = Array.isArray(response?.available_columns)
@@ -360,6 +396,7 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     }
 
     addListener(modeButton, "click", async () => {
+        if (content.inert || !canEditSiteDefault) return;
         editingSiteDefault = !editingSiteDefault;
         if (editingSiteDefault) {
             const siteDefault = fieldSets.find(
@@ -377,6 +414,7 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     });
 
     addListener(select, "change", async () => {
+        if (content.inert) return;
         const fieldSet = selectedSet();
         if (!fieldSet) {
             render();
@@ -404,6 +442,8 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     });
 
     addListener(saveButton, "click", async () => {
+        const generation = getSessionGeneration();
+        if (content.inert) return;
         const name = await showInputModal({
             titleLangKey: "save_field_set",
             titlePlainText: t("save_field_set", "Tallenna kenttäjoukko"),
@@ -414,7 +454,7 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
             cancelLangKey: "cancel",
             cancelText: t("cancel", "Peruuta"),
         });
-        if (!name?.trim()) return;
+        if (!name?.trim() || generation !== getSessionGeneration() || content.inert) return;
         try {
             await saveNamed(name.trim());
             showSuccessToast(t("field_set_saved", "Kenttäjoukko tallennettu"));
@@ -424,6 +464,7 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     });
 
     addListener(updateButton, "click", async () => {
+        if (content.inert) return;
         const fieldSet = selectedSet();
         if (!fieldSet) return;
         try {
@@ -435,6 +476,7 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     });
 
     addListener(resetButton, "click", async () => {
+        if (content.inert) return;
         try {
             // This endpoint deletes only the signed-in user's assignment.
             // The site or metadata layer is inherited without being rewritten.
@@ -449,6 +491,7 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
     });
 
     addListener(deleteButton, "click", async () => {
+        if (content.inert) return;
         const fieldSet = selectedSet();
         if (!fieldSet) return;
         const confirmed = await showConfirmModal({
@@ -484,10 +527,57 @@ export function buildColumnViewPresetSelector(tableName, columns = [], requested
         });
     }
 
+    // Keep the section's position during a focus transition but do not carry
+    // controls for editing field sets into a new session generation.
+    listenerCleanups.push(subscribeToSessionGeneration(reason => {
+        const current = getSessionGeneration();
+        const answered = fieldSetGeneration === current - 1 || carriedGeneration === current - 1;
+        if ((reason !== "blur" && reason !== "focus") || !canEditSiteDefault || !answered) {
+            carriedGeneration = -1;
+            return;
+        }
+        carriedGeneration = current;
+        picker?.close?.();
+        render();
+        if (reason === "focus") confirmCarriedViewer();
+    }));
+
+    function confirmCarriedViewer() {
+        const generation = getSessionGeneration();
+        const granted = grantedViewer;
+        const stillCurrent = () => !destroyed && generation === getSessionGeneration();
+        revalidateSessionIdentity({ requireIdentity: true }).then(() => {
+            // The same or an unknown viewer waits for the server's own answer.
+            if (!stillCurrent() || granted === null || getVerifiedSessionIdentity() === granted) return;
+            withdrawSiteDefaultRights();
+            loadCollections(!serverCollectionsAvailable);
+        }, () => {
+            if (stillCurrent()) withdrawSiteDefaultRights();
+        });
+    }
+
+    function withdrawSiteDefaultRights() {
+        canEditSiteDefault = false;
+        editingSiteDefault = false;
+        grantedViewer = null;
+        carriedGeneration = -1;
+        askAgain = true;
+        updateSelectorVisibility();
+        render();
+    }
+
+    // If a former request preceded verification, reload its layout for the verified viewer.
+    listenerCleanups.push(subscribeToVerifiedSessionIdentity(() => {
+        if (destroyed || !answeredUnverified) return;
+        answeredUnverified = false;
+        loadCollections(true);
+    }));
+
     listenerCleanups.push(subscribeFilterbarPreferences(state => {
         updateSelectorVisibility(state);
-        if (state.loaded && fieldSetGeneration !== getSessionGeneration() &&
-            (state.shared.field_selector_admin_only === true || !serverCollectionsAvailable)) {
+        const current = getSessionGeneration();
+        if (state.loaded && fieldSetGeneration !== current && (state.shared.field_selector_admin_only === true
+            || !serverCollectionsAvailable || carriedGeneration === current || askAgain)) {
             loadCollections(!serverCollectionsAvailable);
         }
     }));

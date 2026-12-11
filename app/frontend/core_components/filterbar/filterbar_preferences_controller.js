@@ -121,17 +121,33 @@ export function saveFilterbarOrder(order) {
 channel?.addEventListener('message', () => {
     void loadFilterbarPreferences({ refresh: true }).catch(error => console.warn('filterbar layout refresh failed', error));
 });
-subscribeToSessionGeneration(() => {
-    sharedRevision += 1;
-    personalRevision += 1;
+function forgetViewerLayout() {
     loaded = false;
     shared = { ...shared, field_selector_admin_only: null };
-    loading = null;
-    queuedRefresh = null;
     personal = { order_mode: 'shared', visibility_memory: 'shared', own_order_allowed: false };
     publish();
+}
+
+subscribeToSessionGeneration(reason => {
+    sharedRevision += 1;
+    personalRevision += 1;
+    loading = null;
+    queuedRefresh = null;
+    // The shared layout is public, so it can retain its placement during focus
+    // changes. Personal order and write affordances must not carry over.
+    if (reason === 'blur' || reason === 'focus') {
+        personal = { order_mode: 'shared', visibility_memory: 'shared', own_order_allowed: false };
+        return;
+    }
+    forgetViewerLayout();
 });
 
 if (typeof window !== 'undefined') window.addEventListener('focus', () => {
-    if (subscribers.size) void loadFilterbarPreferences({ refresh: true }).catch(error => console.warn('filterbar layout refresh failed', error));
+    if (!subscribers.size) return;
+    const generation = getSessionGeneration();
+    void loadFilterbarPreferences({ refresh: true }).catch(error => {
+        console.warn('filterbar layout refresh failed', error);
+        // The kept layout may not outlive a refresh that could not verify it.
+        if (generation === getSessionGeneration()) forgetViewerLayout();
+    });
 });
