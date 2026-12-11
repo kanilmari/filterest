@@ -160,8 +160,8 @@ func configuredLookupPath(config []string) string {
 func TestReviewedLookupPathsMatchMigrations(t *testing.T) {
 	functions := reviewedLookupPathFunctions(t)
 	// 22 article functions, the row-access resolver, the administrator rule
-	// (K94) and the two account triggers.
-	if len(functions) != 26 {
+	// (K94), the two account triggers and the row-comment cleanup trigger.
+	if len(functions) != 27 {
 		t.Fatal("reviewed function closure is incomplete", len(functions))
 	}
 	for name, function := range functions {

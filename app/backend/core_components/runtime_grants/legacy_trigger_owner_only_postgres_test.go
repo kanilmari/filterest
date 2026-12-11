@@ -404,12 +404,12 @@ func TestEveryReviewedTriggerDefinerRequiresOwnerOnlyExecution(t *testing.T) {
 		t.Fatal(err)
 	}
 	condition := "acl.grantee<>p.proowner OR acl.privilege_type<>'EXECUTE'"
-	for name, text := range map[string]string{"legacy": reviewedLegacyDefinerSQL, "account": reviewedAccountTriggerSQL, "article": reviewedArticleFunctionSQL} {
+	for name, text := range map[string]string{"legacy": reviewedLegacyDefinerSQL, "account": reviewedAccountTriggerSQL, "article": reviewedArticleFunctionSQL, "row comments": reviewedRowCommentDeleteSQL} {
 		if strings.Count(text, condition) != 1 {
 			t.Error("runtime review lacks owner-only execution", name)
 		}
 	}
-	if got := strings.Count(string(restore), condition); got != 3 {
+	if got := strings.Count(string(restore), condition); got != 4 {
 		t.Error("restore review lacks owner-only execution", got)
 	}
 	// The repair is the only statement that replays rights before the review.
@@ -418,7 +418,7 @@ func TestEveryReviewedTriggerDefinerRequiresOwnerOnlyExecution(t *testing.T) {
 	if !found || !ended {
 		t.Fatal("owner-only repair is missing from the restore")
 	}
-	for _, kind := range []string{"legacy_trigger", "account_trigger", "article_function"} {
+	for _, kind := range []string{"legacy_trigger", "account_trigger", "article_function", "row_comment_delete"} {
 		if !strings.Contains(repair, "COALESCE((b.value->>'"+kind+"')::boolean,false)") {
 			t.Error("restore does not repair owner-only execution", kind)
 		}
@@ -439,7 +439,7 @@ func TestEveryReviewedTriggerDefinerRequiresOwnerOnlyExecution(t *testing.T) {
 		}
 	}
 	for digest, identity := range reviewedDefinerBodies {
-		if identity.LegacyTrigger || identity.AccountTrigger || identity.ArticleFunction {
+		if identity.LegacyTrigger || identity.AccountTrigger || identity.ArticleFunction || identity.RowCommentDelete {
 			continue
 		}
 		// The administrator rule (K94) is executable by everyone on purpose: it
