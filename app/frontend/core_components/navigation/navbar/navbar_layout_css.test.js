@@ -22,6 +22,10 @@ describe('navbar layout CSS', () => {
         const css = readFileSync(resolve(CURRENT_DIR, 'navbar_layout.css'), 'utf8');
         expect(declarationsOf(css, '#navbar > #navbarScroll')).toContainEqual(
             ['grid-template-areas', '"auth" "front-page" "tabs" "articles" "favorites" "admin" "cookie-settings"']);
+        // #176: the every-page article links add their row only while shown (no extra 2px gap otherwise).
+        expect(declarationsOf(css, '#navbar > #navbarScroll:has(> #navbarSiteArticles:not([hidden]))')).toEqual(
+            [['grid-template-areas', '"auth" "front-page" "tabs" "site-articles" "articles" "favorites" "admin" "cookie-settings"']]);
+        expect(css).toMatch(/#navbarScroll > #navbarSiteArticles \{\s*grid-area: site-articles;/);
         expect(css).toMatch(/#navbarScroll > #navbarAllArticles \{\s*grid-area: articles;/);
         // "Cookie settings" (EV4) closes the menu instead of filling the first free track.
         const cookieCss = readFileSync(resolve(CURRENT_DIR, '../../cookie_consent/cookie_consent.css'), 'utf8');

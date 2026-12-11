@@ -11,6 +11,7 @@ export const ARTICLE_BUTTON_COPY = {
     placement: ['Painikkeiden sijainti', 'Button placement', '按钮位置', '按鈕位置'],
     below_text: ['Tekstin alla', 'Below the text', '文字下方', '文字下面'],
     top_row: ['Ylärivillä', 'In the top row', '顶部栏', '頂部列'],
+    top_row_all_pages: ['Ylärivillä kaikilla sivuilla', 'In the top row on every page', '所有页面的顶部栏', '所有頁面嘅頂部列'],
     dataset: ['Aineisto', 'Dataset', '数据集', '資料集'],
     chooseDataset: ['Valitse aineisto…', 'Choose a dataset…', '选择数据集…', '揀資料集…'],
     currentProject: ['Nykyinen projekti', 'Current project', '当前项目', '目前專案'],

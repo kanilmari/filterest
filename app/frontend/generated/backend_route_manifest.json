@@ -6604,6 +6604,54 @@
       ]
     },
     {
+      "path_pattern": "/api/site-article-buttons",
+      "match_type": "exact",
+      "handler_name": "system_table_tools.GetSiteArticleButtonsHandler",
+      "methods": [
+        "GET",
+        "HEAD"
+      ],
+      "method_source": "route_registration",
+      "scenarios": [
+        {
+          "name": "production",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "development",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "api_language",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "instance_info",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        }
+      ]
+    },
+    {
       "path_pattern": "/api/site-assistant/delegation/exchange",
       "match_type": "exact",
       "handler_name": "auth.SiteAssistantDelegationExchangeHandler",

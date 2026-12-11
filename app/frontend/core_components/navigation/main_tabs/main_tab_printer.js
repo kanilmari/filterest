@@ -28,6 +28,8 @@ import { buildDatasetPath } from "../nav_engine/dataset_aliases.js";
 import { fetchProjectTabs, acceptMainDatasetTabs, AUTH_ACTION_TAB_IDS } from "./main_dataset_tabs.js";
 import { SIDE_MENU_RENDERED_ATTRIBUTE, syncSideMenuTabShape } from "./side_menu_tab_shape.js";
 import { renderNavbarAllArticlesLink } from "../navbar/navbar_all_articles_link.js";
+import { mountNavbarSiteArticleLinks } from "../navbar/navbar_site_article_links.js";
+import { loadSiteArticleButtons } from "../site_article_buttons/site_article_buttons_store.js";
 import { getTabIconPath } from "./tab_icon_library.js";
 import { buildTabOutlinePresentation } from "./tab_presentation_builder.js";
 import {
@@ -257,8 +259,12 @@ export async function initTabs({ dataAlreadyLoaded = false, preloadedContentTabl
         tabs: allTabs.filter((tabData) => tabData.dataset && canReadDatasetFromRegistry(tabData.dataset) !== false),
     });
 
-    const opensHome = isSeparateFrontPageEnabled() && window.location.pathname === '/'
-        && (isLoggedIn || localStorage.getItem('login_required_for_browse') !== 'true');
+    const mayBrowse = isLoggedIn || localStorage.getItem('login_required_for_browse') !== 'true';
+    // The site's every-page article buttons follow this viewer: a rebuild after a
+    // sign-in or sign-out reads them again. A visitor who must sign in reads none.
+    mountNavbarSiteArticleLinks();
+    if (mayBrowse) void loadSiteArticleButtons({ force: true });
+    const opensHome = isSeparateFrontPageEnabled() && window.location.pathname === '/' && mayBrowse;
     // The rendered buttons decide the menu's shape (side_menu_tab_shape.js) and take it at once, without a
     // morph: an already shown Home opens without another refresh, and no view changes the shape later.
     container.setAttribute(SIDE_MENU_RENDERED_ATTRIBUTE, "true");

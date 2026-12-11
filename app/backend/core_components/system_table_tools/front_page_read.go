@@ -56,7 +56,7 @@ type frontPageResultBlock struct {
 }
 
 // GetFrontPageHandler returns viewer_id, site_name, hero (fi/en), background, show_blocks, blocks, partial,
-// article_buttons [{href,label}] and article_buttons_placement (below_text or top_row).
+// article_buttons [{href,label}] and article_buttons_placement (below_text, top_row or top_row_all_pages).
 // GET /api/front-page. Disabled sites return 404. LoginOnlyProfile establishes the
 // viewer; each block separately requires /api/get-results rights and delegates
 // with saved categories/sort (default __newest DESC), row_count=0 and a trusted SQL

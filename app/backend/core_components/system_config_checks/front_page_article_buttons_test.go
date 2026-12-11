@@ -13,14 +13,14 @@ import (
 
 func TestFrontPageArticleButtonsValidation(t *testing.T) {
 	valid := `{"schema_version":1,"placement":"below_text","items":[{"table_uid":102,"row_id":"7","enabled":true}]}`
-	for _, raw := range []string{valid, strings.Replace(valid, "below_text", "top_row", 1), strings.Replace(valid, `"row_id":"7"`, `"row_id":"0"`, 1), `{"schema_version":1,"placement":"below_text","items":[]}`} {
+	for _, raw := range []string{valid, strings.Replace(valid, "below_text", "top_row", 1), strings.Replace(valid, "below_text", ArticleButtonsPlacementAllPages, 1), strings.Replace(valid, `"row_id":"7"`, `"row_id":"0"`, 1), `{"schema_version":1,"placement":"below_text","items":[]}`} {
 		if _, err := ParseFrontPageArticleButtons([]byte(raw)); err != nil {
 			t.Fatal(raw, err)
 		}
 	}
 	for _, raw := range []string{
 		`null`, `{}`, `[]`, valid + `{}`, strings.Replace(valid, `"schema_version":1`, `"schema_version":2`, 1),
-		strings.Replace(valid, "below_text", "side", 1), strings.Replace(valid, `"table_uid":102`, `"table_uid":0`, 1),
+		strings.Replace(valid, "below_text", "side", 1), strings.Replace(valid, "below_text", "TOP_ROW_ALL_PAGES", 1), strings.Replace(valid, "below_text", "top_row_all_pages ", 1), strings.Replace(valid, `"table_uid":102`, `"table_uid":0`, 1),
 		strings.Replace(valid, `"table_uid":102`, `"table_uid":-1`, 1), strings.Replace(valid, `"row_id":"7"`, `"row_id":7`, 1),
 		strings.Replace(valid, `,"enabled":true`, ``, 1), strings.Replace(valid, `"enabled":true`, `"enabled":null`, 1),
 		strings.Replace(valid, `"enabled":true`, `"enabled":true,"label":"saved title"`, 1),

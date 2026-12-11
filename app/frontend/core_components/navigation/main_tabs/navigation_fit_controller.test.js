@@ -333,3 +333,56 @@ test('a refit that changes the row itself observes the row afresh from the next 
         expect(link.hidden).toBe(false);
     } finally { fit.destroy(); vi.unstubAllGlobals(); }
 });
+
+// #176: the dataset bar sizes the tabs' column from full widths, hidden destinations included.
+test('reports every natural width, hidden ones too, before fitting', async () => {
+    vi.useFakeTimers();
+    const element = document.createElement('nav');
+    element.innerHTML = '<a>First</a><a>Second</a><a>Third</a>';
+    document.body.append(element);
+    vi.spyOn(element, 'clientWidth', 'get').mockReturnValue(150);
+    const links = [...element.children];
+    links.forEach(link => vi.spyOn(link, 'getBoundingClientRect').mockReturnValue({ width: 70 }));
+    const measured = [];
+    const fit = createNavigationFitController(element, { onMeasure: (widths, gap) => measured.push([widths, gap]) });
+    try {
+        fit.sync(); await vi.advanceTimersByTimeAsync(20);
+        expect(links.map(link => link.hidden)).toEqual([false, false, true]);
+        fit.sync(); await vi.advanceTimersByTimeAsync(20);
+        expect(measured.at(-1)).toEqual([[70, 70, 70], 0]);
+    } finally { fit.destroy(); }
+});
+
+// #176: centred dataset tabs stop short of the site's article buttons that share the bar's row.
+test('dataset bar centring keeps the tabs left of visible article buttons', async () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = `
+        <div class="dataset-shared-topbar" data-topbar-mode="hero"><div class="dataset-shared-topbar__inner">
+            <div class="dataset-shared-topbar__slot dataset-shared-topbar__slot--start"></div>
+            <div class="dataset-shared-topbar__center"><div class="filterbar-inline-hero__top-row">
+                <nav class="hero-dataset-tabs"><a>News</a></nav>
+                <div class="site-article-buttons"><div class="front-page-article-buttons"><a>Privacy</a></div></div>
+            </div></div>
+            <div class="dataset-shared-topbar__slot dataset-shared-topbar__slot--end"></div>
+        </div></div>`;
+    const box = (left, width) => ({ left, right: left + width, width, top: 0, bottom: 40, height: 40 });
+    const element = document.querySelector('.hero-dataset-tabs');
+    vi.spyOn(element, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(box(60, 300));
+    vi.spyOn(element.querySelector('a'), 'getBoundingClientRect').mockReturnValue(box(60, 200));
+    vi.spyOn(document.querySelector('.dataset-shared-topbar__inner'), 'getBoundingClientRect').mockReturnValue(box(0, 1000));
+    vi.spyOn(document.querySelector('.dataset-shared-topbar__slot--start'), 'getBoundingClientRect').mockReturnValue(box(0, 40));
+    vi.spyOn(document.querySelector('.dataset-shared-topbar__slot--end'), 'getBoundingClientRect').mockReturnValue(box(1000, 0));
+    const articles = document.querySelector('.site-article-buttons');
+    vi.spyOn(articles, 'getBoundingClientRect').mockReturnValue(box(380, 600));
+    const fit = createNavigationFitController(element);
+    try {
+        fit.sync(); await vi.advanceTimersByTimeAsync(20);
+        // Bar centre 500 would put the 200px group at 400–600, over the buttons from 380.
+        // The right limit 380 - 20 leaves 360 - 200 = 160: offset 160 - (60 + 50) = 50px.
+        expect(element.style.getPropertyValue('--dataset-navigation-offset')).toBe('50px');
+        articles.hidden = true;
+        fit.sync(); await vi.advanceTimersByTimeAsync(20);
+        expect(element.style.getPropertyValue('--dataset-navigation-offset')).toBe('290px');
+    } finally { fit.destroy(); }
+});

@@ -213,6 +213,7 @@ export const DYNAMIC_ROUTE_GROUPS = Object.freeze({
     datasetReads: Object.freeze([
         'fetchContentTables',
         'frontPage',
+        'siteArticleButtons',
         'fetchDynamicChildren',
         'fetchComments',
         'createComment',

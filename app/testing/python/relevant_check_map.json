@@ -422,7 +422,7 @@
         "app/testing/e2e/C_card_view/C16_finnish_card_filterbar_text.spec.ts", "app/testing/e2e/C_card_view/C17_article_toolbar_group_permissions.spec.ts", "app/testing/e2e/C_card_view/C18_article_open_appearance_probe.spec.ts", "app/testing/e2e/C_card_view/C2_open_big_card.spec.ts",
         "app/testing/e2e/C_card_view/C3_close_big_card.spec.ts", "app/testing/e2e/C_card_view/C6_big_card_attachments.spec.ts", "app/testing/e2e/C_card_view/C7_big_card_field_edit_preserves_assets.spec.ts", "app/testing/e2e/C_card_view/C8_big_card_primary_image_actions.spec.ts",
         "app/testing/e2e/C_card_view/C9_big_card_image_metadata_editor.spec.ts", "app/testing/e2e/E_search_filter/E10_site_identity_and_menu_contract.spec.ts", "app/testing/e2e/E_search_filter/E11_filterbar_persistence_and_article_seam.spec.ts", "app/testing/e2e/Q_scroll/Q2_offset_reset.spec.ts",
-        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
+        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
       "drivers": ["(?:big-card-container|card-item-header|card-show-more|shared-topbar-article-close|row-article-image-first)", "active_(?:row_article|big_card)", "\\b(?:openBigCard|openTempDatasetRowArticle|closeArticleToCardView)\\s*\\(", "\\b(?:closeBigCard|setupCardView|captureImageFirstOverlayReveal|assertImageFirstVisualContract)\\s*\\(", "(?:row_article_container|image_first_view_(?:overlay|modal)|big-card-close)"]
@@ -589,7 +589,7 @@
         "app/testing/e2e/P_copy/P2_select_range.spec.ts", "app/testing/e2e/P_copy/P3_table_range_and_multiline_editor.spec.ts", "app/testing/e2e/Q_scroll/Q1_infinite_scroll.spec.ts", "app/testing/e2e/Q_scroll/Q2_offset_reset.spec.ts",
         "app/testing/e2e/R_dropdown/R1_dropdown_open_search_select.spec.ts", "app/testing/e2e/R_dropdown/R2_dropdown_keyboard_nav.spec.ts", "app/testing/e2e/S_permissions/S2_permission_check_action.spec.ts", "app/testing/e2e/S_permissions/S3_runtime_role_browsing.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts",
-        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
+        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
@@ -646,7 +646,7 @@
         "app/testing/e2e/P_copy/P3_table_range_and_multiline_editor.spec.ts", "app/testing/e2e/Q_scroll/Q1_infinite_scroll.spec.ts", "app/testing/e2e/Q_scroll/Q2_offset_reset.spec.ts", "app/testing/e2e/R_dropdown/R1_dropdown_open_search_select.spec.ts",
         "app/testing/e2e/R_dropdown/R2_dropdown_keyboard_nav.spec.ts", "app/testing/e2e/S_permissions/S1_permission_disable.spec.ts", "app/testing/e2e/S_permissions/S2_permission_check_action.spec.ts", "app/testing/e2e/S_permissions/S3_runtime_role_browsing.spec.ts",
         "app/testing/e2e/T_admin/T10_asset_linking_admin.spec.ts", "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts",
-        "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts",
+        "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts",
         "app/testing/e2e/T_admin/T3_modify_columns.spec.ts", "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T6_update_oids.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
         "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts", "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts", "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
@@ -716,7 +716,7 @@
         "app/testing/e2e/S_permissions/S1_permission_disable.spec.ts", "app/testing/e2e/S_permissions/S2_permission_check_action.spec.ts", "app/testing/e2e/S_permissions/S3_runtime_role_browsing.spec.ts", "app/testing/e2e/T_admin/T10_asset_linking_admin.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T11_storage_root_cleanup.spec.ts", "app/testing/e2e/T_admin/T12_storage_deleted_prune.spec.ts", "app/testing/e2e/T_admin/T13_media_subfolder_bulk_check.spec.ts",
         "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts",
-        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
+        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
         "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T6_update_oids.spec.ts", "app/testing/e2e/T_admin/T7_card_visibility.spec.ts",
         "app/testing/e2e/T_admin/T8_app_db_compatibility_mirror.spec.ts", "app/testing/e2e/T_admin/T9_create_table_current_project_folder.spec.ts", "app/testing/e2e/U_export_import/U1_export_csv.spec.ts", "app/testing/e2e/U_export_import/U2_import_csv.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
@@ -789,7 +789,7 @@
         "app/testing/e2e/T_admin/T7_card_visibility.spec.ts",
         "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts",
         "app/testing/e2e/C_card_view/C16_finnish_card_filterbar_text.spec.ts",
-        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
+        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"]
     },
@@ -849,7 +849,7 @@
         "app/testing/e2e/T_admin/T16_home_palette.spec.ts",
         "app/testing/e2e/E_search_filter/E10_site_identity_and_menu_contract.spec.ts",
         "app/testing/e2e/G_navigation/G11_home_phone_layout.spec.ts",
-        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
+        "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"]
     },
@@ -913,8 +913,9 @@
         "app/testing/e2e/L_auth/L4_forced_login_page.spec.ts", "app/testing/e2e/L_auth/L6_register.spec.ts", "app/testing/e2e/M_language/M1_language_switch.spec.ts", "app/testing/e2e/P_copy/P2_select_range.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
-        "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T16_home_palette.spec.ts", "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
-      , "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"],
+        "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T16_home_palette.spec.ts", "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts",
+        "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"
+      ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
       "drivers": ["(?:themeToggleBtn|filterbar-theme-toggle|login-theme-toggle|first-run-theme-toggle|data-theme-toggle)", "\\b(?:initializeThemeToggle|toggleTheme)\\s*\\(", "\\btop-button-bar\\b", "localStorage\\.(?:setItem|getItem)\\(\\s*['\"]theme['\"]", "\\btheme_mode\\b", "document\\s*\\.\\s*body\\s*\\.\\s*classList\\s*\\.\\s*(?:add|remove|toggle)\\s*\\([^)]*?(?:[\\'\\\"](?:light|dark|system)-mode[\\'\\\"]|`\\$\\{[^}]+\\}-mode`)", "\\.emulateMedia\\s*\\(\\s*\\{[^}]*\\bcolorScheme\\b", "\\bassertImageFirstVisualContract\\s*\\("]
     },

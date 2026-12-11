@@ -37,7 +37,18 @@ export function createHeroDatasetTabs(activeDataset, { language } = {}) {
     const entries = new Map();
     let destroyed = false;
     let navigating = false;
-    const fit = createNavigationFitController(element);
+    // The dataset bar sizes the tabs' column from their full width when the site's
+    // article buttons share the row, so the tabs keep priority (shared_topbar.css).
+    const fit = createNavigationFitController(element, { onMeasure: publishNaturalWidth });
+
+    function publishNaturalWidth(widths, gap) {
+        const home = element.querySelector(':scope > .top-nav-home-button');
+        const parts = widths.length + (home ? 1 : 0);
+        const total = widths.reduce((sum, width) => sum + width, 0)
+            + (home ? home.getBoundingClientRect().width : 0) + Math.max(0, parts - 1) * gap;
+        // One spare pixel keeps a rounded last tab from failing the strict fit.
+        element.parentElement?.style.setProperty('--hero-dataset-tabs-natural', `${Math.ceil(total) + 1}px`);
+    }
 
     function updateCopy() {
         if (destroyed) return;
