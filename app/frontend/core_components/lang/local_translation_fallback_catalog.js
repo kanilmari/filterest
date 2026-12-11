@@ -73,12 +73,27 @@ export const LOCAL_TRANSLATION_FALLBACKS = {
     ...MAINTENANCE_ACTION_TRANSLATION_FALLBACKS,
     ...DATASET_REDIRECT_NOTICE_TRANSLATION_FALLBACKS,
     ...getDatasetViewLocalTranslationFallbacks(),
-    // Older installs or cached responses may lack this bootstrap key; reviewed runtime translations still win.
+    // Older installs or cached responses may lack these bootstrap keys.
+    // Reviewed runtime translations still take precedence over local defaults.
     row_article_section_details: {
         fi: "Tiedot",
         en: "Details",
         ch: "详细信息",
         yue: "詳細資料",
+    },
+    row_article_section_related_rows: {
+        fi: "Liittyvät rivit",
+        en: "Related rows",
+        ch: "关联行",
+        yue: "關聯資料列",
+        ja: "関連する行",
+    },
+    row_article_section_task_progress: {
+        fi: "Edistyminen",
+        en: "Progress",
+        ch: "进度",
+        yue: "進度",
+        ja: "進捗",
     },
     field_set_owner_personal: {
         fi: "Henkilökohtainen",

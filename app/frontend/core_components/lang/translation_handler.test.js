@@ -377,6 +377,26 @@ describe('translatePage', () => {
         expect(endpoint_router).not.toHaveBeenCalled();
     });
 
+    // An older site may not have the article section keys in its database.
+    test.each([
+        ['row_article_section_related_rows', ['Liittyvät rivit', 'Related rows', '关联行', '關聯資料列', '関連する行']],
+        ['row_article_section_task_progress', ['Edistyminen', 'Progress', '进度', '進度', '進捗']],
+    ])('keeps the article heading %s readable when the site lacks its key', async (key, [fi, en, ch, yue, ja]) => {
+        const { buildRowArticleDisclosureSection } = await import('../table_views/card_view/row_article_disclosure_section_builder.js');
+        const section = buildRowArticleDisclosureSection({
+            titleLangKey: key, titleText: en, contentElement: document.createElement('div'),
+        });
+        document.body.appendChild(section);
+        window.translationPromises.ch = Promise.resolve({});
+        window.translationPromises.ja = Promise.resolve({});
+        const { translatePage } = await import('./translation_handler.js');
+        for (const [language, expected] of [['fi', fi], ['en', en], ['ch', ch], ['yue', yue], ['ja', ja]]) {
+            await translatePage(language);
+            expect(section.querySelector('.animated-disclosure-title').textContent).toBe(expected);
+        }
+        expect(endpoint_router).not.toHaveBeenCalled();
+    });
+
     test('does not load card-language refresh when the shell has no cards', async () => {
         const { translatePage } = await import('./translation_handler.js');
         await translatePage('en');

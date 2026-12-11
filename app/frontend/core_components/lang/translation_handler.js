@@ -42,6 +42,7 @@ function getLocalTranslationFallback(baseKey, chosen_language) {
         return fallback.yue || fallback.ch || fallback.en;
     }
     if (language.startsWith("ch") || language.startsWith("zh")) return fallback.ch;
+    if (language === "ja" || language.startsWith("ja-")) return fallback.ja || fallback.en;
     return fallback.en;
 }
 
