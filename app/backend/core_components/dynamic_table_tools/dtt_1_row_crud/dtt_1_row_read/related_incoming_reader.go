@@ -27,11 +27,21 @@ type incomingRelatedMetadata struct {
 // prepareIncomingRelatedMetadata performs the owner-only catalogue reads before
 // reserving the gallery connection. A role transaction cannot replace these
 // reads: information_schema hides foreign keys from non-owning roles.
+//
+// A relation answered with its count alone sends no rows, so it needs no column,
+// label or title metadata: the browser asks for a tab's rows, with this metadata,
+// when the tab opens. Skipping catalogue reads for count-only relations
+// keeps the initial article request independent of their column metadata.
 func prepareIncomingRelatedMetadata(currentDb *sql.DB, fkInfos []FKInfo, childFilter, userRole string,
-	kinds map[string]string, canRead relatedDatasetPermissionChecker) ([]incomingRelatedMetadata, error) {
+	kinds map[string]string, regularCount int, canRead relatedDatasetPermissionChecker) ([]incomingRelatedMetadata, error) {
 	metadata := make([]incomingRelatedMetadata, 0, len(fkInfos))
 	for _, fk := range fkInfos {
 		if childFilter != "" && fk.Referencing_table != childFilter {
+			continue
+		}
+		kind := classifyRelatedTableKind(fk.Referencing_table, kinds)
+		if !shouldEagerLoadRelatedRows(childFilter, kind, regularCount) {
+			metadata = append(metadata, incomingRelatedMetadata{fk: fk, kind: kind})
 			continue
 		}
 		types, err := getIncomingRelatedColumnDataTypes(fk.Referencing_table, currentDb)
@@ -54,7 +64,7 @@ func prepareIncomingRelatedMetadata(currentDb *sql.DB, fkInfos []FKInfo, childFi
 		types, titleTargets := relatedRecordTitleAliasSources(currentDb, labels, types)
 		// Keep all FK candidates for NULL projections; only authorized metadata
 		// above may describe their targets to the frontend.
-		metadata = append(metadata, incomingRelatedMetadata{fk, types, foreignKeys, titleTargets, classifyRelatedTableKind(fk.Referencing_table, kinds)})
+		metadata = append(metadata, incomingRelatedMetadata{fk: fk, types: types, foreignKeys: foreignKeys, titleTargets: titleTargets, kind: kind})
 	}
 	return metadata, nil
 }

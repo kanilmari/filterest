@@ -257,7 +257,7 @@ func GetDynamicRelatedItemsHandler(response_writer http.ResponseWriter, request 
 	)
 
 	metadata, err := prepareIncomingRelatedMetadata(currentDb, fk_infos, body_data.Child_table,
-		userRole, relationKindByChildTable, canReadRelatedDataset)
+		userRole, relationKindByChildTable, regularRelatedTableCount, canReadRelatedDataset)
 	if err != nil {
 		httpresponse.RespondWithError(response_writer, http.StatusInternalServerError, err.Error())
 		return
