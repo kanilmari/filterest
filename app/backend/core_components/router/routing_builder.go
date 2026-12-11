@@ -291,6 +291,7 @@ var robotsRenderingReads = []string{
 	"/api/front-page",
 	"/api/get-results",
 	"/api/product-identity",
+	"/api/site-article-buttons",
 	"/api/site-presentation-settings",
 	"/api/translations",
 	"/api/ui-languages",

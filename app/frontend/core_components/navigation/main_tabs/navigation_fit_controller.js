@@ -49,6 +49,13 @@ function navigationGroupOffset(element, groupWidth, allFit, watch) {
         watch(end);
         leftLimit = start.getBoundingClientRect().right + NAVIGATION_EDGE_GAP;
         rightLimit = end.getBoundingClientRect().left - NAVIGATION_EDGE_GAP;
+        // The site's article links share the row to the tabs' right; centred tabs never cover them.
+        const articles = element.parentElement?.querySelector(':scope > .site-article-buttons:not([hidden])');
+        if (articles) {
+            watch(articles);
+            const box = articles.getBoundingClientRect();
+            if (box.width) rightLimit = Math.min(rightLimit, box.left - NAVIGATION_EDGE_GAP);
+        }
     }
     if (!allFit || groupWidth > rightLimit - leftLimit) return 0;
     const centeredLeft = barBox.left + (barBox.width - groupWidth) / 2;
@@ -62,8 +69,12 @@ function applyNavigationOffset(element, offset) {
     else element.style.removeProperty('--dataset-navigation-offset');
 }
 
-/** Measure original nodes synchronously; temporary measuring styles never paint. */
-export function createNavigationFitController(element) {
+/**
+ * Measure original nodes synchronously; temporary measuring styles never paint.
+ * onMeasure receives every destination's natural width, hidden ones included, so
+ * an owner can size the row from them without depending on what fitting hid.
+ */
+export function createNavigationFitController(element, { onMeasure } = {}) {
     let destroyed = false;
     let frame = 0;
     const view = element.ownerDocument.defaultView;
@@ -95,8 +106,10 @@ export function createNavigationFitController(element) {
         });
         const gap = Number.parseFloat(view.getComputedStyle(element).columnGap) || 0;
         const home = element.querySelector(':scope > .top-nav-home-button');
+        // The owner sizes the row from full widths, so Home is measured uncompacted too.
+        home?.classList.remove('top-nav-home-button--compact');
+        onMeasure?.(widths, gap);
         if (home) {
-            home.classList.remove('top-nav-home-button--compact');
             // Keep Home and the first dataset together when translated labels
             // exhaust the row; retain the full accessible name on the link.
             home.classList.toggle('top-nav-home-button--compact',

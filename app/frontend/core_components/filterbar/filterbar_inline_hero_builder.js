@@ -5,6 +5,7 @@
 
 import { toggleNavbarVisibility } from "../navigation/menu_button/navbar_visibility_handler.js";
 import { createHeroDatasetTabs } from "../navigation/main_tabs/hero_dataset_tabs.js";
+import { createSiteArticleButtonsSlot } from "../navigation/site_article_buttons/site_article_buttons_top_row.js";
 import { buildFilterbarHeroHeader } from "./filterbar_heading_builder.js";
 import { encodeCssUrlValue, resolveDatasetMediaDisplayPath } from "../table_views/storage_media_urls.js";
 import { createDatasetSearchPanel } from "./text_search/create_text_search_panel.js";
@@ -62,7 +63,8 @@ export function createInlineHeroContent(tableName, {
     const heroActions = document.createElement("div");
     heroActions.className = "filterbar-inline-hero__actions";
     const heroDatasetTabs = createHeroDatasetTabs(tableName);
-    topRow.append(heroDatasetTabs.element, heroActions);
+    const siteArticleButtons = createSiteArticleButtonsSlot();
+    topRow.append(heroDatasetTabs.element, siteArticleButtons.element, heroActions);
     inlineHeroHost.appendChild(topRow);
 	if (coverImagePath) {
 		inlineHeroHost.classList.add("filterbar-inline-hero--has-cover");
@@ -147,6 +149,7 @@ export function createInlineHeroContent(tableName, {
         isDestroyed = true;
         paletteControl?.destroy?.();
         heroDatasetTabs.destroy();
+        siteArticleButtons.destroy();
         filterSection.querySelector('.row-group-facets')?.disposeRowGroupPanel?.();
         heroSortDropdown.destroy?.();
         searchPanel.destroy?.();

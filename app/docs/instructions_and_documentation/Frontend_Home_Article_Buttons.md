@@ -1,4 +1,4 @@
-<!-- Frontend_Home_Article_Buttons.md: explains the article buttons Home can show below its text or in its top row. -->
+<!-- Frontend_Home_Article_Buttons.md: explains the article buttons Home can show below its text or in its top row, and on every page. -->
 <!-- Connects the article-button setting, its administrator API, Home rendering and the Home settings section. -->
 <!-- Exists to keep Home page guidance aligned with the product. -->
 <!-- Part of the Frontend Guide; Frontend_Guide.md lists every focused frontend guide. -->
@@ -10,7 +10,7 @@ Part of the [Frontend Guide](Frontend_Guide.md); the Home page itself is describ
 ## Article buttons
 
 Home's server response also supplies `article_buttons: [{href,label}]` and
-`article_buttons_placement` (`below_text` or `top_row`), independently of boxes.
+`article_buttons_placement` (`below_text`, `top_row` or `top_row_all_pages`), independently of boxes.
 The optional `system_config.front_page_article_buttons` JSON setting (value type 5)
 stores `{schema_version:1,placement,items:[{table_uid,row_id,enabled,view?}]}`. No row
 means an empty list with `below_text` and version `none`; its first POST creates the key. At most ten unique targets are accepted.
@@ -63,12 +63,43 @@ A language change cancels an obsolete Home read and
 refetches the complete payload; session changes use the existing visit guards.
 Labels never trigger another public title request.
 
+## Every page: `top_row_all_pages`
+
+The third placement shows the same buttons on every page, also on a site without
+a separate Home page (`separate_front_page` off). Home itself uses its own top row
+for it, exactly like `top_row`.
+
+- **Read.** `GET /api/site-article-buttons?lang=<language>` returns only
+  `{article_buttons:[{href,label}]}` (`site_article_buttons_read.go`). It uses Home's
+  `LoginOnlyProfile`, so guests read it where the site may be browsed without signing in,
+  and the same resolver with the same grants, row policies, title language and three-second
+  budget. The placement is decided from the same single setting read before any target work:
+  for `below_text`, `top_row` or an invalid setting the list is empty and nothing is resolved.
+- **Browser state.** `navigation/site_article_buttons/site_article_buttons_store.js` holds one
+  list per language and session. Each menu rebuild (sign-in, sign-out) reads again when the
+  viewer may browse; a visitor who must sign in reads nothing. A session change other than a
+  focus change clears the buttons at once; a resumed or restored page verifies the viewer
+  first and reads again. A `<html lang>` change reads the new language. An administrator's
+  successful save refreshes the list beside Home.
+- **Dataset top bar.** `site_article_buttons_top_row.js` mounts Home's link builder
+  (`createFrontPageArticleButtons`) between the dataset tabs and the administrator actions of
+  the hero row, so the buttons appear where the tabs do: in the shared bar's hero mode above
+  700 px. The tabs keep priority: `hero_dataset_tabs.js` publishes their full width as
+  `--hero-dataset-tabs-natural`, the bar caps the tabs' column at it, and the buttons take only
+  what remains. They use Home's top-row pill on one line, and the shared fitting rule hides whole
+  trailing pills that do not fit. Centred tabs stop short of the first visible pill.
+- **Side menu.** `navbar_site_article_links.js` lists the same links in `#navbarSiteArticles`,
+  between the dataset tabs and the article index link, at every width. It is their route on
+  phones, in the bar's content and article modes, and for pills the bar could not fit.
+- **Rollback.** An application older than this placement refuses the saved setting as
+  invalid: its Home shows no article buttons until an administrator saves a list it knows.
+
 ## Article buttons settings section
 
-Home settings has an independent Article buttons section: placement, presentation, readable
+Home settings has an independent Article buttons section: placement (below the text, in the top row, or in the top row on every page), presentation, readable
 grouped dataset catalogue (including authorised `system_about`), searchable
 single-row picker, current-label preview, Add, enable/disable, keyboard reorder
-and Remove. The picker reuses the shared single-selection dropdown and
+and Remove. A site without a separate Home page reaches the same section through Admin → Site settings → Home settings. The picker reuses the shared single-selection dropdown and
 `get-results` chosen Article/Page projection, with the returned `resultsPerLoad` page size
 and `row_count`; it never uses a cell editor's write callback. Preview reads
 honour article header order, multilingual values, language-key roles and owner

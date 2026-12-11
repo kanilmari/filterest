@@ -177,6 +177,9 @@ describe('create_filter_bar inline hero mounting', () => {
         const actions = panel.querySelector('.filterbar-style-actions');
         expect(hero.firstElementChild).toBe(row);
         expect(row?.querySelector('nav')).toBeTruthy();
+        // #176: the site's every-page article buttons sit between the dataset tabs and the actions.
+        expect([...row.children].map(child => child.tagName === 'NAV' ? 'nav' : child.className))
+            .toEqual(['nav', 'site-article-buttons', 'filterbar-inline-hero__actions']);
         expect(actions?.querySelector('[data-testid="dataset-header-config-hero-button"]')).toBeTruthy();
         expect(row.querySelector('[data-testid="dataset-header-config-hero-button"]')).toBeNull();
         expect(row?.nextElementSibling?.classList.contains('filter-content-inner')).toBe(true);

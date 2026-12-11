@@ -191,6 +191,21 @@ describe("initTabs", () => {
         }
     });
 
+    // #176: the site's every-page article buttons follow the viewer through each menu rebuild.
+    test('reads the every-page article buttons for a viewer who may browse, never for one who must sign in', async () => {
+        const siteButtonReads = () => vi.mocked(endpoint_router).mock.calls.filter(([route]) => route === 'siteArticleButtons');
+        const { initTabs } = await import('./main_tab_printer.js');
+        await initTabs();
+        await vi.waitFor(() => expect(siteButtonReads()).toHaveLength(1));
+        expect(siteButtonReads()[0][1]).toMatchObject({ suppressAuthRedirect: true, suppressErrorToast: true });
+        vi.mocked(endpoint_router).mockClear();
+        vi.mocked(getButtonState).mockReturnValue('login');
+        localStorage.setItem('login_required_for_browse', 'true');
+        await initTabs();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(siteButtonReads()).toHaveLength(0);
+    });
+
     test('Home setting off keeps the first-tab fallback and hides the static region', async () => {
         const { initTabs } = await import('./main_tab_printer.js');
         await initTabs();

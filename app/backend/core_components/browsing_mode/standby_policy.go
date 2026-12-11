@@ -111,7 +111,7 @@ func Allowed(method, path string) bool {
 	case "/", "/health", "/favicon.ico", "/favicon4S.png", "/manifest.webmanifest", "/robots.txt", "/articles", "/sitemap.xml", "/rss.xml", "/rss-all.xml",
 		"/api/comments", "/api/view-field-settings/article-section-defaults", "/api/admin/ui-feature-flags", "/api/asset-linking/status",
 		"/config.json", "/api/user-filterbar-preference", "/api/filterbar-section-layout", "/api/view-field-sets",
-		"/api/auth-modes", "/api/product-identity", "/api/csrf-token", "/api/user-profile", "/api/front-page",
+		"/api/auth-modes", "/api/product-identity", "/api/csrf-token", "/api/user-profile", "/api/front-page", "/api/site-article-buttons",
 		"/api/favorites", "/api/user-visual-preference", "/api/site-presentation-settings", "/api/datasets", "/api/dataset-names",
 		"/api/get-results", "/api/translations", "/api/ui-languages", "/api/user-permissions", "/api/dataset_permissions",
 		"/api/dataset-sort-default", "/api/foreign_keys", "/api/about", "/api/check-table-right", "/api/tree_data", "/api/get-view-data", "/api/get-lang-key-translations":

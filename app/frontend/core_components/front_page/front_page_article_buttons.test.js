@@ -55,7 +55,8 @@ afterEach(() => {
     sessionStorage.removeItem('user_permissions');
 });
 
-test.each(['below_text', 'top_row'])('mounts accessible ordered payload links at %s', async placement => {
+// top_row_all_pages also shows the buttons on every other page; Home uses its own top row for it.
+test.each(['below_text', 'top_row', 'top_row_all_pages'])('mounts accessible ordered payload links at %s', async placement => {
     mocks.request.mockResolvedValue(response(placement));
     const page = await mounted();
     const links = [...page.querySelectorAll('.front-page-article-button')];
@@ -152,7 +153,8 @@ test('top-row links align at the right edge, with no empty administrator column'
 });
 test('only top-row buttons become transparent outlined pills with theme contrast halos', () => {
     const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'front_page_article_buttons.css'), 'utf8');
-    const pill = css.match(/\.front-page-top-row > \.front-page-article-buttons > \.front-page-article-button \{([^}]+)\}/)[1];
+    // The dataset top bar's every-page buttons share the same pill rule (site_article_buttons_top_row.js).
+    const pill = css.match(/\.front-page-top-row > \.front-page-article-buttons > \.front-page-article-button,\n\.site-article-buttons > \.front-page-article-buttons > \.front-page-article-button \{([^}]+)\}/)[1];
     expect(pill).toContain('background: transparent;'); expect(pill).toContain('border: 2px solid var(--text_color);');
     expect(pill).toContain('color: var(--text_color);'); expect(pill).toContain('border-radius: 999px;');
     expect(pill).toContain('font-weight: 700;'); expect(pill).toContain('padding: 10px 28px;');

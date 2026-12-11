@@ -18,7 +18,7 @@ export type HomeState = {
   site_root: { path: string; exists: boolean; ready: boolean; status_error: boolean };
 };
 export type HomeArticleSettings = {
-  article_buttons: { schema_version: number; placement: 'below_text' | 'top_row';
+  article_buttons: { schema_version: number; placement: 'below_text' | 'top_row' | 'top_row_all_pages';
     items: Array<{ table_uid: number; row_id: string; enabled: boolean }> };
   version: string; unavailable_items: unknown[]; configuration_error: string;
 };

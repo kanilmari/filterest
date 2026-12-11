@@ -24,7 +24,7 @@ control opens or closes its panel, focus follows the action to its new owner.
 
 | Surface | Toolbar and navigation |
 | --- | --- |
-| Inline hero above 700px | The original hero top row moves into the centre, including its horizontal dataset navigation and actions. Whole tabs fit progressively. The hero displays the dataset title and search. |
+| Inline hero above 700px | The original hero top row moves into the centre, including its horizontal dataset navigation and actions. Whole tabs fit progressively. With the every-page article placement, the site's article buttons follow the tabs in the room they leave ([Home article buttons](Frontend_Home_Article_Buttons.md#every-page-top_row_all_pages)). The hero displays the dataset title and search. |
 | Listing below the hero | The same toolbar displays the dataset title and search. The scroll container and toolbar retain their dimensions at the switch. |
 | Phone through 700px | Model D retains its 48px toolbar, 52px menu, site or article identity, 44px search toggle and 52px filter toggle. While the search is open, the filter toggle steps aside and the field takes its cell, as wide as Home's (K101). |
 | Both vertical panels open in a listing | Each panel supplies its own closer. The original horizontal row returns to the hero. |

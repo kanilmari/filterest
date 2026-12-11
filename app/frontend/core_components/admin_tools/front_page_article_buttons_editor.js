@@ -4,6 +4,7 @@
 // Keeps rejected drafts, exposes private unavailable warnings and never copies labels into settings.
 // "Use default" removes a button's view so Home inherits; explicit Article and Page stay stored.
 import { endpoint_router } from '../endpoints/endpoint_router.js';
+import { loadSiteArticleButtons } from '../navigation/site_article_buttons/site_article_buttons_store.js';
 import { bindDatasetLanguageRenderer } from '../table_views/dataset_value_localizer.js';
 import { getLanguageWithBrowserFallback } from '../state_stores/lang_preference_reader.js';
 import { getTranslationForKey } from '../lang/translation_handler.js';
@@ -15,11 +16,14 @@ import { ARTICLE_BUTTON_VIEWS, articleButtonProjection, articleButtonSetting, cr
 } from './front_page_article_row_picker.js';
 
 const MAX_BUTTONS = 10;
+// Same values as system_config_checks/front_page_article_buttons.go. The last also
+// shows the buttons on every page and in the side menu, with or without Home.
+const ARTICLE_BUTTON_PLACEMENTS = Object.freeze(['below_text', 'top_row', 'top_row_all_pages']);
 const emptyList = () => ({ schema_version: 1, placement: 'below_text', items: [] });
 
 /** Validate the same bounded identity contract as system_config_checks/front_page_article_buttons.go. */
 export function validArticleButtonConfiguration(value) {
-    if (value?.schema_version !== 1 || !['below_text', 'top_row'].includes(value.placement)
+    if (value?.schema_version !== 1 || !ARTICLE_BUTTON_PLACEMENTS.includes(value.placement)
         || !Array.isArray(value.items) || value.items.length > MAX_BUTTONS) return false;
     const seen = new Set();
     return value.items.every(item => {
@@ -58,7 +62,7 @@ export function createFrontPageArticleButtonsEditor({ onSaved, onChange = () => 
         return label;
     }
     const placement = document.createElement('select');
-    for (const key of ['below_text', 'top_row']) {
+    for (const key of ARTICLE_BUTTON_PLACEMENTS) {
         const option = translated('option', key); option.value = key; placement.append(option);
     }
     // The empty option is inheritance: it is shown as "Use default" and never stored.
@@ -250,6 +254,8 @@ export function createFrontPageArticleButtonsEditor({ onSaved, onChange = () => 
                 body_data: { article_buttons: value, version }, signal: lifetime.signal, suppressErrorToast: true });
             if (disposed) return;
             version = response.version; baseline = JSON.stringify(value); configurationError = false; saved = true;
+            // The every-page buttons are read apart from Home; refresh them beside it.
+            void loadSiteArticleButtons({ force: true });
             await onSaved?.(); if (!disposed) report('saved');
         } catch (error) {
             if (!disposed) {

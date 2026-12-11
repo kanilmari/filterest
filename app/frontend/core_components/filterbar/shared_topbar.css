@@ -332,6 +332,29 @@
 }
 .dataset-shared-topbar .filterbar-inline-hero__top-row > .hero-dataset-tabs { grid-column: 1; }
 .dataset-shared-topbar .filterbar-inline-hero__actions { grid-column: 2; }
+/* The site's every-page article buttons (site_article_buttons_top_row.js) show only
+   beside the tabs in this bar. The tabs' column is capped at their full width
+   (hero_dataset_tabs.js), so the buttons take only what the tabs leave. */
+.filterbar-inline-hero__top-row > .site-article-buttons { display: none; }
+/* The buttons' column brings its own leading space instead of a column gap, so a
+   column too narrow for any button takes no room from the tabs. */
+.dataset-shared-topbar .filterbar-inline-hero__top-row:has(> .site-article-buttons:not([hidden])) {
+  grid-template-columns: minmax(0, var(--hero-dataset-tabs-natural, 1fr)) minmax(0, 1fr) auto;
+  column-gap: 0;
+}
+.dataset-shared-topbar .filterbar-inline-hero__top-row > .site-article-buttons:not([hidden]) {
+  grid-column: 2;
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  min-width: 0;
+  padding-inline-start: 8px;
+  overflow: hidden;
+}
+.dataset-shared-topbar .filterbar-inline-hero__top-row:has(> .site-article-buttons:not([hidden])) > .filterbar-inline-hero__actions {
+  grid-column: 3;
+  margin-inline-start: 8px;
+}
 .filterbar-inline-hero__top-row[hidden],
 .dataset-shared-topbar__dataset-title[hidden],
 .filterbar-panel > .filterbar-panel__toggle-dock[hidden] { display: none; }

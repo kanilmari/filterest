@@ -165,6 +165,13 @@ func delegateFrontPageArticle(original *http.Request, dataset, rowID string, vie
 // including its setting read. Legacy synchronous delegates share the elapsed
 // budget; a late result is discarded and no later target is attempted.
 func resolveFrontPageArticleButtons(r *http.Request, userID int) ([]frontPageArticleButton, config.FrontPageArticleButtons) {
+	return resolveArticleButtonsFor(r, userID, nil)
+}
+
+// resolveArticleButtonsFor is the one resolver behind Home and every-page
+// buttons. A non-nil accept is decided on the read setting before any target
+// work: a refused placement resolves nothing and returns no buttons.
+func resolveArticleButtonsFor(r *http.Request, userID int, accept func(config.FrontPageArticleButtons) bool) ([]frontPageArticleButton, config.FrontPageArticleButtons) {
 	const budget = 3 * time.Second
 	start := frontPageNow()
 	ctx, cancel := context.WithTimeout(r.Context(), budget)
@@ -178,6 +185,9 @@ func resolveFrontPageArticleButtons(r *http.Request, userID int) ([]frontPageArt
 		value = config.EmptyFrontPageArticleButtons()
 	}
 	buttons := []frontPageArticleButton{}
+	if accept != nil && !accept(value) {
+		return buttons, value
+	}
 	for _, item := range value.Items {
 		if expired() {
 			break

@@ -9,10 +9,11 @@ import { resolveArticleButtonLabel } from './front_page_article_row_picker.js';
 import { articleButtonCopy, ARTICLE_BUTTON_COPY } from './front_page_article_buttons_copy.js';
 import { refreshLocalizedDatasetValues } from '../table_views/dataset_value_localizer.js';
 
-const mocks = vi.hoisted(() => ({ request: vi.fn(), saved: vi.fn(), confirm: vi.fn(), canOpen: vi.fn(), defaults: vi.fn() }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), saved: vi.fn(), confirm: vi.fn(), canOpen: vi.fn(), defaults: vi.fn(), siteButtons: vi.fn() }));
 vi.mock('../table_views/dataset_appearance_state.js', () => ({
     datasetAppearanceState: { savedRowDefaults: mocks.defaults }, ROW_OPENING_DEFAULTS_CHANGED: 'defaults-changed',
 }));
+vi.mock('../navigation/site_article_buttons/site_article_buttons_store.js', () => ({ loadSiteArticleButtons: mocks.siteButtons }));
 vi.mock('../endpoints/endpoint_router.js', () => ({ endpoint_router: mocks.request }));
 vi.mock('../table_views/card_view/article_view_access.js', () => ({ canOpenArticleView: mocks.canOpen }));
 vi.mock('../user_tools/current_user_profile_fetcher.js', () => ({ fetchCurrentUserProfile: async () => ({ user_id: 42 }) }));
@@ -55,6 +56,7 @@ beforeEach(() => {
     mocks.saved.mockReset().mockResolvedValue(); mocks.confirm.mockReset().mockResolvedValue(true);
     mocks.defaults.mockReset().mockReturnValue({ site: 'article_view' });
     mocks.canOpen.mockReset().mockReturnValue(true);
+    mocks.siteButtons.mockReset().mockResolvedValue([]);
 });
 afterEach(() => { editor?.destroy(); vi.useRealTimers(); });
 
@@ -88,6 +90,18 @@ test('enable, reorder, placement and remove preserve the item identities and foc
     control('1-remove').click(); control('save').click();
     await vi.waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][1].body_data.article_buttons).toEqual({ ...value([{ ...item('2'), enabled: false }]), placement: 'top_row' });
+});
+// #176: the every-page placement is a third stored value; a save also refreshes those buttons.
+test('saves the every-page placement and refreshes the every-page buttons beside Home', async () => {
+    expect(validArticleButtonConfiguration({ ...value([item()]), placement: 'top_row_all_pages' })).toBe(true);
+    original.article_buttons = value([item()]); await mount();
+    expect([...control('placement').options].map(option => option.value)).toEqual(['below_text', 'top_row', 'top_row_all_pages']);
+    expect(control('placement').options[2].textContent).toBe('Ylärivillä kaikilla sivuilla');
+    control('placement').value = 'top_row_all_pages'; control('placement').dispatchEvent(new Event('change'));
+    control('save').click();
+    await vi.waitFor(() => expect(mocks.saved).toHaveBeenCalledOnce());
+    expect(writes()[0][1].body_data.article_buttons.placement).toBe('top_row_all_pages');
+    expect(mocks.siteButtons).toHaveBeenCalledWith({ force: true });
 });
 test('409 retains the draft, shows the existing conflict key, and blocks retries until confirmed reload', async () => {
     await mount(); await selectAndAdd();

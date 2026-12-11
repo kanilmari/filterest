@@ -484,6 +484,53 @@ body.light-mode #nav_tree .tree-current-project-badge {
     display: none;
 }
 
+/* The site's every-page article buttons under the datasets (navbar_site_article_links.js):
+   Home's link builder, shown as plain menu links like the article index link. They take
+   a row of their own only while shown, so a menu without them keeps its spacing. */
+#navbar > #navbarScroll:has(> #navbarSiteArticles:not([hidden])) {
+    grid-template-areas: "auth" "front-page" "tabs" "site-articles" "articles" "favorites" "admin" "cookie-settings";
+}
+
+#navbarScroll > #navbarSiteArticles {
+    grid-area: site-articles;
+    margin: 12px 2px 0 0;
+}
+
+#navbarSiteArticles[hidden] {
+    display: none;
+}
+
+#navbarSiteArticles > .front-page-article-buttons {
+    display: grid;
+    gap: 0;
+    margin: 0;
+}
+
+#navbarSiteArticles .front-page-article-button {
+    justify-content: flex-start;
+    min-height: 44px;
+    padding: 0 18px 0 22px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text_color);
+    font-size: 16px;
+    font-weight: inherit;
+    text-decoration-line: underline;
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
+}
+
+#navbarSiteArticles .front-page-article-button:hover {
+    background: var(--button_hover_bg_color);
+}
+
+#navbarSiteArticles .front-page-article-button:focus-visible {
+    outline: 2px solid var(--primary_color);
+    outline-offset: -2px;
+}
+
 .navbar-all-articles-link {
     display: flex;
     align-items: center;

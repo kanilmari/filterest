@@ -46,7 +46,8 @@
   margin-inline-start: auto;
   margin-block-start: 0;
 }
-.front-page-top-row > .front-page-article-buttons > .front-page-article-button {
+.front-page-top-row > .front-page-article-buttons > .front-page-article-button,
+.site-article-buttons > .front-page-article-buttons > .front-page-article-button {
   padding: 10px 28px;
   border: 2px solid var(--text_color);
   border-radius: 999px;
@@ -66,12 +67,29 @@
 .front-page > .front-page-top-row > .front-page-article-buttons > .front-page-article-button {
   padding-block: 8px;
 }
-.front-page-top-row > .front-page-article-buttons > .front-page-article-button:hover {
+.front-page-top-row > .front-page-article-buttons > .front-page-article-button:hover,
+.site-article-buttons > .front-page-article-buttons > .front-page-article-button:hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
 .front-page-top-row:has(> .front-page-article-buttons) > .filterbar-inline-hero__actions {
   grid-column: 4;
+}
+/* The dataset top bar's every-page buttons (site_article_buttons_top_row.js) keep one
+   line in the bar's 70px row; the fitting rule hides whole pills that do not fit. */
+.site-article-buttons > .front-page-article-buttons {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  width: 100%;
+  margin-block-start: 0;
+}
+.site-article-buttons > .front-page-article-buttons > .front-page-article-button {
+  flex: 0 0 auto;
+  padding-block: 8px;
+  white-space: nowrap;
+}
+.site-article-buttons > .front-page-article-buttons > .front-page-article-button[hidden] {
+  display: none;
 }
 .front-page-article-picker .msd-option {
   min-height: 44px;

@@ -12,7 +12,7 @@ const postcss = requireNodeDependency('postcss');
 const baseline = {
     'front_page.css': 'df5fc9abbd72abda304e6da657f86885046e91d1790bf49766fb444db4f4fc47',
     'top_nav_home_button.css': '370d13d5d63468cd1e8e03d637d3290e4375a7ef0654a41ba43b815ca207566b',
-    '../filterbar/shared_topbar.css': '70396888dee095d3869281f5f7a8c7f6d2d8875709d748a132fbf45c87e998a4',
+    '../filterbar/shared_topbar.css': '4b5a5b25fe96baab109abd1119935a992516e5b7d027ec0ffd9a076bd1231700',
     '../filterbar/morphing_filterbar_content.css': '22f61686967ca56a017ed9d3cf7ea552828e3e33ec6af8770965f98caa9a0b1c',
 };
 const sheets = Object.fromEntries(Object.keys(baseline).map(file =>
@@ -64,6 +64,7 @@ function rulesAtWidth(file, selector, width) {
 // The filter bar toggle loses only its raised shadow: buttons are flat at rest (owner, 2026-11-28).
 // #189 re-pins only the menu's Home link selector: it is a child of the menu's scrolling region (#navbarScroll).
 // #189 B re-pins only the desktop row's shared strip surface and the background's reach beneath a docked frosted menu.
+// #176 re-pins only the top bar's every-page article buttons: hidden outside the bar, a column after the tabs inside it.
 test.each(Object.keys(baseline))('%s keeps every rule outside the phone breakpoint byte-identical to its approved baseline', file => {
     const root = sheets[file].clone();
     root.walkAtRules('media', media => { if (media.params === '(width <= 700px)') media.remove(); });

@@ -212,6 +212,7 @@ func RegisterRoutes(frontendDir string, storagePath string) {
 	functionRegisterHandler("/api/admin/user-login-name", auth.AdminUserLoginNameHandler, "auth.AdminUserLoginNameHandler", http.MethodPost)
 	functionRegisterHandler("/api/update-profile", auth.UserProfileUpdateHandler, "auth.UserProfileUpdateHandler", http.MethodPost)
 	functionRegisterHandler("/api/front-page", system_table_tools.GetFrontPageHandler, "system_table_tools.GetFrontPageHandler", http.MethodGet)
+	functionRegisterHandler("/api/site-article-buttons", system_table_tools.GetSiteArticleButtonsHandler, "system_table_tools.GetSiteArticleButtonsHandler", http.MethodGet)
 	functionRegisterHandler("/api/admin/front-page", system_table_tools.AdminFrontPageHandler, "system_table_tools.AdminFrontPageHandler", http.MethodGet, http.MethodPost)
 	functionRegisterHandler("/api/admin/front-page/article-buttons", system_table_tools.AdminFrontPageArticleButtonsHandler, "system_table_tools.AdminFrontPageArticleButtonsHandler", http.MethodGet, http.MethodPost)
 	functionRegisterHandler("/api/admin/front-page/background", system_table_tools.FrontPageBackgroundHandler, "system_table_tools.FrontPageBackgroundHandler", http.MethodPost, http.MethodDelete)

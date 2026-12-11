@@ -193,3 +193,24 @@ describe('hero dataset tabs', () => {
         expect(control.element.isConnected).toBe(false);
     });
 });
+
+// #176: the dataset bar caps the tabs' column at this width when article buttons share the row.
+test('publishes the tabs\' full width on their row, Home included, with one spare pixel', async () => {
+    const row = document.createElement('div');
+    document.body.append(row);
+    const control = createHeroDatasetTabs('places');
+    controls.push(control);
+    row.append(control.element);
+    const home = document.createElement('a');
+    home.className = 'top-nav-home-button';
+    control.element.prepend(home);
+    vi.spyOn(control.element, 'clientWidth', 'get').mockReturnValue(500);
+    vi.spyOn(home, 'getBoundingClientRect').mockReturnValue({ width: 44 });
+    for (const link of control.element.querySelectorAll('.hero-dataset-tabs__button')) {
+        vi.spyOn(link, 'getBoundingClientRect').mockReturnValue({ width: 100.4 });
+    }
+    window.dispatchEvent(new Event('resize'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    // 44 + 2 × 100.4 + 2 gaps of 0 = 244.8, rounded up, plus one.
+    expect(row.style.getPropertyValue('--hero-dataset-tabs-natural')).toBe('246px');
+});

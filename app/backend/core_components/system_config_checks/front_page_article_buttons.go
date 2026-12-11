@@ -17,6 +17,11 @@ import (
 
 const FrontPageArticleButtonsKey = "front_page_article_buttons"
 
+// ArticleButtonsPlacementAllPages shows the buttons in Home's top row and, on
+// every other page, in the dataset top bar and the side menu. Unlike the two
+// Home-only placements it does not require a separate Home page.
+const ArticleButtonsPlacementAllPages = "top_row_all_pages"
+
 // FrontPageArticleButtons is private site configuration, never a visitor response.
 type FrontPageArticleButtons struct {
 	SchemaVersion int                    `json:"schema_version"`
@@ -63,7 +68,8 @@ func ParseFrontPageArticleButtons(raw []byte) (FrontPageArticleButtons, error) {
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		return value, fmt.Errorf("Home article buttons require one JSON object")
 	}
-	if wire.SchemaVersion != 1 || (wire.Placement != "below_text" && wire.Placement != "top_row") || wire.Items == nil || len(wire.Items) > 10 {
+	knownPlacement := wire.Placement == "below_text" || wire.Placement == "top_row" || wire.Placement == ArticleButtonsPlacementAllPages
+	if wire.SchemaVersion != 1 || !knownPlacement || wire.Items == nil || len(wire.Items) > 10 {
 		return value, fmt.Errorf("Home article buttons require schema version 1, a known placement and at most 10 items")
 	}
 	value = FrontPageArticleButtons{SchemaVersion: 1, Placement: wire.Placement, Items: []FrontPageArticleItem{}}

@@ -26,6 +26,7 @@ var metadataRoutes = map[string]bool{
 	"/api/admin/view-field-settings/article-presentations": true, // Administrator bundle metadata only; no content grant.
 	"/api/admin/dataset-default-view":                      true, // AdminProfile; only registry.default_view_id, no generic grants.
 	"/api/front-page":                                      true, // Delegates through the canonical dataset read; confers no dataset grant.
+	"/api/site-article-buttons":                            true, // Same resolver as Home's buttons; confers no dataset grant.
 	"/api/admin/front-page":                                true,
 	"/api/admin/front-page/article-buttons":                true,
 	"/api/admin/front-page/background":                     true,

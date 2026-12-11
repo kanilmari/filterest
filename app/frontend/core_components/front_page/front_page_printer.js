@@ -142,7 +142,8 @@ function renderBlocks(container, data, visit, appearanceToken) {
     visit.topRow = createFrontPageTopRow(data.site_name, () => refreshFrontPage(), {
         snapshot: data, render: renderPresentation,
     }, { language: visit.language });
-    if (articleButtons && data.article_buttons_placement === 'top_row') {
+    // The every-page placement uses Home's own top row here (site_article_buttons_store.js elsewhere).
+    if (articleButtons && ['top_row', 'top_row_all_pages'].includes(data.article_buttons_placement)) {
         visit.topRow.element.querySelector('.hero-dataset-tabs')?.after(articleButtons);
     }
     const background = createBackground(data.background, visit);
