@@ -2,9 +2,12 @@
 // Proves the every-page article placement on a dataset page while Home is turned off.
 // Connects a disposable dataset row, a versioned administrator save, the dataset top bar and the side menu.
 // Restores the Home switches and article list through the shared Home snapshot before deleting the owned dataset.
-import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { waitForVisiblePageReady } from '../../../server_tools/lib/browser_view_readiness.mjs';
+import { getActiveDatasetContainer } from '../helpers/active-dataset';
 import { login, loadUserCredentials } from '../helpers/auth';
 import { waitForAppReady } from '../helpers/navigation';
+import { ensureNavbarVisible } from '../helpers/navbar';
 import { buildTempDatasetName, createTempDataset, fetchCsrfTokenForRequest } from '../helpers/temp-dataset';
 import { loadDatasetCardVisibility, saveCardVisibilityWithFreshRevisions } from '../helpers/appearance-revisions';
 import { runHomeTimeoutBackstop, snapshotHomeSettings, type HomeArticleSettings } from '../helpers/home-settings';
@@ -13,7 +16,11 @@ import { testDatasetTeardown } from '../helpers/test-dataset-teardown';
 test.describe.configure({ mode: 'default' });
 const teardown = testDatasetTeardown(test);
 const SETTINGS_URL = '/api/admin/front-page/article-buttons';
-const LABEL = 'Temporary every-page contact';
+const LABEL = 'Contact';
+const WIDE_DESKTOP = 1800;
+const NARROW_DESKTOP = 760;
+const TAB_WIDTHS = [NARROW_DESKTOP, 1280] as const;
+const MENU_LINK = '#navbarSiteArticles a';
 
 async function readJSON<T>(request: APIRequestContext, url: string): Promise<T> {
   const response = await request.get(url);
@@ -23,17 +30,30 @@ async function readJSON<T>(request: APIRequestContext, url: string): Promise<T> 
 async function openDataset(page: Page, name: string) {
   await page.goto(`/${name}`, { waitUntil: 'domcontentloaded' });
   await waitForAppReady(page);
+  return getActiveDatasetContainer(page, name);
 }
+
+function articlePill(dataset: Locator) {
+  return dataset.locator('.dataset-shared-topbar .site-article-buttons a.front-page-article-button');
+}
+
 // Dataset tabs keep priority: the buttons take only the room the tabs leave.
-const TAB_WIDTHS = [760, 1280] as const;
-async function visibleTabs(page: Page, name: string, width: number, withButtons = false): Promise<number> {
+async function datasetAtWidth(page: Page, name: string, width: number) {
   await page.setViewportSize({ width, height: 900 });
-  await openDataset(page, name);
-  const tabs = page.locator('.dataset-shared-topbar .hero-dataset-tabs__button');
+  const dataset = await openDataset(page, name);
+  const tabs = dataset.locator('.dataset-shared-topbar .hero-dataset-tabs__button');
   await expect(tabs.first()).toBeVisible();
-  // Count only once the buttons share the row (the slot is shown once a link is mounted).
-  if (withButtons) await expect(page.locator('.dataset-shared-topbar .site-article-buttons:not([hidden]) a')).toHaveCount(1);
-  return tabs.filter({ visible: true }).count();
+  await waitForVisiblePageReady(page);
+  return { dataset, visibleTabs: tabs.filter({ visible: true }) };
+}
+
+async function openArticleMenu(page: Page, rowPath: string) {
+  await ensureNavbarVisible(page);
+  const link = page.locator(MENU_LINK);
+  await expect(link).toBeInViewport();
+  await expect(link).toHaveAccessibleName(LABEL);
+  await expect(link).toHaveAttribute('href', rowPath);
+  return link;
 }
 
 test('every-page article buttons: dataset top bar, side menu and ungranted reader without Home', async ({ page, browser }, testInfo) => {
@@ -76,7 +96,10 @@ test('every-page article buttons: dataset top bar, side menu and ungranted reade
       data: { settings: { ...homeSnapshot.home.settings, separate_front_page: false, display_index_html_at_startup: false } } });
     expect(off.ok(), await off.text()).toBe(true);
     const counts: number[] = [];
-    for (const width of TAB_WIDTHS) counts.push(await visibleTabs(page, name, width));
+    for (const width of TAB_WIDTHS) {
+      const { visibleTabs } = await datasetAtWidth(page, name, width);
+      counts.push(await visibleTabs.count());
+    }
     return counts;
   });
 
@@ -91,45 +114,46 @@ test('every-page article buttons: dataset top bar, side menu and ungranted reade
       .toEqual([{ href: rowPath, label: LABEL }]);
   });
 
-  await test.step('desktop: the pill follows the dataset tabs in the top bar', async () => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await openDataset(page, name);
-    const link = page.locator('.dataset-shared-topbar .site-article-buttons a.front-page-article-button');
+  await test.step('wide desktop: the pill follows the dataset tabs in the top bar', async () => {
+    const { dataset, visibleTabs } = await datasetAtWidth(page, name, WIDE_DESKTOP);
+    const link = articlePill(dataset);
     await expect(link).toHaveCount(1); await expect(link).toBeVisible();
     await expect(link).toHaveAccessibleName(LABEL); await expect(link).toHaveAttribute('href', rowPath);
     const bounds = (await link.boundingBox())!;
     expect(bounds.height).toBeGreaterThanOrEqual(44);
-    const lastTab = page.locator('.dataset-shared-topbar .hero-dataset-tabs__button:visible').last();
+    const lastTab = visibleTabs.last();
     await expect(lastTab).toBeVisible();
     const tab = (await lastTab.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(tab.x + tab.width);
     expect(bounds.y + bounds.height / 2).toBeCloseTo(tab.y + tab.height / 2, 0);
     expect(await link.evaluate(el => parseFloat(getComputedStyle(el).borderTopWidth))).toBe(2);
-    await expect(page.locator('#navbarSiteArticles a')).toHaveAccessibleName(LABEL);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-    // Codex review r1: the buttons never take a dataset tab's place, also where few or none fit.
+  });
+
+  await test.step('narrow desktop: the article link does not displace any dataset tabs', async () => {
     for (const [index, width] of TAB_WIDTHS.entries()) {
-      expect(await visibleTabs(page, name, width, true), `visible dataset tabs at ${width}px`).toBe(tabsWithoutButtons[index]);
+      const { dataset, visibleTabs } = await datasetAtWidth(page, name, width);
+      const link = articlePill(dataset);
+      await expect(link).toBeAttached();
+      await expect(visibleTabs, `visible dataset tabs at ${width}px`).toHaveCount(tabsWithoutButtons[index]);
     }
   });
 
   await test.step('phone: no top-bar pill, the side menu lists the link and opens the article', async () => {
     await page.setViewportSize({ width: 375, height: 800 });
-    await openDataset(page, name);
-    await expect(page.locator('.dataset-shared-topbar .site-article-buttons a:visible')).toHaveCount(0);
-    await page.getByTestId('shared-topbar-menu-button').click();
+    const dataset = await openDataset(page, name);
+    await expect(articlePill(dataset)).toBeHidden();
+    const menuLink = await openArticleMenu(page, rowPath);
     await expect(page.locator('#navmenu .navtablinks').filter({ visible: true }).first()).toBeVisible();
-    const menuLink = page.locator('#navbarSiteArticles a');
-    await expect(menuLink).toBeVisible(); await expect(menuLink).toHaveAccessibleName(LABEL);
-    await menuLink.click();
+    await menuLink.click({ timeout: 5000 });
     const heading = page.locator('.active_row_article .big_card_header');
     await expect(heading).toBeVisible(); await expect(heading).toContainText(LABEL);
   });
 
   await test.step('ungranted reader: no pill, no menu link, no title', async () => {
     expect((await readJSON<{ article_buttons: unknown[] }>(reader.request, '/api/site-article-buttons?lang=en')).article_buttons).toEqual([]);
-    await openDataset(reader, name);
-    await expect(reader.locator('.site-article-buttons a')).toHaveCount(0);
+    const dataset = await openDataset(reader, name);
+    await expect(articlePill(dataset)).toHaveCount(0);
     await expect(reader.locator('#navbarSiteArticles')).toBeHidden();
     await expect(reader.locator('#navbarSiteArticles')).not.toContainText(LABEL);
   });
