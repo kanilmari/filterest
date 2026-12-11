@@ -11572,6 +11572,29 @@ WHERE NOT EXISTS (
     SELECT 1 FROM public.system_data_repair_records
     WHERE migration = 'comments_and_chats_bound_to_dataset_identity' AND action = 'completed'
 );
+DO $existing_datasets$
+DECLARE
+    target regclass;
+BEGIN
+    FOR target IN
+        SELECT DISTINCT c.oid::regclass FROM public.system_db_tables AS dataset
+        JOIN pg_catalog.pg_class AS c ON c.oid = to_regclass('public.' || quote_ident(dataset.table_name))
+        WHERE COALESCE(NULLIF(dataset.schema_name, ''), 'public') = 'public'
+        ORDER BY 1
+    LOOP
+        PERFORM public.app_attach_row_comment_cleanup(target);
+    END LOOP;
+END
+$existing_datasets$;
+
+CREATE OR REPLACE TRIGGER attach_new_dataset_comment_cleanup AFTER INSERT ON public.system_db_tables
+    FOR EACH ROW EXECUTE FUNCTION public.app_attach_new_dataset_comment_cleanup();
+CREATE OR REPLACE TRIGGER lock_row_for_comment BEFORE INSERT OR UPDATE OF table_uid, row_id ON public.system_comments
+    FOR EACH ROW EXECUTE FUNCTION public.app_lock_row_for_comment();
+
+INSERT INTO public.system_data_repair_records (migration, action, detail)
+SELECT 'row_comment_cleanup', 'completed', jsonb_build_object('file', '20261211012400_delete_comments_with_parent_rows.sql')
+WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records WHERE migration = 'row_comment_cleanup' AND action = 'completed');
 
 -- Drain article events before the next data migration without changing other constraints.
 DO $article_bundle_seed_boundary$
@@ -12238,7 +12261,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths', 'user_group_id_generation']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'row_comment_cleanup', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths', 'user_group_id_generation']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -12536,9 +12559,11 @@ BEGIN
       ('20261207019401_seed_row_submission_language_keys.sql', '00dc9caa22856762bfa55ba4c0ea08c87a6cca2a9ad51ce4980b7a9a95269819', 'bootstrap_baseline', 'bootstrap'),
       ('20261207019409_record_database_release_row_submission_receipts.sql', '3617de2ea5b99e9c79c832c6c739ac052ddb3ea3b171dd42899bb65f1b53d006', 'bootstrap_baseline', 'bootstrap'),
       ('20261210000001_complete_user_group_id_generation.sql', '85845a02eeda1de07d0a35af54f1cd56ab211d450e4a30baac11834a15aa844b', 'bootstrap_baseline', 'bootstrap'),
-      ('20261210000009_record_database_release_user_group_ids.sql', 'f44ec6144bd217a2031d460e0854bf1ce774360d5d793a0aab15adc3854a94e9', 'bootstrap_baseline', 'bootstrap')
+      ('20261210000009_record_database_release_user_group_ids.sql', 'f44ec6144bd217a2031d460e0854bf1ce774360d5d793a0aab15adc3854a94e9', 'bootstrap_baseline', 'bootstrap'),
+      ('20261211012400_delete_comments_with_parent_rows.sql', '4f8d32960fd413e62cff5128cf391999ade60204dfd1b31eb483594faebc8bb8', 'bootstrap_baseline', 'bootstrap'),
+      ('20261211012409_record_database_release_row_comment_cleanup.sql', 'bda2aedd3215bd0aee19f83156e22dfc782ce53747d46097dc2cb1139f6c7af7', 'bootstrap_baseline', 'bootstrap')
     ON CONFLICT (filename) DO NOTHING;
     INSERT INTO public.system_db_version (version, description)
-    VALUES ('9.13.19', 'Filterest generated public bootstrap');
+    VALUES ('9.13.20', 'Filterest generated public bootstrap');
 END
 $filterest_acceptance$;

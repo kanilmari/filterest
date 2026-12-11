@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Deleting a dataset row removes comments that are definitely linked to that row, in the same transaction. Comments without a confirmed dataset identity and dataset-level conversations are not changed (K124).
 - The All articles menu opens the article index inside the application without a page reload. Direct links and browsers without JavaScript still receive the readable article list and its existing search metadata (K66/K67).
 - Administrators can show configured article buttons on every page, including sites without a separate Home page. Each viewer sees only articles they can open.
 - Opening an article with many related datasets avoids reading column information until the reader opens a related tab. Related rows and progress headings stay translated when an older installation lacks those keys.

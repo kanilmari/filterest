@@ -251,6 +251,17 @@ snapshot still follows the byte-equality contract above. The separate release
 owner records version 9.13.19 for upgrades; bootstrap records its selected
 version only after acceptance. The allocator tests cover both paths and restore.
 
+The K124 comment cleanup migration defines its routines before registry seeding
+and attaches row-delete triggers only after the datasets and their stable keys
+exist. The same migration attaches new registrations transactionally on a
+running installation. This covers registered, owner-managed ordinary tables
+in `public` with one numeric primary key named `id`, apart from the dedicated
+comment store and reviewed account tables. Views, partitions, foreign-owned
+relations, other namespaces and ambiguous row identities are not inferred.
+The migration never sweeps old orphans and does not use dataset-wide chats as
+row records. The runtime grant auditor and portable restore share the reviewed
+owner-only delete-trigger identity.
+
 The identity table (`system_database_identity`) is schema owned by migration
 `20261009000079`; its rows are installation state and never public seed data.
 Native setup invokes the migration before inserting the first row when empty.

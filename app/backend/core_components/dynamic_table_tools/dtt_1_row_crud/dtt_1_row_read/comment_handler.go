@@ -12,9 +12,12 @@ import (
 	"easelect/backend/core_components/httpresponse"
 	e_sessions "easelect/backend/core_components/sessions"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
+
+	"github.com/lib/pq"
 )
 
 const commentsPageSize = 50
@@ -162,6 +165,11 @@ func CommentCreateHandler(w http.ResponseWriter, r *http.Request) {
 		body.Dataset, body.RowID, body.CommentText, userID,
 	).Scan(&newID)
 	if err != nil {
+		var pg *pq.Error
+		if errors.As(err, &pg) && pg.Code == "23503" && pg.Constraint == "comment_row_still_exists" {
+			httpresponse.RespondWithError(w, http.StatusNotFound, "row not found")
+			return
+		}
 		log.Printf("\033[31merror: inserting comment: %s\033[0m", err)
 		httpresponse.RespondWithError(w, http.StatusInternalServerError, "error creating comment")
 		return

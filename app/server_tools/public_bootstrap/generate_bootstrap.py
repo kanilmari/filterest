@@ -159,6 +159,7 @@ repair_schema_migrations = (
     "20261207011142_remove_access_rules_of_deleted_rows.sql",
     "20261207011145_bind_comments_and_chats_to_dataset_identity.sql",
     "20261207019400_create_row_submission_receipts.sql",
+    "20261211012400_delete_comments_with_parent_rows.sql",
 )
 # Complete the physical actor columns after development tables and support functions,
 # before schema privileges. The data step later registers the same columns.
@@ -224,6 +225,7 @@ release_record_migrations = (
     "20261207011199_record_database_release_privacy_retention.sql",
     "20261207019409_record_database_release_row_submission_receipts.sql",
     "20261210000009_record_database_release_user_group_ids.sql",
+    "20261211012409_record_database_release_row_comment_cleanup.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the

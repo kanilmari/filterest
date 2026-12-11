@@ -43,7 +43,8 @@ BEGIN
                AND EXISTS(SELECT 1 FROM jsonb_each(reviewed) b
                  WHERE (COALESCE((b.value->>'article_function')::boolean,false)
                    OR COALESCE((b.value->>'account_trigger')::boolean,false)
-                   OR COALESCE((b.value->>'legacy_trigger')::boolean,false))
+                   OR COALESCE((b.value->>'legacy_trigger')::boolean,false)
+                   OR COALESCE((b.value->>'row_comment_delete')::boolean,false))
                   AND b.key=md5(f.prosrc) AND b.value->>'schema'=n.nspname
                   AND b.value->>'name'=f.proname AND b.value->>'argument_types'=oidvectortypes(f.proargtypes))
     LOOP
@@ -119,7 +120,23 @@ BEGIN
       AND t.tgnargs=0 AND t.tgqual IS NULL AND t.tgdeferrable=(a->>'deferred')::boolean AND t.tginitdeferred=(a->>'deferred')::boolean
       AND COALESCE((SELECT jsonb_agg(att.attname ORDER BY att.attname) FROM unnest(t.tgattr::smallint[]) col
        JOIN pg_attribute att ON att.attrelid=t.tgrelid AND att.attnum=col),'[]')=a->'columns')))))
-                   OR (NOT COALESCE((b.value->>'legacy_trigger')::boolean,false)
+                   OR (COALESCE((b.value->>'row_comment_delete')::boolean,false) AND p.prorettype='trigger'::regtype AND p.lanname='plpgsql'
+ AND p.provolatile='v' AND p.pronargs=0 AND NOT p.proretset
+ AND p.proconfig=ARRAY['search_path=pg_catalog, pg_temp']::text[]
+ AND pg_has_role(p.proowner,(SELECT c.relowner FROM pg_class c JOIN pg_namespace ns ON ns.oid=c.relnamespace WHERE ns.nspname='public' AND c.relname='system_comments'),'MEMBER')
+ AND NOT EXISTS(SELECT 1 FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) acl
+   WHERE acl.grantee<>p.proowner OR acl.privilege_type<>'EXECUTE')
+ AND NOT EXISTS(SELECT 1 FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace ns ON ns.oid=c.relnamespace
+   WHERE t.tgfoid=p.oid AND NOT (ns.nspname='public' AND c.relkind='r' AND NOT c.relispartition
+     AND pg_has_role(p.proowner,c.relowner,'MEMBER') AND c.relname NOT IN ('system_comments','system_users','system_user_group_memberships')
+     AND t.tgname='remove_deleted_row_comments' AND t.tgtype=9 AND NOT t.tgisinternal AND t.tgenabled IN ('O','A')
+     AND t.tgnargs=0 AND t.tgqual IS NULL AND NOT t.tgdeferrable AND NOT t.tginitdeferred
+     AND t.tgoldtable IS NULL AND t.tgnewtable IS NULL
+     AND EXISTS(SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid=c.oid AND k.conkey=ARRAY[a.attnum]
+       WHERE k.conrelid=c.oid AND k.contype='p' AND a.attname='id' AND NOT a.attisdropped
+         AND a.atttypid IN ('smallint'::regtype,'integer'::regtype,'bigint'::regtype)))))
+                   OR (NOT COALESCE((b.value->>'row_comment_delete')::boolean,false)
+                    AND NOT COALESCE((b.value->>'legacy_trigger')::boolean,false)
                     AND NOT COALESCE((b.value->>'account_trigger')::boolean,false)
                     AND NOT COALESCE((b.value->>'article_function')::boolean,false)
                     AND p.lanname='sql' AND p.provolatile IN ('s','i')

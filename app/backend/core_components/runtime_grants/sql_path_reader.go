@@ -44,6 +44,8 @@ var reviewedTriggerBodies = map[string]bool{
 	"6e074e2bfb1447e098d87a6582f3fc8e": true, // public.protect_row_owner_setting
 	"91571b19859da1a84444d75ceb9d8423": true, // public.protect_dev_agent_release_goal_lock
 	"aa05ff614a5b400f35158a3386e154d3": true, // set_system_comments_updated_timestamp
+	"412283b160772a44baf3b7db071e7230": true, // app_attach_new_dataset_comment_cleanup (invoker DDL only).
+	"28b94053b9d52ea8aa383acd66c16b47": true, // app_lock_row_for_comment (invoker lock only).
 	"b4a59323ba3f187f7568362d1677ddf0": true, // public.protect_dev_agent_release_goal_lock
 	"b4df7df511a068397e6c82026386c5c8": true, // public.protect_dev_agent_workline_report_history
 	"bd0a0b3593213d52cad42ba53ae32e5c": true, // runtime dataset timestamp
@@ -55,13 +57,14 @@ var reviewedTriggerBodies = map[string]bool{
 }
 
 type definerFunctionIdentity struct {
-	Schema          string `json:"schema"`
-	Name            string `json:"name"`
-	ArgumentTypes   string `json:"argument_types"`
-	AccountTrigger  bool   `json:"account_trigger,omitempty"`
-	LegacyTrigger   bool   `json:"legacy_trigger,omitempty"`
-	ArticleFunction bool   `json:"article_function,omitempty"`
-	SearchPath      string `json:"search_path"` // Exact reviewed pg_proc.proconfig entry.
+	Schema           string `json:"schema"`
+	Name             string `json:"name"`
+	ArgumentTypes    string `json:"argument_types"`
+	AccountTrigger   bool   `json:"account_trigger,omitempty"`
+	LegacyTrigger    bool   `json:"legacy_trigger,omitempty"`
+	ArticleFunction  bool   `json:"article_function,omitempty"`
+	RowCommentDelete bool   `json:"row_comment_delete,omitempty"`
+	SearchPath       string `json:"search_path"` // Exact reviewed pg_proc.proconfig entry.
 }
 
 // Reviewed SECURITY DEFINER paths are read-only SQL or owner-only trigger functions
@@ -101,7 +104,8 @@ const reviewedDefinerFunctionsSQL = `SELECT p.oid
  AND ((COALESCE((b.identity->>'legacy_trigger')::boolean,false) AND ` + reviewedLegacyDefinerSQL + `)
  OR (COALESCE((b.identity->>'account_trigger')::boolean,false) AND ` + reviewedAccountTriggerSQL + `)
  OR (COALESCE((b.identity->>'article_function')::boolean,false) AND ` + reviewedArticleFunctionSQL + `)
- OR (NOT COALESCE((b.identity->>'legacy_trigger')::boolean,false) AND NOT COALESCE((b.identity->>'account_trigger')::boolean,false) AND NOT COALESCE((b.identity->>'article_function')::boolean,false) AND l.lanname='sql' AND p.provolatile IN ('s','i')
+ OR (COALESCE((b.identity->>'row_comment_delete')::boolean,false) AND ` + reviewedRowCommentDeleteSQL + `)
+ OR (NOT COALESCE((b.identity->>'row_comment_delete')::boolean,false) AND NOT COALESCE((b.identity->>'legacy_trigger')::boolean,false) AND NOT COALESCE((b.identity->>'account_trigger')::boolean,false) AND NOT COALESCE((b.identity->>'article_function')::boolean,false) AND l.lanname='sql' AND p.provolatile IN ('s','i')
  AND (SELECT array_agg(setting) FROM unnest(p.proconfig) setting WHERE setting LIKE 'search_path=%')
      = ARRAY[b.identity->>'search_path']))`
 
@@ -157,6 +161,13 @@ func readTriggerDependencies(ctx context.Context, tx *sql.Tx, snapshot *GrantSna
 			continue
 		}
 		accepted, err = readReviewedArticleTrigger(ctx, tx, snapshot, oid, digest)
+		if err != nil {
+			return err
+		}
+		if accepted {
+			continue
+		}
+		accepted, err = readReviewedRowCommentDeleteTrigger(ctx, tx, snapshot, oid, digest)
 		if err != nil {
 			return err
 		}
