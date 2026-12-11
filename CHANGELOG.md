@@ -24,6 +24,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 - Administrators can show configured article buttons on every page, including sites without a separate Home page. Each viewer sees only articles they can open.
 - Opening an article with many related datasets avoids reading column information until the reader opens a related tab. Related rows and progress headings stay translated when an older installation lacks those keys.
+- The field selector keeps its place during window focus changes. It disables its editing controls until the current viewer's settings have been verified again.
 - The article toolbar and buttons remain within the visible phone viewport. Login and Tour sit beside the controls on wider screens and move below them on phones.
 
 - Normal administrator group creation supplies an ID on installations whose group table has no allocator. Database version 9.13.19 adds a table-owned sequence above the existing IDs and includes the same repair after fresh-install seeds. Existing IDs and site-defined allocators stay unchanged; ambiguous or conflicting definitions stop the migration without a partial repair. Maintenance browsing explicitly supports this database version while retaining its previously reviewed versions.
