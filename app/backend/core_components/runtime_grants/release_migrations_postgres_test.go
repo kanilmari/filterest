@@ -185,18 +185,21 @@ func releaseFunctionProblems(t *testing.T, db *sql.DB, config RoleConfiguration,
  SELECT count(*) FROM (`+reviewedDefinerFunctionsSQL+`) accepted`, string(reviewedDefinerBodiesJSON())).Scan(&accepted); err != nil {
 		t.Fatal(err)
 	}
-	// One reviewed signature can have multiple valid bodies across released
-	// schemas. Count signatures, not fingerprints, while still requiring every
-	// installed body to match the exact reviewed definition.
-	type signature struct{ schema, name, args string }
-	signatures := map[signature]bool{}
-	for _, entry := range reviewedDefinerBodies {
-		signatures[signature{entry.Schema, entry.Name, entry.ArgumentTypes}] = true
-	}
-	if accepted != len(signatures) || shipped != len(signatures) {
-		problems = append(problems, fmt.Sprintf("privileged functions: %d shipped, %d accepted by review, %d listed", shipped, accepted, len(signatures)))
+	listed := len(reviewedDefinerSignatures())
+	if accepted != listed || shipped != listed {
+		problems = append(problems, fmt.Sprintf("privileged functions: %d shipped, %d accepted by review, %d listed", shipped, accepted, listed))
 	}
 	return problems
+}
+
+// A signature can have distinct reviewed bodies in different released schemas.
+func reviewedDefinerSignatures() map[string]struct{} {
+	signatures := make(map[string]struct{}, len(reviewedDefinerBodies))
+	for _, entry := range reviewedDefinerBodies {
+		signature := fmt.Sprintf("%s.%s(%s)", entry.Schema, entry.Name, entry.ArgumentTypes)
+		signatures[signature] = struct{}{}
+	}
+	return signatures
 }
 
 // Each change leaves the migration itself successful and renews no fingerprint.

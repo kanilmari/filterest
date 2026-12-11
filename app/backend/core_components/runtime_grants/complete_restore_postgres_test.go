@@ -85,13 +85,13 @@ func TestCompleteInstallationRestoresIntoEmptyDatabasePostgres(t *testing.T) {
 	restore, owner, connect := completeRestoreFixture(t)
 	// Every shipped reviewed definer must be in the fixture; otherwise this proof
 	// could pass while the review of the missing one is never reached.
-	var shipped int
-	for _, identity := range reviewedDefinerBodies {
+	signatures := reviewedDefinerSignatures()
+	shipped := len(signatures)
+	for signature := range signatures {
 		var present bool
-		if err := owner.QueryRow(`SELECT to_regprocedure($1) IS NOT NULL`, fmt.Sprintf("%s.%s(%s)", identity.Schema, identity.Name, identity.ArgumentTypes)).Scan(&present); err != nil || !present {
-			t.Fatal("bootstrap lacks a reviewed definer", identity.Name, err)
+		if err := owner.QueryRow(`SELECT to_regprocedure($1) IS NOT NULL`, signature).Scan(&present); err != nil || !present {
+			t.Fatal("bootstrap lacks a reviewed definer", signature, err)
 		}
-		shipped++
 	}
 	var definers int
 	if err := owner.QueryRow(`SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.prosecdef AND n.nspname !~ '^pg_' AND n.nspname<>'information_schema' AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e')`).Scan(&definers); err != nil || definers != shipped {
@@ -163,7 +163,7 @@ func TestRestoreGivesReviewedLookupPathsPostgres(t *testing.T) {
 			t.Fatal("restored functions differ from the reviewed installation")
 		}
 		var accepted int
-		if err := restored.QueryRow(`WITH reviewed_definer_bodies AS (SELECT key AS body_md5,value AS identity FROM jsonb_each($1::jsonb)) SELECT count(*) FROM (`+reviewedDefinerFunctionsSQL+`) accepted`, string(reviewedDefinerBodiesJSON())).Scan(&accepted); err != nil || accepted != len(reviewedDefinerBodies) {
+		if err := restored.QueryRow(`WITH reviewed_definer_bodies AS (SELECT key AS body_md5,value AS identity FROM jsonb_each($1::jsonb)) SELECT count(*) FROM (`+reviewedDefinerFunctionsSQL+`) accepted`, string(reviewedDefinerBodiesJSON())).Scan(&accepted); err != nil || accepted != len(reviewedDefinerSignatures()) {
 			t.Fatal("restored definers do not pass the runtime review", accepted, err)
 		}
 		if got, want := lookupPathRows(t, restored, ledger), lookupPathRows(t, owner, ledger); got[0] != want[0] {
