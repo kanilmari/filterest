@@ -1,6 +1,6 @@
 // G23_readable_article_fallback.spec.ts
 // Proves an article can be read without the application: with JavaScript off, when the application cannot start,
-// and through the plain index the menu links to, in the reader's own language (WL175, owner decisions D1, D4 and K44).
+// and through the article index the menu links to, in the reader's own language (WL175, owner decisions D1, D4, K44 and K66).
 // Connects index.html's server fallback, shell_boot_recovery.css/js, router/public_articles_page.go and the menu link.
 // Uses only what a signed-out visitor may read; skips on an installation that requires signing in.
 import { test, expect, type Browser, type Page } from '@playwright/test';
@@ -65,8 +65,19 @@ test('an article is readable without JavaScript, after a failed start, and from 
     test.skip(!published, 'this installation publishes no article to signed-out visitors');
     const { article } = published!;
 
-    // The plain index and its lists are ordinary documents with no application script.
-    expect(await page.locator('script[type="module"]').count()).toBe(0);
+    // The index is part of the application (K66). Without JavaScript its list is the readable page;
+    // with JavaScript the application shows the same list in its own view and keeps the copy out of sight.
+    await withoutJavaScript(browser, '/articles', async plain => {
+        const state = await fallbackState(plain);
+        expect(state.shown).toBe(true);
+        expect(state.heading.length).toBeGreaterThan(0);
+        await expect(plain.locator('[data-server-article] li a').first()).toBeVisible();
+    });
+    await waitForAppReady(page);
+    const appList = page.locator('#public_articles_container [data-testid="public-articles-list"]');
+    await expect(appList.locator('li a').first()).toBeVisible();
+    expect(await appList.locator('li a').count()).toBe(await page.locator('[data-server-article] li a').count());
+    expect((await fallbackState(page)).shown).toBe(false);
 
     await withoutJavaScript(browser, article, async plain => {
         const state = await fallbackState(plain);

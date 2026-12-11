@@ -40,6 +40,14 @@
     var active = !document.hidden;
     var timer = null;
     var readyTimeoutRecorded = false;
+    // The article index (K66) keeps the server's list in sight ("held") until the application says it has
+    // taken the list over and the shell is revealed; until then the shell stays hidden behind the list.
+    // A failure notice may show the list as "visible" meanwhile; the list still waits for the take-over.
+    var articleIndex = root.getAttribute('data-shell-boot-article') === 'held';
+    var articlesAdopted = false;
+    function releaseHeldArticles() {
+        if (articleIndex && revealed && articlesAdopted) root.removeAttribute('data-shell-boot-article');
+    }
     var unsupported = /MSIE |Trident\//.test(window.navigator.userAgent) ||
         !('noModule' in document.createElement('script')) || !window.getComputedStyle;
 
@@ -171,7 +179,9 @@
             if (ready || capSpent) {
                 revealed = true;
                 root.removeAttribute('data-shell-boot-pending');
-                root.removeAttribute('data-shell-boot-article');
+                if (!articleIndex) root.removeAttribute('data-shell-boot-article');
+                else if (articlesAdopted) releaseHeldArticles();
+                else root.setAttribute('data-shell-boot-article', 'held');
                 displayNotice(null);
                 finishEpisode();
                 if (failed) record('recovered');
@@ -267,6 +277,7 @@
     window.__filterestShellBoot = {
         evaluated: function () { evaluated = true; recheck(); },
         ready: function () { ready = true; updateVisibleTime(); record('ready'); recheck(); notifyRecovered(); },
+        articlesAdopted: function () { articlesAdopted = true; releaseHeldArticles(); recheck(); },
         safeRecord: safeRecord,
         status: function () { return { revealed: revealed, evaluated: evaluated, ready: ready, failure: failureReason }; }
     };

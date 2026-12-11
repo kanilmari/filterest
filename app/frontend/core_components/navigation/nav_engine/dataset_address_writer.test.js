@@ -40,6 +40,7 @@ import {
 import { claimImageFirstViewEntry, imageFirstViewOwnsEntry } from "./image_first_view_history.js";
 import { primeDatasetAccessRegistry } from './dataset_access_registry.js';
 import { ensureHistoryEntryId, retainHistoryEntryAddress } from './history_entry_state.js';
+import { setPublicArticlesShown } from "../../public_articles/public_articles_state.js";
 
 const DATASET = "travel_deals";
 const ROW_PATH = "/travel_deals/12-sunset-in-lapland";
@@ -281,6 +282,22 @@ describe("dataset address ownership", () => {
 
         expect(currentAddress()).toBe(`${ROW_PATH}?view=image_first_view&search=lapland#image=3`);
     });
+
+    test.each(["/articles?page=2", "/articles/travel_deals?lang=fi"])(
+        "an article index the application shows keeps its own address %s (K66)", async (address) => {
+            landOn(address);
+            setPublicArticlesShown({ address, title: "Kaikki artikkelit" });
+            // A request that names no dataset reads one from the address ("articles"); a view once
+            // stored under that name (an address such as /articles?view=card) would otherwise be written.
+            setChosenDatasetView("articles", "card");
+
+            try {
+                expect(await updateDatasetAddress()).toBe(false);
+                expect(currentAddress()).toBe(address);
+            } finally {
+                setPublicArticlesShown(null);
+            }
+        });
 
     test("a late answer about a dataset the person already left writes nothing", async () => {
         landOn(`/${DATASET}?view=article_view`);

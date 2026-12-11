@@ -92,8 +92,19 @@ func TestSiteFaviconHeadTemplatesOfferBothSizes(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			text := string(content)
+			if file == "index.html" {
+				// The article index keeps the former plain page's single icon link (K66,
+				// pinned by router's TestPlainPageHeadKeepsOnlyThePlainSearchFields); every
+				// other page this template prints offers both sizes.
+				plain := `{{if .PlainArticlesPage}}<link rel="icon" href="{{.FaviconPath}}">{{else}}`
+				if !strings.Contains(text, plain) {
+					t.Fatal("index.html lost the article index's own icon branch")
+				}
+				text = strings.Replace(text, plain, "", 1)
+			}
 			var tags []string
-			for _, tag := range regexp.MustCompile(`<link\s+rel="icon"[^>]+>`).FindAllString(string(content), -1) {
+			for _, tag := range regexp.MustCompile(`<link\s+rel="icon"[^>]+>`).FindAllString(text, -1) {
 				// The optional 32/48 px links sit inside conditionals and are
 				// covered by site_favicon_home_screen_test.go.
 				if !strings.Contains(tag, "Favicon32Path") && !strings.Contains(tag, "Favicon48Path") {

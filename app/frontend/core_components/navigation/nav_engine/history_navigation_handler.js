@@ -36,6 +36,7 @@ import { updateDatasetAddress } from './dataset_address_writer.js';
 import { isSeparateFrontPageEnabled, openFrontPage } from '../../front_page/front_page_navigation.js';
 import { loadCustomRootFromHistory } from '../../front_page/custom_root_navigation.js';
 import { consumeHomeSearchHistoryNavigation } from '../../front_page/front_page_search_history.js';
+import { isPublicArticlesPath } from '../../public_articles/public_articles_state.js';
 
 function getTargetView(datasetName, parsed) {
     const view = parsed.view || getHistoryDatasetView(datasetName);
@@ -312,6 +313,11 @@ export async function handleHistoryNavigation() {
     if (!hasDatasetAccessSnapshot()) {
         pendingHistoryRestoration = true;
         return;
+    }
+    // The article index owns its addresses unless a dataset answers to "articles" (K66).
+    if (isPublicArticlesPath(window.location.pathname)) {
+        const { restorePublicArticlesFromHistory } = await import('../../public_articles/public_articles_navigation.js');
+        if (await restorePublicArticlesFromHistory({ isCurrentNavigation: isLandedEntry })) return;
     }
     // An entry the person has already left again is not ours to rewrite, so the
     // address owner below only speaks for the entry this restoration started on.

@@ -2,6 +2,7 @@
 // Builds the Page article's own top bar: menu, dataset symbol and name, close and the filter-bar opener.
 // Bridges the image modal with the shared top-bar pieces and the navbar and filter-bar actions.
 // Exists because the Page covers the whole application, its top bar included (owner K65, 4.12.2026).
+// The article index (/articles) builds the same bar without a close (buildPageTopBar, owner K66).
 //
 // The bar is the first child of the Page shell and sticks to the top of the modal's
 // own scrolling sheet, so it takes its height once, at the top of the article, and
@@ -80,23 +81,8 @@ function setLabel(button, label) {
     button.setAttribute("aria-label", label);
 }
 
-/**
- * Builds the bar. `onClose` closes the Page. `onLeave(action)` closes it and runs
- * `action` once it has closed: the menu then opens the navbar, the filter button
- * the dataset's filter bar, so neither opens underneath the Page.
- * @returns {{ element: HTMLElement, bindScroll: (sheet: HTMLElement) => void, destroy: () => void }}
- */
-export function buildRowArticlePageTopBar({ tableName, onClose, onLeave }) {
-    const element = document.createElement("div");
-    element.classList.add("row_article_page_topbar");
-    element.dataset.testid = "row-article-page-topbar";
-
-    // The look comes from the application's own bar controls; the cell layout is this bar's.
-    const menu = buildButton(["dataset-shared-topbar__menu-button", "row_article_page_topbar__cell",
-        "row_article_page_topbar__menu"], "row-article-page-topbar-menu",
-    () => onLeave(() => showNavbarVisibility()), { stopPropagation: true });
-    menu.textContent = "☰";
-
+/** The dataset's symbol and localized name, as its navigation tab shows them. */
+function buildDatasetIdentity(tableName) {
     const tableSpec = readDatasetSpec(tableName);
     const identity = document.createElement("div");
     identity.classList.add("row_article_page_topbar__identity");
@@ -106,24 +92,57 @@ export function buildRowArticlePageTopBar({ tableName, onClose, onLeave }) {
     const title = buildSharedTopBarDatasetTitle(tableName, resolveDatasetHeaderTitleOverride(tableName, tableSpec));
     title.classList.add("row_article_page_topbar__title");
     identity.append(title);
+    return identity;
+}
+
+/**
+ * Builds the Page's bar. `onClose` closes the Page. `onLeave(action)` closes it and runs
+ * `action` once it has closed: the menu then opens the navbar, the filter button
+ * the dataset's filter bar, so neither opens underneath the Page.
+ * @returns {{ element: HTMLElement, bindScroll: (sheet: HTMLElement) => void, destroy: () => void }}
+ */
+export function buildRowArticlePageTopBar({ tableName, onClose, onLeave }) {
+    return buildPageTopBar({
+        identity: buildDatasetIdentity(tableName),
+        onMenu: () => onLeave(() => showNavbarVisibility()),
+        onFilters: () => onLeave(() => openDatasetFiltersAfterPage(tableName)),
+        onClose,
+    });
+}
+
+/**
+ * Builds the bar for a page of its own: the menu, `identity` (the page's name) and,
+ * at the end, a close when `onClose` is given and the filter button. The article
+ * index (/articles) uses it without a close (owner K66).
+ * @returns {{ element: HTMLElement, filters: HTMLButtonElement, bindScroll: (sheet: HTMLElement) => void, destroy: () => void }}
+ */
+export function buildPageTopBar({ identity, onMenu, onFilters, onClose = null }) {
+    const element = document.createElement("div");
+    element.classList.add("row_article_page_topbar");
+    element.dataset.testid = "row-article-page-topbar";
+
+    // The look comes from the application's own bar controls; the cell layout is this bar's.
+    const menu = buildButton(["dataset-shared-topbar__menu-button", "row_article_page_topbar__cell",
+        "row_article_page_topbar__menu"], "row-article-page-topbar-menu", onMenu, { stopPropagation: true });
+    menu.textContent = "☰";
 
     const end = document.createElement("div");
     end.classList.add("row_article_page_topbar__end");
-    const close = buildButton(["dataset-shared-topbar__article-close", "row_article_page_topbar__cell",
-        "row_article_page_topbar__close"], "row-article-page-topbar-close", onClose);
-    close.textContent = "×";
+    const close = onClose ? buildButton(["dataset-shared-topbar__article-close", "row_article_page_topbar__cell",
+        "row_article_page_topbar__close"], "row-article-page-topbar-close", onClose) : null;
+    if (close) close.textContent = "×";
     const filters = buildButton(["filterbar-fixed-toggle", "filterbar-fixed-toggle--hosted",
         "filterbar-fixed-toggle--exposed", "row_article_page_topbar__cell", "row_article_page_topbar__filters"],
-    "row-article-page-topbar-filters", () => onLeave(() => openDatasetFiltersAfterPage(tableName)));
+    "row-article-page-topbar-filters", onFilters);
     filters.append(createMaskIconSpan("/frontend/icons/general/filterbar-toggle-icon.svg", ["filterbar-fixed-toggle-icon"]));
-    end.append(close, filters);
+    end.append(...(close ? [close] : []), filters);
     element.append(menu, identity, end);
 
     const refreshLabels = () => {
         const labels = datasetCornerControlLabels();
         setLabel(menu, labels.menu);
         setLabel(filters, labels.show);
-        setLabel(close, getTranslationForKey("close", { countUsage: false }) || "Close");
+        if (close) setLabel(close, getTranslationForKey("close", { countUsage: false }) || "Close");
     };
     refreshLabels();
     const languageObserver = new MutationObserver(refreshLabels);
@@ -171,5 +190,5 @@ export function buildRowArticlePageTopBar({ tableName, onClose, onLeave }) {
         element.removeEventListener("focusin", onFocusIn);
     }
 
-    return { element, bindScroll, destroy };
+    return { element, filters, bindScroll, destroy };
 }

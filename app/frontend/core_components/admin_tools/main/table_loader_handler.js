@@ -38,6 +38,7 @@ import {
 import { parseDeepLink, resolveTableName } from './table_loader_handler_helpers.js';
 import { retainHistoryEntryAddress } from '../../navigation/nav_engine/history_entry_state.js';
 import { isSeparateFrontPageEnabled, openFrontPage } from '../../front_page/front_page_navigation.js';
+import { isPublicArticlesDocument } from '../../public_articles/public_articles_state.js';
 
 // The page's first load forgets earlier visits; later loads in the same page --
 // the one after signing in -- must keep what this visit has chosen.
@@ -146,6 +147,15 @@ export async function load_tables(options = {}) {
         array_of_grouped_tables.forEach((table) =>
             table.dataset_name !== 'front_page' && set_of_every_table_and_view_name.add(table.dataset_name)
         );
+
+        // The server answered with its article index (K66): the application takes that list over.
+        if (isPublicArticlesDocument()) {
+            const articleIndex = await import('../../public_articles/public_articles_navigation.js');
+            if (articleIndex.isPublicArticlesLanding()) {
+                await articleIndex.openPublicArticlesLanding({ isCurrentNavigation: () => isCurrentDatasetAccessRefresh(accessGeneration) });
+                return result_from_server;
+            }
+        }
 
         /* ----------------------------------------------------------
            1) Tarkistetaan, tultiinko deep-linkillä /{taulu} tai /{taulu}/{id}

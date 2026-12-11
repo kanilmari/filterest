@@ -33,7 +33,7 @@
         "app/backend/core_components/system_table_tools/public_article_reader.go",
         "app/backend/core_components/system_table_tools/public_article_projection.go",
         "app/backend/core_components/lang/page_language_registry.go",
-        "app/frontend/public_articles.html",
+        "app/backend/core_components/router/public_articles_shell.go",
         "app/testing/e2e/G_navigation/G28_rss_feed.spec.ts"
       ],
       "specs": [
@@ -44,13 +44,14 @@
       ]
     },
     {
-      "area": "Readable article fallback, plain article index and its menu link",
+      "area": "Readable article fallback, the article index inside the application and its menu link",
       "paths": [
         "app/backend/core_components/router/public_articles_page.go",
         "app/backend/core_components/router/public_article_document.go",
         "app/backend/core_components/lang/page_language_registry.go",
         "app/testing/shared_contracts/page_link_language_examples.json",
-        "app/frontend/public_articles.html",
+        "app/backend/core_components/router/public_articles_shell.go",
+        "app/frontend/core_components/public_articles",
         "app/backend/core_components/frontend_assets/shell_boot_recovery.css",
         "app/backend/core_components/frontend_assets/shell_boot_recovery.js",
         "app/frontend/core_components/navigation/navbar/navbar_all_articles_link.js",

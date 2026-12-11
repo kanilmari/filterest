@@ -39,6 +39,17 @@ describe("getCurrentSiteName", () => {
         expect(getCurrentSiteName()).toBe("Filt");
     });
 
+    test("reads the article index's own site name when the page has no social card fields (K66)", () => {
+        document.documentElement.setAttribute("data-site-name", " fintravel.fi ");
+        try {
+            expect(getCurrentSiteName()).toBe("fintravel.fi");
+            document.head.innerHTML = '<meta property="og:site_name" content="Filt">';
+            expect(getCurrentSiteName()).toBe("Filt");
+        } finally {
+            document.documentElement.removeAttribute("data-site-name");
+        }
+    });
+
     test("falls back safely to the navbar identity", () => {
         document.body.innerHTML = '<div class="navbar-site-identity"> Filterest </div>';
 

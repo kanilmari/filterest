@@ -18,6 +18,7 @@ import { getMainTabLangKey } from "../main_tabs/main_tab_lang_keys.js";
 import { DATASET_PREFIX } from "./query_params.js";
 import { getPrefixFromPathname, parseDeepLink } from "./history_navigation_handler_helpers.js";
 import { IMAGE_FIRST_ARTICLE_CHANGED, findImageFirstArticle } from "./image_first_article_presence.js";
+import { readPublicArticlesTitle } from "../../public_articles/public_articles_state.js";
 
 /** Same separator the server uses when it builds the first-load title. */
 const BROWSER_TAB_TITLE_SEPARATOR = " — ";
@@ -165,6 +166,11 @@ function readOpenArticleTitleForBrowserTab(datasetName) {
 
 /** Resolves the whole title from the state the application is in right now. */
 function resolveBrowserTabTitle() {
+    // The article index keeps the server's own title for the list on screen (K66).
+    const articleIndexTitle = readPublicArticlesTitle();
+    if (articleIndexTitle) {
+        return articleIndexTitle;
+    }
     const identity = readBrowserTabIdentity();
     return composeBrowserTabTitle({
         articleTitle: readOpenArticleTitleForBrowserTab(

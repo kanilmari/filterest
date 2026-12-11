@@ -12,6 +12,15 @@ export function getCurrentSiteName(root = document) {
     if (metadataName) {
         return metadataName;
     }
+    // The article index keeps a plain page's head without social card fields (K66),
+    // so its document names the site on the root element instead.
+    const documentName = root
+        .querySelector?.("html[data-site-name]")
+        ?.getAttribute("data-site-name")
+        ?.trim();
+    if (documentName) {
+        return documentName;
+    }
 
     return root
         .querySelector?.(".navbar-site-identity")

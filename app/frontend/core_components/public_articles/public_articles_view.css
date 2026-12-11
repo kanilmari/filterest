@@ -1,0 +1,88 @@
+/* public_articles_view.css
+ * Lays out the article index inside the application (public_articles_view.js, owner K66).
+ * Keeps the plain page's reading column for the server's list and puts the shared page bar above it.
+ * The view scrolls on its own, so the bar can stick to its top and slide away as on the Page article.
+ */
+.public_articles_host {
+    min-height: 0;
+}
+
+.public_articles_view {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* Keyboard focus never lands underneath the bar. */
+    scroll-padding-block-start: 70px;
+    color: var(--text_color);
+    background: var(--bg_color);
+}
+
+.public_articles_list {
+    box-sizing: border-box;
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+    overflow-wrap: anywhere;
+}
+
+.public_articles_list h1 {
+    margin: 0 0 24px;
+    font-size: 1.75rem;
+    line-height: 1.25;
+}
+
+.public_articles_list h2 {
+    margin: 40px 0 8px;
+    font-size: 1.3rem;
+}
+
+.public_articles_list h2 a {
+    color: inherit;
+}
+
+.public_articles_list p {
+    margin: 0 0 12px;
+}
+
+.public_articles_list :is(.section-description, .excerpt, .page-label) {
+    opacity: 0.8;
+}
+
+.public_articles_list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.public_articles_list li {
+    padding: 12px 0;
+    border-block-end: 1px solid var(--border_color);
+}
+
+.public_articles_list li a {
+    font-weight: 600;
+}
+
+.public_articles_list .excerpt {
+    display: block;
+    margin-block-start: 4px;
+    font-size: 0.95rem;
+}
+
+.public_articles_list nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin-block-start: 32px;
+}
+
+@media (width <= 700px) {
+    .public_articles_view {
+        scroll-padding-block-start: 48px;
+    }
+    .public_articles_list h1 {
+        font-size: 1.5rem;
+    }
+}

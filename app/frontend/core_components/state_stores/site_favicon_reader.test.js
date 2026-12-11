@@ -25,6 +25,23 @@ test('uses the server fallback and supports old or absent head links', () => {
     expect(getSiteDisplayFaviconHref()).toBe('');
 });
 
+test('the article index names its large icon on the root element beside the plain page\'s single link (K66)', () => {
+    document.head.innerHTML = '<link rel="icon" href="/chosen-16.png">';
+    document.documentElement.dataset.siteIcon = '/chosen-128.png';
+    document.documentElement.dataset.siteIconDark = '/chosen-128-dark-v1.png';
+    try {
+        expect(getSiteDisplayFaviconHref()).toMatch(/\/chosen-128\.png$/);
+        document.body.className = 'dark-mode';
+        const icon = document.createElement('img'); document.body.append(icon);
+        const destroy = reader.bindHomeSiteFavicon(icon);
+        expect(icon.src).toMatch(/\/chosen-128-dark-v1\.png$/);
+        destroy();
+    } finally {
+        delete document.documentElement.dataset.siteIcon;
+        delete document.documentElement.dataset.siteIconDark;
+    }
+});
+
 const tick = () => new Promise(resolve => queueMicrotask(resolve));
 function homeIcon(theme = 'light', metadata = ' data-home-dark-href="/chosen-128-dark-v1.png"') {
     document.head.innerHTML = `<link rel="icon" sizes="128x128" href="/chosen-128.png"${metadata}>`;

@@ -14,6 +14,7 @@ import { getPrefixFromPathname, parseDeepLink } from "./history_navigation_handl
 import { isAddressOfRow } from "./row_address_path.js";
 import { isImageFirstViewURL, imageFirstViewOwnsEntry } from "./image_first_view_history.js";
 import { getUnifiedTableState } from "../../state_stores/table_state_store.js";
+import { publicArticlesOwnsEntry } from "../../public_articles/public_articles_state.js";
 import { getChosenDatasetView } from "../../state_stores/dataset_view_choice_saver.js";
 import {
     isArticleDatasetView,
@@ -275,6 +276,8 @@ export function updateDatasetAddress({ dataset = null, isCurrent = null } = {}) 
         if (latestAddressRequest !== request) return false;
         latestAddressRequest = null;
         if (typeof request.isCurrent === "function" && request.isCurrent() === false) return false;
+        // An article index address is not a dataset's (K66).
+        if (publicArticlesOwnsEntry()) return false;
         return writeSettledDatasetAddress(request.dataset);
     });
 }

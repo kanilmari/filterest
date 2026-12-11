@@ -7,6 +7,7 @@ import { loadManagementView } from '../../../reusable_components/dom_container_b
 import { getSelectedDataset } from '../../state_stores/dataset_selection_saver.js';
 import { buildDatasetPath } from '../nav_engine/dataset_aliases.js';
 import { renderFrontPage } from '../../front_page/front_page_printer.js';
+import { renderPublicArticlesView, PUBLIC_ARTICLES_VIEW, PUBLIC_ARTICLES_CONTAINER_ID } from '../../public_articles/public_articles_view.js';
 
 // Tuodaan generaattorifunktiot, jotka rakentavat varsinaisen sisällön.
 // Nämä funktiot voivat sijaita esim. eri tiedostoissa:
@@ -68,6 +69,13 @@ export const custom_views = [
         name: 'front_page',
         loadFunction: renderFrontPage,
         containerId: 'front_page_container',
+        navigationHidden: true,
+    },
+    // The article index (/articles) inside the application (K66); opened by public_articles_navigation.js.
+    {
+        name: PUBLIC_ARTICLES_VIEW,
+        loadFunction: renderPublicArticlesView,
+        containerId: PUBLIC_ARTICLES_CONTAINER_ID,
         navigationHidden: true,
     },
     // --- ADMIN_TOOLS RYHMÄ ---

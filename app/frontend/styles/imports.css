@@ -81,6 +81,8 @@
 @import url("../core_components/admin_tools/front_page_settings.css");
 @import url("../core_components/filterbar/morphing_filterbar_content.css");
 @import url("../core_components/filterbar/dataset_corner_controls.css");
+@import url("../core_components/table_views/card_view/row_article_page_topbar.css");
+@import url("../core_components/public_articles/public_articles_view.css");
 @import url("../core_components/filterbar/dataset_cover_theme.css");
 @import url("../core_components/admin_tools/presentation_palette.css");
 @import url("../core_components/admin_tools/dataset_cover_test_palette.css");
