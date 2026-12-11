@@ -17,10 +17,8 @@ const stubs: Record<string, string> = {
   '/frontend/core_components/endpoints/endpoint_router.js': 'export function endpoint_router() { throw Error("Unexpected API call"); }',
   [cardRoot + 'card_avatar_builder.js']: 'export function createImageElement() {} export function create_seeded_avatar() {} export function updateCardImageFrame() {}',
   [cardRoot + 'row_article_opener.js']: 'export function openRowArticleView() {}',
-  [cardRoot + 'image_first_view_activation.js']: 'export function bindImageFirstViewActivation() {}',
   '/frontend/icons/icon_loader.js': 'export function setElementSvgContent() {}',
   '/frontend/core_components/route_permission_checker.js': 'export function hasRoutePermission() { return true; }',
-  '/frontend/ui_config.js': 'export const show_more_button_on_cards = false; export function predictCardImageCssWidth() { return 300; } export function resolveCardMediaFolderForImageWidth() { return "1000"; }',
 };
 
 async function openOfflineFixture(page: Page, theme: string) {
@@ -46,6 +44,12 @@ async function openOfflineFixture(page: Page, theme: string) {
       return route.fulfill({ contentType: 'image/svg+xml', body: await readFile(path.join(appRoot, 'frontend/icons/symbols/table.svg')) });
     }
     if (stubs[url.pathname]) return route.fulfill({ contentType: 'text/javascript', body: stubs[url.pathname] });
+    if (url.pathname === '/frontend/ui_config.js') {
+      // Use the real settings, with the separate “show more” control disabled.
+      const source = await readFile(path.join(appRoot, 'frontend/ui_config.js'), 'utf8');
+      return route.fulfill({ contentType: 'text/javascript',
+        body: source.replace(/^(export const show_more_button_on_cards = )true;/m, '$1false;') });
+    }
     const file = path.resolve(appRoot, '.' + url.pathname);
     if (!file.startsWith(appRoot + path.sep)) throw Error('Fixture path escaped app');
     // JSON modules (`import … with { type: 'json' }`, e.g. contract_reader.js) need the JSON MIME type, as the server sends.
@@ -152,16 +156,13 @@ test('C20 card descriptions display the configured number of text lines', async 
           }, { cardRoot, variant });
           const header = page.locator('.card_header');
           const heading = header.locator('.header_value');
-          const titleLines = await heading.evaluate(el => {
-            const range = document.createRange();
-            range.selectNodeContents(el);
-            const bounds = el.getBoundingClientRect();
-            return new Set(Array.from(range.getClientRects()).filter(r => r.top < bounds.bottom && r.bottom > bounds.top)
-              .map(r => Math.round(r.top))).size;
-          });
+          // Heading markup flattens block boundaries to word breaks. The card
+          // title occupies one line, independently of the description clamp.
+          await expect(heading).toHaveText('A weekend at sea The harbour trail');
+          await expect(heading).toHaveCSS('white-space', 'nowrap');
           if (variant === 'modern') {
             for (const [field, box] of [['header', header], ['description', page.locator('.card_description_container')]] as const) {
-              icons.push({ width, variant, lines, titleLines, field, ...await iconInsets(box) });
+              icons.push({ width, variant, lines, field, ...await iconInsets(box) });
             }
           } else {
             const offset = await header.locator('.card_header_dataset_icon').evaluate(icon => {
@@ -170,7 +171,7 @@ test('C20 card descriptions display the configured number of text lines', async 
               return icon.getBoundingClientRect().top - parent.getBoundingClientRect().top
                 - parseFloat(style.paddingTop) - parseFloat(style.borderTopWidth);
             });
-            icons.push({ width, variant, lines, titleLines, field: 'dataset', badge: offset, glyph: 0, expectedGlyph: 0 });
+            icons.push({ width, variant, lines, field: 'dataset', badge: offset, glyph: 0, expectedGlyph: 0 });
           }
         }
       }
@@ -178,7 +179,7 @@ test('C20 card descriptions display the configured number of text lines', async 
   }
   await info.attach('description-line-counts', { body: JSON.stringify(samples), contentType: 'application/json' });
   await info.attach('card-icon-geometry', { body: JSON.stringify(icons), contentType: 'application/json' });
-  expect(icons.filter(m => m.titleLines !== 2 || !(Math.abs(m.badge) <= 1 && Math.abs(m.glyph - m.expectedGlyph) <= 1))).toEqual([]);
+  expect(icons.filter(m => !(Math.abs(m.badge) <= 1 && Math.abs(m.glyph - m.expectedGlyph) <= 1))).toEqual([]);
   expect(samples.filter(s => s.clamp !== String(s.lines) || s.visibleLines !== s.lines)).toEqual([]);
 });
 
