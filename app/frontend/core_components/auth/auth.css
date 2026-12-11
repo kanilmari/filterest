@@ -81,20 +81,37 @@ body.login-page {
 
 .auth-page-header-row {
     width: min(760px, 100%);
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    display: flex;
     align-items: center;
     gap: 18px;
 }
 
 .auth-page-header-leading {
     display: flex;
+    flex: 0 0 auto;
     align-items: center;
     min-width: 0;
 }
 
+/* Without a back button the empty slot would still add a gap before the tabs. */
+.auth-page-header-leading:not(:has(*)) {
+    display: none;
+}
+
+/* The Login/Tour tabs share the header row with the preference controls; on phones they
+   wrap to a full-width row below them (K56). */
+.auth-page-header-row .auth-page-tablist {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.auth-page-header-row .auth-top-controls,
+.auth-page-header-row .auth-page-close-button {
+    flex: 0 0 auto;
+}
+
 .auth-page-header-row .auth-top-controls {
-    justify-self: end;
+    margin-left: auto;
 }
 
 .auth-page-return-button,
@@ -1141,6 +1158,10 @@ body.loading .auth-page-shell {
         justify-content: flex-end;
     }
 
+    .standalone-login-page .auth-page-header-row .auth-top-controls {
+        width: auto;
+    }
+
     .auth-tour-gallery-grid {
         grid-template-columns: 1fr;
     }
@@ -1154,9 +1175,19 @@ body.loading .auth-page-shell {
     /* One layer at <=520px; 521–700px keeps its frame until J-RS2 unifies phone sections. */
     .standalone-login-page .auth-form { width: auto; max-width: none; align-self: stretch; margin-inline: -16px;
         border-inline-width: 0; border-radius: 0; padding-inline: 16px; }
+    .standalone-login-page .auth-page-header-row {
+        flex-wrap: wrap;
+        row-gap: 20px;
+        /* The tabs come first in the markup (desktop order). Here they are shown below the
+           controls, so keyboard focus follows the visual rows where the browser supports it. */
+        /* stylelint-disable-next-line property-no-unknown -- CSS Display 4 reading-flow (Chromium 137+); other browsers ignore it. */
+        reading-flow: flex-visual;
+    }
+
     .standalone-login-page .auth-page-tablist {
+        order: 1;
+        flex: 1 0 100%;
         width: auto;
-        justify-self: start;
         flex-direction: column;
         align-items: stretch;
         gap: 4px;
@@ -1201,6 +1232,7 @@ body.loading .auth-page-shell {
     .standalone-login-page .auth-page-header-row {
         align-items: start;
         gap: 8px;
+        row-gap: 18px;
     }
 
     .standalone-login-page .auth-login-stack {

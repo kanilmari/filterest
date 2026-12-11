@@ -87,6 +87,28 @@
                     </button>
                 {{end}}
                 </div>
+                <div class="auth-page-tablist" role="tablist" aria-label="Authentication sections" data-testid="login-page-tablist">
+                    <button
+                        type="button"
+                        class="auth-page-tab is-active"
+                        role="tab"
+                        id="auth-tab-login"
+                        aria-selected="true"
+                        aria-controls="auth-panel-login"
+                        data-auth-tab-target="login"
+                        data-testid="login-page-tab-login"
+                        data-lang-key="login">Login</button>
+                    <button
+                        type="button"
+                        class="auth-page-tab"
+                        role="tab"
+                        id="auth-tab-tour"
+                        aria-selected="false"
+                        aria-controls="auth-panel-tour"
+                        data-auth-tab-target="tour"
+                        data-testid="login-page-tab-tour"
+                        data-lang-key="login_page_tab_tour">Tour</button>
+                </div>
                 <div
                     class="auth-top-controls"
                     data-auth-preference-controls
@@ -105,28 +127,6 @@
                     <span class="auth-public-close-icon" aria-hidden="true"></span>
                 </button>
                 {{end}}
-            </div>
-            <div class="auth-page-tablist" role="tablist" aria-label="Authentication sections" data-testid="login-page-tablist">
-                <button
-                    type="button"
-                    class="auth-page-tab is-active"
-                    role="tab"
-                    id="auth-tab-login"
-                    aria-selected="true"
-                    aria-controls="auth-panel-login"
-                    data-auth-tab-target="login"
-                    data-testid="login-page-tab-login"
-                    data-lang-key="login">Login</button>
-                <button
-                    type="button"
-                    class="auth-page-tab"
-                    role="tab"
-                    id="auth-tab-tour"
-                    aria-selected="false"
-                    aria-controls="auth-panel-tour"
-                    data-auth-tab-target="tour"
-                    data-testid="login-page-tab-tour"
-                    data-lang-key="login_page_tab_tour">Tour</button>
             </div>
             <section
                 class="auth-page-tab-panel auth-page-login-panel"

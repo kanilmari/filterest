@@ -37,7 +37,9 @@ test.describe('L4 — Forced Login Landing', () => {
     });
   }
 
-  async function expectHeaderRowAlignment(page: import('@playwright/test').Page) {
+  // Desktop: the tabs sit left of the controls on one header row. Phone: the controls keep the
+  // first row and the tabs take a full-width row below them (K56).
+  async function expectHeaderRowLayout(page: import('@playwright/test').Page, layout: 'one-row' | 'tabs-below') {
     const tablist = page.locator('[data-testid="login-page-tablist"]');
     const controls = page.locator('[data-testid="login-page-controls"]');
 
@@ -45,23 +47,47 @@ test.describe('L4 — Forced Login Landing', () => {
     await expect(controls).toBeVisible();
 
     const metrics = await page.evaluate(() => {
-      const tablistRect = document.querySelector('[data-testid="login-page-tablist"]')?.getBoundingClientRect();
-      const controlsRect = document.querySelector('[data-testid="login-page-controls"]')?.getBoundingClientRect();
-
-      if (!tablistRect || !controlsRect) {
+      const box = (testId: string) => document.querySelector(`[data-testid="${testId}"]`)?.getBoundingClientRect() ?? null;
+      const tablistRect = box('login-page-tablist');
+      const controlsRect = box('login-page-controls');
+      const rowRect = box('login-page-header-row');
+      if (!tablistRect || !controlsRect || !rowRect) {
         return null;
       }
-
-      const tablistCenterY = tablistRect.top + tablistRect.height / 2;
-      const controlsCenterY = controlsRect.top + controlsRect.height / 2;
-
       return {
-        centerDelta: Math.abs(tablistCenterY - controlsCenterY),
+        centerDelta: Math.abs((tablistRect.top + tablistRect.height / 2) - (controlsRect.top + controlsRect.height / 2)),
+        tablist: { left: tablistRect.left, right: tablistRect.right, top: tablistRect.top },
+        controls: { left: controlsRect.left, right: controlsRect.right, bottom: controlsRect.bottom },
+        row: { left: rowRect.left, right: rowRect.right },
+        tablistInRow: document.querySelector('[data-testid="login-page-header-row"] [data-testid="login-page-tablist"]') !== null,
       };
     });
 
     expect(metrics).not.toBeNull();
-    expect(metrics!.centerDelta).toBeLessThan(8);
+    expect(metrics!.tablistInRow).toBe(true);
+
+    // Keyboard focus follows what is seen: tabs before the controls on one row, after them on phones.
+    await page.locator('body').focus();
+    const focused: string[] = [];
+    for (let step = 0; step < 12; step += 1) {
+      await page.keyboard.press('Tab');
+      focused.push(await page.evaluate(() => document.activeElement?.closest('[data-testid]')?.getAttribute('data-testid') ?? ''));
+    }
+    const loginTab = focused.indexOf('login-page-tab-login');
+    const theme = focused.indexOf('login-theme-toggle');
+    expect(loginTab, focused.join(' > ')).toBeGreaterThanOrEqual(0);
+    expect(theme, focused.join(' > ')).toBeGreaterThanOrEqual(0);
+    expect(layout === 'one-row' ? loginTab < theme : theme < loginTab, focused.join(' > ')).toBe(true);
+    expect(metrics!.controls.right).toBeCloseTo(metrics!.row.right, 0);
+    if (layout === 'one-row') {
+      expect(metrics!.centerDelta).toBeLessThan(8);
+      expect(metrics!.tablist.right).toBeLessThanOrEqual(metrics!.controls.left);
+      expect(metrics!.tablist.left).toBeCloseTo(metrics!.row.left, 0);
+    } else {
+      expect(metrics!.tablist.top).toBeGreaterThanOrEqual(metrics!.controls.bottom);
+      expect(metrics!.tablist.left).toBeCloseTo(metrics!.row.left, 0);
+      expect(metrics!.tablist.right).toBeCloseTo(metrics!.row.right, 0);
+    }
   }
 
   test('renders the standalone Login/Tour page instead of the SPA modal shell', async ({ page, request }) => {
@@ -91,7 +117,7 @@ test.describe('L4 — Forced Login Landing', () => {
     await expect(page.locator('[data-testid="login-form"]')).toBeHidden();
   });
 
-  test('keeps tabs and controls aligned on the same header row in desktop and mobile views', async ({ page, request }) => {
+  test('keeps tabs beside the controls on desktop and below them on phones', async ({ page, request }) => {
     const authModesResponse = await request.get('/api/auth-modes', {
       headers: {
         'X-Bypass-Ratelimit': 'test-mode',
@@ -103,11 +129,15 @@ test.describe('L4 — Forced Login Landing', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await expectHeaderRowAlignment(page);
+    await expectHeaderRowLayout(page, 'one-row');
+
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await expectHeaderRowLayout(page, 'one-row');
 
     await page.setViewportSize({ width: 430, height: 932 });
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
-    await expectHeaderRowAlignment(page);
+    await expectHeaderRowLayout(page, 'tabs-below');
   });
 
   async function mountStandaloneLoginFixture(page: import('@playwright/test').Page) {
