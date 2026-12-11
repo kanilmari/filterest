@@ -74,12 +74,14 @@ body:has(> .maintenance-browsing-banner) {
 .body_wrapper {
     overflow: hidden;
     min-height: 100vh;
+    min-height: 100dvh; /* The visible height under a phone browser's toolbar. */
     background-color: var(--bg_color_extreme);
 }
 
 /* Yleiset perustyylit */
 .body_content {
     height: 100vh;
+    height: 100dvh;
     background-color: var(--bg_color);
     color: var(--text_color);
     margin: auto;
@@ -280,6 +282,7 @@ summary {
 
 .content_div {
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     gap: 0;

@@ -210,6 +210,10 @@ Whatever slides with the menu (a rule under `.body_content.navbar-transitions-re
 reduced-motion block of [theme_transition.css](../../frontend/styles/theme_transition.css), so with less motion
 requested it jumps into place in the same frame as the menu (K32);
 [reduced_motion_css.test.js](../../frontend/styles/reduced_motion_css.test.js) checks the list.
+For application shell surfaces that fill the viewport, keep `100vh` as a fallback and follow it with
+`100dvh`. The latter follows the visible area when a phone browser shows its toolbar. The page itself
+does not scroll, so the viewport-height fallback alone can hide the bottom of the article. The shell
+rules are in `base.css` and C28 covers the article's last controls.
 Container queries size components intrinsically; they never replace the viewport phone gate.
 Keep one phone section at the end of each stylesheet, introduced by `/* Phone (≤ 700px, K444) */`.
 The phone query is outermost; hover, pointer, any-pointer, reduced-motion and color-scheme

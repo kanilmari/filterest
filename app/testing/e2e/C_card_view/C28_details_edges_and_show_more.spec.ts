@@ -1,13 +1,15 @@
 // C28_details_edges_and_show_more.spec.ts
 // Proves stacked list edges, pre-563 wide frames and category rounding in both image sizes.
+// Also proves a phone browser's toolbar leaves the article's end, its bars and buttons, in view.
 // Uses the existing owned dataset fixture; appearance writes affect only that dataset.
 // Exercises explicit application themes over opposite OS themes and cleans up on failure.
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator } from '@playwright/test';
 import { login, loadCredentials } from '../helpers/auth';
 import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest, openTempDataset, openTempDatasetRowArticle } from '../helpers/temp-dataset';
 import { saveCardVisibilityWithFreshRevisions } from '../helpers/appearance-revisions';
 import { closeActiveFilterbarIfOpen } from '../helpers/filterbar';
 import { openArticleDisclosure } from '../helpers/article-disclosures';
+import { configureArticleFieldRoles } from '../helpers/image-first-article';
 
 // Expected frames read from 96478826: cards.css:297-310, 343-346, 436-437;
 // standard card_details_kv and cards_big.css have no outer border/radius declarations.
@@ -222,6 +224,70 @@ for (const [theme, language] of [['light', 'fi'], ['dark', 'en']] as const) {
         } finally {
           await value.evaluate((element, original) => Object.assign((element as HTMLElement).style, original), originalStyle);
         }
+      });
+    } finally { if (created) await cleanupDatasetViaRequest(page.request, dataset); }
+  });
+}
+
+/**
+ * A phone browser counts 100vh without its toolbar and 100dvh with it. The window here has no toolbar, so every vh in
+ * the application's own stylesheets is served that much taller; dvh stays the window, which is what the reader sees.
+ */
+async function servePhoneToolbar(context: BrowserContext, toolbar: () => number) {
+  await context.route(url => url.pathname.startsWith('/frontend/') && url.pathname.endsWith('.css'), async route => {
+    const response = await route.fetch();
+    const css = (await response.text()).replace(/(?<![\w.-])(\d*\.?\d+)vh\b/g, `calc($1 * (1vh + ${toolbar()}px / 100))`);
+    await route.fulfill({ response, body: `${css}\n:root { --e2e-phone-toolbar: ${toolbar()}; }` });
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`#164 the article's end stays above a phone browser's toolbar, ${theme}`, async ({ page, context }, info) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 390, height: 788 });
+    await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light', reducedMotion: 'reduce' });
+    await context.route(url => url.pathname === '/api/user-visual-preference', route =>
+      route.fulfill({ json: { configured: true, revision: 1, theme_mode: theme } }));
+    await context.addInitScript(theme => {
+      localStorage.setItem('theme', theme); localStorage.setItem('chosen_language', 'fi');
+    }, theme);
+    await login(page, loadCredentials());
+    const dataset = buildTempDatasetName('e2e_phone_toolbar');
+    let created = false, toolbar = 0;
+    try {
+      await createTempDataset(page, { datasetName: dataset, columns: { id: 'SERIAL', title: 'TEXT', description: 'TEXT', detail_note: 'TEXT' },
+        seedRows: [{ title: 'Matka', description: 'Pitkä artikkeli jatkuu ruudun alareunan yli. '.repeat(80), detail_note: 'Tieto' }] });
+      created = true;
+      await configureArticleFieldRoles(page, dataset);
+      await openTempDatasetRowArticle(page, dataset, 1);
+      await closeActiveFilterbarIfOpen(page);
+      await servePhoneToolbar(context, () => toolbar);
+      const article = page.locator('.content_div:not(.hidden) .row_article_container.active_row_article');
+      // No toolbar (the desktop, and the control), Chrome's on Android, and Safari's two bars on an iPhone.
+      for (toolbar of [0, 56, 114]) await test.step(`${toolbar}px toolbar`, async () => {
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(article.getByTestId('big-card-edit-button')).toBeVisible({ timeout: 15_000 });
+        await expect(page.locator('body')).toHaveClass(new RegExp(`\\b${theme}-mode\\b`));
+        expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--e2e-phone-toolbar').trim()))
+          .toBe(String(toolbar));
+        await expect(article.locator('[data-article-disclosure-key="details"] > .row_article_disclosure_header'))
+          .toHaveAttribute('aria-expanded', 'false');
+        // The page itself never scrolls, so the toolbar stays. Scrolling the article is the reader's only way to its end:
+        // its last block's bar and, for someone who may edit, the buttons below it. A visitor has the bars alone.
+        await expect.poll(() => article.evaluate(element => {
+          const content = element.querySelector(':scope > .row_article_content')!;
+          content.scrollTop = content.scrollHeight;
+          const reachable = (control: Element) => {
+            const { top, bottom, left, width, height } = control.getBoundingClientRect();
+            const hit = document.elementFromPoint(left + width / 2, bottom - 4);
+            return height > 0 && top >= 0 && bottom <= innerHeight && control.contains(hit);
+          };
+          const bars = [...content.querySelectorAll('.row_article_disclosure_section > .row_article_disclosure_header')]
+            .filter(bar => bar.getClientRects().length);
+          return { frameEndsInView: element.getBoundingClientRect().bottom <= innerHeight, lastBar: reachable(bars.at(-1)!),
+            editButton: reachable(element.querySelector('[data-testid="big-card-edit-button"]')!) };
+        })).toEqual({ frameEndsInView: true, lastBar: true, editButton: true });
+        await page.screenshot({ path: info.outputPath(`${theme}-toolbar-${toolbar}.png`) });
       });
     } finally { if (created) await cleanupDatasetViaRequest(page.request, dataset); }
   });
