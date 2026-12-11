@@ -83,14 +83,14 @@ test('completed switch, hero and presentation writes are restored after timeout'
 
   // Reproduce T16's default pin for a non-default text style (including Serif).
   // Otherwise toggle alignment; an introduced layout is removed through CRUD.
-  const layout = (before.presentation ?? { schema_version: 2, anchor: 'center-center', alignment: 'left',
-    horizontal_margin_px: 40, vertical_margin_px: 40, max_width_px: 1120,
-    light_wash: 15, light_opacity: 75, dark_wash: 0, dark_opacity: 20 }) as Record<string, unknown>;
+  // The admin API returns a current presentation even when storage is empty.
+  expect(before.presentation).toBeTruthy();
+  const layout = before.presentation as Record<string, unknown>;
   const textStyle = layout.text_style as { preset?: string; reveal?: { mode?: string } } | undefined;
   const pinDefaultStyle = !!textStyle && (textStyle.preset !== 'default' || textStyle.reveal?.mode !== 'none');
   const defaultStyle = { preset: 'default', reveal: { mode: 'none', start_ms: 3000, interval_ms: 800 } };
   const presentation: Record<string, unknown> = pinDefaultStyle ? { ...layout, text_style: defaultStyle }
-    : { ...layout, alignment: layout.alignment === 'right' ? 'left' : 'right' };
+    : { ...layout, alignment: layout.alignment === 'end' ? 'start' : 'end' };
   const latest = await home(request);
   await write(request, { presentation, version: latest.presentation_version });
   const changed = await home(request);
