@@ -6,6 +6,12 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { installMediaTabFixture, openMediaTabView, useDatasetPicture, MEDIA_DATASET, PLAIN_DATASET } from '../helpers/media-tab-fixture';
 import { ensureNavbarVisible } from '../helpers/navbar';
 import { switchToView } from '../helpers/view-switch';
+import { PUBLIC_DOCUMENTATION } from '../helpers/public-bootstrap-fixture';
+
+test.afterEach(async ({ context }) => {
+  // The final navigation can leave a routed results request in flight.
+  await context.unrouteAll({ behavior: 'wait' });
+});
 
 async function labelContrast(button: Locator) {
   return button.evaluate(element => {
@@ -182,9 +188,7 @@ for (const width of [1440, 390]) for (const theme of ['light', 'dark'] as const)
       await page.locator('#navbarFrontPage a').click();
       await expect(page.locator('#front_page_container')).toHaveAttribute('aria-busy', 'false');
       await expect(page.locator('body')).toHaveAttribute('data-side-menu-tab-shape', 'box');
-      // Menu Home is an inside click: close its drawer through the real control
-      // at both widths, then wait until the destination is no longer covered.
-      await page.locator('#hideMenuButton').click();
+      // Selecting Home closes the overlay drawer at both tested widths.
       await expect(page.locator('#navbar')).toHaveClass(/\bcollapsed\b/);
       await expect(page.locator('#navbar')).not.toBeInViewport();
       await expect(page.locator('#hideMenuButton')).toBeHidden();
@@ -272,11 +276,12 @@ test("a table-view default makes every tab box-like; switching that dataset to c
 
 test.describe('visitor', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
+  const visitorFixture = { visitor: true, plainDataset: PUBLIC_DOCUMENTATION };
   // Owner 2026-11-22: the visitor's search hero takes the cover from the results, as the background does; the
   // menu counts that cover, so the visitor sees the picture that makes the tabs box-like.
   test("visitor sees the dataset cover the menu counts, from the results alone", async ({ page, context }, info) => {
     test.setTimeout(90_000);
-    const policy = await installMediaTabFixture(page, context, 1920, 'dark', { visitor: true });
+    const policy = await installMediaTabFixture(page, context, 1920, 'dark', visitorFixture);
     policy.dataset = 'cover_dark_only';
     await openMediaTabView(page, 'dataset_picture');
     const hero = page.locator(`#${MEDIA_DATASET}_tab_parts_container .filterbar-inline-hero`);
@@ -289,11 +294,11 @@ test.describe('visitor', () => {
   for (const { readable, boxLike } of [{ readable: true, boxLike: true }, { readable: false, boxLike: false }]) {
     test(`visitor's side menu ${readable ? 'with' : 'without'} the dataset whose cover shows in the dark theme is ${boxLike ? 'box-like' : 'rounded'}`, async ({ page, context }, info) => {
       test.setTimeout(90_000);
-      const policy = await installMediaTabFixture(page, context, 1920, 'light', { visitor: true });
+      const policy = await installMediaTabFixture(page, context, 1920, 'light', visitorFixture);
       policy.dataset = 'cover_dark_only';
       if (!readable) policy.unreadable = [MEDIA_DATASET];
       await trackMenuShapeFamilies(page);
-      await openMediaTabView(page, 'dataset_plain');
+      await openMediaTabView(page, 'dataset_plain', visitorFixture.plainDataset);
       await expect(page.locator(`#navmenu [data-id="${MEDIA_DATASET}"]`)).toHaveCount(readable ? 1 : 0);
       await saveShot(page, info, `visitor-${readable ? 'with' : 'without'}-picture-dataset`);
       await expectMenuShapes(page, boxLike, 1920);

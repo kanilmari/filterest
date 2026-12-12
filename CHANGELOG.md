@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- The Home button shows its label on a dataset's top row when there is room. In tight rows and in the compact toolbar it keeps its icon and its full accessible name.
 - Signed-in readers with AI access can open a private conversation on a supported row. Deleting the row removes those conversations with it. Dataset-level conversations are unchanged (K124). Requires database 9.13.21.
 
 - Deleting a dataset row removes comments that are definitely linked to that row, in the same transaction. Comments without a confirmed dataset identity and dataset-level conversations are not changed (K124).

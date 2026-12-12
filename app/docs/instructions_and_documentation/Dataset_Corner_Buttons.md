@@ -95,9 +95,10 @@ Native Home keeps its first navigation link and has no dataset filter panel.
 through both arrival orders, resize and retained-host handoffs. The phone CSS
 pins guard sizing/reservations and the absence of CSS reordering. G16 covers
 390/700/1000/1440px in both themes, top/scroll, resize, history and keyboard order.
-It compares row/Home/dataset heights and actual compact outcomes with main's
-Home stylesheet, including a long GET-fixtured label in a crowded row. Only the
-production fitter changes the compact class. G12/G13 retain their original
+It measures the installed CSS for the row and its buttons. A label that fits
+is visible in the hero row. The fitter hides an oversized label and keeps the
+first dataset visible. The end slot remains icon-only, and both icon-only
+states retain the link's accessible name. G12/G13 retain their original
 placement and phone geometry checks; native browser receipts remain required.
 
 ## Phone search and identity (WO129)

@@ -67,12 +67,13 @@ async function buildMedia(page: Page) {
   });
 }
 
-/** Routes disappear at teardown. Permission queries are the only necessary non-GETs. */
+/** Use two readable datasets. Permission queries are the only necessary non-GETs. */
 export async function installMediaTabFixture(page: Page, context: BrowserContext, width: number, theme: 'light' | 'dark',
-  { visitor = false }: { visitor?: boolean } = {}) {
+  { visitor = false, plainDataset = PLAIN_DATASET }: { visitor?: boolean; plainDataset?: string } = {}) {
   const media = await buildMedia(page);
+  const fixtureDatasets = [MEDIA_DATASET, plainDataset];
   const policy: MediaTabPolicy = { home: 'video', dataset: 'background', blocked: [], visitor, unreadable: [],
-    defaultViews: { [MEDIA_DATASET]: 'card', [PLAIN_DATASET]: 'card' } };
+    defaultViews: { [MEDIA_DATASET]: 'card', [plainDataset]: 'card' } };
   await page.setViewportSize({ width, height: width <= 700 ? 844 : 1000 });
   await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light', reducedMotion: 'reduce' });
   await page.addInitScript(theme => {
@@ -124,8 +125,8 @@ export async function installMediaTabFixture(page: Page, context: BrowserContext
     if (url.pathname === '/api/datasets') {
       const response = await route.fetch();
       const data = await response.json();
-      const datasets = data.datasets.filter((entry: { dataset_name: string }) => [MEDIA_DATASET, PLAIN_DATASET].includes(entry.dataset_name));
-      expect(datasets.map((entry: { dataset_name: string }) => entry.dataset_name).sort()).toEqual([MEDIA_DATASET, PLAIN_DATASET].sort());
+      const datasets = data.datasets.filter((entry: { dataset_name: string }) => fixtureDatasets.includes(entry.dataset_name));
+      expect(datasets.map((entry: { dataset_name: string }) => entry.dataset_name).sort()).toEqual([...fixtureDatasets].sort());
       // The side menu's shape follows these picture settings (side_menu_tab_shape.js, owner 2026-11-22).
       await route.fulfill({ response, json: { ...data, tab_order: null, datasets: datasets
         .filter((entry: { dataset_name: string }) => !policy.unreadable.includes(entry.dataset_name))
@@ -141,7 +142,7 @@ export async function installMediaTabFixture(page: Page, context: BrowserContext
       setTreeCover(data, policy.dataset.startsWith('cover'));
       await route.fulfill({ response, json: data }); return;
     }
-    if (url.pathname === '/api/get-results' && [MEDIA_DATASET, PLAIN_DATASET].includes(url.searchParams.get('dataset') || '')) {
+    if (url.pathname === '/api/get-results' && fixtureDatasets.includes(url.searchParams.get('dataset') || '')) {
       const response = await route.fetch();
       const data = await response.json();
       const media = url.searchParams.get('dataset') === MEDIA_DATASET;
@@ -199,9 +200,10 @@ export async function useDatasetPicture(page: Page, policy: MediaTabPolicy, pict
 }
 
 /** Work on main and the batch: these waits depend on the established view lifecycle, not the new flag. */
-export async function openMediaTabView(page: Page, view: 'home_video' | 'dataset_media' | 'dataset_picture' | 'dataset_plain' | 'home') {
+export async function openMediaTabView(page: Page, view: 'home_video' | 'dataset_media' | 'dataset_picture' | 'dataset_plain' | 'home',
+  plainDataset = PLAIN_DATASET) {
   const home = view === 'home_video' || view === 'home';
-  const dataset = view === 'dataset_plain' ? PLAIN_DATASET : MEDIA_DATASET;
+  const dataset = view === 'dataset_plain' ? plainDataset : MEDIA_DATASET;
   await page.goto(home ? '/' : `/${dataset}?view=card`, { waitUntil: 'domcontentloaded' });
   await waitForAppReady(page);
   if (home) {

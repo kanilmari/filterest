@@ -351,7 +351,7 @@
     },
     {
       "area": "Topbar end-control order and card list edges",
-      "paths": ["app/testing/e2e/fixtures/wo96_main_home.css", "app/frontend/core_components/front_page/top_nav_home_button.js", "app/frontend/core_components/front_page/top_nav_home_button.css", "app/frontend/core_components/filterbar/dataset_corner_controls.js", "app/frontend/core_components/filterbar/shared_topbar_visibility_controller.js", "app/frontend/core_components/table_views/card_view/card_field_label_placement.css", "app/frontend/core_components/table_views/card_view/cards_big.css", "app/frontend/core_components/filterbar/dataset_corner_controls.css"],
+      "paths": ["app/frontend/core_components/front_page/top_nav_home_button.js", "app/frontend/core_components/front_page/top_nav_home_button.css", "app/frontend/core_components/filterbar/dataset_corner_controls.js", "app/frontend/core_components/filterbar/shared_topbar_visibility_controller.js", "app/frontend/core_components/table_views/card_view/card_field_label_placement.css", "app/frontend/core_components/table_views/card_view/cards_big.css", "app/frontend/core_components/filterbar/dataset_corner_controls.css"],
       "specs": ["app/testing/e2e/G_navigation/G16_topbar_end_order.spec.ts", "app/testing/e2e/C_card_view/C28_details_edges_and_show_more.spec.ts"],
       "projects": ["mobile-card", "tablet-card", "desktop-card"]
     },
