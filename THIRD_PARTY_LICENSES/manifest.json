@@ -319,7 +319,7 @@
         },
         {
           "path": "app/frontend/templates/login.html",
-          "sha256": "79febb3ffbcefc42fa341079ad76863df3ac34d037edcb01f3df6a18e2581cdf"
+          "sha256": "05700a47b5548f9645dd9c040020d90e72535324b5f7c009b8e44e3e63718fb5"
         }
       ],
       "license": "Apache-2.0",
@@ -410,7 +410,7 @@
   ],
   "asset_provenance": {
     "path": "app/server_tools/licenses/asset_provenance.json",
-    "sha256": "57741de40c26762d77efbd17af7c4b0b4b75a50ead6f2bb2bd23eb7e3380a2b1"
+    "sha256": "d7552e9260b44dfa051fdd064b10daa7a67f5117fc7067a97d3aa921c88ebbc2"
   },
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
@@ -418,7 +418,7 @@
     "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
-  "database_version": "9.13.18",
+  "database_version": "9.13.21",
   "dependencies": [
     {
       "binary_targets": [
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.27",
+  "filterest_app_version": "9.6.28",
   "first_party_components": [
     {
       "assets": [

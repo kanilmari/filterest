@@ -1,6 +1,15 @@
-- Docker installations can select `FILTEREST_LOG_DRIVER=journald` in `keys/docker.env` for both application and database logs, with age retention owned by the host journal. Empty keeps the engine default; other values are refused before setup/start/update-preflight changes settings or containers, and Compose receives the checked value. Applying or rolling back the driver requires a controlled recreation of both containers; removed container logs cannot be recovered by reverting the setting (#178/K624).
-- Pressing Add again after a failed or unanswered save no longer creates a second row or picture. The add-row form sends one attempt id until a save is confirmed; the server keeps a receipt per signed-in person and answers a resend of a save that already succeeded with the first row, refuses the same id with changed content, and saves normally when the first attempt did not commit (#194). Requires database version 9.13.18, which adds the receipt table.
-- The readiness and instance status reports (`/system/ready`, `/system/instance-status`) say `startup_maintenance_complete` once the deferred startup maintenance has finished, so a backup can wait until no media files are being written. Readiness and traffic handling are unchanged.
-- A recovery backup reads the database properties it records with one read-only query instead of a temporary function, so taking the backup no longer writes to the database and its quiet-moment check holds. A missing or unsafe input file is refused before the application stops.
-- Database version 9.13.18 adds the new-row save receipts table, its row security and the two refusal texts in Finnish and English.
-- The required database schema is 9.13.18. An update from 9.6.26 (database 9.13.17) runs the three migrations of 9.13.18.
+# Filterest 9.6.28
+
+## Database and upgrading
+
+This version requires database 9.13.21. An upgrade from Filterest 9.6.27 runs the migrations for 9.13.19, 9.13.20 and 9.13.21 in order. Back up the installation before updating. Fresh installations start on the same target database version.
+
+## What changed
+
+- Signed-in readers with AI access can open their own conversation on a supported row. Deleting a row removes its row-specific conversations and comments linked to that exact row. Dataset-wide conversations keep their existing lifecycle.
+- The All articles navigation opens the index inside the application. Configured article buttons are available across pages, subject to the viewer's access. Opening articles with many related datasets reads less data up front, and the article controls fit the visible phone viewport.
+- Normal startup fills missing sort-default labels while preserving each site's existing wording. Administrator group creation also works on databases whose group table previously had no ID allocator.
+- A stop request drains work already admitted and gives active saves a bounded time to complete. Supported native compositions can use the identity-checked stop path.
+- The release tools and standalone runtime can validate a separately signed coexistence contract. Ordinary single-instance upgrading remains the supported serving path. Rolling admission continues to refuse serving until writer handover is implemented.
+
+- The Home button shows its label on a dataset top row when it fits. The compact toolbar and tight rows retain the icon and the full accessible name.
