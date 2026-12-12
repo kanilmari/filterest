@@ -285,10 +285,11 @@ async function toggleAndTrace(page: Page): Promise<{ direction: string; frames: 
 }
 
 test.describe('with less motion requested', () => {
-  test.use({ reducedMotion: 'reduce' });
-
   test('G25 docked menu with reduced motion: the content moves beside the menu in the same frame, without sliding', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openHome(page, LAYOUT_BREAKPOINTS.navbarCollapsed + 70);
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches),
+      'the browser uses reduced motion before frames are measured').toBe(true);
     // The shared rule applies once the first themed paint has landed (theme.js).
     await expect(page.locator('body')).toHaveClass(/(?:^|\s)theme-transitions-ready(?:\s|$)/);
     for (const round of [1, 2]) {
