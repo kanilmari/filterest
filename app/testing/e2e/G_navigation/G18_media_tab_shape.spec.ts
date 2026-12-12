@@ -124,6 +124,13 @@ async function expectMenuShapes(page: Page, boxLike: boolean, width: number, mea
     }
     for (const state of ['rest', 'hover'] as const) {
       if (state === 'hover') await tab.hover();
+      // Check the settled surface after a navigation or hover changes its fill.
+      await expect.poll(() => tab.evaluate(element => {
+        const fill = element.querySelector('.navtab-fill-path');
+        const animations = [...element.getAnimations(), ...(fill?.getAnimations() ?? [])];
+        return animations.some(animation => animation instanceof CSSTransition
+          && ['fill', 'background-color'].includes(animation.transitionProperty));
+      }), { message: 'menu tab surface has finished changing' }).toBe(false);
       const contrast = await labelContrast(tab);
       expect(contrast.alpha).toBe(255);
       expect(contrast.ratio, JSON.stringify(contrast)).toBeGreaterThanOrEqual(4.5);
