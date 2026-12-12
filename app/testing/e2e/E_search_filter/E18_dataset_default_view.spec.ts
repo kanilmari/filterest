@@ -151,8 +151,18 @@ for (const theme of ['light', 'dark'] as const) {
     const section = await revealActiveFilterbarSection(page, 'views');
     const row = section.getByTestId('dataset-default-view-row');
     await expect(row).toBeVisible();
-    await row.getByTestId('dataset-default-view-trigger').click();
-    await page.getByTestId('dataset-default-view-option-calendar').click();
+    const trigger = row.getByTestId('dataset-default-view-trigger');
+    // Dropdown lists are appended outside their rows. Other datasets can keep closed lists mounted.
+    const popup = page.getByTestId('dataset-default-view-list').filter({ visible: true });
+    await expect(popup).toHaveCount(0);
+    await trigger.click();
+    await expect(popup).toHaveCount(1);
+    const calendar = popup.getByTestId('dataset-default-view-option-calendar');
+    await expect(calendar).toBeVisible();
+    const calendarLabel = await calendar.innerText();
+    await calendar.click();
+    await expect(popup).toHaveCount(0);
+    await expect(trigger).toHaveValue(calendarLabel);
     await expect(row.getByTestId('dataset-default-view-checkbox')).not.toBeChecked();
     expect((await readDefault(page.request, dataset)).default_view_id).toBe(state.original.default_view_id);
     await clickDefaultCheckbox(page, dataset, 'calendar');
