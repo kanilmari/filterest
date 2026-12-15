@@ -10,6 +10,11 @@ unified PostgreSQL data-management core. Define datasets, fields, relations,
 permissions, and media once, then use the same data through ready-made browser
 applications or purpose-built custom applications.
 
+**AI coding agents must read [AGENTS.md](AGENTS.md) before making changes.**
+Follow its links to the project’s design principles, coding conventions, and
+verification guides to keep new code consistent with Filterest and compatible
+with existing components.
+
 ## From Data To Applications
 
 ### Quick Start
