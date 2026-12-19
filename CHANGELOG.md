@@ -22,6 +22,12 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Dataset search restores history, unfinished text and location only for the verified account that saved them. A resumed tab clears its search controls while the account is checked.
+- Home settings explain a rejected background file next to the file field, including its size, the allowed size and how to select a replacement. A rejected selection cannot accidentally save an older draft (#1044).
+- Adding a picture to an existing article works when the image title is multilingual. Each configured content language starts with the original filename and can be edited separately.
+- Article details show complete HTTP source lists as named links with domains. Result cards keep a compact two-line preview. Editing preserves the original text.
+- Result cards can show up to five lines of title beside the image on wide cards or above it on narrow cards. The default stays on one line.
+
 - The Home button shows its label on a dataset's top row when there is room. In tight rows and in the compact toolbar it keeps its icon and its full accessible name.
 - Signed-in readers with AI access can open a private conversation on a supported row. Deleting the row removes those conversations with it. Dataset-level conversations are unchanged (K124). Requires database 9.13.21.
 

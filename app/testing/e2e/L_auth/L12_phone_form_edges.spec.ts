@@ -107,7 +107,11 @@ test('signed in / Finnish / light: profile edges at 390 and 768px', async ({ pag
       expect((await profile.json()).user_id).toBeGreaterThan(1);
       await ensureNavbarVisible(page);
       await page.getByTestId('navbar-auth-user').click();
-      await page.locator('#hideMenuButton').click();
+      // Home can host the visible control while the original stays hidden.
+      const close = page.locator('[data-navbar-menu-button="true"][aria-hidden="false"]:visible, #hideMenuButton[aria-hidden="false"]:visible');
+      await expect(close).toHaveAttribute('aria-expanded', 'true');
+      await close.click();
+      await expect(page.locator('#navbar')).toHaveClass(/(?:^|\s)collapsed(?:\s|$)/);
       const form = page.locator('#user_profile_form');
       const loginName = form.locator('#own_login_name');
       await expect(loginName).toBeVisible();

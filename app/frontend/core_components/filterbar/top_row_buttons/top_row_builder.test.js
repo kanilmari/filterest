@@ -8,6 +8,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { appendAdminFeatures } from "../../admin_tools/admin_button_builder.js";
 import { createAddRowButton } from "../../general_tables/gt_toolbar/toolbar_button_creator.js";
 import { hasDatasetPermission } from "../../route_permission_checker.js";
+import { acceptSessionIdentity, getSessionGeneration } from '../../auth/session_generation_store.js';
+import { readDatasetSearchTabState, writeDatasetSearchTabState } from '../text_search/dataset_search_tab_state.js';
 
 const disclosureBuilderMock = vi.fn((options) => {
     const section = document.createElement("section");
@@ -244,6 +246,9 @@ test("reset keeps the language the address names: it is the page's, not a filter
 });
 
 test("whole reset clears category, column and search state together, preserves view/sort and works without a mounted filter bar", async () => {
+    sessionStorage.clear();
+    acceptSessionIdentity(42, getSessionGeneration());
+    writeDatasetSearchTabState('orders', { draft: 'before', useLocation: true, gps: '12,34' });
     const { clearAllFilters } = await import("./top_row_builder.js");
     const { getParams, setParams, updateURL } = await import("../../navigation/nav_engine/query_params.js");
     const { getUnifiedTableState, setUnifiedTableState, refreshTableUnified } = await import("../../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js");
@@ -261,7 +266,6 @@ test("whole reset clears category, column and search state together, preserves v
     expect(datasetSearchLocationState.set).toHaveBeenLastCalledWith("orders", false, "clear-all-filters");
     expect(ongoingSearchResults.orders).toBeNull();
     expect(abort).toHaveBeenCalledOnce();
-    // K114: the unfinished search lives in the tab's session storage.
-    expect(sessionStorage.getItem("int_search_draft_orders")).toBe("");
+    expect(readDatasetSearchTabState('orders')).toEqual({ draft: '', useLocation: false, gps: null });
     expect(refreshTableUnified).toHaveBeenLastCalledWith("orders", { skipUrlParams: true });
 });

@@ -8,7 +8,7 @@ import { resolveSafeExternalHttpUrl } from "./safe_external_http_url.js";
 const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"']+/giu;
 const SIMPLE_TRAILING_PUNCTUATION = new Set([".", ",", ";", ":", "!", "?", "…"]);
 
-function splitTrailingPunctuation(candidate) {
+export function splitTrailingPunctuation(candidate) {
     let urlText = candidate;
     let trailing = "";
 

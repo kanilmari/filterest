@@ -1,0 +1,62 @@
+/* A permanent group preserves title links, edit state and the ticket badge. */
+.card_heading_block {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+    width: 100%;
+    min-width: 0;
+    max-width: var(--card_layout_bound_width);
+}
+
+.card[data-card-heading-layout="beside_image_multi_line"] {
+    & .card_header {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas: none;
+        gap: 0.35rem 0.85rem;
+        align-items: start;
+    }
+    & .card_header:not(.card_header--with-dataset-icon) { grid-template-columns: 0 minmax(0, 1fr); column-gap: 0; }
+    &.card--modern .card_header { grid-template-columns: 2.35rem minmax(0, 1fr); column-gap: 0.85rem; }
+    & .card_header::before, & .card_header::after, & .card_header_dataset_icon { grid-area: 1 / 1; }
+    & .card_header > .key_value_wrapper {
+        grid-area: 1 / 2;
+        font-size: var(--card-heading-font-size, 1.6rem);
+    }
+    & .card_heading_block .card_header > .key_value_wrapper .header_value {
+        white-space: normal !important;
+        text-wrap: pretty;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 5;
+        line-clamp: 5;
+        max-height: 6em;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    & .card_header > :is(.card_username, .todo_status_chip--card) {
+        grid-area: auto / 2;
+        justify-self: start;
+        margin-left: 0;
+        max-width: 100%;
+    }
+}
+
+@media screen and (width > 1550px) {
+    @container card-list (min-width: 1061px) {
+        .card[data-card-heading-layout="beside_image_multi_line"]:not(.small-card) > .card_content {
+            display: grid;
+            grid-template-columns: var(--card_media_column_width) minmax(0, var(--card_text_max_width));
+            grid-template-rows: auto 1fr;
+            grid-template-areas: "media heading" "media text";
+            column-gap: var(--card_body_gap);
+            & > .card_heading_block { grid-area: heading; }
+            & > .card_body { display: contents; }
+            & > .card_body > .card_image_content { grid-area: media; }
+            & > .card_body > .card_text_content { grid-area: text; min-width: 0; align-self: stretch; }
+        }
+    }
+}

@@ -132,3 +132,25 @@ test('uses modern by default and changes only inherited card presentation throug
     expect(explicit.querySelector('.card').classList.contains('card--modern')).toBe(false);
     expect(explicit.querySelector('.card').dataset.cardStyleOverride).toBe('standard');
 });
+
+test('heading changes preserve result nodes and leave article and small titles alone', async () => {
+    await setSiteCardStyle('modern');
+    const cards = await create_card_view(columns, [row], table);
+    const article = await create_card_view(columns, [row], table, articleOptions);
+    document.body.append(cards, article);
+    const heading = cards.querySelector('.card_heading_block .card_header');
+    const small = cards.querySelector('.small_card_name_text');
+    expect(small).toBeInstanceOf(HTMLElement);
+    expect(small.textContent).toBe(row.title);
+    expect(heading).toBeInstanceOf(HTMLElement);
+    const config = structuredClone(DEFAULT_DATASET_APPEARANCE);
+    for (const mode of ['beside_image_multi_line', 'full_width_single_line']) {
+        config.shared.card_heading_layout = mode;
+        await datasetAppearanceState.updateSite(structuredClone(config));
+        expect(cards.querySelector('.card_header')).toBe(heading);
+        expect(cards.querySelector('.card').dataset.cardHeadingLayout).toBe(mode);
+        expect(heading.hasAttribute('data-multiline')).toBe(mode === 'beside_image_multi_line');
+        expect(cards.querySelector('.small_card_name_text')).toBe(small);
+        expect(article.querySelector('.card_heading_block')).toBeNull();
+    }
+});

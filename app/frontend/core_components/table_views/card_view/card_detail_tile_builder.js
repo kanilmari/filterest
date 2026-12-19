@@ -3,6 +3,7 @@
 // Bridges table read metadata, per-column icon keys, and the modern card variant DOM.
 // Exists so the opt-in modern card layout can stay separate from legacy detail renderers.
 
+import { appendHttpLinkList } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
 import { bindRowOpeningHref } from "./default_row_affordance.js";
 import { applyLabelValueLayout } from "../label_value_layout_adapter.js";
 import {
@@ -33,6 +34,7 @@ function createModernCardDetailTileValue(detailEntry) {
 
     valueElement.title = detailEntry?.titleValue || displayValue;
     const explicitHref = String(detailEntry?.href || "").trim();
+    if (!explicitHref && appendHttpLinkList(valueElement, displayValue, 'compact')) return valueElement;
     const href = explicitHref || (
         detailEntry?.isLink === true
             ? resolveSafeExternalHttpUrl(detailEntry?.rawValue)

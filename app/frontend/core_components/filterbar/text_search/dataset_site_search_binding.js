@@ -6,6 +6,7 @@
 import { DATASET_COMMITTED_SEARCH_CHANGED_EVENT } from './dataset_search_clearer.js';
 import { createSiteSearchPanel, focusableWithin, hasSiteSearchQuery } from './site_search_panel.js';
 import { PHONE_BREAKPOINT_PX } from '../../../ui_config.js';
+import { subscribeToSearchSessionReset } from './dataset_search_tab_state.js';
 
 // Fields focused by code, not by the reader, must not reopen their results.
 const quietFocus = new WeakSet();
@@ -115,7 +116,7 @@ export function bindDatasetSiteSearch({
     input.setAttribute('aria-haspopup', 'dialog');
 
     function open({ restart = false } = {}) {
-        if (panel.isOpen() || !isAvailable()) return;
+        if (panel.isOpen() || !isAvailable() || input.disabled) return;
         sheetAtOpen = isSheet();
         panel.open();
         // A field that already holds text starts its search at once, as Home's does.
@@ -158,6 +159,7 @@ export function bindDatasetSiteSearch({
     window.addEventListener('popstate', () => panel.close(false, 'navigation'), { signal });
     window.addEventListener('resize', follow, { signal });
     document.addEventListener('scroll', follow, { capture: true, passive: true, signal });
+    const unsubscribeSearchReset = subscribeToSearchSessionReset(() => panel.close(false, 'session-reset'));
 
     const api = {
         panel,
@@ -166,6 +168,7 @@ export function bindDatasetSiteSearch({
         destroy() {
             panel.close(false, 'destroy');
             visibility?.disconnect();
+            unsubscribeSearchReset();
             lifetime.abort();
         },
     };

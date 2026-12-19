@@ -189,7 +189,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         else { dirtyStatus.textContent = ''; delete dirtyStatus.dataset.langKey; }
         if (settingsDirty()) frontPageLabel(settingsStatus, 'unsaved_changes');
         else { settingsStatus.textContent = ''; delete settingsStatus.dataset.langKey; }
-        background.saveButton.disabled = busy || !ready || !background.dirty();
+        background.saveButton.disabled = busy || !ready || !background.canSave();
         shareImage.saveButton.disabled = busy || !ready || !shareImage.dirty();
         container.classList.toggle('front-page-settings-dirty', ready && anyDirty());
         updateAddChoices();
@@ -429,7 +429,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         });
     });
     background.saveButton.addEventListener('click', () => {
-        if (!background.dirty() || !background.validate()) return;
+        if (!background.canSave() || !background.validate()) return;
         void operate(() => background.save(lifetime.signal), 'front_page_background_save_failed');
     });
     shareImage.saveButton.addEventListener('click', () => {
@@ -518,6 +518,7 @@ export async function generate_front_page_settings_view(container, { onSaved = r
         blockList.querySelectorAll('[data-front-page-action]').forEach(button => {
             button.setAttribute('aria-label', `${frontPageText(button.dataset.langKey)}: ${datasetLabel(button.closest('li').dataset.dataset)}`);
         });
+        background.refreshFileFeedback();
         updateAddChoices();
     });
 

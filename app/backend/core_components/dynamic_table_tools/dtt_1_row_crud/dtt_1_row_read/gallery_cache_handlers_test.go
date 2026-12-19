@@ -159,6 +159,7 @@ func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
 			{"view_key=product_card&include_card_support=0", true, "unknown"},
 			{"", false, "row-presentation"},
 			{"", false, "disclosure-defaults"},
+			{"", false, "card-heading-layout"},
 			{"include_card_support=1", true, "row-presentation"},
 			{"view_key=card", true, "row-presentation"},
 			{"view_key=article_view", true, "row-presentation"},
@@ -365,12 +366,18 @@ func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
 						// retain the dataset state established by the ordinary response.
 						if mode == "ordinary" {
 							wantDefaults := 9
-							modern := support.appearance == "row-presentation" || support.appearance == "disclosure-defaults"
-							if support.appearance == "disclosure-defaults" {
-								wantDefaults = len(appearance.Rules().DefaultsForPlace(appearance.SiteDefault)) - 1
+							modern := false
+							switch support.appearance {
+							case "row-presentation":
+								modern, wantDefaults = true, 10
+							case "disclosure-defaults":
+								modern, wantDefaults = true, 25
+							case "card-heading-layout":
+								modern, wantDefaults = true, len(appearance.Rules().DefaultsForPlace(appearance.SiteDefault))
 							}
-							if modern {
-								wantDefaults++
+							heading, hasHeading := packet.Appearance.Defaults[store.HeadingLayoutPath]
+							if hasHeading != (support.appearance == "card-heading-layout") || hasHeading && heading != "full_width_single_line" {
+								t.Fatal("wrong heading negotiation", support.appearance, heading)
 							}
 							if packet.Appearance.SchemaVersion != 2 || len(packet.Appearance.TabValues) != 28 || len(packet.Appearance.SiteValues) != 8 || len(packet.Appearance.Defaults) != wantDefaults {
 								t.Fatal("results lost their owned appearance snapshot", packet.Appearance)

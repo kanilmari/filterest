@@ -6,6 +6,7 @@ import { getParams } from "../../navigation/nav_engine/query_params.js";
 import { getUnifiedTableState } from "../../general_tables/gt_1_row_crud/gt_1_2_row_read/table_refresh_unified.js";
 import { CHART_AXIS_PARAMS } from '../../table_views/price_chart_view/price_chart_data_reader.js';
 import { OPEN_FILTERS_QUERY_KEY } from "../../navigation/nav_engine/filters_arrival_request.js";
+import { subscribeToSearchSessionReset } from './dataset_search_tab_state.js';
 
 export const tableMetaCache = {}; // { [tableName]: { rowCount, hasGeo } }
 
@@ -88,6 +89,13 @@ export class DatasetSearchStateManager {
         return this.ensureEntry(tableName).value;
     }
 
+    reset() {
+        for (const [tableName, entry] of this.entries) {
+            this.set(tableName, "");
+            entry.initialized = false;
+        }
+    }
+
     set(tableName, nextValue = "", sourceId = null) {
         const entry = this.ensureEntry(tableName);
         const normalizedValue =
@@ -156,6 +164,13 @@ export class DatasetSearchBooleanStateManager {
         return this.ensureEntry(tableName).value;
     }
 
+    reset() {
+        for (const [tableName, entry] of this.entries) {
+            this.set(tableName, this.defaultValue);
+            entry.initialized = false;
+        }
+    }
+
     set(tableName, nextValue = this.defaultValue, sourceId = null) {
         const entry = this.ensureEntry(tableName);
         const normalizedValue = Boolean(nextValue);
@@ -194,6 +209,11 @@ export class DatasetSearchBooleanStateManager {
 
 export const datasetSearchLocationState =
     new DatasetSearchBooleanStateManager(false);
+
+subscribeToSearchSessionReset(() => {
+    datasetSearchState.reset();
+    datasetSearchLocationState.reset();
+});
 
 export function shouldRenderLocationCheckbox(tableName) {
     return tableMetaCache[tableName]?.hasGeo === true;

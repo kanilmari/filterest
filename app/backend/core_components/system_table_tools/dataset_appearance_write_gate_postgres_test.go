@@ -7,6 +7,7 @@ package system_table_tools
 import (
 	"database/sql"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -193,31 +194,37 @@ func TestDatasetAppearancePostgresCardOverridesKeepResultsReadableAfterValidShar
 			if err != nil || !reflect.DeepEqual(after, stored) {
 				t.Fatal("shared save changed overrides or revision", after, err)
 			}
-			for _, role := range []string{"basic", "guest"} {
-				w := httptest.NewRecorder()
-				request := frontPageSessionRequest(t, 42, role, "GET", "/api/get-results?dataset=wl143_content")
-				request.Header.Set(store.AppearanceHeader, "disclosure-defaults")
-				read.GetResults(w, request)
-				if w.Code != http.StatusOK {
-					t.Fatalf("valid shared save made dataset unreadable: role=%s overrides=%v status=%d body=%s", role, overrides, w.Code, w.Body.String())
+			for _, contract := range []string{"disclosure-defaults", "card-heading-layout"} {
+				expectedDefaults := maps.Clone(settings.Defaults)
+				if contract == "disclosure-defaults" {
+					delete(expectedDefaults, store.HeadingLayoutPath)
 				}
-				var response struct {
-					Appearance store.AppearanceResponse `json:"dataset_appearance"`
-				}
-				if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || !reflect.DeepEqual(response.Appearance.Overrides, stored.Overrides) || response.Appearance.Effective.Light.CenterOpacity != .4 || response.Appearance.Effective.Dark.MidOpacity != .7 {
-					t.Fatal("results lost overrides or shared mask", response, err)
-				}
-				if !reflect.DeepEqual(response.Appearance.SiteValues, settings.SiteValues) || !reflect.DeepEqual(response.Appearance.Defaults, settings.Defaults) || response.Appearance.Version != stored.Revision {
-					t.Fatal("results returned stale shared settings or dataset revision", response)
-				}
-				if response.Appearance.SharedVersion != savedSettings.Version {
-					t.Fatal("results returned stale shared revision", response.Appearance.SharedVersion, savedSettings.Version)
-				}
-				for path, value := range stored.Overrides {
-					if response.Appearance.Sources[path] != "override" ||
-						(path == "shared.card_style_variant" && response.Appearance.Effective.Shared.CardStyleVariant != value) ||
-						(path == "shared.card_detail_columns" && float64(response.Appearance.Effective.Shared.CardDetailColumns) != value) {
-						t.Fatal("shared save replaced an effective card override", response)
+				for _, role := range []string{"basic", "guest"} {
+					w := httptest.NewRecorder()
+					request := frontPageSessionRequest(t, 42, role, "GET", "/api/get-results?dataset=wl143_content")
+					request.Header.Set(store.AppearanceHeader, contract)
+					read.GetResults(w, request)
+					if w.Code != http.StatusOK {
+						t.Fatalf("valid shared save made dataset unreadable: role=%s overrides=%v status=%d body=%s", role, overrides, w.Code, w.Body.String())
+					}
+					var response struct {
+						Appearance store.AppearanceResponse `json:"dataset_appearance"`
+					}
+					if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil || !reflect.DeepEqual(response.Appearance.Overrides, stored.Overrides) || response.Appearance.Effective.Light.CenterOpacity != .4 || response.Appearance.Effective.Dark.MidOpacity != .7 {
+						t.Fatal("results lost overrides or shared mask", response, err)
+					}
+					if !reflect.DeepEqual(response.Appearance.SiteValues, settings.SiteValues) || !reflect.DeepEqual(response.Appearance.Defaults, expectedDefaults) || response.Appearance.Version != stored.Revision {
+						t.Fatal("results returned stale shared settings or dataset revision", response)
+					}
+					if response.Appearance.SharedVersion != savedSettings.Version {
+						t.Fatal("results returned stale shared revision", response.Appearance.SharedVersion, savedSettings.Version)
+					}
+					for path, value := range stored.Overrides {
+						if response.Appearance.Sources[path] != "override" ||
+							(path == "shared.card_style_variant" && response.Appearance.Effective.Shared.CardStyleVariant != value) ||
+							(path == "shared.card_detail_columns" && float64(response.Appearance.Effective.Shared.CardDetailColumns) != value) {
+							t.Fatal("shared save replaced an effective card override", response)
+						}
 					}
 				}
 			}
@@ -282,5 +289,81 @@ func TestPreviousBrowserAppearanceSavePreservesDisclosurePostgres(t *testing.T) 
 	}
 	if snapshot.Defaults[field] != true || snapshot.Overrides[field] != false || snapshot.Sources[field] != "override" || snapshot.Overrides["shared.card_image_width"] != float64(430) {
 		t.Fatal("old dataset save lost saved preferences", snapshot.Overrides, snapshot.Sources[field])
+	}
+}
+
+func TestCardHeadingOverrideSurvivesSiteChangesPostgres(t *testing.T) {
+	const single, multi = "full_width_single_line", "beside_image_multi_line"
+	const key = store.HeadingLayoutPath
+	db, uid := datasetAppearanceFixture(t)
+	registerAppearanceTestColumns(t)
+	frontPageRuntimeDB(t, db)
+	frontPageExec(t, db, "INSERT INTO wl143_content(id,title) VALUES(1,'Heading inheritance')")
+
+	readBack := func(site, source string) store.AppearanceResponse {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := frontPageSessionRequest(t, 42, "basic", "GET", "/api/get-results?dataset=wl143_content")
+		r.Header.Set(store.AppearanceHeader, "card-heading-layout")
+		read.GetResults(w, r)
+		var result struct {
+			Appearance store.AppearanceResponse `json:"dataset_appearance"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || w.Code != http.StatusOK {
+			t.Fatal(w.Code, err)
+		}
+		a := result.Appearance
+		want := site
+		override, present := a.Overrides[key]
+		if source == "override" {
+			want = single
+		}
+		if a.DatasetUID != uid || a.Defaults[key] != site || a.Sources[key] != source ||
+			present != (source == "override") || (present && override != single) ||
+			a.Effective.Shared.CardHeadingLayout != want || a.Version == "" || a.SharedVersion == "" {
+			t.Fatalf("want site=%s source=%s effective=%s, got %+v", site, source, want, a)
+		}
+		t.Logf("site=%s effective=%s source=%s dataset=%s shared=%s", site, want, source, a.Version, a.SharedVersion)
+		return a
+	}
+	current := readBack(single, "default")
+	for _, step := range []struct{ action, site, source string }{
+		{"site", multi, "default"},
+		{"set", multi, "override"},
+		{"site", single, "override"},
+		{"site", multi, "override"},
+		{"unset", multi, "default"},
+	} {
+		var input appearanceHTTPRefusalRequest
+		if step.action == "site" {
+			settings, err := readSitePresentationSettingsFromDB()
+			if err != nil || settings.Version != current.SharedVersion {
+				t.Fatal("shared revision mismatch before save", err)
+			}
+			settings.Defaults[key] = step.site
+			input = sharedAppearanceHTTPInput(t, settings)
+		} else {
+			set, unset := map[string]any{}, []string{}
+			if step.action == "set" {
+				set[key] = single
+			} else {
+				unset = append(unset, key)
+			}
+			input = appearanceHTTPRefusalRequest{path: "/api/admin/dataset-appearance", handler: AdminDatasetAppearanceHandler, body: map[string]any{
+				"schema_version": 2, "dataset_uid": uid, "set": set, "unset": unset, "version": current.Version, "shared_version": current.SharedVersion,
+			}}
+		}
+		handler := input.handler
+		input.handler = func(w http.ResponseWriter, r *http.Request) {
+			r.Header.Set(store.AppearanceHeader, "card-heading-layout")
+			handler(w, r)
+		}
+		commitAppearanceHTTP(t, db, input)
+		next := readBack(step.site, step.source)
+		if (next.SharedVersion != current.SharedVersion) != (step.action == "site") ||
+			(next.Version != current.Version) != (step.action != "site") {
+			t.Fatalf("wrong revision changed after %s", step.action)
+		}
+		current = next
 	}
 }

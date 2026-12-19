@@ -15,6 +15,8 @@ import {
 import { createImageElement } from "./card_avatar_builder.js";
 import { CARD_IMAGE_RENDER_SLOTS } from "./card_image_render_options.js";
 import { endpoint_router } from "../../endpoints/endpoint_router.js";
+import { getTableSpec } from "../../state_stores/table_specs_reader.js";
+import { fetchColumnsInfo } from "../../general_tables/gt_1_row_crud/gt_1_1_row_create/row_api_fetcher.js";
 import { getTranslationForKey } from "../../lang/translation_handler.js";
 import { createImageMetadataEditor } from "./row_article_image_metadata_editor.js";
 import { showConfirmModal } from "../../../reusable_components/modal/confirm_modal_builder.js";
@@ -48,6 +50,7 @@ export function buildRowArticleImageGallery(parentTableName, parentRowId, childT
         Array.isArray(options.imageRows) ? options.imageRows : childTableData?.rows || [],
     );
     const childDataset = childTableData?.dataset || "";
+    const childTableUID = childTableData?.dataset_uid || getTableSpec(childDataset)?.table_uid;
     const childColumn = childTableData?.column || "";
     const canUpload = canUploadImageToChildDataset(childTableData)
         && (Object.prototype.hasOwnProperty.call(options, "canUpload")
@@ -93,7 +96,7 @@ export function buildRowArticleImageGallery(parentTableName, parentRowId, childT
     const imagesTable = childDataset;
     const fkColumn = childColumn;
 
-    const uploadImage = async (file) => {
+    const uploadImage = async (file, titleLanguages) => {
         if (!canUpload) {
             console.warn("image upload skipped because no child asset relation was resolved");
             return;
@@ -107,7 +110,11 @@ export function buildRowArticleImageGallery(parentTableName, parentRowId, childT
             payload.original_name = file.name;
             payload.mime_type = file.type || "";
             payload.size_bytes = file.size;
-            payload.title = file.name;
+            // The suggested label is the literal filename in every configured
+            // content language. Editors can replace each label independently.
+            payload.title = titleLanguages
+                ? Object.fromEntries(titleLanguages.map((code) => [code, file.name]))
+                : file.name;
         }
         formData.append("jsonPayload", JSON.stringify(payload));
         formData.append("file_child_0", file);
@@ -127,9 +134,18 @@ export function buildRowArticleImageGallery(parentTableName, parentRowId, childT
 
         container.classList.add("is-uploading");
         try {
+            let titleLanguages;
+            if (usesSharedAssetChildDataset(childTableData) && childTableData.types?.title?.is_multilingual) {
+                const columns = childTableUID ? await fetchColumnsInfo(childTableUID) : null;
+                const titleColumn = columns?.find((column) => column.column_name === "title");
+                titleLanguages = titleColumn?.multilingual_languages?.map((language) => language.language_code);
+                if (!titleColumn?.is_multilingual || !titleLanguages?.length) {
+                    throw new Error("Missing content languages for the image title.");
+                }
+            }
             for (const file of imageFiles) {
                 // Sequential uploads keep refresh/error handling predictable.
-                await uploadImage(file);
+                await uploadImage(file, titleLanguages);
             }
             await refreshGallery();
             showSuccessToast(
@@ -148,6 +164,7 @@ export function buildRowArticleImageGallery(parentTableName, parentRowId, childT
     const metadataEditor = canEditMetadata
         ? createImageMetadataEditor({
             childDataset,
+            tableUID: childTableUID,
             columnTypes: childTableData?.types || {},
             onRefresh: refreshGallery,
         })

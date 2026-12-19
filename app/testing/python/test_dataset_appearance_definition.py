@@ -28,7 +28,8 @@ def test_raw_definition_has_exactly_three_complete_places():
             assert field["place"] in inventories
             inventories[field["place"]].append(path)
     assert {place: sorted(paths) for place, paths in inventories.items()} == examples["places"]
-    assert [len(inventories[place]) for place in ("tab_only", "site_only", "site_default")] == [28, 8, 25]
+    assert [len(inventories[place]) for place in ("tab_only", "site_only", "site_default")] == [28, 8, 26]
+    assert "shared.card_heading_layout" in inventories["site_default"]
     for path, example in examples["aliases"].items():
         owner, key = path.split(".")
         alias = definition["aliases"][key]

@@ -5,7 +5,6 @@
 
 import { endpoint_router } from "../../endpoints/endpoint_router.js";
 import { getTranslationForKey } from "../../lang/translation_handler.js";
-import { getTableSpec } from "../../state_stores/table_specs_reader.js";
 import { fetchColumnsInfo } from "../../general_tables/gt_1_row_crud/gt_1_1_row_create/row_api_fetcher.js";
 import { buildMultilingualTextareaGroup } from "../../general_tables/gt_1_row_crud/gt_1_1_row_create/row_multilingual_input_builder.js";
 import {
@@ -14,7 +13,7 @@ import {
 } from "../../../reusable_components/notifications/toast_notification_printer.js";
 
 /** Builds the shared-asset image editor, reusing add-row metadata and language controls. */
-export function createImageMetadataEditor({ childDataset, columnTypes = {}, onRefresh }) {
+export function createImageMetadataEditor({ childDataset, tableUID, columnTypes = {}, onRefresh }) {
     const wrapper = document.createElement("div");
     wrapper.classList.add("big_card_image_editor_shell");
     wrapper.dataset.testid = "big-card-image-editor-shell";
@@ -139,7 +138,6 @@ export function createImageMetadataEditor({ childDataset, columnTypes = {}, onRe
     if (multilingualFields.length > 0) {
         // The add-row schema owns the active language list; related-row types
         // only identify which image fields need that same multilingual control.
-        const tableUID = getTableSpec(childDataset)?.table_uid;
         const columnsRequest = tableUID ? fetchColumnsInfo(tableUID) : Promise.resolve(null);
         columnsRequest.then((columns) => {
             for (const field of multilingualFields) {

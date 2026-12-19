@@ -333,3 +333,13 @@ Changing filters, language or access invalidates incompatible transfers. Intelli
 search retains its separate streaming lifecycle and does not request ordinary pages.
 The result count remains before the result list, including after article return and
 further page appends.
+
+## Source lists in Details
+
+Article and image-first Details turn plain text of up to 8,000 characters
+into a list only when every nonblank line is a valid HTTP(S) destination,
+a labelled destination or a Markdown link. A single line needs Markdown or
+a strong separator (·, •, |, – or —). A colon, a spaced hyphen or a bare URL
+alone keeps the ordinary field presentation. Lists show the domain alongside
+the link and print the destination. Result cards use the existing two-line
+preview. Editing always starts from the original field value.

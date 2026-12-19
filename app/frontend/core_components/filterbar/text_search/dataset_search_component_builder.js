@@ -5,6 +5,7 @@
 
 import {
     DATASET_PREFIX,
+    getAddressDatasetSearch,
     getParams,
     setParams,
     updateURL,
@@ -23,9 +24,9 @@ import {
     shouldRenderLocationCheckbox,
 } from "./dataset_search_state_reader.js";
 import {
-    getStoredGpsCoords,
     requestGpsPosition,
 } from "./dataset_search_location_handler.js";
+import { parseGpsCoordString } from "./dataset_search_location_handler_helpers.js";
 import { do_intelligent_search, getSearchGroupsForViewRebuild } from "./dataset_search_executor.js";
 import {
     clearCommittedDatasetSearch,
@@ -35,10 +36,10 @@ import {
 } from "./dataset_search_clearer.js";
 import { bindSearchClearButton, createSearchClearButton } from "./search_clear_button.js";
 import { bindDatasetSiteSearch } from "./dataset_site_search_binding.js";
-import {
-    BROWSER_DATA_CLEARED_EVENT, browserDataClearCount, TAB_ONLY_KEY_PREFIXES,
-} from "../../state_stores/browser_data_policy.js";
-import { readTabSessionValue, removeTabSessionValue, writeTabSessionValue } from "../../state_stores/tab_session_storage.js";
+import { getSessionGeneration, getVerifiedSessionIdentity, revalidateSessionIdentity,
+    subscribeToSessionGeneration, subscribeToVerifiedSessionIdentity } from "../../auth/session_generation_store.js";
+import { getSearchSessionRevision, readDatasetSearchTabState, subscribeToSearchSessionReset,
+    writeDatasetSearchTabState } from "./dataset_search_tab_state.js";
 import { isSiteSearchDataset } from "../../front_page/site_search_scope.js";
 
 export const DEFAULT_SEARCH_CLASSES = {
@@ -238,61 +239,90 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     leftColumn.appendChild(locationRow);
     wrapper.appendChild(leftColumn);
 
-    // K114: history, the unfinished search and location last only while the tab is open.
-    const STORAGE_KEY_HISTORY = `${TAB_ONLY_KEY_PREFIXES.searchHistory}${tableName}`;
-    const STORAGE_KEY_DRAFT = `${TAB_ONLY_KEY_PREFIXES.searchDraft}${tableName}`;
-    const STORAGE_KEY_LOCATION = `${TAB_ONLY_KEY_PREFIXES.searchLocationChoice}${tableName}`;
-    const STORAGE_KEY_GPS = `${TAB_ONLY_KEY_PREFIXES.searchLocation}${tableName}`;
-    let history = [];
-    let placeholderFadeTimer = 0;
-    let placeholderFadeElement = null;
-    try {
-        history = JSON.parse(readTabSessionValue(STORAGE_KEY_HISTORY)) || [];
-    } catch {
-        history = [];
-    }
-    const savedDraft = readTabSessionValue(STORAGE_KEY_DRAFT);
-    const urlParams = getParams(tableName);
-    if (urlParams.search !== undefined) {
-        globalSearchInput.value = urlParams.search;
-    } else if (savedDraft !== null) {
-        globalSearchInput.value = savedDraft;
-    } else if (history.length) {
-        globalSearchInput.value = history[history.length - 1];
-    }
-    const seededValue = datasetSearchState.initialize(
-        tableName,
-        globalSearchInput.value
-    );
-    globalSearchInput.value = seededValue;
-    if (
-        useLocationCheckbox &&
-        readTabSessionValue(STORAGE_KEY_LOCATION) !== null
-    ) {
-        useLocationCheckbox.checked =
-            readTabSessionValue(STORAGE_KEY_LOCATION) === "true";
-    }
-    const seededUseLocation = datasetSearchLocationState.initialize(
-        tableName,
-        useLocationCheckbox?.checked === true
-    );
-    if (useLocationCheckbox) {
-        useLocationCheckbox.checked = seededUseLocation;
-    }
+    let searchHistory = [];
     let historyIndex = null;
     let currentDraft = "";
-    // K114: after sign-out or an ended session the recalled searches are gone,
-    // so Arrow Up cannot write an earlier reader's term back as a draft.
-    addManagedListener(window, BROWSER_DATA_CLEARED_EVENT, () => {
-        history = [];
+    let searchViewer = null;
+    let placeholderFadeTimer = 0;
+    let placeholderFadeElement = null;
+    setSearchVerificationPending(true);
+
+    function setSearchVerificationPending(pending) {
+        globalSearchInput.disabled = pending;
+        globalSearchButton.disabled = pending;
+        useLocationCheckbox.disabled = pending;
+    }
+
+    function searchFieldValue({ draft, history }, addressSearch) {
+        if (addressSearch !== undefined) return addressSearch;
+        if (typeof draft === 'string') return draft;
+        return (Array.isArray(history) ? history.filter(term => typeof term === 'string').at(-1) : null) ?? '';
+    }
+
+    function showVerifiedSearch(viewerID) {
+        if (searchViewer === viewerID) return;
+        searchViewer = viewerID;
+        const saved = readDatasetSearchTabState(tableName);
+        const addressSearch = getAddressDatasetSearch(tableName);
+        globalSearchInput.value = datasetSearchState.initialize(tableName, searchFieldValue(saved, addressSearch));
+        useLocationCheckbox.checked = datasetSearchLocationState.initialize(tableName, saved.useLocation === true);
+        setSearchVerificationPending(false);
+        syncCommittedSearchControls();
+        // A metadata rebuild joins the search already owning the explicit URL query.
+        if (addressSearch && !getSearchGroupsForViewRebuild(tableName, { query: addressSearch })) {
+            const revision = getSearchSessionRevision();
+            const urlAtRestore = window.location.href;
+            queueMicrotask(() => {
+                if (revision === getSearchSessionRevision() && window.location.href === urlAtRestore
+                    && datasetSearchState.get(tableName) === addressSearch) {
+                    void commitSearch({ replaceUrl: true, explicitAddress: true });
+                }
+            });
+        }
+    }
+
+    function verifySearchViewer() {
+        const viewerID = getVerifiedSessionIdentity();
+        if (viewerID !== null) showVerifiedSearch(viewerID);
+        else void revalidateSessionIdentity({ requireIdentity: true }).catch(() => {
+            // A later focus or authentication event may retry verification.
+        });
+    }
+
+    function resetSearchControls() {
+        searchViewer = null;
+        searchHistory = [];
         historyIndex = null;
         currentDraft = "";
-        // The field's own text and the shared query it would submit are the
-        // earlier reader's too; neither the next edit nor Enter may save them.
+        setSearchVerificationPending(true);
         globalSearchInput.value = "";
-        datasetSearchState.set(tableName, "", componentId);
-        clearControl?.sync();
-    });
+        useLocationCheckbox.checked = false;
+        clearPlaceholderFade();
+        syncCommittedSearchControls();
+    }
+
+    listenerCleanups.push(subscribeToSearchSessionReset(resetSearchControls));
+    listenerCleanups.push(subscribeToVerifiedSessionIdentity(showVerifiedSearch));
+    listenerCleanups.push(subscribeToSessionGeneration(reason => {
+        if (['focus', 'resume', 'restore', 'login', 'session-invalidated', 'session-change'].includes(reason)) {
+            verifySearchViewer();
+        }
+    }));
+
+    async function withVerifiedViewer(run) {
+        if (destroyed) return;
+        const generation = getSessionGeneration();
+        const revision = getSearchSessionRevision();
+        const previousViewer = searchViewer;
+        if (getVerifiedSessionIdentity() === null) {
+            try { await revalidateSessionIdentity({ requireIdentity: true }); } catch { return; }
+        }
+        const viewerID = getVerifiedSessionIdentity();
+        if (destroyed || viewerID === null || generation !== getSessionGeneration()
+            || revision !== getSearchSessionRevision() || (previousViewer !== null && previousViewer !== viewerID)) return;
+        showVerifiedSearch(viewerID);
+        return run(revision, viewerID);
+    }
 
     function clearPlaceholderFade() {
         clearTimeout(placeholderFadeTimer);
@@ -319,21 +349,22 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         placeholderFadeTimer = setTimeout(clearPlaceholderFade, 340);
     }
 
-    async function ensureGpsIfNeeded() {
+    async function ensureGpsIfNeeded(revision, viewerID) {
         if (!useLocationCheckbox.checked) return null;
-        const cached = getStoredGpsCoords(STORAGE_KEY_GPS);
+        const cached = parseGpsCoordString(readDatasetSearchTabState(tableName).gps);
         if (cached) return cached;
-        const clearsBefore = browserDataClearCount();
+        const isCurrent = () => !destroyed && getSearchSessionRevision() === revision
+            && getVerifiedSessionIdentity() === viewerID && useLocationCheckbox.checked;
         try {
             const { lat, lon } = await requestGpsPosition();
-            // K114: an answer arriving after sign-out or an ended session is not written back.
-            if (destroyed || browserDataClearCount() !== clearsBefore) return null;
-            writeTabSessionValue(STORAGE_KEY_GPS, `${lat},${lon}`);
+            if (!isCurrent()) return null;
+            writeDatasetSearchTabState(tableName, { gps: `${lat},${lon}` });
             return { lat, lon };
         } catch (err) {
+            if (!isCurrent()) return null;
             console.warn("GPS-kysely epäonnistui:", err);
             useLocationCheckbox.checked = false;
-            writeTabSessionValue(STORAGE_KEY_LOCATION, "false");
+            writeDatasetSearchTabState(tableName, { useLocation: false, gps: null });
             datasetSearchLocationState.set(tableName, false, componentId);
             return null;
         }
@@ -344,7 +375,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
             if (sourceId === componentId) {
                 return;
             }
-            const nextValue = value ?? "";
+            const nextValue = searchViewer === null ? "" : value ?? "";
             if (globalSearchInput.value !== nextValue) {
                 if (globalSearchInput.value === "" && String(nextValue) !== "") {
                     animatePlaceholderFadeForSyncedValue();
@@ -360,9 +391,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
             if (!useLocationCheckbox || sourceId === componentId) {
                 return;
             }
-            if (useLocationCheckbox.checked !== checked) {
-                useLocationCheckbox.checked = checked;
-            }
+            useLocationCheckbox.checked = searchViewer !== null && checked;
         }
     );
 
@@ -373,27 +402,34 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         }
         if (isDatasetRowPath(window.location.pathname, DATASET_PREFIX, tableName)) {
             urlOptions.pathOverride = window.location.pathname;
-            urlOptions.state = history.state || {};
+            urlOptions.state = window.history.state || {};
         }
         return urlOptions;
     }
 
-    async function commitSearch(options = {}) {
-        if (destroyed || canReadDatasetFromRegistry(tableName) !== true) return;
+    function commitSearch(options = {}) {
+        return withVerifiedViewer((revision, viewerID) => runSearch(options, revision, viewerID));
+    }
+
+    async function runSearch(options, revision, viewerID) {
+        if (canReadDatasetFromRegistry(tableName) !== true) return;
         const query = datasetSearchState.get(tableName).trim();
         if (!query) return;
-        const useLocation = hasDatasetAiSearchPermission() && useLocationCheckbox
+        const useLocation = hasDatasetAiSearchPermission()
             ? datasetSearchLocationState.get(tableName)
             : false;
-        const clearsBefore = browserDataClearCount();
-        const gpsCoords = useLocation ? await ensureGpsIfNeeded() : null;
-        // K114: the reader's data was cleared while the location was awaited
-        // (sign-out or an ended session); this search no longer belongs to them.
-        if (destroyed || browserDataClearCount() !== clearsBefore) return;
-        if (history[history.length - 1] !== query) history.push(query);
-        writeTabSessionValue(STORAGE_KEY_HISTORY, JSON.stringify(history.slice(-50)));
-        removeTabSessionValue(STORAGE_KEY_DRAFT);
-        historyIndex = null;
+        const draftAtSubmit = readDatasetSearchTabState(tableName).draft;
+        const gpsCoords = useLocation ? await ensureGpsIfNeeded(revision, viewerID) : null;
+        if (destroyed || getSearchSessionRevision() !== revision || getVerifiedSessionIdentity() !== viewerID) return;
+        if (!options.explicitAddress) {
+            const saved = readDatasetSearchTabState(tableName);
+            searchHistory = saved.history ?? [];
+            if (!Array.isArray(searchHistory)) searchHistory = [];
+            if (searchHistory.at(-1) !== query) searchHistory = [...searchHistory, query].slice(-50);
+            writeDatasetSearchTabState(tableName, { history: searchHistory,
+                ...(saved.draft === draftAtSubmit ? { draft: null } : {}) });
+            historyIndex = null;
+        }
 
         const params = getParams(tableName);
         params.search = query;
@@ -422,13 +458,15 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     }
 
     function handleInput() {
-        if (destroyed) return;
-        datasetSearchState.set(
-            tableName,
-            globalSearchInput.value,
-            componentId
-        );
-        writeTabSessionValue(STORAGE_KEY_DRAFT, globalSearchInput.value);
+        const value = globalSearchInput.value;
+        if (getVerifiedSessionIdentity() === null) globalSearchInput.value = '';
+        void withVerifiedViewer(() => syncSearchInput(value));
+    }
+
+    function syncSearchInput(value) {
+        globalSearchInput.value = value;
+        datasetSearchState.set(tableName, value, componentId);
+        writeDatasetSearchTabState(tableName, { draft: value });
         // Erasing the whole field expresses the same intent as the clear
         // button: the dataset returns to its ordinary results immediately,
         // instead of leaving the previous search's rows on screen.
@@ -442,27 +480,25 @@ export function createDatasetSearchComponent(tableName, options = {}) {
     addManagedListener(globalSearchInput, "input", handleInput);
 
     if (useLocationCheckbox) {
-        addManagedListener(useLocationCheckbox, "change", async () => {
+        addManagedListener(useLocationCheckbox, "change", () => {
             const nextChecked = useLocationCheckbox.checked;
-            writeTabSessionValue(STORAGE_KEY_LOCATION, nextChecked);
-            datasetSearchLocationState.set(tableName, nextChecked, componentId);
-            if (nextChecked) {
-                await ensureGpsIfNeeded();
-            }
+            if (getVerifiedSessionIdentity() === null) useLocationCheckbox.checked = false;
+            void withVerifiedViewer((revision, viewerID) => {
+                useLocationCheckbox.checked = nextChecked;
+                datasetSearchLocationState.set(tableName, nextChecked, componentId);
+                writeDatasetSearchTabState(tableName, { useLocation: nextChecked, ...(nextChecked ? {} : { gps: null }) });
+                if (nextChecked) return ensureGpsIfNeeded(revision, viewerID);
+            });
         });
     }
 
     function handleQueryParamSync(e) {
-        if (destroyed) return;
+        if (destroyed || searchViewer === null || getVerifiedSessionIdentity() !== searchViewer) return;
         if (e.detail.dataset !== tableName) return;
-        const params = getParams(tableName);
-        const newVal = params.search || "";
+        const addressSearch = getAddressDatasetSearch(tableName);
+        const saved = readDatasetSearchTabState(tableName);
+        const newVal = searchFieldValue(saved, addressSearch);
         datasetSearchState.set(tableName, newVal, "query-param-sync");
-        if (newVal === "") {
-            removeTabSessionValue(STORAGE_KEY_DRAFT);
-        } else {
-            writeTabSessionValue(STORAGE_KEY_DRAFT, newVal);
-        }
         syncCommittedSearchControls();
     }
     addManagedListener(window, "dataset-query-params-changed", handleQueryParamSync);
@@ -476,7 +512,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         }
     );
 
-    addManagedListener(globalSearchButton, "click", commitSearch);
+    addManagedListener(globalSearchButton, "click", () => commitSearch());
     // Clearing empties the field through an input event: handleInput above then
     // drops a committed search, exactly as erasing the text by hand does.
     clearControl = bindSearchClearButton(clearSearchButton, globalSearchInput, {
@@ -500,24 +536,29 @@ export function createDatasetSearchComponent(tableName, options = {}) {
         if (e.key === "Enter") commitSearch();
     });
     addManagedListener(globalSearchInput, "keydown", (e) => {
+        if (searchViewer === null || getVerifiedSessionIdentity() !== searchViewer) return;
         if (e.key === "ArrowUp") {
-            if (!history.length) return;
+            if (historyIndex === null) {
+                const { history } = readDatasetSearchTabState(tableName);
+                searchHistory = Array.isArray(history) ? history.filter(term => typeof term === 'string').slice(-50) : [];
+            }
+            if (!searchHistory.length) return;
             if (historyIndex === null) {
                 currentDraft = globalSearchInput.value;
-                historyIndex = history.length - 1;
+                historyIndex = searchHistory.length - 1;
             } else if (historyIndex > 0) {
                 historyIndex -= 1;
             }
-            globalSearchInput.value = history[historyIndex];
+            globalSearchInput.value = searchHistory[historyIndex];
             globalSearchInput.dispatchEvent(
                 new Event("input", { bubbles: true })
             );
             e.preventDefault();
         } else if (e.key === "ArrowDown") {
             if (historyIndex === null) return;
-            if (historyIndex < history.length - 1) {
+            if (historyIndex < searchHistory.length - 1) {
                 historyIndex += 1;
-                globalSearchInput.value = history[historyIndex];
+                globalSearchInput.value = searchHistory[historyIndex];
             } else {
                 historyIndex = null;
                 globalSearchInput.value = currentDraft;
@@ -528,15 +569,7 @@ export function createDatasetSearchComponent(tableName, options = {}) {
             e.preventDefault();
         }
     });
-    // A metadata rebuild joins the search already owning this query/selection;
-    // restoring it again would replace its options and fetch the listing twice.
-    if (urlParams.search && !getSearchGroupsForViewRebuild(tableName, { query: urlParams.search })) {
-        const scheduleMicrotask =
-            typeof globalThis.queueMicrotask === "function"
-                ? globalThis.queueMicrotask.bind(globalThis)
-                : (cb) => Promise.resolve().then(cb);
-        scheduleMicrotask(() => commitSearch({ replaceUrl: true }));
-    }
+    verifySearchViewer();
     syncCommittedSearchControls();
 
     let component = null;

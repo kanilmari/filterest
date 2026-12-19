@@ -49,6 +49,7 @@
       "shared.article_view_task_progress_initial_open",
       "shared.card_description_lines",
       "shared.card_detail_columns",
+      "shared.card_heading_layout",
       "shared.card_image_presentation",
       "shared.card_image_width",
       "shared.card_show_all_fields",
@@ -80,6 +81,9 @@
   },
   "derived": ["shared.image_blur"],
   "cases": [
+    {"name": "multi-line site heading", "target": "defaults", "valid": true, "set": {"shared.card_heading_layout": "beside_image_multi_line"}},
+    {"name": "single-line tab override", "target": "overrides", "valid": true, "set": {"shared.card_heading_layout": "full_width_single_line"}},
+    {"name": "invalid heading", "target": "overrides", "valid": false, "set": {"shared.card_heading_layout": "auto"}},
     {"name": "all canonical row presentation keys", "target": "defaults", "valid": true, "set": {"shared.row_article_default_presentation": "image_first_view"}},
     {"name": "page-sized row opens", "target": "overrides", "valid": true, "set": {"shared.row_article_default_presentation": "image_first_page_view"}},
     {"name": "explicit classic overrides site Page", "target": "overrides", "valid": true, "set": {"shared.row_article_default_presentation": "article_view"}},

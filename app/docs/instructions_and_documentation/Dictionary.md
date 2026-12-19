@@ -4,6 +4,8 @@
 <!-- Exists so terminology has one public authority without a private repository. -->
 # Filterest Dictionary
 
+- **Card heading layout** — The site default or dataset override for displaying a result title across one line or in up to five lines beside or above the image.
+
 This is the shared English vocabulary for Filterest. Read the
 [Developer Guide](DEV_GUIDE.md) for implementation rules and the
 [Constitution](../constitution/constitution.md) for product principles.

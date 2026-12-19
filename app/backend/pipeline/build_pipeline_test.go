@@ -355,6 +355,7 @@ func TestApplyDevOverridesInDev(t *testing.T) {
 // The start log lists every route's stages, and error_handling is one of them;
 // at error level that made each of some 240 ordinary lines look like a failure.
 func TestLogPipelineIsDebugDetailNotAnError(t *testing.T) {
+	t.Setenv("LOG_FORMAT", "text")
 	ctx := pipeline.RouteContext{HandlerName: "router.ListTablesHandler"}
 	capture := func(level string) string {
 		t.Setenv("LOG_LEVEL", level)

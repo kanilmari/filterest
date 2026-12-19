@@ -5,6 +5,7 @@
 
 const IS_DEV_MODE = document.querySelector('meta[name="app-env"]')?.content === 'dev';
 
+import { appendHttpLinkList } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
 import { endpoint_router } from '../../endpoints/endpoint_router.js';
 import { isServiceUnavailableError } from '../../pipeline/api_pipeline_helpers.js';
 import { renderAllowedHtml, containsAllowedHtml, containsHeadingMarkup } from '../../../reusable_components/dom_container_builder.js';
@@ -121,6 +122,7 @@ export function createKeyValueElement(
 }
 // Both configured and inferred headings keep inline formatting through edit, cancel and save.
 export function appendCardFieldText(field, text) {
+    if (field.dataset.httpLinkList === 'block' && appendHttpLinkList(field, text, 'block')) return;
     const inlineOnly = field.matches('.header_value, .big_card_header_value');
     if (inlineOnly ? containsHeadingMarkup(text) : containsAllowedHtml(text)) {
         field.appendChild(renderAllowedHtml(text, { inlineOnly }));
@@ -561,7 +563,7 @@ export function enableEditing(container, table_name, dataTypes) {
             numberInput.value = originalText || '';
             fieldElem.appendChild(numberInput);
 
-        } else if (inputType === 'textarea') {
+        } else if (inputType === 'textarea' || (fieldElem.dataset.httpLinkList && /[\r\n]/u.test(originalText))) {
             const textarea = document.createElement('textarea');
             textarea.value = originalText;
             textarea.style.width = '100%';

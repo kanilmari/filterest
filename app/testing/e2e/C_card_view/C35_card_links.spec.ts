@@ -5,8 +5,13 @@
 // Connects a disposable visitor-readable dataset, the card list, the server's article address check and new tabs.
 // Reads the site's browsing policy without changing it, and removes its dataset whether the case passes or fails.
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { postJsonWithCsrf } from '../helpers/image-first-article';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
+import { solidPng } from '../helpers/solid-png';
 import { login, loadCredentials } from '../helpers/auth';
-import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest } from '../helpers/temp-dataset';
+import { saveCardVisibilityWithFreshRevisions } from '../helpers/appearance-revisions';
+import { closeActiveFilterbarIfOpen } from '../helpers/filterbar';
+import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest, openTempDataset, openTempDatasetRowArticle } from '../helpers/temp-dataset';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -104,4 +109,141 @@ test('a visitor\'s card titles and show-more links are real links to the article
       await owner.close();
     }
   }
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test('Finnish source lists in cards and article details, ' + theme, async ({ page, context }, info) => {
+    test.setTimeout(150_000);
+    await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light', reducedMotion: 'reduce' });
+    await context.route(url => url.pathname === '/api/user-visual-preference', route =>
+      route.fulfill({ json: { configured: true, revision: 1, theme_mode: theme } }));
+    await context.addInitScript(value => {
+      localStorage.setItem('theme', value);
+      localStorage.setItem('chosen_language', 'fi');
+    }, theme);
+    await login(page, loadCredentials());
+    const dataset = buildTempDatasetName('e2e_card_sources');
+    const raw = 'Saariston linnusto · https://www.example.org/linnut?vuosi=2026\n'
+      + '[Havaintopaikat](https://kartta.example.com/rannikko)\nVesinäytteet — https://example.net/vesi';
+    await createTempDataset(page, { datasetName: dataset, columns: { id: 'SERIAL', e2e_title: 'TEXT', e2e_sources: 'TEXT' },
+      seedRows: [{ e2e_title: 'Kevät saaristossa', e2e_sources: raw }] });
+    try {
+      const enabled = await postJsonWithCsrf(page, '/api/asset-linking/images/enable', {
+        parent_table: dataset, max_file_size_mb: 10,
+      });
+      expect(enabled.status, enabled.body).toBe(201);
+      await saveCardVisibilityWithFreshRevisions(page.request, dataset, current => ({
+        columns: current.columns.map(column => {
+          if (column.column_name === 'e2e_title') return { ...column, card_element: 'header', show_value_on_card: true };
+          if (column.column_name === 'e2e_sources') return { ...column, card_element: 'details', show_value_on_card: true };
+          return column;
+        }),
+      }));
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 980 });
+        await openTempDataset(page, dataset, 'card');
+        await closeActiveFilterbarIfOpen(page);
+        const menu = page.locator('[data-navbar-menu-button="true"][aria-expanded="true"]:visible').first();
+        if (width === 390 && await menu.isVisible()) await menu.click();
+        await expect(page.locator('html')).toHaveAttribute('lang', 'fi');
+        await expect(page.locator('body')).toHaveClass(new RegExp(theme + '-mode'));
+        const compact = page.locator('#' + dataset + '_card_view_container .http-link-list--compact').first();
+        await expect(compact.getByRole('link')).toHaveCount(3);
+        await expect(compact.locator('.http-link-list__host')).toHaveCount(0);
+        await compact.scrollIntoViewIfNeeded();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        const lines = await compact.evaluate(el => {
+          const field = el.parentElement!;
+          return field.clientHeight / parseFloat(getComputedStyle(field).lineHeight);
+        });
+        expect(lines).toBeGreaterThan(0);
+        console.log('Compact preview', theme, width, lines);
+        await expect(compact.locator('li + li').first()).toHaveCSS('display', 'inline');
+        expect(lines).toBeLessThanOrEqual(2.05);
+        await page.screenshot({ animations: 'disabled', path: info.outputPath('card-' + width + '-' + theme + '.png') });
+        await openTempDatasetRowArticle(page, dataset, 1);
+        await closeActiveFilterbarIfOpen(page);
+        const section = page.getByTestId('big-card-container').locator('.row_article_details_section:visible');
+        const toggle = section.locator('.row_article_disclosure_header');
+        if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+        const field = section.locator('.big_card_detail_value[data-column="e2e_sources"]');
+        await expect(field).toHaveAttribute('data-raw-value', raw);
+        await expect(field.getByRole('listitem')).toHaveCount(3);
+        await expect(field.locator('.http-link-list__host')).toHaveText(['example.org', 'kartta.example.com', 'example.net']);
+        const links = field.getByRole('link');
+        await links.first().focus();
+        await page.keyboard.press('Tab');
+        await expect(links.nth(1)).toBeFocused();
+        await expect(links.nth(1)).toHaveCSS('outline-style', 'solid');
+        await page.screenshot({ animations: 'disabled', path: info.outputPath('article-' + width + '-' + theme + '.png') });
+      }
+      await openArticleDisclosure(page, 'images');
+      await page.locator('.big_card_image_gallery input[type="file"]').first().setInputFiles({
+        name: 'island.png', mimeType: 'image/png', buffer: solidPng(320, 180),
+      });
+      await expect(page.locator('[data-testid^="big-card-image-thumb-"]').first()).toBeVisible({ timeout: 15_000 });
+      await page.goto('/' + dataset + '/1?view=image_first_view&lang=fi');
+      const imageDetails = page.getByTestId('image-first-view').locator('.row_article_details_section');
+      await expect(imageDetails).toBeAttached({ timeout: 15_000 });
+      const header = imageDetails.locator('.row_article_disclosure_header');
+      if (await header.getAttribute('aria-expanded') === 'false') await header.click();
+      await expect(imageDetails.locator('.http-link-list__host')).toHaveText(['example.org', 'kartta.example.com', 'example.net']);
+      await imageDetails.locator('.http-link-list').scrollIntoViewIfNeeded();
+      await page.screenshot({ animations: 'disabled', path: info.outputPath('image-first-390-' + theme + '.png') });
+    } finally { await cleanupDatasetViaRequest(page.request, dataset); }
+  });
+}
+
+test('Tab skips clipped sources in a two-line card preview', async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, loadCredentials());
+  const dataset = buildTempDatasetName('e2e_card_tab');
+  const raw = Array.from({ length: 18 }, (_, i) =>
+    'Saariston havaintoasema ' + (i + 1) + ' · https://example.org/' + i).join('\n');
+  await createTempDataset(page, { datasetName: dataset, columns: { id: 'SERIAL', e2e_sources: 'TEXT' },
+    seedRows: [{ e2e_sources: raw }] });
+  try {
+    await saveCardVisibilityWithFreshRevisions(page.request, dataset, current => ({
+      columns: current.columns.map(column => column.column_name === 'e2e_sources'
+        ? { ...column, card_element: 'details', show_value_on_card: true } : column),
+    }));
+    const failures: string[] = [];
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 980 });
+      await openTempDataset(page, dataset, 'card');
+      await closeActiveFilterbarIfOpen(page);
+      const menu = page.locator('[data-navbar-menu-button="true"][aria-expanded="true"]:visible').first();
+      if (width === 390 && await menu.isVisible()) await menu.click();
+      const list = page.locator('#' + dataset + '_card_view_container .http-link-list--compact').first();
+      await expect(list.locator('a')).toHaveCount(18);
+      await list.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const height = await list.evaluate(el => {
+        const field = el.parentElement!;
+        return field.clientHeight / parseFloat(getComputedStyle(field).lineHeight);
+      });
+      expect(height).toBeCloseTo(2, 1);
+      const links = list.locator('a');
+      await links.first().focus();
+      let visited = 0;
+      for (; visited <= 18; visited++) {
+        const result = await list.evaluate(el => {
+          const active = document.activeElement;
+          if (!active || !el.contains(active)) return 'outside';
+          const box = el.parentElement!.getBoundingClientRect();
+          return Array.from(active.getClientRects()).every(rect =>
+            rect.top >= box.top - 1 && rect.bottom <= box.bottom + 1
+            && rect.left >= box.left - 1 && rect.right <= box.right + 1)
+            && el.parentElement!.scrollTop === 0 ? 'visible' : 'clipped';
+        });
+        if (result === 'outside') break;
+        if (result === 'clipped') failures.push(width + 'px link ' + (visited + 1));
+        await page.keyboard.press('Tab');
+      }
+      console.log('Card Tab', width, { height, visited, failures });
+      expect(visited).toBeGreaterThan(0);
+      expect(visited).toBeLessThanOrEqual(18);
+    }
+    expect(failures).toEqual([]);
+  } finally { await cleanupDatasetViaRequest(page.request, dataset); }
 });

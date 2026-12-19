@@ -11,8 +11,9 @@ import {
     frontPageButton, frontPageField, frontPageLabel, frontPageSection, frontPageStatus,
 } from './front_page_settings_controls.js';
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const VIDEO_MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MEBIBYTE = 1024 * 1024;
+const MAX_FILE_BYTES = 10 * MEBIBYTE;
+const VIDEO_MAX_FILE_BYTES = 50 * MEBIBYTE;
 const MEDIA_EXTENSIONS = { 'image/png': /\.png$/i, 'image/jpeg': /\.jpe?g$/i, 'image/webp': /\.webp$/i,
     'video/mp4': /\.mp4$/i, 'video/webm': /\.webm$/i };
 
@@ -24,6 +25,10 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
     const fileInput = Object.assign(document.createElement('input'), {
         type: 'file', accept: '.png,.jpg,.jpeg,.webp,.mp4,.webm,image/png,image/jpeg,image/webp,video/mp4,video/webm',
     });
+    const fileFeedback = frontPageStatus('background-file-feedback');
+    fileFeedback.id = 'front-page-background-file-feedback';
+    fileFeedback.classList.add('front-page-settings-file-feedback');
+    fileInput.setAttribute('aria-describedby', fileFeedback.id);
     const webButton = frontPageButton('pick_image_from_web', 'background-web');
     const preview = document.createElement('img');
     preview.className = 'front-page-settings-background-preview';
@@ -48,11 +53,13 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
     const saveButton = frontPageButton('save', 'background-save', true);
     const status = frontPageStatus('background-status');
     element.append(help, errorMessage, frontPageField('front_page_upload_background', fileInput, 'background-file'),
-        webButton, filename, preview, videoPreview, focalFields, removeButton, saveButton, status);
+        fileFeedback, webButton, filename, preview, videoPreview, focalFields, removeButton, saveButton, status);
 
     let stored = null;
     let backgroundError = false;
     let selectedFile = null;
+    let rejectedFile = null;
+    let uploadFailed = false;
     let previewUrl = '';
     let removing = false;
     let disposed = false;
@@ -71,11 +78,15 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
         ));
     }
 
+    function canSave() {
+        return !rejectedFile && dirty();
+    }
+
     function update() {
         const hasImage = !removing && Boolean(selectedFile || stored);
         focalX.disabled = focalY.disabled = !hasImage;
         removeButton.disabled = removing || !(selectedFile || stored || backgroundError);
-        saveButton.disabled = !dirty();
+        saveButton.disabled = !canSave();
         const match = stored?.storage_key?.match(/^site_media\/front_page\/original\/([^/]+)$/);
         const isVideo = (selectedFile?.type || stored?.mime_type || '').startsWith('video/');
         const source = previewUrl || (isEnabled() && match
@@ -100,10 +111,29 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
         onChange();
     }
 
+    function refreshFileFeedback() {
+        fileFeedback.textContent = uploadFailed ? getTranslationForKey('front_page_background_save_failed') : '';
+        if (!rejectedFile) {
+            fileInput.removeAttribute('aria-invalid');
+            return;
+        }
+        const { key, bytes, limit } = rejectedFile;
+        const locale = document.documentElement.lang || getLanguageWithBrowserFallback();
+        const number = new Intl.NumberFormat(locale);
+        const limitLabel = value => `${number.format(value / MEBIBYTE)} MiB`;
+        const size = bytes < MEBIBYTE ? `${number.format(bytes)} B` :
+            `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(bytes / MEBIBYTE)} MiB (${number.format(bytes)} B)`;
+        const values = { size, limit: limitLabel(limit), imageLimit: limitLabel(MAX_FILE_BYTES), videoLimit: limitLabel(VIDEO_MAX_FILE_BYTES) };
+        fileFeedback.textContent = getTranslationForKey(key).replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
+        fileInput.setAttribute('aria-invalid', 'true');
+    }
+
     function setSnapshot(background, error = '') {
         stored = background || null;
         backgroundError = Boolean(error);
         selectedFile = null;
+        rejectedFile = null;
+        uploadFailed = false;
         removing = false;
         revokePreview();
         fileInput.value = '';
@@ -112,18 +142,31 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
         storedFocalX = focalX.value;
         storedFocalY = focalY.value;
         [focalX, focalY].forEach(input => input.removeAttribute('aria-invalid'));
+        refreshFileFeedback();
         update();
     }
 
     function selectFile(file) {
         if (disposed || !file) return;
+        uploadFailed = false;
         const limit = file.type.startsWith('video/') ? VIDEO_MAX_FILE_BYTES : MAX_FILE_BYTES;
-        if (!MEDIA_EXTENSIONS[file.type]?.test(file.name)
-            || file.size === 0 || file.size >= limit) {
-            report('front_page_background_invalid');
+        let rejection = '';
+        if (!MEDIA_EXTENSIONS[file.type]?.test(file.name)) rejection = 'front_page_background_file_type';
+        else if (file.size === 0) rejection = 'front_page_background_file_empty';
+        else if (file.size >= limit) rejection = 'front_page_background_file_too_large';
+
+        if (rejection) {
+            rejectedFile = { key: rejection, bytes: file.size, limit };
+            selectedFile = null;
+            removing = false;
+            revokePreview();
             fileInput.value = '';
+            refreshFileFeedback();
+            update();
             return;
         }
+        rejectedFile = null;
+        refreshFileFeedback();
         revokePreview();
         selectedFile = file;
         previewUrl = URL.createObjectURL(file);
@@ -146,6 +189,9 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
     [focalX, focalY].forEach(input => input.addEventListener('input', update));
     removeButton.addEventListener('click', () => {
         selectedFile = null;
+        rejectedFile = null;
+        uploadFailed = false;
+        refreshFileFeedback();
         revokePreview();
         fileInput.value = '';
         removing = Boolean(stored || backgroundError);
@@ -156,7 +202,7 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
     });
 
     return {
-        element, saveButton, dirty, setSnapshot, update,
+        element, saveButton, dirty, canSave, setSnapshot, update, refreshFileFeedback,
         validate() {
             if (removing || !dirty()) return true;
             const valid = [focalX, focalY].map(input => {
@@ -171,15 +217,26 @@ export function createFrontPageBackgroundControl({ onChange, report, isEnabled }
             return false;
         },
         async save(signal) {
+            uploadFailed = false;
+            refreshFileFeedback();
             const body = new FormData();
             if (selectedFile) body.append('background_image', selectedFile);
             body.append('focal_x', String(focalX.valueAsNumber / 100));
             body.append('focal_y', String(focalY.valueAsNumber / 100));
-            const response = await endpoint_router('adminFrontPageBackground', {
-                method: removing ? 'DELETE' : 'POST',
-                ...(removing ? {} : { body_data: body }),
-                suppressErrorToast: true, signal,
-            });
+            let response;
+            try {
+                response = await endpoint_router('adminFrontPageBackground', {
+                    method: removing ? 'DELETE' : 'POST',
+                    ...(removing ? {} : { body_data: body }),
+                    suppressErrorToast: true, signal,
+                });
+            } catch (error) {
+                if (!disposed) {
+                    uploadFailed = true;
+                    refreshFileFeedback();
+                }
+                throw error;
+            }
             if (!disposed) {
                 setSnapshot(response.background);
                 frontPageLabel(status, 'settings_saved');

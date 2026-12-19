@@ -338,7 +338,7 @@ export function createDatasetAppearanceState() {
         configurations.clear();
         const shared = site.config.shared;
         setPublicAppearanceAttributes({ cardShowAllFields: String(shared.card_show_all_fields),
-            cardStyleVariant: shared.card_style_variant, cardDetailColumns: String(shared.card_detail_columns),
+            cardHeadingLayout: shared.card_heading_layout, cardStyleVariant: shared.card_style_variant, cardDetailColumns: String(shared.card_detail_columns),
             cardImagePresentation: shared.card_image_presentation, labelValueLayout: shared.label_value_layout });
         for (const name of surfaces.keys()) queuePaint(name);
         // Standalone adapters have no dataset identity (for example a Home block).

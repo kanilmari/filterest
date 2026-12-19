@@ -304,6 +304,7 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
         addRow(range, control.key, parent, Boolean(control.shared)); return range;
     });
     const controls = [
+        [buildCardStyleControl(copy, value => change('card_heading_layout', value), true), 'card_heading_layout', cardScope],
         [buildCardStyleControl(copy, value => change('card_style_variant', value)), 'card_style_variant', cardScope],
         [buildCardImagePresentationControl(copy, value => change('card_image_presentation', value)), 'card_image_presentation', cardScope],
         [buildCardFieldsControl(copy, value => change('card_show_all_fields', value)), 'card_show_all_fields', cardScope],

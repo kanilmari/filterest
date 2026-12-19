@@ -149,6 +149,16 @@
     overflow-wrap: anywhere;
 }
 
+.front-page-settings-file-feedback:empty {
+    min-height: 0;
+    margin-block-start: -0.75rem;
+}
+
+.front-page-settings-file-feedback:not(:empty) {
+    padding: 0.6rem 0.75rem;
+    border-inline-start: 3px solid var(--warning_color, var(--border_color));
+}
+
 .front-page-settings-focal-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

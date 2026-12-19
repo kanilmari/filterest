@@ -11,7 +11,8 @@ const loadPatterns = new Map([
 // Work only on complete natural-language tokens. Addresses, identifiers, numbers,
 // paths and words with authored soft hyphens pass through, including plain-text URLs.
 const wordToken = /^([("'“‘«]*)(\p{L}[\p{L}\p{M}]{4,127})([.,!?;:)"'”’»…]*)$/u;
-const excluded = 'a, code, pre, kbd, samp, button, input, select, textarea, script, style, [contenteditable], [role="textbox"], .reading-no-hyphenate';
+// A card title is a reading surface even when the entire title opens a row.
+const excluded = 'a:not(.card_header[data-multiline]), code, pre, kbd, samp, button, input, select, textarea, script, style, [contenteditable], [role="textbox"], .reading-no-hyphenate';
 const eligible = 'h1,h2,h3,h4,h5,h6,p,li,blockquote,th,td,.reading-hyphenate,[data-reading-language],[data-article-heading-language]';
 const languageOwner = '[lang],[data-reading-language],[data-article-heading-language]';
 const limitOwner = '[data-reading-limit]';

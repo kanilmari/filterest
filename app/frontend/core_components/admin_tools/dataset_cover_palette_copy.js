@@ -7,6 +7,7 @@
 
 export const DATASET_COVER_PALETTE_COPY = Object.freeze({
     en: Object.freeze({
+        cardHeading: 'Card heading', headingSingle: 'Full width, one line', headingMulti: 'Up to five lines', cardHeadingHint: 'Beside the image on wide cards, above it on narrow cards.',
         button: 'Open appearance palette', title: 'Appearance settings', close: 'Close appearance settings',
         notice: 'Changes preview immediately in the selected scope. Save stores that scope; Reset restores its saved values.',
         scope: 'Settings apply to', thisTab: 'This tab', allDatasets: 'All datasets',
@@ -54,6 +55,7 @@ export const DATASET_COVER_PALETTE_COPY = Object.freeze({
         activeTabGlowBlur: 'Active tab glow blur', brandColor: 'Site brand colour',
     }),
     fi: Object.freeze({
+        cardHeading: 'Kortin otsikko', headingSingle: 'Koko leveys, yksi rivi', headingMulti: 'Enintään viisi riviä', cardHeadingHint: 'Leveällä kortilla kuvan vieressä, kapealla sen yllä.',
         button: 'Avaa ulkoasun paletti', title: 'Ulkoasun asetukset', close: 'Sulje ulkoasun asetukset',
         notice: 'Muutokset näkyvät heti valitussa laajuudessa. Tallenna tallentaa sen asetukset; Palauta palauttaa sen tallennetut arvot.',
         scope: 'Asetusten laajuus', thisTab: 'Tämä välilehti', allDatasets: 'Kaikki aineistot',
@@ -104,12 +106,14 @@ export const DATASET_COVER_PALETTE_COPY = Object.freeze({
     // Chinese (ch) and Cantonese (yue) are still partial: the keys below are
     // translated and every other label falls back to the English dictionary.
     ch: Object.freeze({
+        cardHeading: '卡片标题', headingSingle: '全宽单行', headingMulti: '最多五行', cardHeadingHint: '宽卡片在图片旁，窄卡片在图片上方。',
         articleImages: '文章', rowOpening: '行打开方式', inherited: '网站默认设置', useSiteDefault: '使用网站默认设置',
         datasetHeader: '数据集标题区',
         filterbarContentTopSpace: '标题图标上方的留白',
         filterbarContentTopSpaceHint: '数据集标签页与标题图标之间的留白，适用于所有数据集。',
     }),
     yue: Object.freeze({
+        cardHeading: '卡片標題', headingSingle: '全寬單行', headingMulti: '最多五行', cardHeadingHint: '闊卡片喺圖片旁邊，窄卡片喺圖片上面。',
         articleImages: '文章', rowOpening: '資料列開啟方式', inherited: '網站預設', useSiteDefault: '使用網站預設',
         datasetHeader: '資料集標題區',
         filterbarContentTopSpace: '標題圖示上面嘅留白',

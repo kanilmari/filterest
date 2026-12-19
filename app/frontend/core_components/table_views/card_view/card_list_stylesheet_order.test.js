@@ -22,6 +22,7 @@ describe("card-list stylesheet order", () => {
         for (const fileName of CARD_LIST_STYLESHEETS) {
             expect(lines.filter(line => line.includes(`card_view/${fileName}"`)), fileName).toHaveLength(1);
         }
+        expect(IMPORTS.indexOf('card_heading_fit.css')).toBeGreaterThan(IMPORTS.indexOf('mobile_friendliness.css'));
         expect(IMPORTS).toContain(expected);
     });
 });

@@ -5,6 +5,7 @@
 // detail field is described the same way whichever renderer draws it.
 // Exists so database-held legacy SVG can never enter the DOM rendering path.
 
+import { appendHttpLinkList } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
 import { bindRowOpeningHref } from "./default_row_affordance.js";
 import { applyLabelValueLayout } from "../label_value_layout_adapter.js";
 import { printEmptyValue } from "../../../reusable_components/key_value_container/empty_value_printer.js";
@@ -137,6 +138,7 @@ function createSingleLineCardDetailValue(detailEntry) {
     valueContainer.title = detailEntry?.titleValue || displayValue;
 
     const explicitHref = String(detailEntry?.href || "").trim();
+    if (!explicitHref && appendHttpLinkList(valueContainer, displayValue, 'compact')) return valueContainer;
     const href = explicitHref || (
         detailEntry?.isLink === true
             ? resolveSafeExternalHttpUrl(detailEntry?.rawValue)

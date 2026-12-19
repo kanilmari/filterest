@@ -40,6 +40,7 @@ type DatasetCoverSharedValues struct {
 	ArticleImageCaptionPosition   string  `json:"article_image_caption_position"`
 	CardDetailColumns             int     `json:"card_detail_columns"`
 	CardDescriptionLines          int     `json:"card_description_lines"`
+	CardHeadingLayout             string  `json:"card_heading_layout,omitempty"`
 	CardStyleVariant              string  `json:"card_style_variant"`
 	LabelValueLayout              string  `json:"label_value_layout"`
 	CardShowAllFields             bool    `json:"card_show_all_fields"`

@@ -19,6 +19,7 @@ import { DATASET_REDIRECT_NOTICE_TRANSLATION_FALLBACKS } from '../navigation/dat
 import { MAINTENANCE_ACTION_TRANSLATION_FALLBACKS } from '../admin_tools/maintenance_action_copy.js';
 import { HOME_SEARCH_TRANSLATION_FALLBACKS } from '../front_page/front_page_search_copy.js';
 import { FRONT_PAGE_SHARE_IMAGE_TRANSLATION_FALLBACKS } from '../admin_tools/front_page_share_image_copy.js';
+import { FRONT_PAGE_BACKGROUND_FEEDBACK_COPY } from '../admin_tools/front_page_background_copy.js';
 import { DATASET_SEARCH_NOTICE_FALLBACKS } from '../filterbar/text_search/dataset_search_notice_copy.js';
 import { TREE_NODE_RENAME_TRANSLATION_FALLBACKS } from '../vanilla_tree/van_tr_components/tree_node_rename_copy.js';
 import { READER_NAVIGATION_TRANSLATION_FALLBACKS } from '../navigation/reader_navigation_copy.js';
@@ -35,6 +36,7 @@ export const LOCAL_TRANSLATION_FALLBACKS = {
     },
     ...HOME_SEARCH_TRANSLATION_FALLBACKS,
     ...FRONT_PAGE_SHARE_IMAGE_TRANSLATION_FALLBACKS,
+    ...FRONT_PAGE_BACKGROUND_FEEDBACK_COPY,
     ...COOKIE_CONSENT_TRANSLATION_FALLBACKS,
     ...DATASET_SEARCH_NOTICE_FALLBACKS,
     ...TREE_NODE_RENAME_TRANSLATION_FALLBACKS,

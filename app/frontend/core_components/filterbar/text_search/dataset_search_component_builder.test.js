@@ -5,6 +5,9 @@
 // @vitest-environment jsdom
 
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { acceptSessionIdentity, getSessionGeneration } from '../../auth/session_generation_store.js';
+import { TAB_ONLY_KEY_PREFIXES } from '../../state_stores/browser_data_policy.js';
+import { writeDatasetSearchTabState, readDatasetSearchTabState } from './dataset_search_tab_state.js';
 
 const { doIntelligentSearchMock, searchGroupsMock } = vi.hoisted(() => ({
     doIntelligentSearchMock: vi.fn(),
@@ -12,6 +15,7 @@ const { doIntelligentSearchMock, searchGroupsMock } = vi.hoisted(() => ({
 }));
 
 const getParamsMock = vi.fn(() => ({}));
+const getAddressSearchMock = vi.fn(() => undefined);
 const setParamsMock = vi.fn();
 const updateURLMock = vi.fn();
 const renderActiveFiltersMock = vi.fn();
@@ -35,7 +39,7 @@ const datasetSearchStateMock = {
 };
 
 const datasetSearchLocationStateMock = {
-    initialize: vi.fn(() => false),
+    initialize: vi.fn((_tableName, value) => value),
     subscribe: vi.fn(() => unregisterLocationStateMock),
     get: vi.fn(() => false),
     set: vi.fn(),
@@ -48,6 +52,7 @@ vi.mock("../../endpoints/endpoint_router.js", () => ({
 vi.mock("../../navigation/nav_engine/query_params.js", () => ({
     DATASET_PREFIX: "/",
     getParams: getParamsMock,
+    getAddressDatasetSearch: getAddressSearchMock,
     setParams: setParamsMock,
     updateURL: updateURLMock,
 }));
@@ -79,7 +84,6 @@ vi.mock("./dataset_search_state_reader.js", () => ({
 }));
 
 vi.mock("./dataset_search_location_handler.js", () => ({
-    getStoredGpsCoords: () => null,
     requestGpsPosition: vi.fn().mockResolvedValue({ lat: 60.17, lon: 24.94 }),
 }));
 
@@ -100,9 +104,11 @@ describe("createDatasetSearchComponent", () => {
         document.body.innerHTML = "";
         localStorage.clear();
         sessionStorage.clear();
+        acceptSessionIdentity(42, getSessionGeneration());
         vi.clearAllMocks();
         searchGroupsMock.mockReturnValue(null);
         getParamsMock.mockReturnValue({});
+        getAddressSearchMock.mockImplementation(() => new URLSearchParams(location.search).get('search') ?? undefined);
         datasetSearchStateMock.initialize.mockImplementation((_tableName, value) => value);
         datasetSearchStateMock.get.mockReturnValue("");
         datasetSearchLocationStateMock.get.mockReturnValue(false);
@@ -115,7 +121,7 @@ describe("createDatasetSearchComponent", () => {
     });
 
     test("restores an uncommitted per-table search draft after a page reload", async () => {
-        sessionStorage.setItem("int_search_draft_app_users", "title");
+        writeDatasetSearchTabState("app_users", { draft: "title" });
         const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
 
         const component = createDatasetSearchComponent("app_users");
@@ -125,11 +131,15 @@ describe("createDatasetSearchComponent", () => {
             "app_users",
             "title"
         );
+        window.dispatchEvent(new CustomEvent('dataset-query-params-changed', { detail: { dataset: 'app_users' } }));
+        expect(datasetSearchStateMock.set).toHaveBeenLastCalledWith('app_users', 'title', 'query-param-sync');
+        expect(readDatasetSearchTabState('app_users').draft).toBe('title');
         component.destroy();
     });
 
     test("prefers the committed URL search over an older local draft", async () => {
-        sessionStorage.setItem("int_search_draft_app_users", "older draft");
+        writeDatasetSearchTabState("app_users", { draft: "older draft" });
+        window.history.replaceState({}, '', '/app_users?search=current+title');
         getParamsMock.mockReturnValue({ search: "current title" });
         const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
 
@@ -242,18 +252,17 @@ describe("createDatasetSearchComponent", () => {
         const checkbox = component.element.querySelector('input[type="checkbox"]');
         checkbox.checked = true;
         checkbox.dispatchEvent(new Event("change"));
-        expect(sessionStorage.getItem("int_search_use_location_app_users")).toBe("true");
-        expect(localStorage.getItem("int_search_use_location_app_users")).toBeNull();
+        expect(readDatasetSearchTabState("app_users").useLocation).toBe(true);
         await clearUserBrowserData();
+        expect(checkbox.checked).toBe(false);
         answer({ lat: 60.17, lon: 24.94 });
         await new Promise(resolve => setTimeout(resolve, 0));
-        expect(sessionStorage.getItem("int_search_gps_app_users")).toBeNull();
-        expect(localStorage.getItem("int_search_gps_app_users")).toBeNull();
+        expect(sessionStorage.getItem(TAB_ONLY_KEY_PREFIXES.searchState)).toBeNull();
         component.destroy();
     });
 
     test("after the reader's data is cleared, Arrow Up recalls no earlier search", async () => {
-        sessionStorage.setItem("int_search_history_app_users", JSON.stringify(["previous reader"]));
+        writeDatasetSearchTabState("app_users", { history: ["previous reader"] });
         const { createDatasetSearchComponent } = await import("./dataset_search_component_builder.js");
         const { clearUserBrowserData } = await import("../../state_stores/browser_data_policy.js");
         const component = createDatasetSearchComponent("app_users");
@@ -262,10 +271,10 @@ describe("createDatasetSearchComponent", () => {
         await clearUserBrowserData();
         // The field's own text and the query it would submit were the earlier reader's too.
         expect(component.input.value).toBe("");
-        expect(datasetSearchStateMock.set).toHaveBeenLastCalledWith("app_users", "", "app_users_filterbar_component");
+        expect(component.input.disabled).toBe(true);
         component.input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp" }));
         expect(component.input.value).toBe("");
-        expect(sessionStorage.getItem("int_search_draft_app_users")).toBeNull();
+        expect(sessionStorage.getItem(TAB_ONLY_KEY_PREFIXES.searchState)).toBeNull();
         component.destroy();
     });
 
@@ -326,6 +335,7 @@ describe("createDatasetSearchComponent", () => {
     });
 
     test("rebuilt controls join the search already owning their restored query", async () => {
+        window.history.replaceState({}, '', '/jobs?search=travel');
         getParamsMock.mockReturnValue({ search: "travel" });
         datasetSearchStateMock.get.mockReturnValue("travel");
         searchGroupsMock.mockReturnValue({ isCurrent: () => true });

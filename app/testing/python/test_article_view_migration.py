@@ -121,7 +121,8 @@ def test_article_bundle_bootstrap_drains_own_events_before_registry_ddl():
     for name in ("20261005000050_require_registry_reference_key.sql", BUNDLE_FILES[2],
                  "20261106000100_move_disclosure_defaults_to_appearance.sql",
                  "20261201001040_pin_function_lookup_paths.sql",
-                 "20261210000001_complete_user_group_id_generation.sql"):
+                 "20261210000001_complete_user_group_id_generation.sql",
+                 "20261219000100_card_heading_layout.sql"):
         migration = (APP / "server_tools/migrations" / name).read_text()
         preceding = seed[:seed.index(migration)]
         boundary = preceding[preceding.rindex("DO $article_bundle_seed_boundary$"):]
@@ -149,17 +150,19 @@ def test_article_bundle_bootstrap_drains_own_events_before_registry_ddl():
     drop = disclosure.index("ALTER TABLE public.system_db_tables DROP COLUMN article_section_initial_open;")
     restore = disclosure.index("SET CONSTRAINTS public.article_bundle_invariant DEFERRED;")
     assert disclosure.index("DELETE FROM public.system_column_details") < drain < drop < restore
-    # Function settings and the post-seed group allocator follow in that order.
-    # Each has exactly its own narrow boundary, validated above, and neither may
+    # Function settings, group allocation and card headings follow in order.
+    # Each has exactly its own narrow boundary, validated above, and none may
     # write the article registry tables guarded by the invariant.
     paths = (APP / "server_tools/migrations/20261201001040_pin_function_lookup_paths.sql").read_text()
     groups = (APP / "server_tools/migrations/20261210000001_complete_user_group_id_generation.sql").read_text()
+    headings = (APP / "server_tools/migrations/20261219000100_card_heading_layout.sql").read_text()
     after_cutover = seed[cutover + len(disclosure):]
     assert after_cutover.count(paths) == 1
     assert after_cutover.count(groups) == 1
-    assert after_cutover.index(paths) < after_cutover.index(groups)
+    assert after_cutover.count(headings) == 1
+    assert after_cutover.index(paths) < after_cutover.index(groups) < after_cutover.index(headings)
     after_cutover, boundaries = re.subn(r"DO \$article_bundle_seed_boundary\$.*?END \$article_bundle_seed_boundary\$;", "", after_cutover, flags=re.S)
-    assert boundaries == 2
+    assert boundaries == 3
     suffix = gap + after_cutover
     assert "SET CONSTRAINTS" not in suffix
     # After each reviewed boundary only release evidence may touch the seed;

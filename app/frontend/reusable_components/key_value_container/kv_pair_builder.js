@@ -2,6 +2,7 @@
 // Builds key/value pair DOM while preserving existing text, link and icon handling.
 // Connects the responsive KV container to the shared site layout setting.
 // Keeps pair composition separate from the container's responsive column count.
+import { appendHttpLinkList } from '../http_link_list/http_link_list_renderer.js';
 import { resolveSafeExternalHttpUrl } from "../safe_external_http_url.js";
 import { appendTextWithHttpLinks } from "../http_text_linkifier.js";
 import { applyLabelValueLayout } from "./label_value_layout.js";
@@ -93,6 +94,7 @@ export function createKvPairBuilders({ translate, decorateKeyElement }) {
             setReadingLanguage(dest, pairObj.readingLanguage, { limit: pairObj.readingLimit });
         }
 
+        if (pairObj.httpLinkList === 'compact' && !pairObj.href && appendHttpLinkList(dest, pairObj.value, 'compact')) return;
         if (href && !empty) {
             const linkGroup = document.createElement("span");
             linkGroup.className = "kv-link-group";

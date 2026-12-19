@@ -31,7 +31,7 @@ Storage and API maps use flat canonical paths such as `light.image_opacity`.
 ### Setting places
 
 This inventory is expanded from the definition's theme owners, fields and
-`place` metadata: 61 canonical paths, comprising 28 tab-only values, 25
+`place` metadata: 62 canonical paths, comprising 28 tab-only values, 26
 site defaults and eight site-only values. Each theme path below is independent;
 the `shared.*` rows apply in both themes. Bounds, choices and initial values
 remain authoritative in the definition rather than in this table.
@@ -59,6 +59,7 @@ remain authoritative in the definition rather than in this table.
 | Article image caption position | `shared.article_image_caption_position` | Site default + tab override |
 | All fields or only filled fields | `shared.card_show_all_fields` | Site default + tab override |
 | Label/value layout | `shared.label_value_layout` | Site default + tab override |
+| Card heading | `shared.card_heading_layout` | Site default + tab override |
 | Card style | `shared.card_style_variant` | Site default + tab override |
 | Card description lines | `shared.card_description_lines` | Site default + tab override |
 | Card detail columns | `shared.card_detail_columns` | Site default + tab override |
@@ -82,7 +83,7 @@ tab's cover. Category heading order is another site-only setting; see below.
 
 **Show cover photo** aliases the active theme's `image_opacity`; there is no
 stored visibility boolean. The compatibility-only `shared.image_blur` derives
-from `light.image_blur` and is excluded from the 61 canonical paths. It is not
+from `light.image_blur` and is excluded from the 62 canonical paths. It is not
 another independently editable setting or storage place.
 
 ### Resolution and new tabs
@@ -122,13 +123,13 @@ collapsible toolboxes follow this order:
 1. **Background and cover image**: the tab's own values, with separate Light
    and Dark controls, Background image blur and Cover image mask/opacity/hero
    controls.
-2. **Card layout**: the seven overridable card settings.
+2. **Card layout**: the eight overridable card settings.
 3. **Article images**: the overridable caption position.
 4. **Dataset header**: the overridable space above the header icon.
 5. **Disclosure defaults**: eight palette-section and seven article-block defaults.
 6. **Dataset tabs**: the eight site-only values, readable but not editable here.
 
-**All datasets** hides cover controls and tab editor actions. It edits the 24
+**All datasets** hides cover controls and tab editor actions. It edits the 26
 site defaults in the same order, followed by site-only
 values. Toolbox open/closed choices are remembered in local storage. The scope
 switch always opens on This tab regardless of those choices.

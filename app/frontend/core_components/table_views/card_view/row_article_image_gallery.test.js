@@ -42,6 +42,7 @@ import {
     canUploadImageToChildDataset,
 } from './row_article_image_gallery.js';
 import { composeRowArticleImageRows } from './row_article_image_rows.js';
+import { setAllSpecs } from '../../state_stores/table_specs_reader.js';
 beforeEach(() => {
     endpointRouterMock.mockReset();
     endpointRouterMock.mockResolvedValue({ ok: true });
@@ -552,28 +553,36 @@ describe('buildRowArticleImageGallery', () => {
         expect(onRefresh).toHaveBeenCalledTimes(1);
     });
 
-    test('shared asset upload uses relation_kind metadata even when dataset name has no _assets suffix', async () => {
+    test.each([false, true])('uploads to a custom shared child with a multilingual title of %s', async (multilingual) => {
+        setAllSpecs({});
+        endpointRouterMock.mockImplementation(async (route) => route === 'getColumns' ? [{
+            column_name: 'title', is_multilingual: true,
+            multilingual_languages: [{ language_code: 'en' }, { language_code: 'fi' }],
+        }] : { ok: true });
+        const onRefresh = vi.fn();
         const gallery = buildRowArticleImageGallery(
             'services',
             1,
             {
                 dataset: 'services_media',
+                dataset_uid: 42,
                 column: 'services_id',
                 relation_kind: 'shared_asset',
+                types: { title: { is_multilingual: multilingual } },
                 rows: [],
             },
-            () => Promise.resolve(),
+            onRefresh,
             { canUpload: true },
         );
 
         const input = gallery.querySelector('input[type="file"]');
-        const file = new File(['img'], 'cover.png', { type: 'image/png' });
+        const file = new File(['img'], 'sample.jpg', { type: 'image/jpeg' });
         Object.defineProperty(input, 'files', {
             configurable: true,
             value: [file],
         });
         input.dispatchEvent(new Event('change'));
-        await Promise.resolve();
+        await vi.waitFor(() => expect(onRefresh).toHaveBeenCalledOnce());
 
         const uploadCall = endpointRouterMock.mock.calls.find(([routeName]) => routeName === 'addRowMultipart');
         expect(uploadCall).toBeTruthy();
@@ -583,10 +592,14 @@ describe('buildRowArticleImageGallery', () => {
         expect(payload).toMatchObject({
             services_id: 1,
             asset_kind: 'image',
-            original_name: 'cover.png',
-            mime_type: 'image/png',
-            title: 'cover.png',
+            original_name: 'sample.jpg',
+            mime_type: 'image/jpeg',
+            title: multilingual ? { en: 'sample.jpg', fi: 'sample.jpg' } : 'sample.jpg',
         });
+        expect(request.body_data.get('file_child_0').name).toBe(file.name);
+        expect(endpointRouterMock.mock.calls.map(([name]) => name)).toEqual(
+            multilingual ? ['getColumns', 'addRowMultipart'] : ['addRowMultipart'],
+        );
         expect(typeof payload.size_bytes).toBe('number');
         expect(payload.size_bytes).toBeGreaterThan(0);
     });

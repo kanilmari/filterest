@@ -5,6 +5,7 @@
 package auth
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -83,6 +84,13 @@ func collectLoginNameSourceGuardFindings(appRoot string) ([]string, error) {
 
 		"server_tools/migrations/20261202001850_add_japanese_interface_language.sql": "Japanese copy of existing interface keys, account-name labels included (#185)",
 	}
+	// These generated snapshots retain the 60 reviewed login_name lines of
+	// 9.13.19. Bind review to exact bytes, never to a future snapshot or edit.
+	reviewedSnapshots := map[string]string{
+		"server_tools/versioning/schema_snapshots/db-9.13.20.sql": "802a3d147ced598adcf7bf6e7506fd7f132bc4630bf5ccba66ce0caf2a39019f",
+		"server_tools/versioning/schema_snapshots/db-9.13.21.sql": "356d9e1824b6bc39a8acbc3082b80d086f6ed560e49264ae0ec388b0ea9fcb86",
+		"server_tools/versioning/schema_snapshots/db-9.13.22.sql": "356d9e1824b6bc39a8acbc3082b80d086f6ed560e49264ae0ec388b0ea9fcb86",
+	}
 	// Each reviewed line may occur once. Added reads or logs, even in these
 	// files or alongside an existing use, need their own confidentiality review.
 	reviewedUses := map[string]map[string]string{
@@ -141,7 +149,12 @@ func collectLoginNameSourceGuardFindings(appRoot string) ([]string, error) {
 			if err != nil {
 				return err
 			}
-			if allowed[filepath.ToSlash(relative)] == "" {
+			name := filepath.ToSlash(relative)
+			digest, snapshot := reviewedSnapshots[name]
+			if snapshot && fmt.Sprintf("%x", sha256.Sum256(data)) != digest {
+				findings = append(findings, "changed private-name snapshot: "+name)
+			}
+			if allowed[name] == "" && !snapshot {
 				uses := reviewedUses[filepath.ToSlash(relative)]
 				for index, line := range strings.Split(source, "\n") {
 					if !strings.Contains(line, "login_name") {

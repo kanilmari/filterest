@@ -4,6 +4,7 @@
 // Only listing transport and presentation leaves are replaced; no network is used.
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { acceptSessionIdentity, getSessionGeneration } from '../../auth/session_generation_store.js';
 
 const transport = vi.hoisted(() => vi.fn());
 vi.mock("../../endpoints/endpoint_router.js", () => ({ endpoint_router: transport }));
@@ -54,6 +55,7 @@ const askedDataset = options => options.dataset || new URLSearchParams(options.u
 const asked = () => transport.mock.calls.map(([name, options]) => `${name} ${askedDataset(options)}`);
 beforeEach(() => {
     localStorage.clear(); sessionStorage.clear(); transport.mockReset();
+    acceptSessionIdentity(42, getSessionGeneration());
     datasetAppearanceState.clear();
     window.history.replaceState({}, "", "/");
     localStorage.setItem("chosen_language", "fi");

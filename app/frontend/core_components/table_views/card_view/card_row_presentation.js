@@ -129,6 +129,7 @@ export function renderCardDetailsSection(
         labelKey: entry.labelKey || entry.column,
         // Preserve the empty label that carries the column's hidden-name setting.
         labelText: entry.label,
+        httpLinkList: 'compact',
         value: entry.rawValue,
         readingLanguage: entry.readingLanguage,
         readingLimit: CARD_READING_LIMITS.value,

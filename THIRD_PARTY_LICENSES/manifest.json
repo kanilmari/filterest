@@ -392,11 +392,11 @@
         },
         {
           "path": "app/frontend/core_components/table_views/card_view/row_article_ui_handler.js",
-          "sha256": "1d5b846cc761e8460ca16224bbeead130a3c604b13dbe1dab5f9c4a34b40301d"
+          "sha256": "25db2fac528e52f447a4ed980284b04e1f8e5e8e80e3e0989610c37fb1b222cf"
         },
         {
           "path": "app/frontend/reusable_components/key_value_container/kv_pair_builder.js",
-          "sha256": "42d1cee4c1fae7cca3234f52eb68633fb9b56a4eee9db2b846f46605966497c0"
+          "sha256": "e281423e00ebb4630dfb9c6feb4fc3058f391324ea294a9d5d4288f80618631d"
         },
         {
           "path": "app/frontend/reusable_components/vanilla_tree/van_tr_components/tree_icon_creator.js",

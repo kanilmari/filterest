@@ -218,6 +218,7 @@ func newTxlogRequestWithSession(t *testing.T, method, path string, mutate func(*
 
 func captureTxlogOutput(t *testing.T) *bytes.Buffer {
 	t.Helper()
+	t.Setenv("LOG_FORMAT", "text")
 	var buf bytes.Buffer
 	logging.SetOutput(&buf)
 	t.Cleanup(func() {

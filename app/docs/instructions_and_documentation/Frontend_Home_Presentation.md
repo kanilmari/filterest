@@ -137,6 +137,11 @@ CSS subtracts that tail only from the boxes' top margin, preserving the hero's a
 
 ### Background uploads
 
+When a file is rejected for its type or size, Home settings reports the reason,
+the selected size, the allowed size and how to continue next to the file field.
+A rejected replacement clears the pending file without replacing the saved
+background. Select a valid file to resume saving the replacement.
+
 Background uploads retain PNG/JPEG/WebP with a 10 MiB file ceiling, plus
 MP4/WebM with a 50 MiB ceiling matching the media library. The request body
 allows 1 MiB of multipart overhead. Videos are signature-checked and stored

@@ -121,7 +121,7 @@ export function normalizePath(pathname) {
     return pathname;
 }
 
-function parseCurrentSearch() {
+function getAddressDataset() {
     const path = normalizePath(window.location.pathname);
     let datasetPathName = null;
     if (path.startsWith('/admin/')) {
@@ -133,7 +133,17 @@ function parseCurrentSearch() {
     if (datasetPathName && datasetPathName.includes('/')) {
         datasetPathName = datasetPathName.substring(0, datasetPathName.indexOf('/'));
     }
-    currentDataset = getInternalDatasetName(datasetPathName) || null;
+    return getInternalDatasetName(datasetPathName) || null;
+}
+
+/** Read the search directly from this dataset's address, without cached query parameters. */
+export function getAddressDatasetSearch(dataset) {
+    if (getAddressDataset() !== dataset) return undefined;
+    return new URLSearchParams(window.location.search).get('search') ?? undefined;
+}
+
+function parseCurrentSearch() {
+    currentDataset = getAddressDataset();
     const paramsObj = parseDatasetParamsFromSearch(window.location.search);
     if (currentDataset) {
         datasetParams[currentDataset] = paramsObj;

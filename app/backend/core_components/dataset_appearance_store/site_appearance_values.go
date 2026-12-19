@@ -33,6 +33,9 @@ func (values SiteAppearanceValues) MarshalJSON() ([]byte, error) {
 	if stored.Defaults["shared.row_article_default_presentation"] == "article_view" {
 		delete(stored.Defaults, "shared.row_article_default_presentation")
 	}
+	if stored.Defaults[HeadingLayoutPath] == "full_width_single_line" {
+		delete(stored.Defaults, HeadingLayoutPath)
+	}
 	return json.Marshal(stored)
 }
 

@@ -3,6 +3,7 @@
 // Connects deferred public settings with refresh, listing reload and result controls.
 // Protects mounted listing/AI cards, resource disposal and chips without a server or database.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { acceptSessionIdentity, getSessionGeneration } from '../auth/session_generation_store.js';
 import { paletteSnapshot } from '../admin_tools/dataset_appearance_palette_test_fixtures.js';
 
 const { request, fetchRows, fetchSettings } = vi.hoisted(() => ({
@@ -45,6 +46,7 @@ let datasetName, useSavedSort, datasetSequence = 0;
 const lifecycleCards = new Set();
 const lifecycleResizeTargets = new Set();
 beforeEach(() => {
+    acceptSessionIdentity(42, getSessionGeneration());
     lifecycleCards.clear();
     lifecycleResizeTargets.clear();
     datasetName = `demo_${++datasetSequence}`; useSavedSort = true;

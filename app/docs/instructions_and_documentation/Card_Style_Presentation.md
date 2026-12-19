@@ -259,3 +259,12 @@ site selector retains `label_value_layout` and its `auto`, `inline`, and `stacke
 keys. Retired `inherit`, `help`, and `readback_failed` keys and translations are
 preserved: stale code sources expire after seven days, then orphan marking and
 the 90-day archive window follow [the language-key lifecycle](lang_key_lifecycle.md).
+
+## Result card headings
+
+The site default `shared.card_heading_layout` can be overridden per dataset.
+`full_width_single_line` keeps the full-width title. With `beside_image_multi_line`
+the title stays above the image except on screens wider than 1550 CSS pixels
+with at least 1061 pixels for the card list. The same heading group then sits
+beside the image. Reading-language breaks and four sizes (1.6, 1.4, 1.25 and
+1.1 rem) precede truncation at five lines. Article and small-card titles are separate.

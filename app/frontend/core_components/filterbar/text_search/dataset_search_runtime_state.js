@@ -12,6 +12,7 @@ import { setResultsCount, setSearchAiResultsCount, withdrawSearchAiResultsCount 
 import { hasDatasetAiSearchPermission } from "./dataset_search_permission_reader.js";
 import { ROW_GROUP_FILTER_KEY, ROW_GROUP_MODE_KEY } from "../filter_list/row_group_filter_contract.js";
 import { getActiveFiltersSnapshot, RESERVED_PARAM_KEYS } from "./dataset_search_state_reader.js";
+import { subscribeToSearchSessionReset } from './dataset_search_tab_state.js';
 import {
     countVisibleRows,
     filterRows,
@@ -20,6 +21,15 @@ import {
 } from "./dataset_search_executor_helpers.js";
 
 export const ongoingSearchResultsStore = {};
+
+subscribeToSearchSessionReset(() => {
+    for (const [tableName, cache] of Object.entries(ongoingSearchResultsStore)) {
+        if (!cache) continue;
+        delete ongoingSearchResultsStore[tableName];
+        cache.abortController?.abort();
+        cache.supplemental?.destroy();
+    }
+});
 
 export function isCurrentSearchCache(tableName, expectedCache) {
     return !expectedCache || (ongoingSearchResultsStore[tableName] === expectedCache

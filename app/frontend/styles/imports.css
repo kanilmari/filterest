@@ -119,7 +119,9 @@
 @import url("../core_components/general_tables/gt_1_row_crud/gt_1_1_row_create/row_creation_form.css");
 @import url("./input_group.css");
 @import url("./dev.css");
+@import url("../reusable_components/http_link_list/http_link_list.css");
 @import url("./mobile_friendliness.css");
+@import url("../core_components/table_views/card_view/card_heading_fit.css");
 @import url("./about.css");
 @import url("./theme_transition.css");
 

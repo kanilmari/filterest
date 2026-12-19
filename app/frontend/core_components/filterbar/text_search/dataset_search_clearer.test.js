@@ -4,6 +4,8 @@
 // Exists so the narrow X action can never drift into the broader Reset search behavior.
 // @vitest-environment jsdom
 
+import { acceptSessionIdentity, getSessionGeneration } from '../../auth/session_generation_store.js';
+import { readDatasetSearchTabState } from './dataset_search_tab_state.js';
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 const getParamsMock = vi.fn();
@@ -48,6 +50,8 @@ describe("clearCommittedDatasetSearch", () => {
     beforeEach(() => {
         document.body.innerHTML = "";
         localStorage.clear();
+        sessionStorage.clear();
+        acceptSessionIdentity(42, getSessionGeneration());
         vi.clearAllMocks();
         Object.keys(ongoingSearchResultsMock).forEach((key) => {
             delete ongoingSearchResultsMock[key];
@@ -115,8 +119,7 @@ describe("clearCommittedDatasetSearch", () => {
             "",
             "clear-committed-search"
         );
-        // K114: the unfinished search lives in the tab's session storage.
-        expect(sessionStorage.getItem("int_search_draft_tasks")).toBe("");
+        expect(readDatasetSearchTabState("tasks").draft).toBe("");
         expect(ongoingSearchResultsMock.tasks).toBeNull();
         expect(document.querySelector("#tasks_search_ai_table")).toBeNull();
         expect(document.querySelector("#tasks_search_ai_cards")).toBeNull();

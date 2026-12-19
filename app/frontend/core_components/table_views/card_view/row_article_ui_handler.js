@@ -3,6 +3,7 @@
 // Bridges card content rendering and navigation state with the expanded article experience.
 // Exists to keep article-view interaction rules centralized instead of scattering them across card builders.
 
+import { appendHttpLinkList } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
 import { bindRowOpeningHref } from "./default_row_affordance.js";
 import { appendCardFieldText } from "./card_field_formatter.js";
 import { extractLangValue } from "../../../reusable_components/lang_value_reader.js";
@@ -106,6 +107,7 @@ export function createRowArticleKeyValueElement(
     /* ---------- VALUE ---------- */
     const valueDiv = document.createElement("div");
     valueDiv.classList.add(className, "two_line_value");
+    if (className === 'big_card_detail_value') valueDiv.dataset.httpLinkList = 'block';
     valueDiv.setAttribute("data-column", column);
     valueDiv.setAttribute("data-raw-value", storedRawValue);
 
@@ -165,6 +167,7 @@ export function createRowArticleNavigableElement({
 
     const valueDiv = document.createElement("div");
     valueDiv.classList.add(className, "two_line_value");
+    if (className === 'big_card_detail_value') valueDiv.dataset.httpLinkList = 'block';
 
     if (dataColumn) {
         valueDiv.setAttribute("data-column", dataColumn);
@@ -183,6 +186,8 @@ export function createRowArticleNavigableElement({
 
     if (printEmptyValue(valueDiv, resolvedValue)) {
         // An empty label must not become an invisible link.
+    } else if (externalHttpOnly && valueDiv.dataset.httpLinkList && appendHttpLinkList(valueDiv, resolvedValue, 'block')) {
+        // A list has individual destinations instead of one link for the whole field.
     } else if (resolvedHref) {
         const linkGroup = document.createElement("span");
         linkGroup.classList.add("two_line_link_group");

@@ -1,0 +1,37 @@
+/* Use the surrounding field's typography, theme and preview height. */
+ul.http-link-list {
+    margin: 0;
+    padding-inline-start: 1.25em;
+    list-style: disc outside;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.http-link-list > .http-link-list__item { display: list-item; margin-block: 0.3em; }
+.http-link-list__host { color: var(--text-muted, var(--text_color_secondary)); font-size: 0.875em; }
+.http-link-list a { text-decoration: underline; text-underline-offset: 0.12em; }
+.http-link-list a:focus-visible { outline: 2px solid currentColor; outline-offset: -1px; }
+ul.http-link-list--compact, .http-link-list--compact > .http-link-list__item {
+    display: inline;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+}
+.http-link-list--compact > li + li::before { content: " · " / ""; }
+@media print {
+    .http-link-list a::after { content: " (" attr(href) ")"; }
+}
+/* Clip without creating a scrollport that can move on keyboard focus. */
+:is(.card_detail_tile_value, .card_detail_row_value):has(> .http-link-list--compact) {
+    display: block;
+    overflow: clip;
+    max-height: 2lh;
+}
+.http-link-list--compact a {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: top;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.http-link-list--compact li[inert] { visibility: hidden; }

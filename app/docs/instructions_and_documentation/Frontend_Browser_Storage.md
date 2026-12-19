@@ -20,7 +20,7 @@ rules once and has no imports, so every path below can clear synchronously.
 
 | Lifetime | Where | Keys |
 | --- | --- | --- |
-| This tab only: gone when the tab closes, or earlier on sign-out or session end | `sessionStorage` through `tab_session_storage.js` | `TAB_ONLY_KEY_PREFIXES`: `int_search_history_<dataset>` (last 50 searches), `int_search_draft_<dataset>` (the unfinished search), `int_search_use_location_<dataset>` and `int_search_gps_<dataset>` (location), `gptChatConversation_<dataset>` (the chat's copy; the server keeps the conversation). Also the tab's view, open row and disclosure choices ([Where a dataset's view state lives](Frontend_Results_Cards_And_Articles.md#where-a-datasets-view-state-lives)). |
+| This tab only: gone when the tab closes, or earlier on sign-out or session end | `sessionStorage` through `tab_session_storage.js` | `filterest.dataset-search.v1` contains the verified account's last 50 searches, draft, location choice and coordinates per dataset. `gptChatConversation_<dataset>` holds the chat's copy. The server keeps the conversation. Also the tab's view, open row and disclosure choices ([Where a dataset's view state lives](Frontend_Results_Cards_And_Articles.md#where-a-datasets-view-state-lives)). |
 | Until sign-out or the end of the session | `localStorage` | Everything else of the reader: search terms and filters (`dataset_query_params`, `<dataset>_sorting_and_filtering_specs`), `recently_viewed_tabs`, panel and column choices, metadata caches, administrators' drafts, and `filterest_session_used_at` (the last page load, for the check below). |
 | Until the browser's own data is cleared | `localStorage` | `DEVICE_PREFERENCE_KEYS`: theme, language, side menu visibility, the public appearance cache, the frosted-bars choice and the side menu's tab shape. They describe the browser, not its reader, and every clear keeps them. |
 
@@ -114,8 +114,20 @@ and the row presentation choice follow. `table_chat_printer.js`:
   reply, its unsaved changes and the question in the field, and loads the new
   account's own.
 
-The search history, the unfinished search and the location in such a tab do
-not yet record their account.
+## The dataset search belongs to one account
+
+`dataset_search_tab_state.js` reads the tab snapshot only for a server-verified
+account. An ownerless older entry or a snapshot of a different account is
+discarded. Anonymous sessions use a shared guest principal, so their search
+values live in the active page and end on suspension, resume or reset.
+
+A suspended or restored dataset search clears its visible and shared values
+while the account is checked. The same account can then recover its draft,
+history and location choice. A changed account starts with an empty form and
+location disabled. Sign-out and session expiry clear both the snapshot and
+the mounted controls. Delayed search and geolocation responses cannot refill
+or redraw state from a superseded session. A search explicitly present in
+the current dataset address still opens that search.
 
 ## Verification
 

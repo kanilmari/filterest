@@ -15,6 +15,7 @@
 
 /** Values kept in the tab's session storage only (tab_session_storage.js); key = prefix + dataset. */
 export const TAB_ONLY_KEY_PREFIXES = Object.freeze({
+    searchState: 'filterest.dataset-search.v1',
     searchHistory: 'int_search_history_',
     searchDraft: 'int_search_draft_',
     searchLocationChoice: 'int_search_use_location_',

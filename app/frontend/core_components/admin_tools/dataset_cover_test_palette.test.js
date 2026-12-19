@@ -42,7 +42,7 @@ test('opens This tab first every time with native scope radios, ordered places a
     ]);
     expect(radios[0].name).toBe(radios[1].name);
     expect([...control.panel.querySelectorAll('[data-place]')].map(row => row.dataset.place))
-        .toEqual([...Array(15).fill('tab_only'), ...Array(10).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
+        .toEqual([...Array(15).fill('tab_only'), ...Array(11).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
     expect(get('scope').parentElement).toBe(control.panel);
     expect(get('save').closest('.dataset-cover-test-palette__actions').parentElement).toBe(control.panel);
     expect(options.datasetSettingsRequestFn).not.toHaveBeenCalled();
@@ -254,6 +254,7 @@ test('all default controls save explicit values together, then stage removal wit
     change('card-image-width', 380); change('card-image-presentation', 'contain_blur');
     change('article-image-caption-position', 'overlay'); get('card-fields-values').click();
     change('label-value-layout', 'inline'); change('card-style', 'standard');
+    change('card-heading', 'beside_image_multi_line');
     change('row-article-default', 'article_view'); // Pin even when it equals the inherited value.
     change('card-description-lines', 5); change('card-detail-columns', 4); change('filterbar-content-top-space', 0);
     for (const path of DATASET_APPEARANCE_PATHS_BY_PLACE.site_default.filter(path => path.endsWith('_initial_open'))) {
@@ -264,7 +265,7 @@ test('all default controls save explicit values together, then stage removal wit
     expect(Object.keys(options.datasetSaveRequestFn.mock.calls[0][0].set).sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
     for (const path of DATASET_APPEARANCE_PATHS_BY_PLACE.site_default) row(path).querySelector('button').click();
-    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(25);
+    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(26);
     await save();
     expect(options.datasetSaveRequestFn.mock.calls[1][0].unset.sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());

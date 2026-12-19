@@ -23,7 +23,7 @@ describe('three-place snapshot', () => {
         expect(effective.shared.image_blur).toBe(0); expect(effective.shared.card_show_all_fields).toBe(false);
         expect(effective.shared.filterbar_content_top_space).toBe(0); expect(effective.shared.card_detail_columns).toBe(2);
         expect(Object.keys(data.tab_values)).toHaveLength(28); expect(Object.keys(data.site_values)).toHaveLength(8);
-        expect(Object.keys(data.defaults)).toHaveLength(25); expect(Object.keys(data.overrides)).toHaveLength(3);
+        expect(Object.keys(data.defaults)).toHaveLength(26); expect(Object.keys(data.overrides)).toHaveLength(3);
     });
     test('public site settings project definition covers without exposing a stored cover', () => {
         const data = response(); delete data.tab_values; delete data.overrides;
@@ -120,4 +120,20 @@ test.each([null, 'false', 0, []])('present malformed disclosure value %j is refu
     data.defaults['shared.article_view_details_initial_open'] = value;
     expect(readSiteAppearance(data)).toBeNull();
     expect(readDatasetAppearance(data)).toBeNull();
+});
+
+test('card headings inherit site changes and respect an explicit one-line override', () => {
+    const data = response();
+    const path = 'shared.card_heading_layout';
+    const layout = () => readDatasetAppearance(data)?.shared.card_heading_layout;
+    delete data.defaults[path];
+    expect(layout()).toBe('full_width_single_line');
+    data.defaults[path] = 'beside_image_multi_line';
+    expect(layout()).toBe('beside_image_multi_line');
+    data.overrides[path] = 'full_width_single_line';
+    expect(layout()).toBe('full_width_single_line');
+    delete data.overrides[path];
+    expect(layout()).toBe('beside_image_multi_line');
+    data.overrides[path] = 'invalid';
+    expect(layout()).toBeUndefined();
 });

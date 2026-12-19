@@ -12,8 +12,11 @@ import {
   createTempDataset,
   dropTempDataset,
   openTempDataset,
+  openTempDatasetRowArticle,
 } from '../helpers/temp-dataset';
 import { switchToView } from '../helpers/view-switch';
+import { loadDatasetCardVisibility } from '../helpers/appearance-revisions';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 
 type E2EPage = import('@playwright/test').Page;
 
@@ -84,6 +87,74 @@ test.describe('C9 — Big Card Image Metadata Editor', () => {
     await login(page, credentials);
   });
 
+  test('a JPEG on an existing draft retains its preview and translated details', async ({ page }) => {
+    test.setTimeout(90_000);
+    page.setDefaultTimeout(10_000);
+    const datasetName = buildTempDatasetName('e2e_draft_media');
+    await createTempDataset(page, {
+      datasetName, columns: { id: 'SERIAL', title: 'TEXT', publication_state: 'TEXT' },
+      seedRows: [{ title: JSON.stringify({ fi: 'Luonnos', en: 'Draft' }), publication_state: 'draft' }],
+    });
+    try {
+      const enabled = await postJsonWithCsrf(page, '/api/asset-linking/images/enable', {
+        parent_table: datasetName, max_file_size_mb: 10,
+      });
+      expect(enabled.status, enabled.body).toBe(201);
+      const child: string = JSON.parse(enabled.body).child_table;
+      for (const [dataset, names] of [[datasetName, ['title']], [child, ['title', 'description']]] as const) {
+        const visibility = await loadDatasetCardVisibility(page.request, dataset);
+        for (const name of names) {
+          const column = visibility.columns.find(entry => entry.column_name === name);
+          expect(column).toBeTruthy();
+          const result = await postJsonWithCsrf(page, '/api/admin/column-multilingual', {
+            dataset, column_uid: column!.column_uid, is_multilingual: true,
+          });
+          expect(result.ok, result.body).toBe(true);
+        }
+      }
+      await openTempDatasetRowArticle(page, datasetName, 1);
+      await openArticleDisclosure(page, 'images');
+      const jpeg = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 8;
+        return canvas.toDataURL('image/jpeg').split(',')[1];
+      });
+      const [uploaded] = await Promise.all([
+        page.waitForResponse(r => r.url().includes('/api/add-row-multipart') && r.request().method() === 'POST'),
+        page.locator('.big_card_image_gallery input[type=file]').setInputFiles({
+          name: 'sample.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg, 'base64'),
+        }),
+      ]);
+      expect(uploaded.ok(), await uploaded.text()).toBe(true);
+      const picture = page.getByTestId('big-card-image-thumb-0').locator('img');
+      await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+      await page.getByTestId('big-card-image-editor-toggle').click();
+      const values = { 'title-fi': 'Kuva', 'title-en': 'Image', 'description-fi': 'Kuvateksti', 'description-en': 'Caption' };
+      for (const [field, value] of Object.entries(values)) {
+        const [column, lang] = field.split('-');
+        await page.getByTestId(`big-card-image-${column}-input-${lang}`).fill(value);
+      }
+      const saving = page.waitForResponse(r => r.url().includes('/api/update-row') && r.request().method() === 'POST');
+      await page.getByTestId('big-card-image-save').click();
+      expect((await saving).ok()).toBe(true);
+      const readRows = async (dataset: string) => {
+        const result = await page.request.get(`/api/get-results?dataset=${encodeURIComponent(dataset)}&view_key=table`);
+        expect(result.ok()).toBe(true);
+        return (await result.json()).data;
+      };
+      const parents = await readRows(datasetName);
+      expect(parents).toHaveLength(1);
+      expect(parents[0]).toMatchObject({ publication_state: 'draft' });
+      const children = await readRows(child);
+      expect(children).toHaveLength(1);
+      const stored = (value: unknown) => typeof value === 'string' ? JSON.parse(value) : value;
+      expect(stored(children[0].title)).toEqual({ fi: 'Kuva', en: 'Image' });
+      expect(stored(children[0].description)).toEqual({ fi: 'Kuvateksti', en: 'Caption' });
+    } finally {
+      await dropTempDataset(page, datasetName);
+    }
+  });
+
   test('shared image rows can edit title and description in the big-card editor', async ({ page }) => {
     test.setTimeout(70_000);
     const datasetName = buildTempDatasetName('e2e_card_image_meta');
@@ -112,6 +183,7 @@ test.describe('C9 — Big Card Image Metadata Editor', () => {
       await openTempDataset(page, datasetName, 'card');
       await switchToView(page, 'article_view');
       await expect(page.locator('[data-testid="big-card-container"]').first()).toBeVisible({ timeout: 10000 });
+      await openArticleDisclosure(page, 'images');
 
       const galleryInput = page.locator('.big_card_image_gallery input[type="file"]').first();
       await galleryInput.setInputFiles({

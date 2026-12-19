@@ -25,6 +25,7 @@ vi.mock('../front_page/front_page_navigation.js', () => ({ openFrontPage: mocks.
 vi.mock('../front_page/navbar_front_page.js', () => ({ renderNavbarFrontPage: mocks.navbar }));
 vi.mock('../../reusable_components/image_source_picker/image_source_picker.js', () => ({ openImageSourcePicker: mocks.picker }));
 
+import { FRONT_PAGE_BACKGROUND_FEEDBACK_COPY } from './front_page_background_copy.js';
 import { generate_front_page_settings_view } from './front_page_settings_view.js';
 import { setFrontPageAvailability } from '../front_page/front_page_availability.js';
 import { setCustomRootEnabled } from '../front_page/custom_root_navigation.js';
@@ -38,7 +39,7 @@ const migration = readFileSync(resolve(currentDirectory, '../../../server_tools/
 for (const match of migration.matchAll(/\('([^']+)', '([^']*)', '([^']*)'(?:,|\))/g)) {
     mocks.copy[match[1]] = { fi: match[2], en: match[3] };
 }
-Object.assign(mocks.copy, {
+Object.assign(mocks.copy, FRONT_PAGE_BACKGROUND_FEEDBACK_COPY, {
     save: { fi: 'Tallenna', en: 'Save' }, saving: { fi: 'Tallennetaan…', en: 'Saving…' },
     settings_saved: { fi: 'Asetukset tallennettu.', en: 'Settings saved.' },
     unsaved_changes: { fi: 'Tallentamattomia muutoksia', en: 'Unsaved changes' },
@@ -500,14 +501,46 @@ describe('Background and editor lifecycle', () => {
     });
 
     test.each([
-        () => new File(['svg'], 'bad.svg', { type: 'image/svg+xml' }),
-        () => new File([], 'empty.png', { type: 'image/png' }),
-        () => new File([new Uint8Array(10 * 1024 * 1024)], 'large.png', { type: 'image/png' }),
-    ])('rejects an unsupported, empty or oversized image before any request', async makeFile => {
-        await generate_front_page_settings_view(target); setFile(makeFile());
-        expect(query('status').textContent).toBe(mocks.copy.front_page_background_invalid.fi);
+        ['bad.svg', 'image/svg+xml', 3, 'Tiedostomuotoa ei tueta', '3 B', '10 MiB'],
+        ['empty.png', 'image/png', 0, 'Tiedosto on tyhjä', '0 B', '10 MiB'],
+        ['large.png', 'image/png', 10 * 1024 * 1024, 'Tiedosto on liian suuri', '10 MiB', '10 MiB'],
+        ['large.png', 'image/png', 10 * 1024 * 1024 + 1, 'Tiedosto on liian suuri', '10 MiB', '10 MiB'],
+        ['large.webm', 'video/webm', 50 * 1024 * 1024, 'Tiedosto on liian suuri', '50 MiB', '50 MiB'],
+    ])('shows why %s was rejected at the background field without a write', async (name, type, bytes, reason, size, limit) => {
+        await generate_front_page_settings_view(target);
+        setFile(new File([new Uint8Array(bytes)], name, { type }));
+        const feedback = query('background-file-feedback');
+        const field = query('background-file');
+        expect(feedback.textContent).toContain(reason);
+        expect(feedback.textContent).toContain(size);
+        expect(feedback.textContent).toContain(limit);
+        expect(field.closest('label').nextElementSibling).toBe(feedback);
+        expect(field.getAttribute('aria-describedby')).toBe(feedback.id);
+        expect(field.getAttribute('aria-invalid')).toBe('true');
         expect(query('background-save').disabled).toBe(true);
         expect(writes('adminFrontPageBackground')).toHaveLength(0);
+    });
+
+    test('discards a replaced draft, preserves the stored background and accepts a corrected file', async () => {
+        common.background = backgroundFixture;
+        await generate_front_page_settings_view(target);
+        setFile(new File(['draft'], 'draft.png', { type: 'image/png' }));
+        expect(query('background-save').disabled).toBe(false);
+        setFile(new File([], 'empty.png', { type: 'image/png' }));
+        expect(query('background-save').disabled).toBe(true);
+        expect(target.querySelector('.front-page-settings-filename').textContent).toBe('landscape.png');
+        input(query('focal-x'), '35');
+        expect(query('background-save').disabled).toBe(true);
+        expect(query('background-save').closest('.front-page-settings-view').classList.contains('front-page-settings-dirty')).toBe(true);
+        mocks.language = 'en'; mocks.refresh();
+        expect(query('background-file-feedback').textContent).toContain('This file is empty (0 B)');
+        const corrected = new File([new Uint8Array(10 * 1024 * 1024 - 1)], 'corrected.png', { type: 'image/png' });
+        setFile(corrected);
+        expect(query('background-file-feedback').textContent).toBe('');
+        expect(query('background-file').getAttribute('aria-invalid')).toBeNull();
+        await click('background-save');
+        expect(writes('adminFrontPageBackground')).toHaveLength(1);
+        expect(writes('adminFrontPageBackground')[0][1].body_data.get('background_image')).toBe(corrected);
     });
 
     test('a failed write keeps drafts/revision; controls cannot edit during a pending save', async () => {
@@ -624,7 +657,8 @@ test('video picker accepts original-only previews and saves the existing upload 
     await click('background-save');
     expect(writes('adminFrontPageBackground')[0][1].body_data.get('background_image')).toBe(video);
     setFile(new File(['wrong'], 'background.png', { type: 'video/webm' }));
-    expect(query('status').textContent).toBe(mocks.copy.front_page_background_invalid.fi);
+    expect(query('background-file-feedback').textContent).toContain('Tiedostomuotoa ei tueta');
+    expect(writes('adminFrontPageBackground')).toHaveLength(1);
 });
 
 test('stored video previews request original and empty title/slogan can be saved intentionally', async () => {

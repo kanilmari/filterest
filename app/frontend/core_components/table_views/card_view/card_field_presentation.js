@@ -68,6 +68,10 @@ export function mountCardFieldGroup(card, parent, viewKey, render, legacyShowAll
             projectAppearanceAttribute(list, 'cardDetailColumns', String(columns));
         }
         const presentation = `${showAll}:${style}:${columns}`;
+        const heading = viewKey === 'card' && readAppearanceAttribute(card, 'cardHeadingLayout') === 'beside_image_multi_line'
+            ? 'beside_image_multi_line' : 'full_width_single_line';
+        projectAppearanceAttribute(card, 'cardHeadingLayout', heading);
+        card._refreshHeading?.(heading);
         projectAppearanceAttribute(card, 'cardStyleVariant', style);
         projectAppearanceClass(card, 'card--modern', style === CARD_STYLE_VARIANT_VALUES.MODERN);
         if (presentation === applied) return;

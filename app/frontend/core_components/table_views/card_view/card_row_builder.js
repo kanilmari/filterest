@@ -2,6 +2,7 @@
 // Builds the existing standard data card from row and column metadata.
 // Bridges existing card assembly with shared selection and presentation contracts.
 // Exists to keep one card implementation within the source size limit.
+import { bindCardHeading } from './card_heading_fitter.js';
 import { resolveRecordTitle } from '../record_title_resolver.js';
 import { datasetAppearanceState } from '../dataset_appearance_state.js';
 import { readAppearanceAttribute } from '../../../reusable_components/appearance_scope_reader.js';
@@ -196,6 +197,11 @@ columns.forEach((col) => {
     const preferred_image_alt_label =
         recordTitle.text || preferred_image_alt_username;
 let usernameElement = null;
+    const headingBlock = viewKey === 'card' ? document.createElement('div') : card_content_div;
+    if (viewKey === 'card') {
+        headingBlock.className = 'card_heading_block';
+        card_content_div.appendChild(headingBlock);
+    }
     let headerElement = null;
     const headings = recordTitle.headers.length ? recordTitle.headers : [recordTitle];
     for (const [index, heading] of headings.entries()) {
@@ -204,12 +210,14 @@ let usernameElement = null;
         // Only the first title is a link, so a card does not repeat one link.
         headerElement = addHeaderElement(heading.text,
             heading.configured && meta.show_key_on_card === true ? format_column_name(column) : '', column, false,
-            row_item, table_name, card_content_div, heading.editValue, meta, heading.sourceText,
+            row_item, table_name, headingBlock, heading.editValue, meta, heading.sourceText,
             { rowAddress: index === 0 ? rowAddress : null });
         if (column) headerElement.classList.add(makeColumnClass(table_name, column));
         else headerElement.querySelectorAll('[data-column]').forEach(element => element.removeAttribute('data-column'));
+        headerElement.dataset.headingLanguage = heading.language || '';
         setFieldHideAttribute(headerElement);
     }
+    if (viewKey === 'card') bindCardHeading(card, headingBlock);
     let found_image_for_this_row = false;
     let statusBadge = null;
     let statusBadgeValue = "";

@@ -274,6 +274,26 @@ describe('card_field_formatter multilingual editing', () => {
         expect(titleField.querySelector('input')?.value).toBe('Hello updated');
     });
 
+    test('source details preserve line breaks through edit, cancel and save', () => {
+        const raw = 'A · https://a.example\nB · https://b.example';
+        const container = document.createElement('div');
+        const field = createEditableField('sources', raw);
+        field.dataset.httpLinkList = 'block';
+        container.append(field);
+        const types = { sources: { editable_in_ui: true, data_type: 'text', is_multilingual: false } };
+        enableEditing(container, 'demo_dataset', types);
+        expect(field.querySelector('textarea').value).toBe(raw);
+        field.querySelector('textarea').value = 'discard';
+        cancelEditing(container);
+        expect(field.querySelectorAll('li')).toHaveLength(2);
+        expect(field.dataset.rawValue).toBe(raw);
+        enableEditing(container, 'demo_dataset', types);
+        field.querySelector('textarea').value = raw.replace('A ·', 'C ·');
+        disableEditing(container);
+        expect(field.querySelector('a').textContent).toBe('C');
+        expect(field.dataset.rawValue).toBe(raw.replace('A ·', 'C ·'));
+    });
+
     test('canceling edit mode discards unsaved multilingual changes and restores the original display', () => {
         const container = buildMultilangContainer();
         const originalTitleValue = JSON.stringify({ fi: 'Hei', en: 'Hello' });

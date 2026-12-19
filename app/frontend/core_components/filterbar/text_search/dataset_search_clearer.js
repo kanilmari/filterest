@@ -19,8 +19,7 @@ import { getDatasetViewContainerId, RENDERABLE_DATASET_VIEW_DEFINITIONS } from "
 import { disposeCardResources } from '../../table_views/card_view/card_resource_lifecycle.js';
 
 import { resolveSortSelection } from "../top_row_buttons/sort_sync_state_helpers.js";
-import { TAB_ONLY_KEY_PREFIXES } from "../../state_stores/browser_data_policy.js";
-import { writeTabSessionValue } from "../../state_stores/tab_session_storage.js";
+import { writeDatasetSearchTabState } from "./dataset_search_tab_state.js";
 
 export const DATASET_COMMITTED_SEARCH_CHANGED_EVENT =
     "dataset-committed-search-changed";
@@ -108,7 +107,7 @@ export function clearCommittedDatasetSearch(tableName) {
     datasetSearchState.set(tableName, "", "clear-committed-search");
     // An explicit empty draft suppresses the older history fallback on reload
     // while preserving that history for ArrowUp/ArrowDown recall.
-    writeTabSessionValue(`${TAB_ONLY_KEY_PREFIXES.searchDraft}${tableName}`, "");
+    writeDatasetSearchTabState(tableName, { draft: "" });
     ongoingSearchResults[tableName] = null;
     // Without the search there is no AI group, so the counter goes back to the
     // dataset's own single number instead of keeping a stale second part.

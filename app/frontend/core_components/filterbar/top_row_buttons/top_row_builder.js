@@ -28,8 +28,7 @@ import { show_filterbar_search_basic_controls_section } from "../../../ui_config
 
 import { resolveSortSelection } from "./sort_sync_state_helpers.js";
 import { ongoingSearchResults } from "../text_search/dataset_search_executor.js";
-import { TAB_ONLY_KEY_PREFIXES } from "../../state_stores/browser_data_policy.js";
-import { writeTabSessionValue } from "../../state_stores/tab_session_storage.js";
+import { writeDatasetSearchTabState } from "../text_search/dataset_search_tab_state.js";
 
 /** Reset query filters while preserving the chosen ordinary ordering, the view and the address's language. */
 export function clearAllFilters(tableName, filterBar) {
@@ -50,8 +49,7 @@ export function clearAllFilters(tableName, filterBar) {
     clearOpenedFilters(tableName);
     datasetSearchState.set(tableName, "", "clear-all-filters");
     datasetSearchLocationState.set(tableName, false, "clear-all-filters");
-    writeTabSessionValue(`${TAB_ONLY_KEY_PREFIXES.searchDraft}${tableName}`, "");
-    writeTabSessionValue(`${TAB_ONLY_KEY_PREFIXES.searchLocationChoice}${tableName}`, "false");
+    writeDatasetSearchTabState(tableName, { draft: "", useLocation: false, gps: null });
     setParams(tableName, params);
     updateURL(tableName, params);
     emitDatasetSortSelection(tableName, selection);
