@@ -410,7 +410,7 @@
   ],
   "asset_provenance": {
     "path": "app/server_tools/licenses/asset_provenance.json",
-    "sha256": "d7552e9260b44dfa051fdd064b10daa7a67f5117fc7067a97d3aa921c88ebbc2"
+    "sha256": "df74d149926ac20ca8540b4fa9635d49eaa5c191410259160b7012939b70df38"
   },
   "browser_bundle_metadata_source": "app/server_tools/licenses/browser_bundle_provenance.json matched against app/package-lock.json and app/frontend/dist/*.js",
   "browser_bundle_provenance": {
@@ -418,7 +418,7 @@
     "sha256": "eef326ba0cffea8f2482ed1abc73821797a77a3bd840dad30a91126c18074bad"
   },
   "combined_binary_license": "GPL-3.0-or-later",
-  "database_version": "9.13.21",
+  "database_version": "9.13.22",
   "dependencies": [
     {
       "binary_targets": [
@@ -887,7 +887,7 @@
       "version": "6.4.3"
     }
   ],
-  "filterest_app_version": "9.6.28",
+  "filterest_app_version": "9.7.0",
   "first_party_components": [
     {
       "assets": [

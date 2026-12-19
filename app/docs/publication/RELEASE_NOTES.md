@@ -1,15 +1,19 @@
-# Filterest 9.6.28
+# Filterest 9.7.0
 
-## Database and upgrading
+## Cards and articles
 
-This version requires database 9.13.21. An upgrade from Filterest 9.6.27 runs the migrations for 9.13.19, 9.13.20 and 9.13.21 in order. Back up the installation before updating. Fresh installations start on the same target database version.
+- Result cards can display up to five title lines beside the image on wide cards or above it on narrow cards. The default remains one line.
+- Article details show complete lists of HTTP sources as named links with domains. Result cards keep a compact two-line preview. Editing preserves the original text.
+- When you add a picture to an existing article, each language starts with the original filename. You can edit the titles independently.
 
-## What changed
+## Search and settings
 
-- Signed-in readers with AI access can open their own conversation on a supported row. Deleting a row removes its row-specific conversations and comments linked to that exact row. Dataset-wide conversations keep their existing lifecycle.
-- The All articles navigation opens the index inside the application. Configured article buttons are available across pages, subject to the viewer's access. Opening articles with many related datasets reads less data up front, and the article controls fit the visible phone viewport.
-- Normal startup fills missing sort-default labels while preserving each site's existing wording. Administrator group creation also works on databases whose group table previously had no ID allocator.
-- A stop request drains work already admitted and gives active saves a bounded time to complete. Supported native compositions can use the identity-checked stop path.
-- The release tools and standalone runtime can validate a separately signed coexistence contract. Ordinary single-instance upgrading remains the supported serving path. Rolling admission continues to refuse serving until writer handover is implemented.
+- A resumed tab clears its search controls while it checks the account. Search history, unfinished text and location are restored only for the account that saved them.
+- Long category lists leave room for the Any and All controls.
+- Home settings explain why a background file was rejected and how to select a replacement. A rejected file can no longer cause an earlier draft to be saved by mistake.
 
-- The Home button shows its label on a dataset top row when it fits. The compact toolbar and tight rows retain the icon and the full accessible name.
+## Installation and upgrades
+
+Back up your installation before updating. Filterest 9.7.0 requires database 9.13.22. Upgrading from 9.6.28 applies the card heading layout migration from database 9.13.21. Fresh installations start on 9.13.22.
+
+Fresh public installations register optional datasets only when their tables exist. This prevents a missing table from blocking the administrator's first catalogue refresh.
