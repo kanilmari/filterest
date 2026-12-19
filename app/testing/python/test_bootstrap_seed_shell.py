@@ -163,6 +163,52 @@ class BootstrapSeedShellTests(unittest.TestCase):
         )
         return result, temp_dir
 
+    def test_public_seed_guards_each_optional_relation_and_rejects_format_drift(self) -> None:
+        seed = PUBLIC_SOURCE_ROOT / "server_tools/public_bootstrap/seed_data.sql"
+        library = PUBLIC_SOURCE_ROOT / "server_tools/lib/public_bootstrap.sh"
+
+        def stream(path: Path) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                ["/bin/bash", "-c", 'source "$1"; stream_public_catalogue_seed "$2"', "test", str(library), str(path)],
+                capture_output=True, text=True,
+            )
+
+        result = stream(seed)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = result.stdout.splitlines()
+        original = seed.read_text(encoding="utf-8")
+        for uid, table, flag in ((209, "spatial_ref_sys", "spatial"), (216, "payments", "payments")):
+            with self.subTest(table=table), tempfile.TemporaryDirectory() as tmp:
+                condition = f"\\if :seed_has_{flag}"
+                self.assertEqual(lines.count(condition), 1)
+                self.assertIn(f"to_regclass('public.{table}') IS NOT NULL AS seed_has_{flag}", result.stdout)
+                index = lines.index(condition)
+                prefix = f"  ({uid}, '{table}',"
+                self.assertTrue(lines[index + 1].startswith(prefix))
+                self.assertEqual(lines[index + 2], "\\endif")
+                self.assertEqual(result.stdout.count(prefix), 1)
+                root = Path(tmp)
+                folder = root / "server_tools/public_bootstrap"
+                folder.mkdir(parents=True)
+                schema = folder / "schema.sql"
+                schema.write_text("SELECT 1;\n", encoding="utf-8")
+                changed = folder / "seed_data.sql"
+                for replacement in (prefix.lstrip(), lines[index + 1] + "\n" + prefix):
+                    changed.write_text(original.replace(prefix, replacement), encoding="utf-8")
+                    marker = root / "psql-started"
+                    refused = subprocess.run(
+                        ["/bin/bash", "-c",
+                         'source "$1"; probe() { touch "$PROBE_MARKER"; cat >/dev/null; }; '
+                         'import_bootstrap_package "$2" "$3" 1 probe',
+                         "test", str(library), str(schema), str(changed)],
+                        capture_output=True, text=True,
+                        env=dict(os.environ, DUMP_SOURCE_KIND="public_plain_seed",
+                                 FILTEREST_SOURCE_ROOT=str(root), PROBE_MARKER=str(marker)),
+                    )
+                    self.assertNotEqual(refused.returncode, 0)
+                    self.assertIn("Unexpected public catalogue seed format", refused.stderr)
+                    self.assertFalse(marker.exists())
+
     def test_shared_import_runs_schema_then_seed_with_on_error_stop(self) -> None:
         result, records = self._import_with_fake_psql(
             "\\restrict key\nCREATE SCHEMA postgis;\nCREATE TABLE a (id int);\n\\unrestrict key\n",

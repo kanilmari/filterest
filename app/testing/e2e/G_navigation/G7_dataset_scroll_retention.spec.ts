@@ -60,12 +60,17 @@ test.describe('G7 — Dataset tab scroll retention', () => {
 
     const initialCardCount = await listingContainer.locator('.card[data-id]').count();
     for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (await listingContainer.locator('.card[data-id]').count() > initialCardCount) break;
       await listingContainer.hover();
+      const { top, max } = await listingContainer.evaluate(el => ({
+        top: el.scrollTop, max: el.scrollHeight - el.clientHeight,
+      }));
+      if (top + 1 >= max) break;
+      // wheel() returns before Chromium applies the delta. Finish that motion
+      // before sampling the anchor or sending a second wheel event.
       await page.mouse.wheel(0, 4_000);
-      if (await listingContainer.locator('.card[data-id]').count() > initialCardCount) {
-        break;
-      }
-      await page.waitForTimeout(600);
+      await expect.poll(() => listingContainer.evaluate(el => el.scrollTop))
+        .toBeGreaterThanOrEqual(Math.min(top + 4_000, max) - 1);
     }
     await expect.poll(
       () => listingContainer.locator('.card[data-id]').count(),

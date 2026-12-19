@@ -22,6 +22,9 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Category settings keep the Any and All choices within reach when a long option list shares a short popup.
+- Fresh public installations register optional datasets only when their tables exist. This prevents a missing dataset from blocking the administrator's first catalogue refresh.
+
 - Dataset search restores history, unfinished text and location only for the verified account that saved them. A resumed tab clears its search controls while the account is checked.
 - Home settings explain a rejected background file next to the file field, including its size, the allowed size and how to select a replacement. A rejected selection cannot accidentally save an older draft (#1044).
 - Adding a picture to an existing article works when the image title is multilingual. Each configured content language starts with the original filename and can be edited separately.

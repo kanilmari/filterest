@@ -459,3 +459,14 @@
 }
 
 .msd-dropdown-list--rich [hidden] { display: none; }
+
+/* The placement controller caps the popup at the available height. With settings
+   open, allocate that space to the controls first and scroll the remaining rows. */
+.msd-dropdown-list--rich:has(> .msd-popup-settings:not([hidden])) {
+  height: 100vh;
+}
+
+.msd-dropdown-list--rich > .msd-popup-settings:not([hidden]) ~ .msd-dropdown-options {
+  flex: 1 1 44px;
+  min-height: 44px;
+}

@@ -79,8 +79,10 @@ def _heading_metadata(run):
 
 
 def test_heading_fresh_install_equals_previous_release_upgrade_and_migrations_repeat(installed, upgrade):
-    for migration in sorted(MIGRATIONS.glob("202610050000*.sql")):
-        upgrade(migration.read_text())
+    # The upgrade starts at 9.9.2. Include later row cleanup triggers on both sides.
+    for migration in sorted(MIGRATIONS.glob("*.sql")):
+        if migration.name >= "202610050000":
+            upgrade(migration.read_text())
     initial = _heading_metadata(installed)
     assert initial == _heading_metadata(upgrade)
     metadata = json.loads(initial)
@@ -90,7 +92,10 @@ def test_heading_fresh_install_equals_previous_release_upgrade_and_migrations_re
     assert all(not insertable and not editable for _, _, insertable, editable in metadata["metadata"])
     assert "ON DELETE RESTRICT" in metadata["value_reference"]
     assert metadata["value_metadata"] == [["classification_id", "bigint", "system_row_group_classifications", False, False]]
-    assert len(metadata["triggers"]) == 1
+    assert [trigger.split()[2] for trigger in metadata["triggers"]] == [
+        "remove_deleted_row_comments", "remove_rekeyed_row_chat",
+        "update_system_row_group_classifications_timestamp",
+    ]
     keys = ",".join(f"'{key}'" for key in KEYS)
     for run in (installed, upgrade):
         assert value(run, "SELECT count(*) FROM system_row_group_classifications") == "0"

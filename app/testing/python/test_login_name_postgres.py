@@ -393,11 +393,24 @@ def test_final_check_reports_missing_functions_without_raising(named, signature)
     assert signature + ': missing function' in value(named, CHECK)
 
 
-def test_marker_missing_rerun_recognizes_own_triggers_and_keeps_names(named):
+def test_marker_missing_rerun_recognizes_own_triggers_and_keeps_names(before_k1):
+    # Replay the historical migration at its own boundary, with its own triggers.
+    named = before_k1
+    add_accounts(named, upgraded=False)
+    named(K1.read_text())
     named("DELETE FROM system_data_repair_records WHERE migration='k116_login_names' AND action='completed'")
     original = value(named, "SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM system_users u")
     named(K1.read_text())
     assert value(named, "SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM system_users u") == original
+    assert value(named, CHECK) == ''
+
+
+def test_marker_missing_rerun_refuses_later_chat_trigger_without_changes(named):
+    # The released migration must not silently accept triggers introduced later.
+    named("DELETE FROM system_data_repair_records WHERE migration='k116_login_names' AND action='completed'")
+    original = snapshot(named)
+    refused(named, K1.read_text(), 'unknown trigger remove_rekeyed_row_chat')
+    assert snapshot(named) == original
     assert value(named, CHECK) == ''
 
 

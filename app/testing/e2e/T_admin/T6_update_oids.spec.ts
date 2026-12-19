@@ -9,6 +9,7 @@ import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { waitForAppReady } from '../helpers/navigation';
 
 test.describe('T6 — Update OIDs', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
   let credentials: TestCredentials;
 
   test.beforeAll(() => {
@@ -16,22 +17,17 @@ test.describe('T6 — Update OIDs', () => {
   });
 
   test('update OIDs request runs during admin app bootstrap', async ({ page }) => {
-    const updateOidsResponsePromise = page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/update-oids') &&
-        response.request().method() === 'GET',
-      { timeout: 15000 }
-    ).catch(() => null);
-
-    await login(page, credentials);
+    // A previous bootstrap in the shared login state can suppress the refresh for ten minutes.
+    const [response] = await Promise.all([
+      page.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/update-oids' && response.request().method() === 'POST';
+      }, { timeout: 15000 }),
+      login(page, credentials),
+    ]);
     await waitForAppReady(page);
-
-    const updateOidsResponse = await updateOidsResponsePromise;
-    if (!updateOidsResponse) {
-      test.skip();
-      return;
-    }
-
-    expect(updateOidsResponse.ok()).toBe(true);
+    expect(new URL(response.url()).searchParams.get('only_if_changed')).toBe('true');
+    expect(response.status()).toBe(200);
+    expect(response.ok()).toBe(true);
   });
 });

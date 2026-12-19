@@ -129,7 +129,17 @@ test('LT10 — random private names stay out of browser responses and other-devi
       await signIn(otherPage, account);
       await ensureNavbarVisible(page);
       await page.getByTestId('navbar-auth-user').click();
-      await page.locator('#hideMenuButton').click();
+      const form = page.locator('#user_profile_form');
+      const loginName = form.locator('#own_login_name');
+      await expect(loginName).toBeVisible();
+      // A phone closes the menu on navigation. Wider layouts can keep it open.
+      const navbar = page.locator('#navbar');
+      if (!await navbar.evaluate(el => el.classList.contains('collapsed'))) {
+        const close = page.locator('[data-navbar-menu-button="true"][aria-hidden="false"]:visible, #hideMenuButton[aria-hidden="false"]:visible');
+        await expect(close).toHaveAttribute('aria-expanded', 'true');
+        await close.click();
+      }
+      await expect(navbar).toHaveClass(/(?:^|\s)collapsed(?:\s|$)/);
       await expect(page.locator('#edit_username')).toHaveValue(account.display_name);
       await expect.poll(async () => await page.locator('#own_login_name').inputValue() === account.username).toBe(true);
       await expect(page.locator('#new_login_name')).toHaveValue('');

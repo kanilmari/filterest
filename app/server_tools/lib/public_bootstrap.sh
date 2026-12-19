@@ -6,6 +6,35 @@
 # Exists so public installation never depends on Easelect's private backup archives,
 # and so every import path follows one stop rule instead of its own.
 
+# The public fixture lists two optional tables even when this installation
+# has neither. Keep the decision inside the importing session, after schema
+# creation and before the seed derives permissions from the catalogue.
+stream_public_catalogue_seed() {
+    cat <<'SQL' || return 1
+SELECT to_regclass('public.spatial_ref_sys') IS NOT NULL AS seed_has_spatial,
+       to_regclass('public.payments') IS NOT NULL AS seed_has_payments
+\gset
+SQL
+    awk '
+        /^\\(un)?restrict/ { next }
+        /^INSERT INTO public\.system_db_tables$/ { catalogue=1 }
+        catalogue && /^  \(209, \047spatial_ref_sys\047, .* 209, NULL, .* \047public\047, .*\),$/ {
+            spatial++; print "\\if :seed_has_spatial"; print; print "\\endif"; next
+        }
+        catalogue && /^  \(216, \047payments\047, .* 216, NULL, .* \047public\047, .*\),$/ {
+            payments++; print "\\if :seed_has_payments"; print; print "\\endif"; next
+        }
+        /;$/ { catalogue=0 }
+        { print }
+        END {
+            if (spatial != 1 || payments != 1) {
+                print "Unexpected public catalogue seed format" > "/dev/stderr"
+                exit 1
+            }
+        }
+    ' "$1"
+}
+
 # Stream a bootstrap schema in the form supported by the local cluster.
 stream_bootstrap_schema_sql() {
     local schema_file="$1"
@@ -62,6 +91,13 @@ import_bootstrap_package() {
             return 1
         fi
     done
+    # Validate the small, public seed before psql can apply even the schema.
+    # Send those same bytes so a second read cannot change the validated rows.
+    local catalogue_seed=""
+    if [[ "${DUMP_SOURCE_KIND:-}" == public_plain_seed &&
+          "$seed_file" == "${FILTEREST_SOURCE_ROOT:-}/server_tools/public_bootstrap/seed_data.sql" ]]; then
+        catalogue_seed="$(stream_public_catalogue_seed "$seed_file")" || return 1
+    fi
     if [[ -n "${FILTEREST_RECOVERY_CONTENT_ROOT:-}" ]]; then
         log_file="$(filterest_recovery_mktemp "$FILTEREST_RECOVERY_CONTENT_ROOT")" || return 1
     else
@@ -75,7 +111,11 @@ import_bootstrap_package() {
         {
             printf "SELECT pg_advisory_lock(hashtext('filterest.runtime_startup_barrier'));\n"
             stream_bootstrap_schema_sql "$schema_file" "$postgis_available" || exit 1
-            sed -e '/^\\restrict/d' -e '/^\\unrestrict/d' "$seed_file" || exit 1
+            if [[ -n "$catalogue_seed" ]]; then
+                printf '%s\n' "$catalogue_seed" || exit 1
+            else
+                sed -e '/^\\restrict/d' -e '/^\\unrestrict/d' "$seed_file" || exit 1
+            fi
         } | _bootstrap_import_diagnostics "$log_file" "$@" -v ON_ERROR_STOP=1
     ); then
         echo "Bootstrap package import failed; first errors:" >&2

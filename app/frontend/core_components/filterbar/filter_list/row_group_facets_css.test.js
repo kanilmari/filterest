@@ -55,3 +55,24 @@ test('category buttons default to filling rows, fit mode hugs labels and empty b
     expect(styles).toMatch(/\.row-group-facet-heading__badge\.is-empty\s*\{\s*display: none;\s*\}/);
     expect(styles.match(/^\.row-group-facet-action\s*\{([^}]+)\}/m)[1]).not.toMatch(/flex(?:-grow)?:/);
 });
+
+test('only an open settings panel reserves option space independent of its row count', () => {
+    const style = document.createElement('style');
+    style.textContent = styles;
+    document.head.append(style);
+    document.body.innerHTML = `<div class="msd-dropdown-list msd-dropdown-list--rich" style="max-height: 345px">
+        <div class="msd-popup-settings" hidden></div>
+        <div class="msd-dropdown-options"></div>
+    </div>`;
+    const list = document.querySelector('.msd-dropdown-list');
+    const panel = list.querySelector('.msd-popup-settings');
+    const options = list.querySelector('.msd-dropdown-options');
+    expect(getComputedStyle(options).flexBasis).toBe('auto');
+    panel.hidden = false;
+    expect(getComputedStyle(list).maxHeight).toBe('345px');
+    expect(getComputedStyle(options).flexBasis).toBe('44px');
+    expect(getComputedStyle(options).minHeight).toBe('44px');
+    expect(getComputedStyle(options).overflowY).toBe('auto');
+    panel.hidden = true;
+    expect(getComputedStyle(options).flexBasis).toBe('auto');
+});
