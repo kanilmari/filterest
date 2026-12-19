@@ -9,6 +9,11 @@ import { ensureNavbarVisible } from '../helpers/navbar';
 import { expandAdminTreeFolder, openAdminTreeButton } from '../helpers/admin-navigation';
 import { translationDictionary } from '../helpers/translation-dictionary';
 
+test.afterEach(async ({ context }) => {
+  // Finish intercepted Home requests before Playwright closes the context.
+  await context.unrouteAll({ behavior: 'wait' });
+});
+
 for (const language of ['fi', 'en']) for (const theme of ['light', 'dark'] as const) {
   test(`390px Home first-paint labels stay in ${language} in ${theme}`, async ({ page, context }) => {
     test.setTimeout(60_000);
