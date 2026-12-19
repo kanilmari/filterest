@@ -4,8 +4,10 @@ package runtime_grants
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -234,11 +236,24 @@ func isRowCommentError(err error, code, constraint string) bool {
 	return errors.As(err, &pg) && string(pg.Code) == code && (constraint == "" || pg.Constraint == constraint)
 }
 
+// A complete install or upgrade ends at the current version. Check the
+// original 9.13.20 cleanup and its release record independently of that tip.
+func requireRowCommentRelease(t *testing.T, db *sql.DB) {
+	t.Helper()
+	requireReleaseDatabaseVersion(t, db, "9.13.22")
+	ledger := releaseMigrationRows(t, db)
+	for _, name := range []string{filepath.Base(rowCommentMigration), "20261211012409_record_database_release_row_comment_cleanup.sql"} {
+		if ledger[name] == "" {
+			t.Fatalf("missing row comment migration %s", name)
+		}
+	}
+}
+
 func TestRowCommentFreshInstallPostgres(t *testing.T) {
 	if directory := os.Getenv("FILTEREST_K124_INSTALLATION"); directory != "" {
 		db, _ := grantDisposableDB(t)
 		loadInstallationPackage(t, db, directory)
-		requireReleaseDatabaseVersion(t, db, "9.13.20")
+		requireRowCommentRelease(t, db)
 		for _, problem := range releaseFunctionProblems(t, db, createReleaseRoles(t, db), "") {
 			t.Error("new installation:", problem)
 		}
@@ -258,7 +273,7 @@ func TestRowCommentUpgradeFromDB19Postgres(t *testing.T) {
 	if err := migrations.RunMigrations(db, "../../../server_tools/migrations"); err != nil {
 		t.Fatal(err)
 	}
-	requireReleaseDatabaseVersion(t, db, "9.13.20")
+	requireRowCommentRelease(t, db)
 	for _, problem := range releaseFunctionProblems(t, db, createReleaseRoles(t, db), "") {
 		t.Error("upgraded installation:", problem)
 	}

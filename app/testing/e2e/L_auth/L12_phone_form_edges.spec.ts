@@ -107,14 +107,17 @@ test('signed in / Finnish / light: profile edges at 390 and 768px', async ({ pag
       expect((await profile.json()).user_id).toBeGreaterThan(1);
       await ensureNavbarVisible(page);
       await page.getByTestId('navbar-auth-user').click();
-      // Home can host the visible control while the original stays hidden.
-      const close = page.locator('[data-navbar-menu-button="true"][aria-hidden="false"]:visible, #hideMenuButton[aria-hidden="false"]:visible');
-      await expect(close).toHaveAttribute('aria-expanded', 'true');
-      await close.click();
-      await expect(page.locator('#navbar')).toHaveClass(/(?:^|\s)collapsed(?:\s|$)/);
       const form = page.locator('#user_profile_form');
       const loginName = form.locator('#own_login_name');
       await expect(loginName).toBeVisible();
+      // A phone closes the menu on navigation. Wider layouts can keep it open.
+      const navbar = page.locator('#navbar');
+      if (!await navbar.evaluate(el => el.classList.contains('collapsed'))) {
+        const close = page.locator('[data-navbar-menu-button="true"][aria-hidden="false"]:visible, #hideMenuButton[aria-hidden="false"]:visible');
+        await expect(close).toHaveAttribute('aria-expanded', 'true');
+        await close.click();
+      }
+      await expect(navbar).toHaveClass(/(?:^|\s)collapsed(?:\s|$)/);
       await expect(loginName).toHaveAccessibleName(/\S/);
       await expect(loginName).toHaveAttribute('readonly', '');
       await expect.poll(() => loginName.evaluate((el: HTMLInputElement) => el.value.length > 0)).toBe(true);
