@@ -49,36 +49,24 @@ test.describe('Feature Tests', () => {
     // Set viewport to mobile size
     await page.setViewportSize({ width: 375, height: 667 });
     
-    // Give time for resize event to fire and handle
-    await page.waitForTimeout(1000);
-    
-    const showMenuBtn = page.locator('#showMenuButton');
     const navbar = page.locator('#navbar');
-    const hideMenuBtn = page.locator('#hideMenuButton');
-    
-    // Verify initial state: navbar should be collapsed
+    const source = page.locator('#showMenuButton');
+    // A dataset owns its visible toggle in the shared bar. Home can use the
+    // original button. Exercise the one active control in each state.
+    const toggle = page.locator('[data-navbar-menu-button="true"]:visible, #showMenuButton:visible, #hideMenuButton:visible');
     await expect(navbar).toHaveClass(/collapsed/);
-    
-    // Ensure button is visible in mobile view
-    await expect(showMenuBtn).toBeVisible();
-    
-    // Click to open
-    await showMenuBtn.click();
-    
-    // Navbar should not be collapsed anymore
-    await expect(navbar).not.toHaveClass(/collapsed/);
+    await expect(toggle).toHaveCount(1);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
     await ensureNavbarVisible(page);
-    // Owner 14.10.2026: Home and datasets both keep the open-state control in the menu bar.
-    await expect(showMenuBtn).toBeHidden();
-    await expect(hideMenuBtn).toBeVisible();
-    await expect(showMenuBtn).toHaveAttribute('aria-expanded', 'true');
-
-    await hideMenuBtn.click();
-    
-    // Navbar should be collapsed again
+    await expect(source).toBeHidden();
+    await expect(source).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await toggle.click();
     await expect(navbar).toHaveClass(/collapsed/);
-    await expect(showMenuBtn).toHaveAttribute('aria-expanded', 'false');
-    await expect(showMenuBtn).toBeVisible();
+    await expect(source).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toBeVisible();
   });
 
 });

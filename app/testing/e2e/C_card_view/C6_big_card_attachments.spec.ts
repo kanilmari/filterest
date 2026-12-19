@@ -5,6 +5,7 @@
  * image upload/delete plus attachment upload/list/download/delete.
  */
 
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import {
@@ -124,6 +125,7 @@ test.describe('C6 — Big Card Attachments', () => {
       // Open the seeded row's big card from its card, as a person does.
       await openTempDatasetRowArticle(page, datasetName, 1);
       await expect(page.locator('[data-testid="big-card-container"]').first()).toBeVisible({ timeout: 10000 });
+      await openArticleDisclosure(page, 'images');
 
       const galleryInput = page.locator('.big_card_image_gallery input[type="file"]').first();
       await galleryInput.setInputFiles({
@@ -137,6 +139,7 @@ test.describe('C6 — Big Card Attachments', () => {
       // The thumbnail is a presentation wrapper; its picture carries the stored source.
       await expect(page.locator('[data-testid="big-card-image-thumb-0"] img').first()).toHaveAttribute('src', /\/storage\//, { timeout: 15000 });
 
+      await openArticleDisclosure(page, 'attachments');
       const section = page.locator('[data-testid="big-card-attachments"]').first();
       await expect(section).toBeVisible({ timeout: 10000 });
 

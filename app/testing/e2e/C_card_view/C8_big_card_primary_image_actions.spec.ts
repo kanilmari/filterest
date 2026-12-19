@@ -5,6 +5,7 @@
  * right-click menu, make-default action, and fallback delete behavior.
  */
 
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import {
@@ -145,6 +146,7 @@ test.describe('C8 — Big Card Primary Image Actions', () => {
       await openTempDataset(page, datasetName, 'card');
       await switchToView(page, 'article_view');
       await expect(page.locator('[data-testid="big-card-container"]').first()).toBeVisible({ timeout: 10000 });
+      await openArticleDisclosure(page, 'images');
 
       const galleryInput = page.locator('.big_card_image_gallery input[type="file"]').first();
       await galleryInput.setInputFiles({

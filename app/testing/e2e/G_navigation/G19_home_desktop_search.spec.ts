@@ -107,7 +107,7 @@ async function noTabOverlap(page: Page) {
 async function openSearch(page: Page, width: number) {
   const host = page.locator('.front-page-desktop-search');
   if (width <= tablet) await host.getByRole('button', { name: 'Hae sivustolta' }).click();
-  const input = width > tablet ? host.getByRole('searchbox') : page.locator('.front-page-top-row__identity input');
+  const input = width > tablet ? host.getByRole('combobox', { name: 'Haku' }) : page.locator('.front-page-top-row__identity input');
   await input.fill('Helsinki');
   const panel = page.locator('#front-page-desktop-search-panel');
   await expect(panel).toBeVisible(); await expect(panel).toHaveAttribute('aria-modal', 'false');
@@ -137,7 +137,7 @@ for (const theme of ['light', 'dark'] as const) {
     test(`D1 ${width} ${theme}: geometry, results, close and focus without a history entry`, async ({ page }) => {
       const { reads, blocked } = await fixture(page, width, theme);
       const host = page.locator('.front-page-desktop-search');
-      const trigger = width > tablet ? host.getByRole('searchbox') : host.getByRole('button');
+      const trigger = width > tablet ? host.getByRole('combobox', { name: 'Haku' }) : host.getByRole('button');
       await expect(host).toHaveAttribute('data-mode', width > tablet ? 'field' : 'button');
       expect((await host.boundingBox())!.width).toBeCloseTo(width > tablet ? 280 : 44, 0);
       expect((await host.boundingBox())!.height).toBeCloseTo(44, 0);

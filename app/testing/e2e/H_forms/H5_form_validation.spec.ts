@@ -46,7 +46,10 @@ test.describe('H5 — Form Validation', () => {
       field.dispatchEvent(new Event('input', { bubbles: true }));
       field.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    await expect(requiredField).not.toBeValid();
+    const valueMissing = () => requiredField.evaluate(
+      (field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) => field.validity.valueMissing,
+    );
+    await expect.poll(valueMissing).toBe(true);
 
     const nextBtn = form.first().locator('[data-form-section-footer-direction="next"]');
     const submitBtn = form.first().locator('[data-testid="btn-add-row-submit"]');
@@ -60,7 +63,7 @@ test.describe('H5 — Form Validation', () => {
     } else if (await submitBtn.first().isVisible({ timeout: 3000 }).catch(() => false)) {
       await submitBtn.first().click();
       await expect(form.first()).toBeVisible();
-      await expect(requiredField).not.toBeValid();
+      await expect.poll(valueMissing).toBe(true);
     } else {
       throw new Error('The add-row form exposed neither Next nor Add.');
     }

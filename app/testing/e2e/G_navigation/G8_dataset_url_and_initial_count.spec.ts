@@ -40,6 +40,10 @@ test.describe('G8 — Dataset URL and initial result count', () => {
     await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
 
     const params = await page.evaluate(async (fixtureDataset) => {
+      // In dist mode this source import has its own catalogue, separate from the bundle.
+      const registry = await import('/frontend/core_components/navigation/nav_engine/dataset_access_registry.js');
+      await registry.refreshDatasetCatalogue();
+      if (!registry.hasDatasetAccessSnapshot()) throw new Error('Missing readable dataset catalogue');
       window.history.replaceState(
         {},
         '',
