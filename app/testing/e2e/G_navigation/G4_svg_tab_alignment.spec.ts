@@ -23,6 +23,8 @@ type TabMetrics = {
   tabTopY: number;
   rightDelta: number;
   tabBorderRadius: string;
+  tabRightBorder: string;
+  tabRightStyle: string;
   navbarBoxShadow: string;
   topBarBoxShadow: string | null;
   topBarBorderBottomWidth: string | null;
@@ -47,7 +49,7 @@ async function readTabMetrics(page: Page, testId: string): Promise<TabMetrics> {
 
     const navbarRect = navbar.getBoundingClientRect();
     const tabRect = tab.getBoundingClientRect();
-    const outline = tab.querySelector('.svg-container path');
+    const outline = tab.querySelector('.svg-container .navtab-stroke-path');
     const navbarCenterX = navbarRect.left + (navbarRect.width / 2);
     const tabCenterX = tabRect.left + (tabRect.width / 2);
     const centerDelta = Math.abs(navbarCenterX - tabCenterX);
@@ -73,6 +75,8 @@ async function readTabMetrics(page: Page, testId: string): Promise<TabMetrics> {
       tabTopY: tabRect.top,
       rightDelta,
       tabBorderRadius: tabStyle.borderTopLeftRadius,
+      tabRightBorder: tabStyle.borderRightWidth,
+      tabRightStyle: tabStyle.borderRightStyle,
       navbarBoxShadow: navbarStyle.boxShadow,
       topBarBoxShadow: topBarStyle?.boxShadow ?? null,
       topBarBorderBottomWidth: topBarStyle?.borderBottomWidth ?? null,
@@ -124,8 +128,10 @@ test.describe('G4 — SVG Tab Alignment', () => {
     const tableMetrics = await readTabMetrics(page, ("tab-" + PUBLIC_SERVICE_CATALOG));
     expect(tableMetrics.centerDelta).toBeLessThanOrEqual(12);
     expect(tableMetrics.leftDelta).toBeLessThanOrEqual(1);
-    expect(tableMetrics.rightDelta).toBeGreaterThanOrEqual(1);
-    expect(tableMetrics.rightDelta).toBeLessThanOrEqual(3);
+    // The full-width button now paints the clipped SVG edge inside its own box.
+    expect(tableMetrics.rightDelta).toBeLessThanOrEqual(0.5);
+    expect(tableMetrics.tabRightBorder).toBe('2px');
+    expect(tableMetrics.tabRightStyle).toBe('solid');
     expect(tableMetrics.tabPresentation).toBe('button-active');
     expect(tableMetrics.outlineFill).toBe('none');
     expect(tableMetrics.outlineStrokeWidth).toBe('2');

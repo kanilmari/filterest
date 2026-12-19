@@ -79,29 +79,33 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('the standalone sign-in page carries the banner and its Cookie settings link', async ({ page, context }, info) => {
-  test.skip(info.project.name !== 'desktop-card' && info.project.name !== 'mobile-card', 'two widths are enough');
-  await page.addInitScript(() => { if (!sessionStorage.getItem('l13')) { localStorage.setItem('chosen_language', 'en'); sessionStorage.setItem('l13', '1'); } });
-  // The sign-in page has no auth bootstrap; the server writes the setting into a meta element.
-  await context.route(url => url.pathname === '/login', async route => {
-    if (route.request().resourceType() !== 'document') return route.continue();
-    const response = await route.fetch();
-    const body = (await response.text()).replace(
-      /<meta name="filterest-cookie-consent" content="[^"]*">/,
-      `<meta name="filterest-cookie-consent" content="${JSON.stringify(SETTING).replaceAll('"', '&#34;')}">`);
-    await route.fulfill({ response, body });
+test.describe('Signed-out visitor', () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test('the standalone sign-in page carries the banner and its Cookie settings link', async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'desktop-card' && info.project.name !== 'mobile-card', 'two widths are enough');
+    await page.addInitScript(() => { if (!sessionStorage.getItem('l13')) { localStorage.setItem('chosen_language', 'en'); sessionStorage.setItem('l13', '1'); } });
+    // The sign-in page has no auth bootstrap; the server writes the setting into a meta element.
+    await context.route(url => url.pathname === '/login', async route => {
+      if (route.request().resourceType() !== 'document') return route.continue();
+      const response = await route.fetch();
+      const body = (await response.text()).replace(
+        /<meta name="filterest-cookie-consent" content="[^"]*">/,
+        `<meta name="filterest-cookie-consent" content="${JSON.stringify(SETTING).replaceAll('"', '&#34;')}">`);
+      await route.fulfill({ response, body });
+    });
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    const banner = page.locator('#cookie-consent-banner');
+    await expect(banner).toBeVisible();
+    await expect(banner).toHaveCSS('position', 'fixed');
+    await expect(banner.getByTestId('cookie-consent-body')).toHaveText(/^We use essential cookies/);
+    const link = page.getByTestId('login-cookie-settings');
+    await expect(link).toBeVisible();
+    await expect(link).toHaveCSS('border-top-width', '0px');
+    await banner.getByTestId('cookie-consent-accept-all').click();
+    await expect(banner).toHaveCount(0);
+    await link.click();
+    await expect(banner).toHaveAttribute('data-view', 'choices');
+    await expect(page.locator('#cookie-consent-category-external_content')).toBeChecked();
   });
-  await page.goto('/login', { waitUntil: 'domcontentloaded' });
-  const banner = page.locator('#cookie-consent-banner');
-  await expect(banner).toBeVisible();
-  await expect(banner).toHaveCSS('position', 'fixed');
-  await expect(banner.getByTestId('cookie-consent-body')).toHaveText(/^We use essential cookies/);
-  const link = page.getByTestId('login-cookie-settings');
-  await expect(link).toBeVisible();
-  await expect(link).toHaveCSS('border-top-width', '0px');
-  await banner.getByTestId('cookie-consent-accept-all').click();
-  await expect(banner).toHaveCount(0);
-  await link.click();
-  await expect(banner).toHaveAttribute('data-view', 'choices');
-  await expect(page.locator('#cookie-consent-category-external_content')).toBeChecked();
 });

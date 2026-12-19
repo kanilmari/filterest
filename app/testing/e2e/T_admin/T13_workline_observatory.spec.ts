@@ -93,7 +93,12 @@ test.describe('T13 — Workline observatory', () => {
 
     // Bring the selection control into view before measuring, so the click below
     // does not scroll the page and only a real selection effect can move a row.
-    await firstSelectionArea.scrollIntoViewIfNeeded();
+    // Keep the sentinel at the scrollport origin. Centering the first row can
+    // repeatedly toggle the compact toolbar on a phone while the row is measured.
+    const alignBoard = () => page.locator('.workline-observatory').evaluate(element =>
+      element.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' }));
+    await alignBoard();
+    await firstSelectionArea.click({ trial: true });
     const initialRowBoxes = await rows.evaluateAll((elements) => elements.map((element) => {
       const box = element.getBoundingClientRect();
       return { x: box.x, y: box.y, width: box.width, height: box.height };
@@ -154,7 +159,8 @@ test.describe('T13 — Workline observatory', () => {
     const contextRow = page.locator('.workline-observatory__workline-row').nth(1);
     // Any scroll dismisses the portaled menu (a capture-phase window scroll listener), and a click
     // scrolls its row into view first. Scroll now and let that event settle, so the click scrolls nothing.
-    await contextRow.scrollIntoViewIfNeeded();
+    await alignBoard();
+    await contextRow.click({ button: 'right', position: { x: 40, y: 30 }, trial: true });
     await page.evaluate(() => new Promise<void>((resolve) => {
       requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
     }));
@@ -255,17 +261,19 @@ test.describe('T13 — Workline observatory', () => {
       document.body.classList.remove('light-mode');
       document.body.classList.add('dark-mode');
     });
-    await page.waitForTimeout(180);
-    const darkThemeLuminance = await page.locator('.workline-observatory__status-action').first()
-      .evaluate(readButtonLuminance);
-    expect(darkThemeLuminance.background).toBeLessThan(0.3);
-    expect(darkThemeLuminance.text).toBeGreaterThan(0.85);
+    // Sample both colours in the same frame once the theme transition has settled.
+    const action = page.locator('.workline-observatory__status-action').first();
+    await expect(async () => {
+      const darkThemeLuminance = await action.evaluate(readButtonLuminance);
+      expect(darkThemeLuminance.background).toBeLessThan(0.3);
+      expect(darkThemeLuminance.text).toBeGreaterThan(0.85);
+    }).toPass({ timeout: 5000 });
 
     await page.evaluate(() => {
       document.body.classList.remove('dark-mode');
       document.body.classList.add('light-mode');
     });
-    await page.waitForTimeout(180);
+    await expect(action).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 
     const expandedHeight = await toolbar.evaluate((element) => element.getBoundingClientRect().height);
     const statusAction = page.locator('.workline-observatory__status-action').first();

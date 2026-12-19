@@ -5,6 +5,7 @@
  * Signs in afresh through the auth helper, then logs out and verifies the session is destroyed.
  */
 
+import { NAVBAR_WIDTH_THRESHOLD } from '../../../frontend/ui_config.js';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, logout, readSessionInfo, type TestCredentials } from '../helpers/auth';
 import { ensureNavbarVisible } from '../helpers/navbar';
@@ -22,6 +23,11 @@ test.describe('L2 — Logout', () => {
 
   test('logout clears the session and follows the configured logged-out shell', async ({ page }) => {
     await login(page, credentials);
+    const modes = await page.request.get('/api/auth-modes');
+    expect(modes.ok()).toBe(true);
+    if ((await modes.json()).separate_front_page) {
+      await expect(page.locator('#front_page_container')).toHaveAttribute('aria-busy', 'false');
+    }
     await ensureNavbarVisible(page);
     await expect(page.locator('[data-testid="navbar-auth-logout"], [data-testid="tab-logout"]').first()).toBeVisible();
 
@@ -55,6 +61,8 @@ test.describe('L2 — Logout', () => {
       })),
     );
 
+    // Activating a navbar action closes the narrow overlay and persists that choice.
+    const overlay = await page.evaluate(width => innerWidth <= width, NAVBAR_WIDTH_THRESHOLD);
     const logoutResponsePromise = page.waitForResponse(
       (response) => response.url().endsWith('/api/logout'),
     );
@@ -91,7 +99,7 @@ test.describe('L2 — Logout', () => {
       theme: 'light',
       language: 'fi',
       navVisibleWide: 'false',
-      navVisibleNarrow: 'true',
+      navVisibleNarrow: overlay ? 'false' : 'true',
       tableVisibility: null,
       tableFiltering: null,
     });
@@ -102,7 +110,7 @@ test.describe('L2 — Logout', () => {
       // visibility only once its scripts run. Deciding earlier waits for a menu button that the
       // page never shows when the stored visibility opens the navbar.
       await expect(
-        page.locator('#navbar:not(.collapsed), #showMenuButton.menu-toggle-visible').first(),
+        page.locator('#navbar:not(.collapsed), #showMenuButton.menu-toggle-visible, [data-navbar-menu-button=true]:visible').first(),
       ).toBeAttached({ timeout: 15_000 });
       await ensureNavbarVisible(page);
       await expect(page.locator('[data-testid="navbar-auth-login"], [data-testid="tab-login"]').first()).toBeVisible();

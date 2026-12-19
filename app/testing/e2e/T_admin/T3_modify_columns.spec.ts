@@ -6,6 +6,8 @@
  * Keeps schema and presentation regressions visible without changing shared fixtures.
  */
 
+import { recordTestDatasetColumnsFromRequest } from '../helpers/test-artifact-dataset-column-recorder';
+import { openArticleDisclosure } from '../helpers/article-disclosures';
 import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
@@ -171,6 +173,7 @@ test.describe('T3 — Modify Columns', () => {
       await expect(page.locator('[data-testid="big-card-container"]').first()).toBeVisible({ timeout: 10000 });
 
       await page.locator('[data-testid="big-card-edit-button"]').first().click();
+      await openArticleDisclosure(page, 'details');
       const websiteField = page.locator('[data-column="website"]').first();
       const websiteInput = websiteField.locator('input, textarea').first();
       await expect(websiteInput).toBeVisible({ timeout: 5000 });
@@ -182,6 +185,8 @@ test.describe('T3 — Modify Columns', () => {
       await expect(websiteLink).toHaveAttribute('target', '_blank');
       await expect(websiteLink).toHaveAttribute('rel', /noopener/);
 
+      // Capture the server-confirmed late column before the rename replaces its metadata.
+      await recordTestDatasetColumnsFromRequest(page.request, datasetName);
       const renameColumnResponse = await postJsonWithCsrf(page, '/api/modify-columns', {
         dataset_name: datasetName,
         modified_columns: [{

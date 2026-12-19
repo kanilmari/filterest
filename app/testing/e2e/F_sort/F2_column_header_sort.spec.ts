@@ -22,13 +22,15 @@ test.describe('FX — Column Header Sort', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`clicking column header cycles accessible sort in ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
-      await page.evaluate((chosenTheme) => {
-        document.body.classList.remove('light-mode', 'dark-mode');
-        document.body.classList.add(`${chosenTheme}-mode`);
-      }, theme);
       await navigateToDataset(page, PUBLIC_SERVICE_CATALOG);
       await waitForDataLoaded(page, PUBLIC_SERVICE_CATALOG);
       await switchToView(page, 'table');
+
+      await page.evaluate((chosenTheme) => {
+        document.body.classList.remove('system-mode', 'light-mode', 'dark-mode');
+        document.body.classList.add(`${chosenTheme}-mode`);
+      }, theme);
+      await expect(page.locator('body')).toHaveClass(new RegExp(`${theme}-mode`));
 
       // Start from a semantic choice so the first header click always means ASC,
       // regardless of the account's saved default or a previous browser test.

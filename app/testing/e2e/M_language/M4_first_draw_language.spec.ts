@@ -3,13 +3,14 @@
 // Connects the shell-boot reveal with the client's translation pass on an anonymous first load.
 // Before K522 A the page was revealed before its controls were drawn, and English labels then showed for ~3 s.
 
+import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
 import { test, expect } from '@playwright/test';
 
 test.use({ storageState: { cookies: [], origins: [] }, locale: 'fi-FI' });
 
 // UI labels whose English fallbacks were visible after the reveal before K522 A (25.10., anonymous fi-FI on /travel_deals).
-const ENGLISH_UI = ['Front page', 'Search for', 'Sort by', 'Filter results', 'Reset search', 'Row group categories'];
-const FINNISH_UI = /Etsi|Lajittele|Suodata tuloksia|Tyhjennä haku/;
+const ENGLISH_UI = ['Front page', 'Search for', 'Sort by', 'Filter results', 'Reset search', 'Row group categories', 'Show filter toolbar', 'Hide filter toolbar'];
+const FINNISH_UI = /Etsi|Lajittele|Suodata tuloksia|Tyhjennä haku|Näytä suodatuspalkki|Piilota suodatuspalkki/;
 // How long after the reveal the visible text is sampled; the English labels lasted about three seconds.
 const WATCH_MS = 4000;
 const EVERY_MS = 100;
@@ -41,6 +42,10 @@ test('a Finnish visitor sees no English fallback labels at or after the reveal o
       document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach((field) => {
         if (inView(field.getBoundingClientRect()) && shown(field)) seen.push((field as HTMLInputElement).placeholder);
       });
+      // Collapsed list controls expose their translated names on visible icon buttons.
+      document.querySelectorAll('button[aria-label]').forEach((button) => {
+        if (inView(button.getBoundingClientRect()) && shown(button)) seen.push(button.getAttribute('aria-label')!);
+      });
       return seen;
     };
     const observer = new MutationObserver(() => {
@@ -58,7 +63,7 @@ test('a Finnish visitor sees no English fallback labels at or after the reveal o
     observer.observe(document, { attributes: true, subtree: true, attributeFilter: ['data-shell-boot-pending'] });
   }, { watch: WATCH_MS, every: EVERY_MS });
 
-  await page.goto('/travel_deals?view=card', { waitUntil: 'commit' });
+  await page.goto(`/${PUBLIC_SERVICE_CATALOG}?view=card`, { waitUntil: 'commit' });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __m4: { done?: boolean } }).__m4.done === true),
     { timeout: 40_000 }).toBe(true);
   const { first, frames } = await page.evaluate(() =>

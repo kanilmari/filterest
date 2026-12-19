@@ -464,8 +464,11 @@ test.describe('T7 — Card Visibility Admin View', () => {
     try {
       await openTempDataset(page, datasetName, 'card');
       await revealActiveFilterbarSection(page, 'style');
-      await page.getByTestId('dataset-cover-test-palette-button').click();
-      const panel = page.getByTestId('dataset-cover-test-palette');
+      const paletteButton = page.locator(
+        `#${datasetName}_tab_parts_container:visible [data-testid="dataset-cover-test-palette-button"]:visible`,
+      );
+      await paletteButton.click();
+      const panel = page.locator(`[data-testid="dataset-cover-test-palette"][data-dataset-name="${datasetName}"]`);
       await expect(panel.getByTestId('dataset-cover-test-palette-scope-tab')).toBeChecked();
       await panel.getByTestId('dataset-cover-test-palette-hero-height').evaluate((el: HTMLInputElement) => {
         el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -495,7 +498,7 @@ test.describe('T7 — Card Visibility Admin View', () => {
       expect(saved.request().postDataJSON().shared_version).toBeTruthy();
       await page.keyboard.press('Escape');
       await revealActiveFilterbarSection(page, 'style');
-      await page.getByTestId('dataset-cover-test-palette-button').click();
+      await paletteButton.click();
       await expect(panel.getByTestId('dataset-cover-test-palette-hero-height')).toHaveValue('100');
     } finally { await dropTempDataset(page, datasetName); }
   });

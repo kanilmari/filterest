@@ -36,7 +36,7 @@ test.describe('Administrator-owned site and data presentation policies', () => {
     await waitForAppReady(page);
   });
 
-  test('shows the five canonical site languages and keeps incomplete Chinese variants unpublished', async ({ page }) => {
+  test('shows the six canonical site languages and keeps incomplete Chinese variants unpublished', async ({ page }) => {
     await expandAdminTreeFolder(page, 'site_settings');
     await openAdminTreeButton(page, 'site_languages');
 
@@ -45,7 +45,7 @@ test.describe('Administrator-owned site and data presentation policies', () => {
     const languageCodes = await table.locator('tbody tr[data-language-code]').evaluateAll(
       (rows) => rows.map((row) => row.getAttribute('data-language-code')),
     );
-    expect(languageCodes).toEqual(['en', 'fi', 'zh-CN', 'zh-TW', 'zh-HK']);
+    expect(languageCodes).toEqual(['en', 'fi', 'zh-CN', 'zh-TW', 'zh-HK', 'ja']);
     await expect(table.locator('input[data-setting="is_default"]:checked')).toHaveCount(1);
 
     for (const languageCode of ['zh-CN', 'zh-TW', 'zh-HK']) {
@@ -102,7 +102,7 @@ test.describe('Administrator-owned site and data presentation policies', () => {
         response.url().includes('/api/admin/embedding-source-policy')
         && response.request().method() === 'POST'
       ));
-      await row.getByRole('button', { name: 'Save field selection' }).click();
+      await row.getByRole('button', { name: 'Save embedding settings', exact: true }).click();
       const response = await responsePromise;
       const responseBody = await response.text();
       expect(response.ok(), `Embedding policy save failed: ${responseBody}`).toBe(true);

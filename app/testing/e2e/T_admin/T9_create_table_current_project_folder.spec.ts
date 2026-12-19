@@ -229,6 +229,8 @@ test.describe('T9 — Folder-Required Current Project Coverage', () => {
   });
 
   test('create-table flow can create a nested subfolder and keep the dataset visible in current-project navigation', async ({ page }) => {
+    // Allow both navigation-tree refreshes and the request-scoped ownership checks and cleanup.
+    test.setTimeout(90_000);
     const testTableName = buildTempDatasetName('e2e_folder_table');
     const testFolderName = buildTempDatasetName('e2e_folder');
 
