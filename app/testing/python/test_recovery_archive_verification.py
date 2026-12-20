@@ -227,3 +227,61 @@ def test_verify_archive_refuses_checksum_valid_corrupt_mode_on_second_header(tmp
         assert archive.getnames() == ["data/storage/first.txt"]
     with pytest.raises(RecoveryError):
         archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+
+def test_pax_size_rejects_unicode_digits_and_duplicate_size_records():
+    from server_tools.lib.recovery_archive_tar import parse_pax_records, pax_size
+
+    for value in ("²", "١٢"):
+        with pytest.raises(RecoveryError):
+            pax_size({"size": value})
+    payload = _pax_record("size", "-1") + _pax_record("size", "5")
+    with pytest.raises(RecoveryError):
+        parse_pax_records(payload)
+
+
+def _write_pax_archive(path: Path, headers: list[tuple[bytes, bytes]], ustar_size: int, payload: bytes) -> None:
+    raw = b""
+    for kind, record in headers:
+        raw += _tar_header("././@PaxHeader", len(record), kind)
+        raw += record + b"\0" * ((512 - (len(record) % 512)) % 512)
+    raw += _tar_header("data/storage/safe", ustar_size)
+    raw += payload + b"\0" * ((512 - (len(payload) % 512)) % 512)
+    raw += b"\0" * 1024
+    path.write_bytes(gzip.compress(raw, compresslevel=0, mtime=0))
+    path.chmod(0o600)
+
+
+def test_verify_archive_refuses_consecutive_local_pax_headers(tmp_path):
+    path = tmp_path / "consecutive-pax.tar.gz"
+    _write_pax_archive(path, [
+        (b"x", _pax_record("size", "0")),
+        (b"x", _pax_record("size", "5")),
+    ], 0, b"media")
+    with tarfile.open(path, "r:gz") as archive:
+        member = archive.getmember("data/storage/safe")
+        assert member.size == 0
+        assert archive.extractfile(member).read() == b""
+    with pytest.raises(RecoveryError):
+        archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+
+def test_verify_archive_accepts_global_pax_size(tmp_path):
+    path = tmp_path / "global-pax.tar.gz"
+    _write_pax_archive(path, [(b"g", _pax_record("size", "5"))], 0, b"media")
+    archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+
+def test_verify_archive_refuses_trailing_junk_after_numeric_nul(tmp_path):
+    path = tmp_path / "packet.tar.gz"
+    _write_archive(path, {"data/storage/safe": b"media"})
+
+    def mutate(raw: bytearray) -> None:
+        raw[100:108] = b"0\0!!!!!!"
+        block = raw[0:512]
+        _write_checksum(block)
+        raw[0:512] = block
+
+    _rewrite_inner_tar(path, mutate)
+    with pytest.raises(RecoveryError):
+        archives.verify_archive(path, ("data/storage",), key=TEST_KEY)

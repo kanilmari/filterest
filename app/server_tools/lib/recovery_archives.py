@@ -15,13 +15,13 @@ import tarfile
 if __package__:
     from .database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
-    from .recovery_archive_tar import TarFraming
-    from .recovery_key_safety import KEY_NAME, KeySafeReader, KeyScanner, reject_key_bytes, reject_key_name
+    from .recovery_archive_tar import DecodedArchiveScanner
+    from .recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
 else:
     from database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
-    from recovery_archive_tar import TarFraming
-    from recovery_key_safety import KEY_NAME, KeySafeReader, KeyScanner, reject_key_bytes, reject_key_name
+    from recovery_archive_tar import DecodedArchiveScanner
+    from recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
 
 # Store-mode gzip (level 0): still a standard .tar.gz, without spending downtime
 # compressing media that barely shrinks. Readers including tarfile/gzip stay valid.
@@ -388,27 +388,6 @@ def safe_members(source, roots: tuple[str, ...], *, key=None, legacy_media=False
     return members
 
 
-class _DecodedArchiveScanner:
-    """Scan every decoded gzip byte once while tarfile consumes the same stream."""
-
-    def __init__(self, source, key):
-        self.source = source
-        self.scanner = KeyScanner(key) if key is not None else None
-        self.framing = TarFraming()
-
-    def read(self, size=-1):
-        chunk = self.source.read(size)
-        if self.scanner is not None:
-            self.scanner.check(chunk)
-        self.framing.feed(chunk)
-        return chunk
-
-    def finish(self) -> None:
-        while self.read(1024 * 1024):
-            pass
-        self.framing.close()
-
-
 @recovery_operation
 def verify_archive(path: Path, roots: tuple[str, ...], *, key=None, legacy_media=False) -> None:
     """Validate one archive in a single decompress-and-scan pass.
@@ -422,8 +401,8 @@ def verify_archive(path: Path, roots: tuple[str, ...], *, key=None, legacy_media
     yielded = 0
     try:
         with gzip.open(path, "rb") as decoded:
-            scanned = _DecodedArchiveScanner(decoded, key)
-            with tarfile.open(fileobj=scanned, mode="r|") as source:
+            scanned = DecodedArchiveScanner(decoded, key)
+            with tarfile.open(fileobj=scanned, mode="r:") as source:
                 for member in source:
                     yielded += 1
                     name = _normalized_member_name(member, roots, names, key=key, legacy_media=legacy_media)

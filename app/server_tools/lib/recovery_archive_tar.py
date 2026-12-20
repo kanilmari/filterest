@@ -5,10 +5,14 @@ Refuses truncated headers, bad checksums, invalid PAX records and missing end bl
 """
 from __future__ import annotations
 
+import tempfile
+
 if __package__:
     from .database_recovery_packet_io import RecoveryError
+    from .recovery_key_safety import KeyScanner
 else:
     from database_recovery_packet_io import RecoveryError
+    from recovery_key_safety import KeyScanner
 
 TAR_BLOCK = 512
 TAR_ZERO = b"\0" * TAR_BLOCK
@@ -20,6 +24,11 @@ def refuse() -> None:
     raise RecoveryError("Archive is truncated or corrupt")
 
 
+def ascii_digits(text: str) -> bool:
+    """Accept only ASCII decimal digits; Unicode digits are refused."""
+    return bool(text) and all(character in "0123456789" for character in text)
+
+
 def tar_number(field: bytes) -> int:
     """Read a tar octal or base-256 numeric field; refuse any other spelling."""
     if field and field[0] & 0x80:
@@ -27,7 +36,13 @@ def tar_number(field: bytes) -> int:
         for byte in field[1:]:
             value = (value << 8) | byte
         return value
-    text = field.split(b"\0", 1)[0].strip()
+    nul = field.find(b"\0")
+    if nul >= 0:
+        if any(byte not in b"\0 " for byte in field[nul + 1:]):
+            refuse()
+        text = field[:nul].strip()
+    else:
+        text = field.strip()
     if not text:
         return 0
     if any(byte not in b"01234567" for byte in text):
@@ -54,9 +69,10 @@ def parse_pax_records(payload: bytes) -> dict[str, str]:
                 refuse()
             break
         space = payload.find(b" ", offset)
-        if space < 0 or not payload[offset:space].isdigit():
+        length_bytes = payload[offset:space] if space >= 0 else b""
+        if space < 0 or not length_bytes or any(byte not in b"0123456789" for byte in length_bytes):
             refuse()
-        length = int(payload[offset:space])
+        length = int(length_bytes)
         if length <= space - offset + 1 or offset + length > len(payload):
             refuse()
         record = payload[offset:offset + length]
@@ -65,7 +81,12 @@ def parse_pax_records(payload: bytes) -> dict[str, str]:
         key, value = record[space - offset + 1:-1].split(b"=", 1)
         if not key:
             refuse()
-        records[key.decode("utf-8", "surrogateescape")] = value.decode("utf-8", "surrogateescape")
+        decoded_key = key.decode("utf-8", "surrogateescape")
+        decoded_value = value.decode("utf-8", "surrogateescape")
+        if decoded_key == "size":
+            if "size" in records or not ascii_digits(decoded_value):
+                refuse()
+        records[decoded_key] = decoded_value
         offset += length
     return records
 
@@ -75,7 +96,7 @@ def pax_size(records: dict[str, str]) -> int | None:
     if "size" not in records:
         return None
     text = records["size"]
-    if not text.isdigit():
+    if not ascii_digits(text):
         refuse()
     return int(text)
 
@@ -107,6 +128,7 @@ class TarFraming:
         self.pax_bytes = bytearray()
         self.local_pax: dict[str, str] = {}
         self.global_pax: dict[str, str] = {}
+        self.local_pax_pending = False
 
     def feed(self, chunk: bytes) -> None:
         self.pending.extend(chunk)
@@ -129,7 +151,10 @@ class TarFraming:
                 if self.collecting_pax == b"g":
                     self.global_pax.update(records)
                 else:
+                    if self.local_pax_pending:
+                        refuse()
                     self.local_pax = records
+                    self.local_pax_pending = True
                 self.collecting_pax = b""
                 self.pax_bytes.clear()
             return
@@ -142,7 +167,7 @@ class TarFraming:
         size = validate_header_fields(block)
         kind = block[156:157]
         if kind in PAX_TYPES:
-            if size > PAX_LIMIT:
+            if size > PAX_LIMIT or (kind == b"x" and self.local_pax_pending):
                 refuse()
             self.collecting_pax = kind
             self.pax_bytes.clear()
@@ -155,9 +180,83 @@ class TarFraming:
                     size = override
                 self.members += 1
                 self.local_pax = {}
+                self.local_pax_pending = False
         self.payload_size = size
         self.payload = ((size + TAR_BLOCK - 1) // TAR_BLOCK) * TAR_BLOCK
 
     def close(self) -> None:
-        if self.pending or self.payload or self.collecting_pax or self.local_pax or not self.ended:
+        if self.pending or self.payload or self.collecting_pax or self.local_pax_pending or not self.ended:
             refuse()
+
+
+class DecodedArchiveScanner:
+    """Scan decoded gzip bytes once and let tarfile seek within that single pass."""
+
+    def __init__(self, source, key):
+        self.source = source
+        self.scanner = KeyScanner(key) if key is not None else None
+        self.framing = TarFraming()
+        self.buffer = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+        self.position = 0
+        self.filled = 0
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self.position
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        if whence == 1:
+            offset += self.position
+        elif whence == 2:
+            while self._fill(1024 * 1024):
+                pass
+            offset += self.filled
+        if offset < 0:
+            refuse()
+        self.position = offset
+        return self.position
+
+    def _fill(self, size: int) -> bytes:
+        chunk = self.source.read(size)
+        if not chunk:
+            return b""
+        if self.scanner is not None:
+            self.scanner.check(chunk)
+        self.framing.feed(chunk)
+        self.buffer.seek(self.filled)
+        self.buffer.write(chunk)
+        self.filled += len(chunk)
+        return chunk
+
+    def read(self, size: int = -1) -> bytes:
+        if size is None or size < 0:
+            chunks = []
+            while True:
+                chunk = self.read(1024 * 1024)
+                if not chunk:
+                    return b"".join(chunks)
+                chunks.append(chunk)
+        while self.position > self.filled:
+            if not self._fill(min(1024 * 1024, self.position - self.filled)):
+                return b""
+        if self.position < self.filled:
+            self.buffer.seek(self.position)
+            chunk = self.buffer.read(min(size, self.filled - self.position))
+            self.position += len(chunk)
+            if len(chunk) == size:
+                return chunk
+            return chunk + self.read(size - len(chunk))
+        chunk = self._fill(size)
+        self.position += len(chunk)
+        return chunk
+
+    def finish(self) -> None:
+        while self.read(1024 * 1024):
+            pass
+        self.framing.close()
+        self.buffer.close()
