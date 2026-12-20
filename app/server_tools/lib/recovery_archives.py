@@ -15,10 +15,12 @@ import tarfile
 if __package__:
     from .database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
+    from .recovery_archive_tar import TarFraming
     from .recovery_key_safety import KEY_NAME, KeySafeReader, KeyScanner, reject_key_bytes, reject_key_name
 else:
     from database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
+    from recovery_archive_tar import TarFraming
     from recovery_key_safety import KEY_NAME, KeySafeReader, KeyScanner, reject_key_bytes, reject_key_name
 
 # Store-mode gzip (level 0): still a standard .tar.gz, without spending downtime
@@ -392,16 +394,19 @@ class _DecodedArchiveScanner:
     def __init__(self, source, key):
         self.source = source
         self.scanner = KeyScanner(key) if key is not None else None
+        self.framing = TarFraming()
 
     def read(self, size=-1):
         chunk = self.source.read(size)
         if self.scanner is not None:
             self.scanner.check(chunk)
+        self.framing.feed(chunk)
         return chunk
 
     def finish(self) -> None:
         while self.read(1024 * 1024):
             pass
+        self.framing.close()
 
 
 @recovery_operation

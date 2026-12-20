@@ -95,6 +95,7 @@ _LISTED_LIBRARY_FILES = (
     "server_tools/lib/database_recovery_packet_io.py",
     "server_tools/lib/database_recovery_role_selection.py",
     "server_tools/lib/recovery_archives.py",
+    "server_tools/lib/recovery_archive_tar.py",
     "server_tools/lib/recovery_key_safety.py",
     "server_tools/lib/recovery_content_stream.py",
     "server_tools/lib/recovery_native_runtime.py",

@@ -92,3 +92,31 @@ def test_verify_archive_refuses_damaged_or_malicious_members(tmp_path, damage):
         path.chmod(0o600)
     with pytest.raises(RecoveryError):
         archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+
+def _rewrite_inner_tar(path: Path, mutate) -> None:
+    raw = bytearray(gzip.decompress(path.read_bytes()))
+    mutate(raw)
+    path.write_bytes(gzip.compress(bytes(raw), compresslevel=0, mtime=0))
+    path.chmod(0o600)
+
+
+@pytest.mark.parametrize("damage", ["corrupt_second_header", "truncate_second_header"])
+def test_verify_archive_refuses_damaged_inner_tar_inside_valid_gzip(tmp_path, damage):
+    path = tmp_path / "packet.tar.gz"
+    _write_archive(path, {
+        "data/storage/first.txt": b"first\n",
+        "data/storage/second.txt": b"second\n",
+    })
+
+    def mutate(raw: bytearray) -> None:
+        if damage == "corrupt_second_header":
+            raw[1024] ^= 0xFF
+        else:
+            del raw[1024 + 100:]
+
+    _rewrite_inner_tar(path, mutate)
+    with gzip.open(path, "rb") as decoded:
+        decoded.read()
+    with pytest.raises(RecoveryError):
+        archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
