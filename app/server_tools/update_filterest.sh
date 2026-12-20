@@ -41,20 +41,11 @@ DOCKER_RUNNER="$SOURCE_ROOT/server_tools/run_filterest_docker.sh"
 filterest_recovery_source "$INSTALLATION_ROOT" "$SOURCE_ROOT/server_tools/lib/database_dump_options.sh"
 # shellcheck source=server_tools/lib/filterest_port_preflight.sh
 filterest_recovery_source "$INSTALLATION_ROOT" "$SOURCE_ROOT/server_tools/lib/filterest_port_preflight.sh"
-# shellcheck source=server_tools/lib/update_rollback.sh
-filterest_recovery_source "$INSTALLATION_ROOT" "$SOURCE_ROOT/server_tools/lib/update_rollback.sh"
 cd -- "$INSTALLATION_ROOT" 2>/dev/null || die "Could not enter recovery installation: $INSTALLATION_ROOT"
 
 ASSUME_YES=0
 DRY_RUN=0
-FAST_UPDATE=0
-ROLLBACK_ONLY=0
-ROLLBACK_BACKUP=""
 REQUESTED_VERSION=""
-LEDGER_SNAPSHOT=""
-UPDATE_DOWNTIME_STARTED=0
-ROLLBACK_IN_PROGRESS=0
-ROLLBACK_OPERATOR=0
 READY_TIMEOUT=""
 RELEASE_REPOSITORY="${FILTEREST_RELEASE_REPOSITORY:-}"
 TEMP_DIR=""
@@ -71,7 +62,6 @@ RECOVERY_HINT=""
 usage() {
     cat <<'USAGE'
 Usage: ./filterest update [options]
-       ./filterest rollback-update --backup DIR
 
 Updates a generated Filterest checkout to a published stable GitHub release.
 
@@ -79,11 +69,8 @@ Options:
   --version VERSION        Install this exact published stable version.
   --dry-run                Verify and show the update plan without changing local data.
   --yes                    Apply the verified plan without another confirmation.
-  --fast                   Use the shorter local-rollback backup when the target
-                           release qualifies; refuse otherwise.
   --ready-timeout SECONDS  Docker only: how long to wait for the updated
                            installation to report ready (default 600).
-  --backup DIR             With rollback-update: the update backup folder.
   -h, --help               Show this help.
 
 The updater refuses dirty checkouts, development snapshots, draft/prerelease
@@ -103,9 +90,6 @@ die() {
 
 cleanup() {
     local status=$?
-    if [[ "$status" -ne 0 && "$UPDATE_DOWNTIME_STARTED" -eq 1 && "$ROLLBACK_IN_PROGRESS" -eq 0 && "$ROLLBACK_ONLY" -eq 0 ]]; then
-        rollback_failed_update "$BACKUP_DIR" "the update failed after downtime began" || true
-    fi
     # Remove only an empty, newly prepared destination (for example a failed stop).
     if [[ "$status" -ne 0 && "$BACKUP_DIRECTORY_PREPARED" -eq 1 && -d "$BACKUP_DIR" ]]; then
         rmdir -- "$BACKUP_DIR" 2>/dev/null || true
@@ -120,7 +104,6 @@ cleanup() {
                 ;;
         esac
     fi
-    rm -f -- "$RUNTIME_ROOT/filterest-update-ledger.sha256"
 }
 trap cleanup EXIT
 
@@ -135,15 +118,6 @@ parse_arguments() {
             --dry-run)
                 DRY_RUN=1
                 shift
-                ;;
-            --fast)
-                FAST_UPDATE=1
-                shift
-                ;;
-            --backup)
-                [[ "$#" -ge 2 && -n "${2:-}" && "${2:0:1}" != - ]] || die "--backup requires a folder"
-                ROLLBACK_BACKUP="$2"
-                shift 2
                 ;;
             --yes)
                 ASSUME_YES=1
@@ -521,11 +495,9 @@ _create_backup() {
     fi
     # The same link-free boundary runs before shutdown and while reading files.
     step_started="$SECONDS"
-    local archive_scope=all
-    [[ "$FAST_UPDATE" -eq 1 ]] && archive_scope=settings
     filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/database_recovery_update.py" archive \
         --root "$INSTALLATION_ROOT" --profile "$recovery_profile" \
-        ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir" --scope "$archive_scope"
+        ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir"
     report_step_duration "archives" "$step_started"
     # The seal below rechecks the database packet, its dump catalogue, every archive
     # and the live settings on one private capture of the whole packet before it
@@ -551,7 +523,7 @@ _create_backup() {
     step_started="$SECONDS"
     filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/database_recovery_update.py" seal \
         --root "$INSTALLATION_ROOT" --profile "$recovery_profile" \
-        ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir" --scope "$archive_scope"
+        ${recovery_settings[@]+"${recovery_settings[@]}"} --backup "$backup_dir"
     report_step_duration "verification and seal" "$step_started"
     umask "$previous_umask"
     BACKUP_DIR="$backup_dir"
@@ -619,7 +591,7 @@ start_updated_docker_runtime() {
         else
             outcome="and stopping its application container failed, so it may still be running; stop it with ./filterest docker stop-app"
         fi
-        rollback_failed_update "$BACKUP_DIR" "Filterest $TARGET_VERSION did not start and report ready, $outcome"
+        die "Filterest $TARGET_VERSION did not start and report ready, $outcome. The checkout is at release commit $TARGET_COMMIT, the database keeps any migrations that completed, and the pre-update backup is in $BACKUP_DIR. app/docs/instructions_and_documentation/Installation_Update_And_Recovery.md, section \"Roll back a Docker update\", describes returning to the previous version."
     fi
     docker_runner status
 }
@@ -655,74 +627,7 @@ _start_updated_runtime() {
     filterest_recovery_output "$INSTALLATION_ROOT" "$INSTALLATION_ROOT/filterest" status
 }
 
-download_release_manifest() {
-    local tag="$1" destination="$2" api_url="" asset_url=""
-    api_url="$(filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SCRIPT_DIR/lib/repository_details.py" release-api "$tag")"
-    filterest_recovery_content_to_file "$INSTALLATION_ROOT" "$TEMP_DIR/release-${tag}.json" curl --fail --silent --show-error --location \
-        --header 'Accept: application/vnd.github+json' -- "$api_url"
-    asset_url="$(filterest_recovery_utility "$INSTALLATION_ROOT" python3 - "$TEMP_DIR/release-${tag}.json" <<'PY'
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as handle:
-    release = json.load(handle)
-for asset in release.get("assets") or []:
-    if asset.get("name") == "release_manifest.v1.json" and asset.get("browser_download_url"):
-        print(asset["browser_download_url"])
-        break
-else:
-    raise SystemExit("release has no release_manifest.v1.json asset")
-PY
-    )" || die "fast update requires the published release manifest"
-    filterest_recovery_content_to_file "$INSTALLATION_ROOT" "$destination" curl --fail --silent --show-error --location -- "$asset_url"
-}
-
-qualify_fast_update() {
-    [[ "$FAST_UPDATE" -eq 1 ]] || return 0
-    local current_version="" installed_commit=""
-    current_version="$(filterest_recovery_version "$INSTALLATION_ROOT" "$APP_VERSION_FILE")"
-    installed_commit="$(filterest_recovery_utility "$INSTALLATION_ROOT" git -C "$INSTALLATION_ROOT" rev-parse HEAD)"
-    download_release_manifest "v$current_version" "$TEMP_DIR/installed_manifest.json"
-    download_release_manifest "$TARGET_TAG" "$TEMP_DIR/target_manifest.json"
-    filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/fast_update_qualification.py" \
-        --installed-manifest "$TEMP_DIR/installed_manifest.json" \
-        --target-manifest "$TEMP_DIR/target_manifest.json" \
-        --root "$INSTALLATION_ROOT" \
-        --installed-commit "$installed_commit" \
-        --target-commit "$TARGET_COMMIT" \
-        --installed-version "$current_version" \
-        --target-version "$TARGET_VERSION" \
-        --profile "$PROFILE" || die "fast update refused; use a full update or choose a qualifying release"
-}
-
-run_rollback_command() {
-    parse_arguments "$@"
-    [[ -n "$ROLLBACK_BACKUP" ]] || die "rollback-update requires --backup DIR"
-    require_command curl
-    require_command git
-    require_command python3
-    verify_checkout
-    resolve_private_environment
-    resolve_profile
-    if [[ "$PROFILE" != "docker" ]]; then
-        require_command psql
-        require_command pg_restore
-    fi
-    acquire_update_lock
-    BACKUP_DIR="$ROLLBACK_BACKUP"
-    [[ -d "$BACKUP_DIR" && ! -L "$BACKUP_DIR" ]] || die "rollback-update requires the update backup folder"
-    [[ -f "$BACKUP_DIR/update.backup.json" && ! -L "$BACKUP_DIR/update.backup.json" ]] || \
-        die "rollback-update requires a completed update backup"
-    LEDGER_SNAPSHOT=""
-    ROLLBACK_OPERATOR=1
-    rollback_failed_update "$BACKUP_DIR" "the operator requested rollback-update"
-}
-
 main() {
-    if [[ "${1:-}" == "rollback-update" ]]; then
-        shift
-        ROLLBACK_ONLY=1
-        run_rollback_command "$@"
-        return
-    fi
     parse_arguments "$@"
     require_command curl
     require_command git
@@ -743,7 +648,6 @@ main() {
     filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/recovery_checkout_preflight.py" \
         --root "$INSTALLATION_ROOT" --locks-only --profile "$PROFILE"
     fetch_and_verify_target
-    qualify_fast_update
     filterest_recovery_python "$INSTALLATION_ROOT" python3 "$SOURCE_ROOT/server_tools/lib/recovery_checkout_preflight.py" \
         --root "$INSTALLATION_ROOT" --target "$TARGET_COMMIT" --profile "$PROFILE"
     if [[ "$PROFILE" == "docker" ]]; then
@@ -793,20 +697,16 @@ main() {
     fi
     prepare_backup_directory
     local step_started="$SECONDS"
-    UPDATE_DOWNTIME_STARTED=1
     stop_runtime
     report_step_duration "stop" "$step_started"
     step_started="$SECONDS"
     create_backup
     report_step_duration "backup" "$step_started"
-    LEDGER_SNAPSHOT="$RUNTIME_ROOT/filterest-update-ledger.sha256"
-    capture_migration_ledger "$LEDGER_SNAPSHOT" || true
     step_started="$SECONDS"
     apply_update
     report_step_duration "version switch" "$step_started"
     step_started="$SECONDS"
     start_updated_runtime
-
     report_step_duration "start" "$step_started"
     filterest_recovery_diagnostic "$INSTALLATION_ROOT" '\nFilterest update completed: %s\n' "$TARGET_VERSION"
 }

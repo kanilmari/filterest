@@ -257,27 +257,12 @@ are not evidence. Keep exports and reports in operator-owned storage.
 ```bash
 ./filterest update --dry-run  # verify the published target without changing files
 ./filterest update            # back up, fast-forward, reinstall, and restart
-./filterest update --fast     # shorter downtime backup when the release qualifies
-./filterest rollback-update --backup backups/<update folder>
 ```
 
 The automated updater accepts only a published stable release with matching
 Filterest build identity, required `app/` markers, a clean tracked checkout,
 and a target commit that is a fast-forward from the installed revision. Before
 the fast-forward it backs up the database and file storage under `backups/`.
-`--fast` is refused unless the target release declares recovery mode
-`local_rollback_before_reopening`, keeps the same PostgreSQL, extension, Docker
-and Compose requirements, changes no storage or folder layout, and lists every
-migration as `schema_only` or `reversible_data` with `transaction_policy=runner`.
-A qualifying fast update writes the database dump, roles and settings archive
-only. If apply, start, migration or readiness fails, the updater stops the
-application, resets the checkout to the source commit in the update manifest,
-restores the database unless a read-only ledger query shows it never changed,
-starts the previous release with migrations switched off, checks readiness, and
-exits non-zero. While the installation is still held, the same recovery is
-available as `./filterest rollback-update --backup DIR`. That operator command
-requires a completed `update.backup.json`, takes the update lock, and exits 0
-only after the previous release reports ready.
 It rejects any release commit that tracks content below `config/`, `keys/`,
 `projects/`, `data/`, or `backups/`, so the application update cannot silently
 claim operator-owned state. The tracked `app/` source and root bridges advance
@@ -365,10 +350,10 @@ rebuilding affected indexes. [PostgreSQL 16 release notes](https://www.postgresq
 
 #### Roll back a Docker update
 
-If the new version does not become ready, the updater automatically rolls back
-to the previous release when it can. The manual block below remains available
-when an operator needs to restore a held installation by hand. Fill in the
-update folder and run this block from the installation folder. It stops at the first failing command. It restores the checkout, the
+If the new version does not become ready, the updater stops its application
+container and leaves the database container running. To return to the backed-up
+version, fill in the update folder and run this block from the installation
+folder. It stops at the first failing command. It restores the checkout, the
 settings, the stored files, and the database together, and moves what the new
 version left behind into a `backups/replaced_*` folder instead of deleting it:
 
@@ -526,7 +511,7 @@ these operator interfaces and the recovery invocations listed here:
 | Root `./filterest` and direct `./app/filterest` | `update`, `restore-database`, `verify-update-backup`, `extract-update-backup`; `start` or `ctl` with a control recovery selector below; `docker` with a runner recovery invocation below |
 | Root `./ctl`, direct `./app/ctl` and direct `./app/server_tools/ctl/ctl_main.sh` | Control arguments containing `--backup`, `--restore`, `--restore-db` or `backup-all`, in the applicable control mode |
 | Direct `./app/server_tools/run_filterest_docker.sh` | `dump-database`, `restore-database`; finite recovery helpers `profile`, `update-preflight`, `app-image-id`, `stop-app`, `ready-check`; `start` with `--for-update`, `--backup`, `--restore` or `--restore-db` |
-| Direct `./app/server_tools/update_filterest.sh` | All updater invocations, including help, `--fast`, `rollback-update` and parser refusals |
+| Direct `./app/server_tools/update_filterest.sh` | All updater invocations, including help and parser refusals |
 | `python3 app/server_tools/lib/database_recovery.py` | `backup`, `verify`, `restore`, `restore-check`, `preflight`, `setup-key`, including help and parser refusals |
 | `python3 app/server_tools/lib/database_recovery_update.py` | `preflight`, `archive`, `manifest`, `seal`, `verify`, `extract`, including help and parser refusals |
 

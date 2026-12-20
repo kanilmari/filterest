@@ -9,7 +9,7 @@ set -euo pipefail
 # Decide before any startup helper; inherited declarations cannot bypass recovery.
 FILTEREST_RECOVERY_OUTPUT=0
 case "${1:-}" in
-    update|rollback-update|restore-database|verify-update-backup|extract-update-backup) FILTEREST_RECOVERY_OUTPUT=1 ;;
+    update|restore-database|verify-update-backup|extract-update-backup) FILTEREST_RECOVERY_OUTPUT=1 ;;
     docker)
         case "${2:-}" in
             profile|update-preflight|app-image-id|stop-app|dump-database|restore-database|ready-check)

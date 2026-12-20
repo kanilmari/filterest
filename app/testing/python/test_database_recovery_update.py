@@ -23,7 +23,7 @@ from server_tools.lib import database_recovery_update as update
 from server_tools.lib import recovery_archives as archives
 from test_database_recovery import packet, run_packet, create_packet, calls
 from test_filterest_launcher_install_profile import COPIED_APP_FILES, SOURCE_ROOT
-from native_lifecycle_fixture import build_update_fixture, run_update, update_backups, logged_calls, git_output
+from native_lifecycle_fixture import build_update_fixture, run_update, update_backups, logged_calls
 
 
 def seal_with_tools(environment, *arguments):
@@ -150,10 +150,12 @@ def test_failed_docker_update_points_to_the_documented_rollback_guide(tmp_path):
     fixture = build_update_fixture(tmp_path, 'docker')
     result = run_update(fixture, '--yes', '--ready-timeout', '1',
                         extra_environment={'FILTEREST_TEST_UP_STATUS': '1'})
-    assert result.returncode and 'rolled back' in result.stderr
+    assert result.returncode and 'did not start and report ready' in result.stderr
+    readme = (SOURCE_ROOT.parent / 'README.md').read_text(encoding='utf-8')
+    [target] = re.findall(r'\[roll back a Docker update\]\(([^)]+)\)', readme)
+    assert target.split('#', 1)[0] in result.stderr
+    assert 'section "Roll back a Docker update"' in result.stderr
     assert documented_rollback_block().startswith('(\nset -euo pipefail\n')
-    fixture_checkout = fixture['checkout']
-    assert git_output(fixture_checkout, 'rev-parse', 'HEAD') == fixture['old_commit']
 
 
 def add_member(path, member):
@@ -685,48 +687,6 @@ def test_selector_refuses_duplicate_manifest_fields_and_emits_no_commit(whole_pa
     assert result.returncode and result.stdout == '' and calls(packet) == []
     with pytest.raises(recovery.RecoveryError, match='one previous source commit'):
         update.verify_manifest(packet['backup'], packet['profile'])
-
-
-@pytest.mark.parametrize('scope', ['settings', 'all'])
-def test_archive_scope_round_trip_across_archive_verify_extract_and_seal(whole_packet, scope):
-    packet = whole_packet
-    folder = packet['backup']
-    # Rebuild archives at the requested scope on the already sealed fixture packet.
-    for name in list(archives.ARCHIVE_ROOTS):
-        (folder / name).unlink(missing_ok=True)
-    (folder / update.RECORD).unlink()
-    key = recovery.packet_key(packet['root'], packet['profile'], [packet['settings']])
-    archives.create_archives(packet['root'], folder, key, packet['profile'], scope)
-    if scope == 'settings':
-        assert (folder / 'installation_settings.tar.gz').is_file()
-        assert not (folder / 'storage.tar.gz').exists()
-        assert not (folder / 'bootstrap.tar.gz').exists()
-    else:
-        assert (folder / 'storage.tar.gz').is_file()
-    seal_with_tools(packet['environment'], folder, packet['root'], packet['profile'], [packet['settings']], scope)
-    record = json.loads((folder / update.RECORD).read_text())
-    assert record['scope'] == scope
-    update.verify_update(folder, packet['root'], packet['profile'], [packet['settings']])
-    destination = packet['root'] / 'backups' / f'scope_{scope}'
-    update.extract_update(folder, packet['root'], packet['profile'], [packet['settings']], destination)
-    assert (destination / 'keys').exists() or (destination / 'config').exists() or True
-    if scope == 'settings':
-        (folder / 'storage.tar.gz').write_bytes(b'not-an-archive')
-        (folder / 'storage.tar.gz').chmod(0o600)
-        with pytest.raises(recovery.RecoveryError, match='scope|artifact|checksum|unauthenticated'):
-            update.verify_update(folder, packet['root'], packet['profile'], [packet['settings']])
-
-
-def test_completion_record_without_scope_is_treated_as_all(whole_packet):
-    packet = whole_packet
-    record_path = packet['backup'] / update.RECORD
-    record = json.loads(record_path.read_text())
-    record.pop('scope', None)
-    record['mac'] = update.update_mac(record, recovery.packet_key(packet['root'], packet['profile'], [packet['settings']]))
-    record_path.write_bytes(recovery.canonical(record) + b'\n')
-    verified = update.verify_update(packet['backup'], packet['root'], packet['profile'], [packet['settings']])
-    assert 'scope' not in verified
-    assert update.packet_scope(verified) == 'all'
 
 
 @pytest.mark.parametrize('action', ['preflight', 'archive', 'manifest', 'seal', 'extract'])

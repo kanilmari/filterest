@@ -33,13 +33,13 @@ if __package__:
     from . import database_recovery as recovery
     from .database_recovery_packet_io import _check_snapshot_metadata
     from .recovery_key_safety import KeyScanner, KeySafeGzipReader, KeySafeReader, reject_key_bytes, reject_key_name
-    from .recovery_archives import (ARCHIVE_ROOTS, archive_names_for_scope, create_archives, preflight_archives,
+    from .recovery_archives import (ARCHIVE_ROOTS, create_archives, preflight_archives,
         verify_archive, extract_archive, directory_descriptor, restore_staged_roots, verify_native_home, verify_root_link_policy)
 else:
     import database_recovery as recovery
     from database_recovery_packet_io import _check_snapshot_metadata
     from recovery_key_safety import KeyScanner, KeySafeGzipReader, KeySafeReader, reject_key_bytes, reject_key_name
-    from recovery_archives import (ARCHIVE_ROOTS, archive_names_for_scope, create_archives, preflight_archives,
+    from recovery_archives import (ARCHIVE_ROOTS, create_archives, preflight_archives,
         verify_archive, extract_archive, directory_descriptor, restore_staged_roots, verify_native_home, verify_root_link_policy)
 
 RECORD = "update.backup.json"
@@ -58,24 +58,9 @@ def present(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
 
-def packet_scope(record: dict | None) -> str:
-    """Existing completion records without scope remain the full archive set."""
-    if not record:
-        return "all"
-    scope = record.get("scope", "all")
-    if scope not in ("settings", "all"):
-        raise recovery.RecoveryError("Update packet archive scope is not supported")
-    return scope
-
-
-def packet_files(folder: Path, database: dict, scope: str = "all") -> set[str]:
-    allowed = set(archive_names_for_scope(scope))
-    present_archives = {name for name in ARCHIVE_ROOTS if present(folder / name)}
-    unexpected = present_archives - allowed
-    if unexpected:
-        raise recovery.RecoveryError("Update packet archive set does not match its recorded scope")
-    return {database["dump"], *database["files"], recovery.RECORD, recovery.CHECKSUMS, MANIFEST} | (
-        present_archives & allowed)
+def packet_files(folder: Path, database: dict) -> set[str]:
+    return {database["dump"], *database["files"], recovery.RECORD, recovery.CHECKSUMS, MANIFEST} | {
+        name for name in ARCHIVE_ROOTS if present(folder / name)}
 
 
 def verify_manifest(folder: Path, profile: str, *, legacy=False) -> str | None:
@@ -153,8 +138,7 @@ def _verify_update_snapshot(folder: Path, root: Path, profile: str, paths: list[
         if recovery.digest(folder / recovery.RECORD) != files.get(recovery.RECORD):
             raise recovery.RecoveryError("Update packet checksum failed: database completion record")
         database = recovery._verify_packet_snapshot(folder, root, profile, paths, match_settings=False)
-        scope = packet_scope(record)
-        if database["format_version"] != 2 or set(files) != packet_files(folder, database, scope):
+        if database["format_version"] != 2 or set(files) != packet_files(folder, database):
             raise recovery.RecoveryError("Update packet contains missing or unauthenticated artifacts")
         for name, checksum in files.items():
             reject_key_name(name, key)
@@ -162,17 +146,11 @@ def _verify_update_snapshot(folder: Path, root: Path, profile: str, paths: list[
             if recovery.digest(folder / name) != checksum:
                 raise recovery.RecoveryError(f"Update packet checksum failed: {name}")
         verify_manifest(folder, profile)
-    record_scope = packet_scope(record if present(record_path) else None)
-    allowed_archives = set(archive_names_for_scope(record_scope))
     if profile == "docker" and not present(folder / "installation_settings.tar.gz"):
         raise recovery.RecoveryError("Docker update packet lacks its installation settings archive")
-    if record_scope == "settings" and not present(folder / "installation_settings.tar.gz"):
-        raise recovery.RecoveryError("Settings-scope update packet lacks its installation settings archive")
     recovery.verify_packet_files(folder, key)
     for name, roots in ARCHIVE_ROOTS.items():
         if present(folder / name):
-            if name not in allowed_archives:
-                raise recovery.RecoveryError("Update packet archive set does not match its recorded scope")
             verify_archive(folder / name, roots, key=key, legacy_media=not present(record_path) and name != "installation_settings.tar.gz")
     if database and present(folder / "installation_settings.tar.gz"):
         recovery.verify_settings_archive(folder / "installation_settings.tar.gz", database["settings"], key=key, full_installation=True)
@@ -182,14 +160,14 @@ def _verify_update_snapshot(folder: Path, root: Path, profile: str, paths: list[
 
 
 @recovery.recovery_operation
-def seal_update(folder: Path, root: Path, profile: str, paths: list[Path], scope: str = "all") -> None:
+def seal_update(folder: Path, root: Path, profile: str, paths: list[Path]) -> None:
     key = recovery.packet_key(root, profile, paths)
     with recovery.private_diagnostics("seal-update", packet=folder, key=key, packet_unchanged=False) as logs:
         started = time.monotonic()
         snapshot = recovery.snapshot_packet(folder, logs / "update_snapshot", key)
         report_seal_timing("capture", started)
         database = recovery.Database(root, profile, paths, logs)
-        _seal_update_snapshot(snapshot, root, profile, paths, folder, list_dump=database.list_dump, scope=scope)
+        _seal_update_snapshot(snapshot, root, profile, paths, folder, list_dump=database.list_dump)
 
 
 def report_seal_timing(step: str, started: float) -> None:
@@ -198,7 +176,7 @@ def report_seal_timing(step: str, started: float) -> None:
 
 
 @recovery.recovery_operation
-def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Path], target: Path, *, list_dump, scope: str = "all") -> None:
+def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Path], target: Path, *, list_dump) -> None:
     """Write the authenticated completion record last, after every updater artifact.
 
     This is the updater's one whole-packet check before downtime continues: the
@@ -216,26 +194,22 @@ def _seal_update_snapshot(folder: Path, root: Path, profile: str, paths: list[Pa
     list_dump(folder / database["dump"])
     verify_manifest(folder, profile)
     key = recovery.packet_key(root, profile, paths)
-    archive_names_for_scope(scope)
-    allowed_archives = set(archive_names_for_scope(scope))
     for name, roots in ARCHIVE_ROOTS.items():
         if present(folder / name):
-            if name not in allowed_archives:
-                raise recovery.RecoveryError("Update packet archive set does not match its recorded scope")
             verify_archive(folder / name, roots, key=key)
     settings_archive = folder / "installation_settings.tar.gz"
     if present(settings_archive):
         recovery.verify_settings_archive(settings_archive, database["settings"], key=key, full_installation=True)
-    elif profile == "docker" or scope == "settings":
+    elif profile == "docker":
         raise recovery.RecoveryError("Docker update packet lacks its installation settings archive")
     files = {}
-    for name in sorted(packet_files(folder, database, scope)):
+    for name in sorted(packet_files(folder, database)):
         reject_key_name(name, key)
         recovery.regular_file(folder / name, protected=True)
         with (folder / name).open("rb") as source:
             reject_key_bytes(source, key)
         files[name] = recovery.digest(folder / name)
-    record = dict(format_version=1, profile=profile, files=files, scope=scope)
+    record = dict(format_version=1, profile=profile, files=files)
     record["mac"] = update_mac(record, key)
     report_seal_timing("checks", started)
     # Artifact names are fixed packet names; sizes show what the timings were spent on.
@@ -387,12 +361,9 @@ def extract_update(folder: Path, root: Path, profile: str, paths: list[Path], de
             record_check=(RECORD, lambda path: authenticated_update_record(path, profile, key)))
         record = _verify_update_snapshot(folder, root, profile, paths, legacy=legacy)
         snapshots = []
-        allowed_archives = set(archive_names_for_scope(packet_scope(record)))
         for name, roots in ARCHIVE_ROOTS.items():
             if record and (name in record["files"]) != present(folder / name):
                 raise recovery.RecoveryError("Update archive set changed after authentication")
-            if present(folder / name) and name not in allowed_archives:
-                raise recovery.RecoveryError("Update packet archive set does not match its recorded scope")
             if not present(folder / name):
                 continue
             path = folder / name
@@ -422,8 +393,6 @@ def main() -> int:
     parser.add_argument("--print-source-commit", action="store_true", help="verify only: print the authenticated previous commit alone on stdout; progress goes to stderr")
     parser.add_argument("--restore-roots", action="store_true", help="after staging, retain old contents beside staging and restore through existing root links")
     parser.add_argument("--home", action="append", default=[], help="native recovery home to check before shutdown")
-    parser.add_argument("--scope", choices=("settings", "all"), default="all",
-                        help="archive only: settings writes installation_settings.tar.gz; all writes every archive root")
     args = parser.parse_args()
     if args.action != "preflight" and not args.backup or args.action == "extract" and not args.destination:
         parser.error("packet actions require --backup; extract also requires --destination")
@@ -433,8 +402,6 @@ def main() -> int:
         parser.error("--restore-roots applies only to extract")
     if args.print_source_commit and args.action != "verify":
         parser.error("--print-source-commit applies only to verify")
-    if args.scope != "all" and args.action not in ("archive", "seal"):
-        parser.error("--scope applies only to archive and seal")
     outcome = recovery.Outcome([{"preflight": "Check archive roots and link-free contents before shutdown",
         "archive": "Create safe installation archives", "manifest": "Check and write update metadata", "seal": "Authenticate the whole update packet",
         "verify": "Verify the whole update packet without changes", "extract": "Reverify and stage bounded archives"}[args.action]])
@@ -452,9 +419,9 @@ def main() -> int:
             outcome.step(preflight_archives, root, recovery.packet_key(root, args.profile, paths), args.profile)
         elif args.action == "archive":
             recovery.private_folder(folder)
-            outcome.step(create_archives, root, folder, recovery.packet_key(root, args.profile, paths), args.profile, args.scope)
+            outcome.step(create_archives, root, folder, recovery.packet_key(root, args.profile, paths), args.profile)
         elif args.action == "seal":
-            outcome.step(seal_update, folder, root, args.profile, paths, args.scope)
+            outcome.step(seal_update, folder, root, args.profile, paths)
         elif args.action == "manifest":
             outcome.step(write_manifest, folder, root, args.profile, paths, sys.stdin.buffer.read())
         elif args.action == "verify":

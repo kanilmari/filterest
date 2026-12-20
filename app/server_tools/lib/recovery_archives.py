@@ -29,18 +29,6 @@ ARCHIVE_ROOTS = {
     "storage.tar.gz": ("data/storage", "data/storage_deleted"),
     "bootstrap.tar.gz": ("data/bootstrap",),
 }
-ARCHIVE_SCOPES = {
-    "all": tuple(ARCHIVE_ROOTS),
-    "settings": ("installation_settings.tar.gz",),
-}
-
-
-def archive_names_for_scope(scope: str) -> tuple[str, ...]:
-    """Return the archive filenames that belong to one packet scope."""
-    try:
-        return ARCHIVE_SCOPES[scope]
-    except KeyError:
-        raise RecoveryError("Update archive scope must be settings or all") from None
 
 
 @recovery_operation
@@ -329,13 +317,10 @@ def preflight_archives(root: Path, key: bytes, profile: str = "native") -> dict[
 
 
 @recovery_operation
-def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native", scope: str = "all") -> None:
+def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native") -> None:
     """Publish only fully scanned archives, never an unsafe partial archive."""
-    allowed = set(archive_names_for_scope(scope))
     resolved = preflight_archives(root, key, profile)
     for name, roots in ARCHIVE_ROOTS.items():
-        if name not in allowed:
-            continue
         paths = [path for path in roots if path in resolved]
         if not paths:
             continue

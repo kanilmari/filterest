@@ -157,11 +157,11 @@ def test_every_durability_step_stops_the_seal(whole_packet, monkeypatch, stage):
         reseal(packet, monkeypatch, after_publish=change)
 
 
-def test_update_archives_use_the_fastest_gzip_level_and_still_extract(whole_packet):
+def test_update_archives_use_gzip_store_mode_and_still_extract(whole_packet):
     packet = whole_packet
     for name in ('storage.tar.gz', 'bootstrap.tar.gz', 'installation_settings.tar.gz'):
         header = (packet['backup'] / name).read_bytes()[:10]
-        assert header[:2] == b'\x1f\x8b' and header[8] in (0, 4), name  # store mode or fastest deflate
+        assert header[:2] == b'\x1f\x8b' and header[8] == 0, name  # XFL 0: gzip store mode
     destination = packet['root'] / 'backups/level-one-staging'
     result = run_update_packet(packet, 'extract', '--destination', str(destination))
     assert result.returncode == 0, result.stdout + result.stderr

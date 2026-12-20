@@ -190,9 +190,8 @@ func validateRollingContract(c RollingContractV1) error {
 // The manifest and rolling inventory share policy-field validation; ordering,
 // source ownership and exact route binding remain their respective callers' jobs.
 func validContractMigrationFields(m MigrationV1) bool {
-	effectOK := m.DataEffect == "" || m.DataEffect == "schema_only" || m.DataEffect == "reversible_data" || m.DataEffect == "destructive"
 	return contractMigrationPattern.MatchString(m.ID) && contractIDPattern.MatchString(m.Component) &&
 		contractHashPattern.MatchString(m.ContentSHA256) && contractVersionPattern.MatchString(m.DatabaseVersion) &&
 		(m.TransactionPolicy == "runner" || m.TransactionPolicy == "self_managed") &&
-		(m.ErrorPolicy == "required" || m.ErrorPolicy == "optional") && effectOK
+		(m.ErrorPolicy == "required" || m.ErrorPolicy == "optional")
 }

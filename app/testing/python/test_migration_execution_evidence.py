@@ -162,10 +162,11 @@ RETAINED_LEDGER_SPELLINGS = retained_ledger_spellings()
 
 @pytest.mark.parametrize("source", ["schema.sql", "seed_data.sql"])
 def test_generated_ledger_spelling_is_refused(audit, source):
+    """Refuse every generated ledger spelling with the cheap mention scanner."""
     context = ("its reviewed definition" if source == "schema.sql"
                else "the acceptance block's generated insert")
     failures = []
-    for case, statement, name_start in RETAINED_LEDGER_SPELLINGS:
+    for case, statement, name_start in GENERATED_LEDGER_SPELLINGS:
         sql = {"schema.sql": "", "seed_data.sql": "", source: statement}
         line = statement.count("\n", 0, name_start) + 1
         findings = audit.migration_ledger_mention_findings(sql["schema.sql"], sql["seed_data.sql"], None)
@@ -175,9 +176,33 @@ def test_generated_ledger_spelling_is_refused(audit, source):
     assert not failures, "\n".join(failures[:20])
 
 
+def test_retained_ledger_spellings_cover_splits_continuations_and_tokens():
+    """Guard the reduced full-audit set: every split, continuation and token case remains."""
+    generated_splits = {int(case.split("_", 1)[0][5:]) for case, _, _ in GENERATED_LEDGER_SPELLINGS
+                        if case.startswith("split")}
+    generated_continuations = {case.split("_", 1)[1] for case, _, _ in GENERATED_LEDGER_SPELLINGS
+                               if case.startswith("split")}
+    generated_tokens = {case for case, _, _ in GENERATED_LEDGER_SPELLINGS if case.startswith("tokens_")}
+    retained_splits = {int(case.split("_", 1)[0][5:]) for case, _, _ in RETAINED_LEDGER_SPELLINGS
+                       if case.startswith("split")}
+    retained_continuations = {case.split("_", 1)[1] for case, _, _ in RETAINED_LEDGER_SPELLINGS
+                              if case.startswith("split")}
+    retained_tokens = {case for case, _, _ in RETAINED_LEDGER_SPELLINGS if case.startswith("tokens_")}
+    representative_continuations = {
+        continuation for continuation in retained_continuations
+        if continuation in {"none_lf_none", "none_crlf_none"}
+        or continuation.endswith("_lf_none")
+        or "comment" in continuation
+    }
+    assert generated_splits == retained_splits
+    assert generated_continuations == retained_continuations
+    assert generated_tokens == retained_tokens
+    assert len(representative_continuations) >= 50
+
+
 @pytest.mark.parametrize("source", ["schema.sql", "seed_data.sql"])
 def test_full_audit_refuses_every_generated_spelling_with_matching_checksum(audit, monkeypatch, source):
-    """Exercise every generated position through the full audit without writing an artifact or database."""
+    """Exercise the retained representative spellings through the full audit without writing an artifact or database."""
     path = BOOTSTRAP / source
     original = path.read_text()
     offset = original.index(ACCEPTANCE_HEADER) if source == "seed_data.sql" else len(original)
