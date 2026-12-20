@@ -186,6 +186,20 @@ RECORD_CALL = (
     "printf '%s %s ENABLE_SQL_MIGRATIONS=%s EASELECT_MIGRATION_FILE_ALLOWLIST=%s fd9=%s\\n' "
     "\"$(basename \"$0\")\" \"$*\" \"${ENABLE_SQL_MIGRATIONS-<unset>}\" "
     "\"${EASELECT_MIGRATION_FILE_ALLOWLIST-<unset>}\" \"$lock\" >> \"$FILTEREST_TEST_LOG\"\n"
+    "if [ \"$(basename \"$0\")\" = install_filterest.sh ]; then\n"
+    "    case \" $* \" in *' --no-start '*)\n"
+    "        if [ -e \"$FILTEREST_TEST_LOG.install\" ]; then exit 0; fi\n"
+    "        touch \"$FILTEREST_TEST_LOG.install\"\n"
+    "        exit \"${FILTEREST_TEST_INSTALL_STATUS:-0}\" ;;\n"
+    "    esac\n"
+    "fi\n"
+    "if [ \"$(basename \"$0\")\" = ctl ] || [ \"$(basename \"$0\")\" = run_filterest_admin.sh ]; then\n"
+    "    if [ \"${1:-}\" != --stop ] && [ \"${1:-}\" != stop ]; then\n"
+    "        if [ -e \"$FILTEREST_TEST_LOG.start\" ]; then exit 0; fi\n"
+    "        touch \"$FILTEREST_TEST_LOG.start\"\n"
+    "        exit \"${FILTEREST_TEST_START_STATUS:-0}\"\n"
+    "    fi\n"
+    "fi\n"
 )
 
 FAKE_UPDATE_TOOLS = {
@@ -206,13 +220,34 @@ FAKE_UPDATE_TOOLS = {
         "done\n"
         "printf 'curl %s\\n' \"$url\" >> \"$FILTEREST_TEST_LOG\"\n"
         "case \"$url\" in\n"
-        "    \"$FILTEREST_TEST_RELEASE_API\"*)\n"
+        "    \"$FILTEREST_TEST_RELEASE_API\"*|*'/releases/tags/'*)\n"
+        "        tag=\"${FILTEREST_TEST_RELEASE_TAG}\"\n"
+        "        case \"$url\" in *'/releases/tags/'*) tag=\"${url##*/}\" ;; esac\n"
         "        printf '{\"tag_name\":\"%s\",\"draft\":false,\"prerelease\":false,"
-        "\"published_at\":\"2026-08-28T12:00:00Z\"}\\n' \"$FILTEREST_TEST_RELEASE_TAG\" > \"$out\" ;;\n"
+        "\"published_at\":\"2026-08-28T12:00:00Z\","
+        "\"assets\":[{\"name\":\"release_manifest.v1.json\","
+        "\"browser_download_url\":\"%s/download/%s/release_manifest.v1.json\"}]}\\n' "
+        "\"$tag\" \"$FILTEREST_TEST_RELEASE_API\" \"$tag\" > \"$out\" ;;\n"
+        "    *'/release_manifest.v1.json')\n"
+        "        if [ -n \"${FILTEREST_TEST_MANIFEST_DIR:-}\" ]; then\n"
+        "            tag=\"${url%/*}\"; tag=\"${tag##*/}\"\n"
+        "            cat -- \"$FILTEREST_TEST_MANIFEST_DIR/${tag}.json\" > \"$out\"\n"
+        "        else\n"
+        "            printf '{}\\n' > \"$out\"\n"
+        "        fi ;;\n"
         "    */system/ready)\n"
+        "        installed=''\n"
+        "        for candidate in app/VERSION_APP ./app/VERSION_APP; do\n"
+        "            if [ -f \"$candidate\" ]; then installed=$(tr -d '\\n' < \"$candidate\"); break; fi\n"
+        "        done\n"
+        "        target=\"${FILTEREST_TEST_RELEASE_TAG#v}\"\n"
+        "        version=\"${installed:-$FILTEREST_TEST_READY_VERSION}\"\n"
+        "        if [ \"$installed\" = \"$target\" ] && [ \"${FILTEREST_TEST_READY_VERSION}\" != \"$target\" ]; then\n"
+        "            version=\"$FILTEREST_TEST_READY_VERSION\"\n"
+        "        fi\n"
         "        printf '{\"ready\":true,\"db_compatible\":true,\"reasons\":[],"
         "\"app_version\":\"%s\",\"instance_id\":\"%s\"}\\n' "
-        "\"$FILTEREST_TEST_READY_VERSION\" \"$FILTEREST_TEST_INSTANCE\"\n"
+        "\"$version\" \"${FILTEREST_TEST_INSTANCE:-native-lifecycle-fixture}\"\n"
         "        printf '200' ;;\n"
         "esac\n"
     ),
@@ -246,13 +281,16 @@ FAKE_UPDATE_TOOLS = {
         "        exit \"${FILTEREST_TEST_DUMP_STATUS:-0}\" ;;\n"
         "    'exec -T db pg_restore --list') cat > /dev/null ;;\n"
         "    'up '*)\n"
-        "        touch \"$FILTEREST_TEST_LOG.up\"\n"
         "        if [ -e /proc/self/fd/9 ]; then lock=open; else lock=closed; fi\n"
         "        printf 'docker-up ENABLE_SQL_MIGRATIONS=%s "
         "EASELECT_MIGRATION_FILE_ALLOWLIST=%s fd9=%s FILTEREST_APP_VERSION=%s\\n' "
         "\"${ENABLE_SQL_MIGRATIONS-<unset>}\" "
         "\"${EASELECT_MIGRATION_FILE_ALLOWLIST-<unset>}\" \"$lock\" "
         "\"${FILTEREST_APP_VERSION-<unset>}\" >> \"$FILTEREST_TEST_LOG\"\n"
+        "        if [ -e \"$FILTEREST_TEST_LOG.up\" ]; then\n"
+        "            exit 0\n"
+        "        fi\n"
+        "        touch \"$FILTEREST_TEST_LOG.up\"\n"
         "        exit \"${FILTEREST_TEST_UP_STATUS:-0}\" ;;\n"
         "esac\n"
     ),
@@ -410,8 +448,7 @@ def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=
             environment.pop(key, None)
         environment["FILTEREST_TEST_INSTANCE"] = settings["INSTANCE_NAME"]
     else:
-        if real_native_launcher:
-            environment["FILTEREST_TEST_INSTANCE"] = "native-lifecycle-fixture"
+        environment["FILTEREST_TEST_INSTANCE"] = "native-lifecycle-fixture"
         settings = {"DB_ADMIN_USER": "native_admin", "DB_ADMIN_PASSWORD": "native-test-secret"}
         runtime_settings = checkout / "keys/filterest_runtime/runtime_environment.env"
         runtime_settings.parent.mkdir(parents=True)
@@ -439,7 +476,7 @@ def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=
 
 def run_update(
     fixture: dict[str, object], *arguments: str, extra_environment: dict[str, str] | None = None,
-    timeout: float | None = None,
+    timeout: float | None = 90,
 ) -> subprocess.CompletedProcess[str]:
     checkout = fixture["checkout"]
     assert isinstance(checkout, Path)

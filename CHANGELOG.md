@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- A native or Docker update can use `--fast` when the published release declares local rollback before reopening. That path backs up the database, roles and settings without copying media during downtime, and a failed update automatically returns to the previous release.
+- Update archives now use standard gzip store mode and a single verification pass. A version-only application bump no longer starts the heavy installation suite.
 - Category settings keep the Any and All choices within reach when a long option list shares a short popup.
 - Fresh public installations register optional datasets only when their tables exist. This prevents a missing dataset from blocking the administrator's first catalogue refresh.
 

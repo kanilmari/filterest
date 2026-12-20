@@ -24,6 +24,7 @@ SHELL_FILES = (
     'server_tools/lib/docker_deployment_settings.sh',
     'server_tools/lib/easelect_private_paths.sh', 'server_tools/ctl/lib/instance_restore.sh',
     'server_tools/ctl/lib/instance_restore_security.sh', 'server_tools/ctl/lib/instance_backup.sh',
+    'server_tools/lib/update_rollback.sh',
 )
 
 
@@ -88,7 +89,7 @@ def utility_sites():
 UTILITY_SITES = utility_sites()
 # Setup's original 17 sites remain covered: 12 in the entrypoint and 5 in the
 # sourced database steps, with the same commands, input forms and assertions.
-EXPECTED_SITE_COUNTS = (34, 44, 12, 5, 5, 1, 24, 16, 7)
+EXPECTED_SITE_COUNTS = (34, 49, 12, 5, 5, 1, 24, 16, 7, 9)
 assert tuple(sum(row[0] == name for row in UTILITY_SITES) for name in SHELL_FILES) == EXPECTED_SITE_COUNTS, "A recovery utility site lost its regression boundary"
 
 

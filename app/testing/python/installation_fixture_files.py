@@ -127,12 +127,21 @@ LIFECYCLE_LIBRARY_FILES = _LISTED_LIBRARY_FILES + tuple(
 # Catalogue responses for transport-only update/runner tests. Real SQL behaviour
 # belongs to test_database_recovery_postgres.py's isolated PostgreSQL fixture.
 RECOVERY_PSQL_FAKE = """#!/usr/bin/env python3
-import json, sys
-sql = sys.stdin.read()
-if 'WITH RECURSIVE roots' in sql:
+import json, os, sys
+from pathlib import Path
+sql = sys.stdin.read() if not sys.stdin.isatty() else ''
+args = ' '.join(sys.argv[1:])
+combined = sql + ' ' + args
+if 'system_schema_migrations' in combined:
+    version = Path('app/VERSION_APP').read_text().strip() if Path('app/VERSION_APP').is_file() else ''
+    if os.environ.get('FILTEREST_TEST_LEDGER_CHANGED') == '1' and version and version != '8.50.0':
+        print('migrated.sql||||')
+    else:
+        print('baseline.sql||||')
+elif 'WITH RECURSIVE roots' in combined:
     print(json.dumps({'roles':['native_admin','docker_owner','container_owner'], 'bootstrap':'cluster_bootstrap'}))
-elif "d.datname=:'snapshot_database_name'" in sql:
+elif "d.datname=:'snapshot_database_name'" in combined:
     print('{"properties":{"datconnlimit":-1,"datallowconn":true},"owner":"native_admin","tablespace":"pg_default","settings":[],"acl":[]}')
-elif "SELECT jsonb_build_object('relations'" in sql:
+elif "SELECT jsonb_build_object('relations'" in combined:
     print('{"relations":5,"functions":0}')
 """

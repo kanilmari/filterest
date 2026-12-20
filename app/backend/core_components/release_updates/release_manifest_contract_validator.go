@@ -126,6 +126,7 @@ type MigrationV1 struct {
 	PublishesDatabaseVersion bool   `json:"publishes_database_version"`
 	TransactionPolicy        string `json:"transaction_policy"`
 	ErrorPolicy              string `json:"error_policy"`
+	DataEffect               string `json:"data_effect,omitempty"`
 }
 type ProtocolV1 struct {
 	Version              int      `json:"version"`
@@ -160,11 +161,13 @@ type HealthRequirementsV1 struct {
 	ExactInstallation    bool   `json:"exact_installation"`
 }
 type RecoveryRequirementsV1 struct {
-	Mode                string   `json:"mode"`
-	BackupScopes        []string `json:"backup_scopes"`
-	ProtectedBackup     bool     `json:"protected_backup"`
-	OffHostCopy         bool     `json:"off_host_copy"`
-	RestoreTestRequired bool     `json:"restore_test_required"`
+	Mode                         string   `json:"mode"`
+	BackupScopes                 []string `json:"backup_scopes"`
+	ProtectedBackup              bool     `json:"protected_backup"`
+	OffHostCopy                  bool     `json:"off_host_copy"`
+	RestoreTestRequired          bool     `json:"restore_test_required"`
+	OffHostCopyMaxAgeSeconds     uint64   `json:"off_host_copy_max_age_seconds,omitempty"`
+	RestoreTestMaxAgeSeconds     uint64   `json:"restore_test_max_age_seconds,omitempty"`
 }
 type CapacityRequirementsV1 struct {
 	ReserveBytes   uint64                 `json:"reserve_bytes"`
@@ -418,14 +421,24 @@ func validateManifestRequirements(m ManifestV1) error {
 		return errors.New("all exact health and identity gates are required")
 	}
 	r := m.Recovery
-	if r.Mode != "restore_before_reopening" || !r.ProtectedBackup || !r.OffHostCopy || !r.RestoreTestRequired || !exactContractSet(r.BackupScopes, []string{"database", "database_roles", "media", "settings", "projects", "previous_release"}) {
-		return errors.New("complete protected off-host backups and tested restore are required")
+	if err := validateRecoveryRequirements(r); err != nil {
+		return err
+	}
+	if r.Mode == "local_rollback_before_reopening" {
+		for _, migration := range m.Database.Migrations {
+			if migration.DataEffect == "" {
+				return errors.New("local rollback recovery requires each migration to declare its data effect")
+			}
+		}
 	}
 	c := m.Capacity
 	if c.ReserveBytes == 0 || c.ReservePercent == 0 || c.ReservePercent > 100 || !c.RequireInodes {
 		return errors.New("byte, percentage and inode reserves are required")
 	}
-	purposes := []string{"staging", "expanded_release", "retained_release", "database_backup", "media_backup", "settings_backup", "projects_backup"}
+	purposes := []string{"staging", "expanded_release", "retained_release", "database_backup", "settings_backup"}
+	if r.Mode == "restore_before_reopening" {
+		purposes = append(purposes, "media_backup", "projects_backup")
+	}
 	if m.Platform.Docker != nil {
 		purposes = append(purposes, "docker_storage")
 	}
@@ -438,6 +451,31 @@ func validateManifestRequirements(m ManifestV1) error {
 	}
 	if !exactContractSet(actual, purposes) {
 		return errors.New("capacity allocations must cover the installation requirements exactly")
+	}
+	return nil
+}
+
+func validateRecoveryRequirements(r RecoveryRequirementsV1) error {
+	if !r.ProtectedBackup || !r.OffHostCopy || !r.RestoreTestRequired {
+		return errors.New("complete protected off-host backups and tested restore are required")
+	}
+	switch r.Mode {
+	case "restore_before_reopening":
+		if !exactContractSet(r.BackupScopes, []string{"database", "database_roles", "media", "settings", "projects", "previous_release"}) {
+			return errors.New("complete protected off-host backups and tested restore are required")
+		}
+		if r.OffHostCopyMaxAgeSeconds != 0 || r.RestoreTestMaxAgeSeconds != 0 {
+			return errors.New("restore-before-reopening recovery does not use maximum-age receipt fields")
+		}
+	case "local_rollback_before_reopening":
+		if !exactContractSet(r.BackupScopes, []string{"database", "database_roles", "settings", "previous_release"}) {
+			return errors.New("local rollback recovery requires database, role, settings and previous-release backups")
+		}
+		if r.OffHostCopyMaxAgeSeconds == 0 || r.RestoreTestMaxAgeSeconds == 0 {
+			return errors.New("local rollback recovery requires maximum-age receipts for the off-host copy and test restore")
+		}
+	default:
+		return errors.New("complete protected off-host backups and tested restore are required")
 	}
 	return nil
 }

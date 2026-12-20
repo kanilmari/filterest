@@ -89,7 +89,7 @@ HEAVY_PATH_PATTERNS = (
     "app/server_tools/scripts/setup*.sh", "app/server_tools/scripts/*migration*",
     "app/server_tools/public_bootstrap/*", "app/server_tools/public_slice_export/*bootstrap*",
     "app/server_tools/update_verification/*", "app/server_tools/migrations/*",
-    "app/server_tools/versioning/*", "app/VERSION_*",
+    "app/server_tools/versioning/*", "app/VERSION_DB",
     "app/backend/core_components/migrations/*",
     "app/backend/core_components/startup/migration*",
     "app/backend/core_components/startup/public_bootstrap*",
@@ -151,6 +151,8 @@ def needs_heavy_installation(changed_paths: Iterable[str]) -> bool:
         path = "/".join(parts)
         if not path:
             raise ValueError("changed paths must name a file or directory")
+        if path == "app/VERSION_APP":
+            continue
         is_heavy_test = (
             path.startswith("app/testing/python/")
             and path.removeprefix("app/testing/python/") in HEAVY_INSTALLATION_FILES

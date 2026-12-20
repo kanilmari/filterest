@@ -15,18 +15,32 @@ import tarfile
 if __package__:
     from .database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
-    from .recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
+    from .recovery_key_safety import KEY_NAME, KeySafeReader, KeyScanner, reject_key_bytes, reject_key_name
 else:
     from database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
-    from recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
+    from recovery_key_safety import KEY_NAME, KeySafeReader, KeyScanner, reject_key_bytes, reject_key_name
 
-ARCHIVE_COMPRESSLEVEL = 1
+# Store-mode gzip (level 0): still a standard .tar.gz, without spending downtime
+# compressing media that barely shrinks. Readers including tarfile/gzip stay valid.
+ARCHIVE_COMPRESSLEVEL = 0
 ARCHIVE_ROOTS = {
     "installation_settings.tar.gz": ("keys", "config", "projects"),
     "storage.tar.gz": ("data/storage", "data/storage_deleted"),
     "bootstrap.tar.gz": ("data/bootstrap",),
 }
+ARCHIVE_SCOPES = {
+    "all": tuple(ARCHIVE_ROOTS),
+    "settings": ("installation_settings.tar.gz",),
+}
+
+
+def archive_names_for_scope(scope: str) -> tuple[str, ...]:
+    """Return the archive filenames that belong to one packet scope."""
+    try:
+        return ARCHIVE_SCOPES[scope]
+    except KeyError:
+        raise RecoveryError("Update archive scope must be settings or all") from None
 
 
 @recovery_operation
@@ -315,10 +329,13 @@ def preflight_archives(root: Path, key: bytes, profile: str = "native") -> dict[
 
 
 @recovery_operation
-def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native") -> None:
+def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native", scope: str = "all") -> None:
     """Publish only fully scanned archives, never an unsafe partial archive."""
+    allowed = set(archive_names_for_scope(scope))
     resolved = preflight_archives(root, key, profile)
     for name, roots in ARCHIVE_ROOTS.items():
+        if name not in allowed:
+            continue
         paths = [path for path in roots if path in resolved]
         if not paths:
             continue
@@ -327,9 +344,8 @@ def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native
         try:
             with private_file(partial, key=key) as destination:
                 owned = True
-                # Level 1: stored photos and media barely shrink at higher levels, and
-                # the update writes these archives while the site shows its maintenance
-                # page. The gzip and tar format, and every reader, stay the same.
+                # Level 0 stores bytes in a standard gzip wrapper so update downtime
+                # is not spent compressing media. The gzip and tar format stay the same.
                 with tarfile.open(fileobj=destination, mode="w:gz", compresslevel=ARCHIVE_COMPRESSLEVEL) as archive:
                     for path in paths:
                         visit_tree(root, path, key, archive, resolved=resolved[path])
@@ -343,53 +359,98 @@ def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native
                 partial.unlink(missing_ok=True)
 
 
+def _normalized_member_name(member: tarfile.TarInfo, roots: tuple[str, ...], names: dict, *,
+                           key=None, legacy_media=False, root_directories=True) -> str:
+    """Validate one archive member; refuse traversal, links and unexpected roots."""
+    reject_key_name(member.name, key)
+    for field, value in member.pax_headers.items():
+        reject_key_name(field, key)
+        reject_key_name(value, key)
+    name = member.name.rstrip("/")
+    parts = name.split("/")
+    if not name or name.startswith("/") or any(part in ("", ".", "..") for part in parts) or "\\" in name or any(ord(c) < 32 for c in name):
+        raise RecoveryError(f"{member.name!r}: Archive contains an unsafe member path")
+    if legacy_media and parts[0] in ("storage", "storage_deleted", "bootstrap"):
+        name = "data/" + name
+    if KEY_NAME in name.split("/"):
+        raise RecoveryError(f"{name}: Archive contains the recovery authentication key")
+    if not any(name == root or name.startswith(root + "/") for root in roots):
+        raise RecoveryError(f"{name}: Archive member lies outside its intended roots")
+    if not (member.isfile() or member.isdir()) or member.islnk() or member.issym():
+        raise RecoveryError(f"{name}: Archive permits regular files and directories only; links and special files are refused")
+    if name in names or root_directories and name in roots and not member.isdir():
+        raise RecoveryError(f"{name}: Archive contains duplicate paths or a non-directory root")
+    names[name] = member
+    return name
+
+
+def _refuse_file_parents(names: dict) -> None:
+    for name in names:
+        if any(parent.as_posix() in names and not names[parent.as_posix()].isdir() for parent in PurePosixPath(name).parents):
+            raise RecoveryError(f"{name}: Archive contains a file used as a parent directory")
+
+
 def safe_members(source, roots: tuple[str, ...], *, key=None, legacy_media=False, root_directories=True) -> list[tuple[tarfile.TarInfo, str]]:
     """Validate every member before extraction; normalize old media roots only explicitly."""
     members, names = [], {}
     for member in source.getmembers():
-        reject_key_name(member.name, key)
-        for field, value in member.pax_headers.items():
-            reject_key_name(field, key)
-            reject_key_name(value, key)
-        name = member.name.rstrip("/")
-        parts = name.split("/")
-        if not name or name.startswith("/") or any(part in ("", ".", "..") for part in parts) or "\\" in name or any(ord(c) < 32 for c in name):
-            raise RecoveryError(f"{member.name!r}: Archive contains an unsafe member path")
-        if legacy_media and parts[0] in ("storage", "storage_deleted", "bootstrap"):
-            name = "data/" + name
-        if KEY_NAME in parts:
-            raise RecoveryError(f"{name}: Archive contains the recovery authentication key")
-        if not any(name == root or name.startswith(root + "/") for root in roots):
-            raise RecoveryError(f"{name}: Archive member lies outside its intended roots")
-        if not (member.isfile() or member.isdir()) or member.islnk() or member.issym():
-            raise RecoveryError(f"{name}: Archive permits regular files and directories only; links and special files are refused")
-        if name in names or root_directories and name in roots and not member.isdir():
-            raise RecoveryError(f"{name}: Archive contains duplicate paths or a non-directory root")
-        names[name] = member
+        name = _normalized_member_name(member, roots, names, key=key, legacy_media=legacy_media,
+                                       root_directories=root_directories)
         members.append((member, name))
-    for name in names:
-        if any(parent.as_posix() in names and not names[parent.as_posix()].isdir() for parent in PurePosixPath(name).parents):
-            raise RecoveryError(f"{name}: Archive contains a file used as a parent directory")
+    _refuse_file_parents(names)
     return members
+
+
+class _DecodedArchiveScanner:
+    """Scan every decoded gzip byte once while tarfile consumes the same stream."""
+
+    def __init__(self, source, key):
+        self.source = source
+        self.scanner = KeyScanner(key) if key is not None else None
+
+    def read(self, size=-1):
+        chunk = self.source.read(size)
+        if self.scanner is not None:
+            self.scanner.check(chunk)
+        return chunk
+
+    def finish(self) -> None:
+        while self.read(1024 * 1024):
+            pass
 
 
 @recovery_operation
 def verify_archive(path: Path, roots: tuple[str, ...], *, key=None, legacy_media=False) -> None:
+    """Validate one archive in a single decompress-and-scan pass.
+
+    The decoded gzip stream is read once: tar headers, PAX metadata, member
+    payloads and trailing bytes all pass the key scanner, then member rules
+    refuse traversal, links, unexpected roots, truncation and corruption.
+    """
     regular_file(path, protected=True)
-    # Include tar headers/global PAX metadata, even bytes tarfile normalizes away.
-    with gzip.open(path, "rb") as content:
-        reject_key_bytes(content, key)
-    with tarfile.open(path, "r:gz") as source:
-        members = safe_members(source, roots, key=key, legacy_media=legacy_media)
-        for member, name in members:
-            if member.isfile():
-                with source.extractfile(member) as content:
-                    if key is not None:
-                        reject_key_bytes(content, key, name)
-                    else:
-                        # Even old packets must be fully readable before any write.
-                        while content.read(1024 * 1024):
-                            pass
+    names: dict[str, tarfile.TarInfo] = {}
+    try:
+        with gzip.open(path, "rb") as decoded:
+            scanned = _DecodedArchiveScanner(decoded, key)
+            with tarfile.open(fileobj=scanned, mode="r|") as source:
+                for member in source:
+                    name = _normalized_member_name(member, roots, names, key=key, legacy_media=legacy_media)
+                    if member.isfile():
+                        extracted = source.extractfile(member)
+                        if extracted is None:
+                            raise RecoveryError(f"{name}: Archive member could not be read")
+                        with extracted as content:
+                            if key is not None:
+                                reject_key_bytes(content, key, name)
+                            else:
+                                while content.read(1024 * 1024):
+                                    pass
+            scanned.finish()
+    except RecoveryError:
+        raise
+    except (OSError, EOFError, tarfile.TarError, gzip.BadGzipFile) as error:
+        raise RecoveryError(f"{path.name}: Archive is truncated or corrupt") from error
+    _refuse_file_parents(names)
 
 
 @recovery_operation

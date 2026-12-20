@@ -366,6 +366,77 @@ func TestReleaseManifestOCIRequirements(t *testing.T) {
 	}
 }
 
+func localRollbackManifest(t *testing.T) *ManifestV1 {
+	t.Helper()
+	m, err := ParseManifest(contractFixture(t, "public_manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Recovery.Mode = "local_rollback_before_reopening"
+	m.Recovery.BackupScopes = []string{"database", "database_roles", "settings", "previous_release"}
+	m.Recovery.OffHostCopyMaxAgeSeconds = 86400
+	m.Recovery.RestoreTestMaxAgeSeconds = 604800
+	filtered := m.Capacity.Allocations[:0]
+	for _, allocation := range m.Capacity.Allocations {
+		if allocation.Purpose != "media_backup" && allocation.Purpose != "projects_backup" {
+			filtered = append(filtered, allocation)
+		}
+	}
+	m.Capacity.Allocations = filtered
+	for i := range m.Database.Migrations {
+		m.Database.Migrations[i].DataEffect = "schema_only"
+	}
+	return m
+}
+
+func TestReleaseManifestRecoveryModes(t *testing.T) {
+	existing, err := ParseManifest(contractFixture(t, "public_manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if existing.Recovery.Mode != "restore_before_reopening" {
+		t.Fatal("existing manifests must keep restore_before_reopening")
+	}
+	existing.Database.Migrations[0].DataEffect = "reversible_data"
+	if _, err := ParseManifest(contractJSON(t, existing)); err != nil {
+		t.Fatal(err)
+	}
+
+	accepted := localRollbackManifest(t)
+	if _, err := ParseManifest(contractJSON(t, accepted)); err != nil {
+		t.Fatal(err)
+	}
+
+	refusals := map[string]func(*ManifestV1){
+		"unknown recovery mode": func(m *ManifestV1) { m.Recovery.Mode = "guess" },
+		"local rollback missing media exemption": func(m *ManifestV1) {
+			m.Recovery.BackupScopes = append(m.Recovery.BackupScopes, "media")
+		},
+		"local rollback missing off-host age": func(m *ManifestV1) { m.Recovery.OffHostCopyMaxAgeSeconds = 0 },
+		"local rollback missing restore age":  func(m *ManifestV1) { m.Recovery.RestoreTestMaxAgeSeconds = 0 },
+		"local rollback missing data effect":  func(m *ManifestV1) { m.Database.Migrations[0].DataEffect = "" },
+		"invalid data effect":                 func(m *ManifestV1) { m.Database.Migrations[0].DataEffect = "rewrite" },
+		"local rollback still requires media reservation": func(m *ManifestV1) {
+			m.Capacity.Allocations = append(m.Capacity.Allocations, CapacityAllocationV1{Purpose: "media_backup", Bytes: 1, Inodes: 1})
+		},
+		"restore mode with local scopes": func(m *ManifestV1) {
+			m.Recovery.Mode = "restore_before_reopening"
+			m.Recovery.BackupScopes = []string{"database", "database_roles", "settings", "previous_release"}
+			m.Recovery.OffHostCopyMaxAgeSeconds = 0
+			m.Recovery.RestoreTestMaxAgeSeconds = 0
+		},
+	}
+	for name, mutate := range refusals {
+		t.Run(name, func(t *testing.T) {
+			m := localRollbackManifest(t)
+			mutate(m)
+			if _, err := ParseManifest(contractJSON(t, m)); !errors.Is(err, ErrInvalidManifest) {
+				t.Fatalf("accepted invalid recovery combination: %v", err)
+			}
+		})
+	}
+}
+
 func TestReleaseManifestFutureCreation(t *testing.T) {
 	m, err := ParseManifest(contractFixture(t, "public_manifest.json"))
 	if err != nil {

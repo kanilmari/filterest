@@ -9,7 +9,7 @@ set -euo pipefail
 # Decide before any startup helper; inherited declarations cannot bypass recovery.
 FILTEREST_RECOVERY_OUTPUT=0
 case "${1:-}" in
-    update|restore-database|verify-update-backup|extract-update-backup) FILTEREST_RECOVERY_OUTPUT=1 ;;
+    update|rollback-update|restore-database|verify-update-backup|extract-update-backup) FILTEREST_RECOVERY_OUTPUT=1 ;;
     docker)
         case "${2:-}" in
             profile|update-preflight|app-image-id|stop-app|dump-database|restore-database|ready-check)
@@ -103,6 +103,7 @@ Everyday commands:
   docker logs                   Follow application and database logs
   setup [options]               Install for browser administration or development
   update [options]              Back up and install a published stable release
+  rollback-update --backup DIR  Return a held failed update to the previous release
   verify-update [options]       Inspect a signed update offline; emit one JSON verdict
   conform [options]             Compare a saved installation snapshot offline; emit one JSON verdict
   start [arguments]             Start with the installed profile (prebuilt or development)
@@ -337,6 +338,9 @@ case "$command_name" in
         ;;
     update)
         filterest_dispatch_child "$CANONICAL_FILTEREST_ROOT/server_tools/update_filterest.sh" "$@"
+        ;;
+    rollback-update)
+        filterest_dispatch_child "$CANONICAL_FILTEREST_ROOT/server_tools/update_filterest.sh" rollback-update "$@"
         ;;
     restore-database)
         profile="$(installed_profile)"

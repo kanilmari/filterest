@@ -146,7 +146,8 @@
               },
               "publishes_database_version": {"type": "boolean"},
               "transaction_policy": {"type": "string", "enum": ["runner", "self_managed"]},
-              "error_policy": {"type": "string", "enum": ["required", "optional"]}
+              "error_policy": {"type": "string", "enum": ["required", "optional"]},
+              "data_effect": {"type": "string", "enum": ["schema_only", "reversible_data", "destructive"]}
             },
             "allOf": [
               {
@@ -263,21 +264,48 @@
       "additionalProperties": false,
       "required": ["mode", "backup_scopes", "protected_backup", "off_host_copy", "restore_test_required"],
       "properties": {
-        "mode": {"const": "restore_before_reopening"},
+        "mode": {"type": "string", "enum": ["restore_before_reopening", "local_rollback_before_reopening"]},
         "backup_scopes": {
           "type": "array",
           "items": {
             "type": "string",
             "enum": ["database", "database_roles", "media", "settings", "projects", "previous_release"]
           },
-          "minItems": 6,
+          "minItems": 4,
           "uniqueItems": true,
           "maxItems": 6
         },
         "protected_backup": {"const": true},
         "off_host_copy": {"const": true},
-        "restore_test_required": {"const": true}
-      }
+        "restore_test_required": {"const": true},
+        "off_host_copy_max_age_seconds": {"type": "integer", "minimum": 1, "maximum": 18446744073709551615},
+        "restore_test_max_age_seconds": {"type": "integer", "minimum": 1, "maximum": 18446744073709551615}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"mode": {"const": "restore_before_reopening"}}},
+          "then": {
+            "properties": {
+              "backup_scopes": {"minItems": 6, "maxItems": 6}
+            },
+            "not": {
+              "anyOf": [
+                {"required": ["off_host_copy_max_age_seconds"]},
+                {"required": ["restore_test_max_age_seconds"]}
+              ]
+            }
+          }
+        },
+        {
+          "if": {"properties": {"mode": {"const": "local_rollback_before_reopening"}}},
+          "then": {
+            "required": ["off_host_copy_max_age_seconds", "restore_test_max_age_seconds"],
+            "properties": {
+              "backup_scopes": {"minItems": 4, "maxItems": 4}
+            }
+          }
+        }
+      ]
     },
     "capacity": {
       "type": "object",
@@ -311,7 +339,7 @@
               "inodes": {"type": "integer", "minimum": 1, "maximum": 18446744073709551615}
             }
           },
-          "minItems": 7,
+          "minItems": 5,
           "uniqueItems": true,
           "maxItems": 8,
           "allOf": [
@@ -351,25 +379,7 @@
               "contains": {
                 "type": "object",
                 "required": ["purpose"],
-                "properties": {"purpose": {"const": "media_backup"}}
-              },
-              "minContains": 1,
-              "maxContains": 1
-            },
-            {
-              "contains": {
-                "type": "object",
-                "required": ["purpose"],
                 "properties": {"purpose": {"const": "settings_backup"}}
-              },
-              "minContains": 1,
-              "maxContains": 1
-            },
-            {
-              "contains": {
-                "type": "object",
-                "required": ["purpose"],
-                "properties": {"purpose": {"const": "projects_backup"}}
               },
               "minContains": 1,
               "maxContains": 1
