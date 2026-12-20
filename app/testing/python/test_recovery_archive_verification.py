@@ -120,3 +120,110 @@ def test_verify_archive_refuses_damaged_inner_tar_inside_valid_gzip(tmp_path, da
         decoded.read()
     with pytest.raises(RecoveryError):
         archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+
+def _write_checksum(block: bytearray) -> None:
+    block[148:156] = b"        "
+    block[148:156] = ("%06o\0 " % sum(block)).encode()
+
+
+def _pax_record(key: str, value: str) -> bytes:
+    body = f" {key}={value}\n".encode()
+    for digits in range(1, 8):
+        record = f"{digits + len(body)}".encode() + body
+        if len(record) == digits + len(body):
+            return record
+    raise AssertionError("PAX record length did not stabilize")
+
+
+def _tar_header(name: str, size: int, typeflag: bytes = b"0") -> bytes:
+    block = bytearray(512)
+    encoded = name.encode()
+    block[0:len(encoded)] = encoded
+    block[100:108] = b"0000644\0"
+    block[108:116] = b"0000000\0"
+    block[116:124] = b"0000000\0"
+    block[124:136] = f"{size:011o}\0".encode()
+    block[136:148] = b"00000000000\0"
+    block[156:157] = typeflag
+    block[257:263] = b"ustar\0"
+    block[263:265] = b"00"
+    _write_checksum(block)
+    return bytes(block)
+
+
+def test_pax_size_record_covers_eight_gibibytes_and_rejects_malformed_records():
+    from server_tools.lib.recovery_archive_tar import parse_pax_records, pax_size
+
+    records = parse_pax_records(_pax_record("size", str(8 * 1024 ** 3)))
+    assert pax_size(records) == 8 * 1024 ** 3
+    for payload in (b"8 size=1\n", b"12 size=abc\n", b"11 size=-1\n", b"10 size=1"):
+        with pytest.raises(RecoveryError):
+            parsed = parse_pax_records(payload)
+            pax_size(parsed)
+
+
+def test_verify_archive_accepts_pax_size_when_ustar_size_is_zero(tmp_path):
+    path = tmp_path / "pax-size.tar.gz"
+    payload = b"media"
+    record = _pax_record("size", str(len(payload)))
+    padding = b"\0" * ((512 - (len(record) % 512)) % 512)
+    raw = (
+        _tar_header("././@PaxHeader", len(record), b"x")
+        + record + padding
+        + _tar_header("data/storage/safe", 0)
+        + payload + b"\0" * (512 - len(payload))
+        + b"\0" * 1024
+    )
+    path.write_bytes(gzip.compress(raw, compresslevel=0, mtime=0))
+    path.chmod(0o600)
+    archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+    pax_archive = tmp_path / "pax-comment.tar.gz"
+    with tarfile.open(pax_archive, "w:gz", compresslevel=0) as archive:
+        member = tarfile.TarInfo("data/storage/safe")
+        member.size = len(payload)
+        member.pax_headers = {"comment": "ok"}
+        archive.addfile(member, io.BytesIO(payload))
+    pax_archive.chmod(0o600)
+    archives.verify_archive(pax_archive, ("data/storage",), key=TEST_KEY)
+
+
+def test_verify_archive_refuses_malformed_pax_header(tmp_path):
+    path = tmp_path / "bad-pax.tar.gz"
+    record = b"12 size=abc\n"
+    padding = b"\0" * (512 - len(record))
+    raw = (
+        _tar_header("././@PaxHeader", len(record), b"x")
+        + record + padding
+        + _tar_header("data/storage/safe", 5)
+        + b"media" + b"\0" * 507
+        + b"\0" * 1024
+    )
+    path.write_bytes(gzip.compress(raw, compresslevel=0, mtime=0))
+    path.chmod(0o600)
+    with pytest.raises(RecoveryError):
+        archives.verify_archive(path, ("data/storage",), key=TEST_KEY)
+
+
+def test_verify_archive_refuses_checksum_valid_corrupt_mode_on_second_header(tmp_path):
+    path = tmp_path / "packet.tar.gz"
+    _write_archive(path, {
+        "data/storage/first.txt": b"first\n",
+        "data/storage/second.txt": b"second\n",
+        "data/storage/third.txt": b"third\n",
+    })
+
+    def mutate(raw: bytearray) -> None:
+        raw[1124:1132] = b"!!!!!!!!"
+        block = raw[1024:1536]
+        _write_checksum(block)
+        raw[1024:1536] = block
+
+    _rewrite_inner_tar(path, mutate)
+    with gzip.open(path, "rb") as decoded:
+        decoded.read()
+    with tarfile.open(path, "r:gz") as archive:
+        assert archive.getnames() == ["data/storage/first.txt"]
+    with pytest.raises(RecoveryError):
+        archives.verify_archive(path, ("data/storage",), key=TEST_KEY)

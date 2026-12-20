@@ -1,7 +1,7 @@
 """recovery_archive_tar.py: fail-closed tar framing for recovery archives.
 
 Connects decoded gzip bytes with verify_archive member checks.
-Refuses truncated headers, bad checksums and missing end-of-archive blocks.
+Refuses truncated headers, bad checksums, invalid PAX records and missing end blocks.
 """
 from __future__ import annotations
 
@@ -12,6 +12,12 @@ else:
 
 TAR_BLOCK = 512
 TAR_ZERO = b"\0" * TAR_BLOCK
+PAX_TYPES = {b"x", b"g"}
+PAX_LIMIT = 1024 * 1024
+
+
+def refuse() -> None:
+    raise RecoveryError("Archive is truncated or corrupt")
 
 
 def tar_number(field: bytes) -> int:
@@ -25,7 +31,7 @@ def tar_number(field: bytes) -> int:
     if not text:
         return 0
     if any(byte not in b"01234567" for byte in text):
-        raise RecoveryError("Archive is truncated or corrupt")
+        refuse()
     return int(text, 8)
 
 
@@ -38,17 +44,69 @@ def tar_header_checksum_ok(block: bytes) -> bool:
     return stored in (unsigned, signed)
 
 
+def parse_pax_records(payload: bytes) -> dict[str, str]:
+    """Parse PAX records of the form '<len> <key>=<value>\\n'; refuse malformed framing."""
+    records: dict[str, str] = {}
+    offset = 0
+    while offset < len(payload):
+        if payload[offset] == 0:
+            if any(payload[offset:]):
+                refuse()
+            break
+        space = payload.find(b" ", offset)
+        if space < 0 or not payload[offset:space].isdigit():
+            refuse()
+        length = int(payload[offset:space])
+        if length <= space - offset + 1 or offset + length > len(payload):
+            refuse()
+        record = payload[offset:offset + length]
+        if not record.endswith(b"\n") or b"=" not in record[space - offset + 1:-1]:
+            refuse()
+        key, value = record[space - offset + 1:-1].split(b"=", 1)
+        if not key:
+            refuse()
+        records[key.decode("utf-8", "surrogateescape")] = value.decode("utf-8", "surrogateescape")
+        offset += length
+    return records
+
+
+def pax_size(records: dict[str, str]) -> int | None:
+    """Return a PAX size override; refuse a non-integer or negative value."""
+    if "size" not in records:
+        return None
+    text = records["size"]
+    if not text.isdigit():
+        refuse()
+    return int(text)
+
+
+def validate_header_fields(block: bytes) -> int:
+    """Parse required numeric header fields and return the ustar payload size."""
+    tar_number(block[100:108])
+    tar_number(block[108:116])
+    tar_number(block[116:124])
+    size = tar_number(block[124:136])
+    tar_number(block[136:148])
+    for field in (block[329:337], block[337:345]):
+        if field.strip(b"\0 "):
+            tar_number(field)
+    return size
+
+
 class TarFraming:
-    """Require 512-byte headers, valid checksums, and two end-of-archive zero blocks."""
+    """Require 512-byte headers, valid fields, PAX sizes, and two end-of-archive zero blocks."""
 
     def __init__(self):
         self.pending = bytearray()
         self.payload = 0
+        self.payload_size = 0
         self.zeros = 0
         self.ended = False
-
-    def refuse(self) -> None:
-        raise RecoveryError("Archive is truncated or corrupt")
+        self.members = 0
+        self.collecting_pax = b""
+        self.pax_bytes = bytearray()
+        self.local_pax: dict[str, str] = {}
+        self.global_pax: dict[str, str] = {}
 
     def feed(self, chunk: bytes) -> None:
         self.pending.extend(chunk)
@@ -60,20 +118,46 @@ class TarFraming:
     def _block(self, block: bytes) -> None:
         if self.ended:
             if block != TAR_ZERO:
-                self.refuse()
+                refuse()
             return
         if self.payload:
+            if self.collecting_pax:
+                self.pax_bytes.extend(block)
             self.payload -= TAR_BLOCK
+            if self.payload == 0 and self.collecting_pax:
+                records = parse_pax_records(bytes(self.pax_bytes[:self.payload_size]))
+                if self.collecting_pax == b"g":
+                    self.global_pax.update(records)
+                else:
+                    self.local_pax = records
+                self.collecting_pax = b""
+                self.pax_bytes.clear()
             return
         if block == TAR_ZERO:
             self.zeros += 1
             self.ended = self.zeros >= 2
             return
         if self.zeros or not tar_header_checksum_ok(block):
-            self.refuse()
-        size = tar_number(block[124:136])
+            refuse()
+        size = validate_header_fields(block)
+        kind = block[156:157]
+        if kind in PAX_TYPES:
+            if size > PAX_LIMIT:
+                refuse()
+            self.collecting_pax = kind
+            self.pax_bytes.clear()
+        else:
+            if kind not in {b"L", b"K"}:
+                override = pax_size(self.local_pax)
+                if override is None:
+                    override = pax_size(self.global_pax)
+                if override is not None:
+                    size = override
+                self.members += 1
+                self.local_pax = {}
+        self.payload_size = size
         self.payload = ((size + TAR_BLOCK - 1) // TAR_BLOCK) * TAR_BLOCK
 
     def close(self) -> None:
-        if self.pending or self.payload or not self.ended:
-            self.refuse()
+        if self.pending or self.payload or self.collecting_pax or self.local_pax or not self.ended:
+            refuse()

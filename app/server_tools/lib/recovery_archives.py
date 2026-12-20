@@ -419,11 +419,13 @@ def verify_archive(path: Path, roots: tuple[str, ...], *, key=None, legacy_media
     """
     regular_file(path, protected=True)
     names: dict[str, tarfile.TarInfo] = {}
+    yielded = 0
     try:
         with gzip.open(path, "rb") as decoded:
             scanned = _DecodedArchiveScanner(decoded, key)
             with tarfile.open(fileobj=scanned, mode="r|") as source:
                 for member in source:
+                    yielded += 1
                     name = _normalized_member_name(member, roots, names, key=key, legacy_media=legacy_media)
                     if member.isfile():
                         extracted = source.extractfile(member)
@@ -436,6 +438,8 @@ def verify_archive(path: Path, roots: tuple[str, ...], *, key=None, legacy_media
                                 while content.read(1024 * 1024):
                                     pass
             scanned.finish()
+            if yielded != scanned.framing.members:
+                raise RecoveryError("Archive is truncated or corrupt")
     except RecoveryError:
         raise
     except (OSError, EOFError, tarfile.TarError, gzip.BadGzipFile) as error:
