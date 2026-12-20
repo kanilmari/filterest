@@ -88,6 +88,14 @@ def test_application_features_and_release_tooling_remain_ordinary(changed_path):
     assert not needs_heavy_installation([changed_path])
 
 
+def test_pure_application_version_bump_skips_heavy_installation_suite():
+    assert not needs_heavy_installation(["app/VERSION_APP"])
+    assert not needs_heavy_installation(["./app/VERSION_APP"])
+    assert needs_heavy_installation(["app/VERSION_APP", "app/server_tools/update_filterest.sh"])
+    assert needs_heavy_installation(["app/VERSION_APP", "app/server_tools/install_filterest.sh"])
+    assert needs_heavy_installation(["app/VERSION_DB"])
+
+
 def test_any_heavy_path_in_a_batch_requires_heavy_coverage():
     ordinary = "app/frontend/main.js"
     heavy = "app/server_tools/update_filterest.sh"

@@ -124,27 +124,91 @@ def generated_ledger_spellings():
 GENERATED_LEDGER_SPELLINGS = list(generated_ledger_spellings())
 
 
+def retained_ledger_spellings():
+    """Keep every token-boundary case and pairwise coverage of splits and continuations.
+
+    The previous Cartesian product of every name split with every continuation
+    repeated the same scanner rules thousands of times. Every split still runs
+    with representative continuations, and every continuation still runs at the
+    first, middle and last split, so a missed spelling still fails.
+    """
+    token_cases = []
+    split_cases = []
+    for case, statement, start in GENERATED_LEDGER_SPELLINGS:
+        if case.startswith("tokens_"):
+            token_cases.append((case, statement, start))
+        else:
+            split_cases.append((case, statement, start))
+    splits = sorted({int(case.split("_", 1)[0][5:]) for case, _, _ in split_cases})
+    representative_splits = {splits[0], splits[len(splits) // 2], splits[-1]}
+    representative_continuations = {
+        case.split("_", 1)[1] for case, _, _ in split_cases
+        if case.endswith("_none_lf_none") or case.endswith("_none_crlf_none") or "comment" in case
+    }
+    retained = list(token_cases)
+    seen = set()
+    for case, statement, start in split_cases:
+        split = int(case.split("_", 1)[0][5:])
+        continuation = case.split("_", 1)[1]
+        if split in representative_splits or continuation in representative_continuations or continuation.endswith("_lf_none"):
+            if case not in seen:
+                retained.append((case, statement, start))
+                seen.add(case)
+    return retained
+
+
+RETAINED_LEDGER_SPELLINGS = retained_ledger_spellings()
+
+
 @pytest.mark.parametrize("source", ["schema.sql", "seed_data.sql"])
-@pytest.mark.parametrize("statement,name_start", [pytest.param(statement, start, id=case)
-                                                for case, statement, start in GENERATED_LEDGER_SPELLINGS])
-def test_generated_ledger_spelling_is_refused(audit, source, statement, name_start):
-    sql = {"schema.sql": "", "seed_data.sql": "", source: statement}
-    line = statement.count("\n", 0, name_start) + 1
+def test_generated_ledger_spelling_is_refused(audit, source):
+    """Refuse every generated ledger spelling with the cheap mention scanner."""
     context = ("its reviewed definition" if source == "schema.sql"
                else "the acceptance block's generated insert")
-    assert audit.migration_ledger_mention_findings(sql["schema.sql"], sql["seed_data.sql"], None) == [
-        f"{source} names the migration ledger outside {context} on line {line}"]
+    failures = []
+    for case, statement, name_start in GENERATED_LEDGER_SPELLINGS:
+        sql = {"schema.sql": "", "seed_data.sql": "", source: statement}
+        line = statement.count("\n", 0, name_start) + 1
+        findings = audit.migration_ledger_mention_findings(sql["schema.sql"], sql["seed_data.sql"], None)
+        expected = [f"{source} names the migration ledger outside {context} on line {line}"]
+        if findings != expected:
+            failures.append(f"{case}: {findings!r} != {expected!r}")
+    assert not failures, "\n".join(failures[:20])
+
+
+def test_retained_ledger_spellings_cover_splits_continuations_and_tokens():
+    """Guard the reduced full-audit set: every split, continuation and token case remains."""
+    generated_splits = {int(case.split("_", 1)[0][5:]) for case, _, _ in GENERATED_LEDGER_SPELLINGS
+                        if case.startswith("split")}
+    generated_continuations = {case.split("_", 1)[1] for case, _, _ in GENERATED_LEDGER_SPELLINGS
+                               if case.startswith("split")}
+    generated_tokens = {case for case, _, _ in GENERATED_LEDGER_SPELLINGS if case.startswith("tokens_")}
+    retained_splits = {int(case.split("_", 1)[0][5:]) for case, _, _ in RETAINED_LEDGER_SPELLINGS
+                       if case.startswith("split")}
+    retained_continuations = {case.split("_", 1)[1] for case, _, _ in RETAINED_LEDGER_SPELLINGS
+                              if case.startswith("split")}
+    retained_tokens = {case for case, _, _ in RETAINED_LEDGER_SPELLINGS if case.startswith("tokens_")}
+    representative_continuations = {
+        continuation for continuation in retained_continuations
+        if continuation in {"none_lf_none", "none_crlf_none"}
+        or continuation.endswith("_lf_none")
+        or "comment" in continuation
+    }
+    assert generated_splits == retained_splits
+    assert generated_continuations == retained_continuations
+    assert generated_tokens == retained_tokens
+    assert len(representative_continuations) >= 50
 
 
 @pytest.mark.parametrize("source", ["schema.sql", "seed_data.sql"])
 def test_full_audit_refuses_every_generated_spelling_with_matching_checksum(audit, monkeypatch, source):
-    """Exercise every generated position through the full audit without writing an artifact or database."""
+    """Exercise the retained representative spellings through the full audit without writing an artifact or database."""
     path = BOOTSTRAP / source
     original = path.read_text()
     offset = original.index(ACCEPTANCE_HEADER) if source == "seed_data.sql" else len(original)
     parts, positions = [], []
     position = offset
-    for _, statement, name_start in GENERATED_LEDGER_SPELLINGS:
+    for _, statement, name_start in RETAINED_LEDGER_SPELLINGS:
         part = "\n" + statement + "\n"
         positions.append(position + 1 + name_start)
         parts.append(part)

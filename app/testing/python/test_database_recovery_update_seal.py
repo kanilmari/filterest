@@ -157,11 +157,43 @@ def test_every_durability_step_stops_the_seal(whole_packet, monkeypatch, stage):
         reseal(packet, monkeypatch, after_publish=change)
 
 
-def test_update_archives_use_the_fastest_gzip_level_and_still_extract(whole_packet):
+def _gzip_deflate_payload(data: bytes) -> bytes:
+    """Return the stored deflate payload; refuse compressed blocks."""
+    assert data[:2] == b'\x1f\x8b'
+    flags = data[3]
+    offset = 10
+    if flags & 0x04:
+        extra = int.from_bytes(data[offset:offset + 2], 'little')
+        offset += 2 + extra
+    if flags & 0x08:
+        offset = data.index(b'\0', offset) + 1
+    if flags & 0x10:
+        offset = data.index(b'\0', offset) + 1
+    if flags & 0x02:
+        offset += 2
+    payload = bytearray()
+    while True:
+        header = data[offset]
+        assert (header >> 1) & 3 == 0  # BTYPE 00: uncompressed stored block
+        offset += 1
+        length = int.from_bytes(data[offset:offset + 2], 'little')
+        complement = int.from_bytes(data[offset + 2:offset + 4], 'little')
+        assert complement == (length ^ 0xFFFF)
+        offset += 4
+        payload.extend(data[offset:offset + length])
+        offset += length
+        if header & 1:
+            break
+    assert offset + 8 == len(data)
+    return bytes(payload)
+
+
+def test_update_archives_use_gzip_store_mode_and_still_extract(whole_packet):
     packet = whole_packet
     for name in ('storage.tar.gz', 'bootstrap.tar.gz', 'installation_settings.tar.gz'):
-        header = (packet['backup'] / name).read_bytes()[:10]
-        assert header[:2] == b'\x1f\x8b' and header[8] == 4, name  # XFL 4: fastest compression
+        data = (packet['backup'] / name).read_bytes()
+        payload = _gzip_deflate_payload(data)
+        assert payload == gzip.decompress(data), name
     destination = packet['root'] / 'backups/level-one-staging'
     result = run_update_packet(packet, 'extract', '--destination', str(destination))
     assert result.returncode == 0, result.stdout + result.stderr

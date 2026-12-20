@@ -21,7 +21,9 @@ else:
         publish_file, recovery_operation, stream_digest)
     from recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
 
-ARCHIVE_COMPRESSLEVEL = 1
+# Store-mode gzip (level 0): still a standard .tar.gz, without spending downtime
+# compressing media that barely shrinks. Readers including tarfile/gzip stay valid.
+ARCHIVE_COMPRESSLEVEL = 0
 ARCHIVE_ROOTS = {
     "installation_settings.tar.gz": ("keys", "config", "projects"),
     "storage.tar.gz": ("data/storage", "data/storage_deleted"),
@@ -327,9 +329,8 @@ def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native
         try:
             with private_file(partial, key=key) as destination:
                 owned = True
-                # Level 1: stored photos and media barely shrink at higher levels, and
-                # the update writes these archives while the site shows its maintenance
-                # page. The gzip and tar format, and every reader, stay the same.
+                # Level 0 stores bytes in a standard gzip wrapper so update downtime
+                # is not spent compressing media. The gzip and tar format stay the same.
                 with tarfile.open(fileobj=destination, mode="w:gz", compresslevel=ARCHIVE_COMPRESSLEVEL) as archive:
                     for path in paths:
                         visit_tree(root, path, key, archive, resolved=resolved[path])
