@@ -275,7 +275,9 @@ application, resets the checkout to the source commit in the update manifest,
 restores the database unless a read-only ledger query shows it never changed,
 starts the previous release with migrations switched off, checks readiness, and
 exits non-zero. While the installation is still held, the same recovery is
-available as `./filterest rollback-update --backup DIR`.
+available as `./filterest rollback-update --backup DIR`. That operator command
+requires a completed `update.backup.json`, takes the update lock, and exits 0
+only after the previous release reports ready.
 It rejects any release commit that tracks content below `config/`, `keys/`,
 `projects/`, `data/`, or `backups/`, so the application update cannot silently
 claim operator-owned state. The tracked `app/` source and root bridges advance

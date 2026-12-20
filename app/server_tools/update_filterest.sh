@@ -54,6 +54,7 @@ REQUESTED_VERSION=""
 LEDGER_SNAPSHOT=""
 UPDATE_DOWNTIME_STARTED=0
 ROLLBACK_IN_PROGRESS=0
+ROLLBACK_OPERATOR=0
 READY_TIMEOUT=""
 RELEASE_REPOSITORY="${FILTEREST_RELEASE_REPOSITORY:-}"
 TEMP_DIR=""
@@ -119,6 +120,7 @@ cleanup() {
                 ;;
         esac
     fi
+    rm -f -- "$RUNTIME_ROOT/filterest-update-ledger.sha256"
 }
 trap cleanup EXIT
 
@@ -685,17 +687,32 @@ qualify_fast_update() {
         --target-manifest "$TEMP_DIR/target_manifest.json" \
         --root "$INSTALLATION_ROOT" \
         --installed-commit "$installed_commit" \
-        --target-commit "$TARGET_COMMIT" || die "fast update refused; use a full update or choose a qualifying release"
+        --target-commit "$TARGET_COMMIT" \
+        --installed-version "$current_version" \
+        --target-version "$TARGET_VERSION" \
+        --profile "$PROFILE" || die "fast update refused; use a full update or choose a qualifying release"
 }
 
 run_rollback_command() {
     parse_arguments "$@"
     [[ -n "$ROLLBACK_BACKUP" ]] || die "rollback-update requires --backup DIR"
+    require_command curl
+    require_command git
+    require_command python3
     verify_checkout
     resolve_private_environment
     resolve_profile
+    if [[ "$PROFILE" != "docker" ]]; then
+        require_command psql
+        require_command pg_restore
+    fi
+    acquire_update_lock
     BACKUP_DIR="$ROLLBACK_BACKUP"
+    [[ -d "$BACKUP_DIR" && ! -L "$BACKUP_DIR" ]] || die "rollback-update requires the update backup folder"
+    [[ -f "$BACKUP_DIR/update.backup.json" && ! -L "$BACKUP_DIR/update.backup.json" ]] || \
+        die "rollback-update requires a completed update backup"
     LEDGER_SNAPSHOT=""
+    ROLLBACK_OPERATOR=1
     rollback_failed_update "$BACKUP_DIR" "the operator requested rollback-update"
 }
 

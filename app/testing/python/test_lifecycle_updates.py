@@ -9,6 +9,7 @@ Go/PostgreSQL application shutdown has its separate full-backend tests.
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
@@ -533,6 +534,22 @@ def test_failed_update_automatically_rolls_back_to_the_old_commit(tmp_path: Path
     assert (checkout / "app/VERSION_APP").read_text(encoding="utf-8").strip() == "8.50.0"
 
 
+def test_native_admin_update_succeeds_when_the_process_umask_is_002(tmp_path: Path) -> None:
+    previous = os.umask(0o002)
+    try:
+        fixture = build_update_fixture(tmp_path, "admin")
+        checkout = fixture["checkout"]
+        assert isinstance(checkout, Path)
+        runtime = checkout / "data/runtime"
+        assert stat.S_IMODE(runtime.stat().st_mode) == 0o700
+        completed = run_update(fixture, "--yes")
+        assert completed.returncode == 0, completed.stderr
+        assert "Recovery content refused" not in completed.stderr
+        assert git_output(checkout, "rev-parse", "HEAD") == fixture["target_commit"]
+    finally:
+        os.umask(previous)
+
+
 def test_fast_update_refuses_an_unqualified_release(tmp_path: Path) -> None:
     fixture = build_update_fixture(tmp_path, "docker")
     completed = run_update(fixture, "--yes", "--fast")
@@ -540,6 +557,81 @@ def test_fast_update_refuses_an_unqualified_release(tmp_path: Path) -> None:
     assert "fast update refused" in completed.stderr
     assert git_output(fixture["checkout"], "rev-parse", "HEAD") == fixture["old_commit"]
     assert update_backups(fixture) == []
+
+
+def write_fast_manifests(fixture: dict[str, object], directory: Path) -> None:
+    directory.mkdir()
+    postgresql = {"min_major": 16, "max_major": 16, "extensions": []}
+    docker = {"min_engine_version": "24.0.0", "min_compose_version": "2.20.0"}
+    for version, commit in (("8.50.0", fixture["old_commit"]), ("8.51.0", fixture["target_commit"])):
+        (directory / f"v{version}.json").write_text(json.dumps({
+            "schema_version": 1,
+            "manifest_type": "filterest_release",
+            "version": version,
+            "release_tag": f"v{version}",
+            "published_commit": commit,
+            "recovery": {"mode": "local_rollback_before_reopening"},
+            "platform": {"postgresql": postgresql, "docker": docker},
+            "database": {"migrations": [{"data_effect": "schema_only", "transaction_policy": "runner"}]},
+        }), encoding="utf-8")
+
+
+def test_fast_update_succeeds_for_a_qualifying_release(tmp_path: Path) -> None:
+    fixture = build_update_fixture(tmp_path, "docker")
+    checkout = fixture["checkout"]
+    assert isinstance(checkout, Path)
+    manifest_dir = tmp_path / "manifests"
+    write_fast_manifests(fixture, manifest_dir)
+    completed = run_update(fixture, "--yes", "--fast", extra_environment={"FILTEREST_TEST_MANIFEST_DIR": str(manifest_dir)})
+    assert completed.returncode == 0, completed.stderr
+    assert "Filterest update completed: 8.51.0" in completed.stdout
+    assert git_output(checkout, "rev-parse", "HEAD") == fixture["target_commit"]
+    [backup] = update_backups(fixture)
+    assert (backup / "installation_settings.tar.gz").is_file()
+    assert not (backup / "storage.tar.gz").exists()
+    record = json.loads((backup / "update.backup.json").read_text(encoding="utf-8"))
+    assert record["scope"] == "settings"
+
+
+def test_operator_rollback_update_refuses_a_missing_completion_record(tmp_path: Path) -> None:
+    fixture = build_update_fixture(tmp_path, "docker")
+    checkout = fixture["checkout"]
+    assert isinstance(checkout, Path)
+    backup = checkout / "backups" / "update_incomplete"
+    backup.mkdir(parents=True)
+    completed = subprocess.run(
+        ["bash", str(checkout / "app/server_tools/update_filterest.sh"), "rollback-update", "--backup", str(backup)],
+        cwd=checkout.parent,
+        env=fixture["environment"],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert completed.returncode != 0
+    assert "completed update backup" in completed.stderr
+    assert "docker stop app" not in logged_calls(fixture)
+    assert git_output(checkout, "rev-parse", "HEAD") == fixture["old_commit"]
+
+
+def test_operator_rollback_update_returns_success_after_restoring_the_previous_release(tmp_path: Path) -> None:
+    fixture = build_update_fixture(tmp_path, "docker")
+    checkout = fixture["checkout"]
+    assert isinstance(checkout, Path)
+    updated = run_update(fixture, "--yes")
+    assert updated.returncode == 0, updated.stderr
+    [backup] = update_backups(fixture)
+    completed = subprocess.run(
+        ["bash", str(checkout / "app/server_tools/update_filterest.sh"), "rollback-update", "--backup", str(backup)],
+        cwd=checkout.parent,
+        env=fixture["environment"],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "rolled back" in completed.stdout + completed.stderr
+    assert git_output(checkout, "rev-parse", "HEAD") == fixture["old_commit"]
+    assert (checkout / "app/VERSION_APP").read_text(encoding="utf-8").strip() == "8.50.0"
 
 
 def test_operator_rollback_update_requires_a_backup_folder(tmp_path: Path) -> None:

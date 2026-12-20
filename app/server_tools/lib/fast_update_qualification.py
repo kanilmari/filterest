@@ -45,17 +45,42 @@ def git_show(root: Path, commit: str, relative: str) -> bytes | None:
     return result.stdout
 
 
-def qualify(installed: dict, target: dict, root: Path, installed_commit: str, target_commit: str) -> None:
+def bind_manifest(manifest: dict, version: str, commit: str) -> None:
+    """Refuse a downloaded manifest that is not the expected release identity."""
+    if manifest.get("schema_version") != 1 or manifest.get("manifest_type") != "filterest_release":
+        raise QualificationError("release manifest failed its contract check")
+    if manifest.get("version") != version or manifest.get("release_tag") != "v" + version:
+        raise QualificationError("release manifest version does not match the expected release")
+    if manifest.get("published_commit") != commit:
+        raise QualificationError("release manifest commit does not match the expected release")
+
+
+def require_platform(manifest: dict, profile: str) -> dict:
+    platform = manifest.get("platform")
+    if not isinstance(platform, dict):
+        raise QualificationError("fast update requires a platform block")
+    postgresql = platform.get("postgresql")
+    if not isinstance(postgresql, dict) or not postgresql:
+        raise QualificationError("fast update requires a non-empty platform.postgresql block")
+    if profile == "docker":
+        docker = platform.get("docker")
+        if not isinstance(docker, dict) or not docker:
+            raise QualificationError("fast update requires a non-empty platform.docker block")
+    return platform
+
+
+def qualify(installed: dict, target: dict, root: Path, installed_commit: str, target_commit: str,
+            *, installed_version: str, target_version: str, profile: str) -> None:
+    bind_manifest(installed, installed_version, installed_commit)
+    bind_manifest(target, target_version, target_commit)
     recovery = target.get("recovery") or {}
     if recovery.get("mode") != "local_rollback_before_reopening":
         raise QualificationError("fast update requires recovery mode local_rollback_before_reopening")
-    installed_pg = (installed.get("platform") or {}).get("postgresql")
-    target_pg = (target.get("platform") or {}).get("postgresql")
-    if installed_pg != target_pg:
+    installed_platform = require_platform(installed, profile)
+    target_platform = require_platform(target, profile)
+    if installed_platform.get("postgresql") != target_platform.get("postgresql"):
         raise QualificationError("fast update refuses a PostgreSQL or extension range change")
-    installed_docker = (installed.get("platform") or {}).get("docker")
-    target_docker = (target.get("platform") or {}).get("docker")
-    if installed_docker != target_docker:
+    if installed_platform.get("docker") != target_platform.get("docker"):
         raise QualificationError("fast update refuses a Docker or Compose requirement change")
     for migration in (target.get("database") or {}).get("migrations") or []:
         if migration.get("data_effect") not in ALLOWED_FAST_EFFECTS:
@@ -76,6 +101,9 @@ def main() -> int:
     parser.add_argument("--root", required=True)
     parser.add_argument("--installed-commit", required=True)
     parser.add_argument("--target-commit", required=True)
+    parser.add_argument("--installed-version", required=True)
+    parser.add_argument("--target-version", required=True)
+    parser.add_argument("--profile", required=True, choices=("admin", "development", "docker"))
     arguments = parser.parse_args()
     try:
         qualify(
@@ -84,6 +112,9 @@ def main() -> int:
             Path(arguments.root),
             arguments.installed_commit,
             arguments.target_commit,
+            installed_version=arguments.installed_version,
+            target_version=arguments.target_version,
+            profile=arguments.profile,
         )
     except QualificationError as error:
         print(f"error: {error}", file=sys.stderr)

@@ -210,16 +210,25 @@ FAKE_UPDATE_TOOLS = {
         "set -eu\n"
         "out=/dev/stdout\n"
         "url=''\n"
+        "write_out=0\n"
         "while [ \"$#\" -gt 0 ]; do\n"
         "    case \"$1\" in\n"
         "        --output) out=$2; shift 2 ;;\n"
-        "        --header|--write-out|--cacert|--connect-timeout|--max-time) shift 2 ;;\n"
+        "        --write-out) write_out=1; shift 2 ;;\n"
+        "        --header|--cacert|--connect-timeout|--max-time) shift 2 ;;\n"
         "        -*) shift ;;\n"
         "        *) url=$1; shift ;;\n"
         "    esac\n"
         "done\n"
         "printf 'curl %s\\n' \"$url\" >> \"$FILTEREST_TEST_LOG\"\n"
         "case \"$url\" in\n"
+        "    *'/release_manifest.v1.json')\n"
+        "        if [ -n \"${FILTEREST_TEST_MANIFEST_DIR:-}\" ]; then\n"
+        "            tag=\"${url%/*}\"; tag=\"${tag##*/}\"\n"
+        "            cat -- \"$FILTEREST_TEST_MANIFEST_DIR/${tag}.json\" > \"$out\"\n"
+        "        else\n"
+        "            printf '{}\\n' > \"$out\"\n"
+        "        fi ;;\n"
         "    \"$FILTEREST_TEST_RELEASE_API\"*|*'/releases/tags/'*)\n"
         "        tag=\"${FILTEREST_TEST_RELEASE_TAG}\"\n"
         "        case \"$url\" in *'/releases/tags/'*) tag=\"${url##*/}\" ;; esac\n"
@@ -228,13 +237,6 @@ FAKE_UPDATE_TOOLS = {
         "\"assets\":[{\"name\":\"release_manifest.v1.json\","
         "\"browser_download_url\":\"%s/download/%s/release_manifest.v1.json\"}]}\\n' "
         "\"$tag\" \"$FILTEREST_TEST_RELEASE_API\" \"$tag\" > \"$out\" ;;\n"
-        "    *'/release_manifest.v1.json')\n"
-        "        if [ -n \"${FILTEREST_TEST_MANIFEST_DIR:-}\" ]; then\n"
-        "            tag=\"${url%/*}\"; tag=\"${tag##*/}\"\n"
-        "            cat -- \"$FILTEREST_TEST_MANIFEST_DIR/${tag}.json\" > \"$out\"\n"
-        "        else\n"
-        "            printf '{}\\n' > \"$out\"\n"
-        "        fi ;;\n"
         "    */system/ready)\n"
         "        installed=''\n"
         "        for candidate in app/VERSION_APP ./app/VERSION_APP; do\n"
@@ -248,7 +250,7 @@ FAKE_UPDATE_TOOLS = {
         "        printf '{\"ready\":true,\"db_compatible\":true,\"reasons\":[],"
         "\"app_version\":\"%s\",\"instance_id\":\"%s\"}\\n' "
         "\"$version\" \"${FILTEREST_TEST_INSTANCE:-native-lifecycle-fixture}\"\n"
-        "        printf '200' ;;\n"
+        "        if [ \"$write_out\" = 1 ]; then printf '\\n200'; fi ;;\n"
         "esac\n"
     ),
     "docker": (
@@ -457,8 +459,12 @@ def build_update_fixture(tmp_path: Path, profile: str, *, real_native_installer=
             encoding="utf-8",
         )
         runtime_settings.chmod(0o600)
-        (checkout / "data/runtime").mkdir(parents=True)
-        (checkout / "data/runtime/filterest-setup-complete").write_text(
+        # Admin update preflight refuses a group-writable runtime directory.
+        # umask 002, common on Linux Mint, would otherwise create 0775 here.
+        runtime = checkout / "data/runtime"
+        runtime.mkdir(parents=True, mode=0o700)
+        runtime.chmod(0o700)
+        (runtime / "filterest-setup-complete").write_text(
             f"profile={profile}\napp_version=8.50.0\ndb_version=9.0.0\n", encoding="utf-8"
         )
     (checkout / "data/storage").mkdir(parents=True, exist_ok=True)

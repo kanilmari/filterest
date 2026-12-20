@@ -415,6 +415,7 @@ func TestReleaseManifestRecoveryModes(t *testing.T) {
 		"local rollback missing off-host age": func(m *ManifestV1) { m.Recovery.OffHostCopyMaxAgeSeconds = 0 },
 		"local rollback missing restore age":  func(m *ManifestV1) { m.Recovery.RestoreTestMaxAgeSeconds = 0 },
 		"local rollback missing data effect":  func(m *ManifestV1) { m.Database.Migrations[0].DataEffect = "" },
+		"local rollback destructive migration": func(m *ManifestV1) { m.Database.Migrations[0].DataEffect = "destructive" },
 		"invalid data effect":                 func(m *ManifestV1) { m.Database.Migrations[0].DataEffect = "rewrite" },
 		"local rollback still requires media reservation": func(m *ManifestV1) {
 			m.Capacity.Allocations = append(m.Capacity.Allocations, CapacityAllocationV1{Purpose: "media_backup", Bytes: 1, Inodes: 1})

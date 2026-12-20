@@ -429,6 +429,9 @@ func validateManifestRequirements(m ManifestV1) error {
 			if migration.DataEffect == "" {
 				return errors.New("local rollback recovery requires each migration to declare its data effect")
 			}
+			if migration.DataEffect == "destructive" {
+				return errors.New("local rollback recovery cannot include a destructive migration")
+			}
 		}
 	}
 	c := m.Capacity
