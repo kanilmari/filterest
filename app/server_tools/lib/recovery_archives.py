@@ -15,12 +15,10 @@ import tarfile
 if __package__:
     from .database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
-    from .recovery_archive_tar import DecodedArchiveScanner
     from .recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
 else:
     from database_recovery_packet_io import (RecoveryError, regular_file, private_file,
         publish_file, recovery_operation, stream_digest)
-    from recovery_archive_tar import DecodedArchiveScanner
     from recovery_key_safety import KEY_NAME, KeySafeReader, reject_key_bytes, reject_key_name
 
 # Store-mode gzip (level 0): still a standard .tar.gz, without spending downtime
@@ -346,84 +344,53 @@ def create_archives(root: Path, folder: Path, key: bytes, profile: str = "native
                 partial.unlink(missing_ok=True)
 
 
-def _normalized_member_name(member: tarfile.TarInfo, roots: tuple[str, ...], names: dict, *,
-                           key=None, legacy_media=False, root_directories=True) -> str:
-    """Validate one archive member; refuse traversal, links and unexpected roots."""
-    reject_key_name(member.name, key)
-    for field, value in member.pax_headers.items():
-        reject_key_name(field, key)
-        reject_key_name(value, key)
-    name = member.name.rstrip("/")
-    parts = name.split("/")
-    if not name or name.startswith("/") or any(part in ("", ".", "..") for part in parts) or "\\" in name or any(ord(c) < 32 for c in name):
-        raise RecoveryError(f"{member.name!r}: Archive contains an unsafe member path")
-    if legacy_media and parts[0] in ("storage", "storage_deleted", "bootstrap"):
-        name = "data/" + name
-    if KEY_NAME in name.split("/"):
-        raise RecoveryError(f"{name}: Archive contains the recovery authentication key")
-    if not any(name == root or name.startswith(root + "/") for root in roots):
-        raise RecoveryError(f"{name}: Archive member lies outside its intended roots")
-    if not (member.isfile() or member.isdir()) or member.islnk() or member.issym():
-        raise RecoveryError(f"{name}: Archive permits regular files and directories only; links and special files are refused")
-    if name in names or root_directories and name in roots and not member.isdir():
-        raise RecoveryError(f"{name}: Archive contains duplicate paths or a non-directory root")
-    names[name] = member
-    return name
-
-
-def _refuse_file_parents(names: dict) -> None:
-    for name in names:
-        if any(parent.as_posix() in names and not names[parent.as_posix()].isdir() for parent in PurePosixPath(name).parents):
-            raise RecoveryError(f"{name}: Archive contains a file used as a parent directory")
-
-
 def safe_members(source, roots: tuple[str, ...], *, key=None, legacy_media=False, root_directories=True) -> list[tuple[tarfile.TarInfo, str]]:
     """Validate every member before extraction; normalize old media roots only explicitly."""
     members, names = [], {}
     for member in source.getmembers():
-        name = _normalized_member_name(member, roots, names, key=key, legacy_media=legacy_media,
-                                       root_directories=root_directories)
+        reject_key_name(member.name, key)
+        for field, value in member.pax_headers.items():
+            reject_key_name(field, key)
+            reject_key_name(value, key)
+        name = member.name.rstrip("/")
+        parts = name.split("/")
+        if not name or name.startswith("/") or any(part in ("", ".", "..") for part in parts) or "\\" in name or any(ord(c) < 32 for c in name):
+            raise RecoveryError(f"{member.name!r}: Archive contains an unsafe member path")
+        if legacy_media and parts[0] in ("storage", "storage_deleted", "bootstrap"):
+            name = "data/" + name
+        if KEY_NAME in parts:
+            raise RecoveryError(f"{name}: Archive contains the recovery authentication key")
+        if not any(name == root or name.startswith(root + "/") for root in roots):
+            raise RecoveryError(f"{name}: Archive member lies outside its intended roots")
+        if not (member.isfile() or member.isdir()) or member.islnk() or member.issym():
+            raise RecoveryError(f"{name}: Archive permits regular files and directories only; links and special files are refused")
+        if name in names or root_directories and name in roots and not member.isdir():
+            raise RecoveryError(f"{name}: Archive contains duplicate paths or a non-directory root")
+        names[name] = member
         members.append((member, name))
-    _refuse_file_parents(names)
+    for name in names:
+        if any(parent.as_posix() in names and not names[parent.as_posix()].isdir() for parent in PurePosixPath(name).parents):
+            raise RecoveryError(f"{name}: Archive contains a file used as a parent directory")
     return members
 
 
 @recovery_operation
 def verify_archive(path: Path, roots: tuple[str, ...], *, key=None, legacy_media=False) -> None:
-    """Validate one archive in a single decompress-and-scan pass.
-
-    The decoded gzip stream is read once: tar headers, PAX metadata, member
-    payloads and trailing bytes all pass the key scanner, then member rules
-    refuse traversal, links, unexpected roots, truncation and corruption.
-    """
     regular_file(path, protected=True)
-    names: dict[str, tarfile.TarInfo] = {}
-    yielded = 0
-    try:
-        with gzip.open(path, "rb") as decoded:
-            scanned = DecodedArchiveScanner(decoded, key)
-            with tarfile.open(fileobj=scanned, mode="r:") as source:
-                for member in source:
-                    yielded += 1
-                    name = _normalized_member_name(member, roots, names, key=key, legacy_media=legacy_media)
-                    if member.isfile():
-                        extracted = source.extractfile(member)
-                        if extracted is None:
-                            raise RecoveryError(f"{name}: Archive member could not be read")
-                        with extracted as content:
-                            if key is not None:
-                                reject_key_bytes(content, key, name)
-                            else:
-                                while content.read(1024 * 1024):
-                                    pass
-            scanned.finish()
-            if yielded != scanned.framing.members:
-                raise RecoveryError("Archive is truncated or corrupt")
-    except RecoveryError:
-        raise
-    except (OSError, EOFError, tarfile.TarError, gzip.BadGzipFile) as error:
-        raise RecoveryError(f"{path.name}: Archive is truncated or corrupt") from error
-    _refuse_file_parents(names)
+    # Include tar headers/global PAX metadata, even bytes tarfile normalizes away.
+    with gzip.open(path, "rb") as content:
+        reject_key_bytes(content, key)
+    with tarfile.open(path, "r:gz") as source:
+        members = safe_members(source, roots, key=key, legacy_media=legacy_media)
+        for member, name in members:
+            if member.isfile():
+                with source.extractfile(member) as content:
+                    if key is not None:
+                        reject_key_bytes(content, key, name)
+                    else:
+                        # Even old packets must be fully readable before any write.
+                        while content.read(1024 * 1024):
+                            pass
 
 
 @recovery_operation
