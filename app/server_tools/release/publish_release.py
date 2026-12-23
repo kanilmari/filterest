@@ -25,6 +25,7 @@ APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 
+from server_tools.release import release_changelog
 from server_tools.release.github_actions_policy import GitHubRead, audit_account_policy
 
 from server_tools.lib.repository_details import load_repository_details, RepositoryDetailsError
@@ -258,6 +259,14 @@ def inspect_local(root, expected_commit, expected_version, assets_dir, trust_pol
     notes = (root / "app/docs/publication/RELEASE_NOTES.md").read_text(encoding="utf-8")
     if not notes.strip():
         raise PublicationError("reviewed release notes must not be empty")
+    try:
+        date = release_changelog.release_date(history["candidate_identity"]["created_at"])
+        text = release_changelog.read_changelog(root / release_changelog.CHANGELOG)
+        release_changelog.require_release_ready(text, version, date)
+        if date > dt.datetime.now(release_changelog.RELEASE_TIMEZONE).date().isoformat():
+            raise PublicationError(f"CHANGELOG.md: [{version}] is dated in the future ({date}, Europe/Helsinki)")
+    except release_changelog.ChangelogError as error:
+        raise PublicationError(f"CHANGELOG.md: {error}") from error
     return {"repository": details.repository, "branch": BRANCH, "published_commit": expected_commit,
             "version": version, "tag": "v" + version, "history": history, "verified_assets": assets,
             "release_notes": notes, "signing_status": "signed" if signed else "unsigned",

@@ -11,6 +11,9 @@ new source mirror, a disposable clone, or a private parent repository.
 
 ## Prepare and review
 
+- Confirm the reviewed source (S) lists the changes under `[Unreleased]` in
+  `CHANGELOG.md`. Check that preparation moved them to the new version with
+  the candidate's Helsinki date and left `[Unreleased]` empty.
 - Confirm the requested version, release repository and branch. Preserve
   existing tags and release files. Keep operator credentials and state out of Git.
 - Review the exact source diff and run checks appropriate to changed behavior.
@@ -27,6 +30,7 @@ new source mirror, a disposable clone, or a private parent repository.
 
 ## Build and verify
 
+- Confirm the candidate commit (C) includes the prepared `CHANGELOG.md`.
 - Build from this repository into an output directory outside the source tree. Never reconstruct
   or replace the maintained checkout while assembling a release.
 - Build the complete application Docker image before publication when Go imports,
@@ -67,6 +71,8 @@ new source mirror, a disposable clone, or a private parent repository.
 
 ## Publish and verify remotely
 
+- Check that the published source still shows the release version first in
+  `CHANGELOG.md`, with the same date and entries as the candidate.
 - Check the selected Git remote, current remote branch and tag, and the
   maintainer's GitHub Actions policy before pushing. Builds run locally.
 - Use the owner's authorization for this named release; do not ask for a

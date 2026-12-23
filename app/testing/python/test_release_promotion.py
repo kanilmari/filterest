@@ -325,3 +325,20 @@ def test_database_transition_candidate_cannot_change_reviewed_contract(release_c
     state["vcs"] = args.candidate_commit
     with pytest.raises(promotion.PromotionError, match=message):
         promotion.promote(args)
+
+
+@pytest.mark.parametrize("original,replacement", [
+    ("## [Unreleased]", "## [Unreleased]\n\n- Late change"),
+    ("2026-09-11", "2026-09-10"),
+    ("- Fixture change for the next release.", ""),
+])
+def test_candidate_must_match_reviewed_changelog_cut(release_candidate, original, replacement, monkeypatch):
+    root, args, _ = release_candidate
+    path = root / "CHANGELOG.md"
+    path.write_text(path.read_text().replace(original, replacement))
+    args.candidate_commit = commit_fixture(root)
+    monkeypatch.setattr(promotion, "verify_assets", lambda *a, **kw: pytest.fail("asset verification started"))
+    with pytest.raises(promotion.PromotionError) as failure:
+        promotion.promote(args)
+    assert str(failure.value) == ("candidate CHANGELOG.md is not the release-preparation cut of the reviewed "
+                                  "source's [Unreleased] entries for 1.2.4 dated 2026-09-11")

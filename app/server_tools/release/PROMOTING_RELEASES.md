@@ -14,8 +14,8 @@ Three commits keep the source and evidence clear:
 1. **Reviewed source (S):** the approved product changes and generated frontend
    files have been reviewed, tested and committed.
 2. **Candidate metadata (C):** candidate preparation changes only its documented
-   version, ledger, identity, compatibility, bootstrap-manifest, notice and
-   release-note outputs. Commit those changes separately, then build and verify
+   version, ledger, identity, compatibility, bootstrap-manifest, notice,
+   `CHANGELOG.md` and release-note outputs. Commit those changes separately, then build and verify
    candidate assets from this clean commit.
 3. **Published metadata (P):** promotion appends one immutable published record
    and updates the build identity. Commit these two files separately and rebuild
@@ -26,6 +26,11 @@ names S as its source. The new published identity names C, which preserves the
 reviewed product implementation and adds the verified candidate metadata.
 This gives the published record a new build identifier while keeping the same
 application and database versions. Existing ledger records are never rewritten.
+
+Before verifying assets, promotion repeats the changelog cut from S using the
+candidate's version and creation date in Europe/Helsinki. C's `CHANGELOG.md`
+must match byte for byte, with an empty Unreleased section and that version
+first. P must leave the file unchanged.
 
 ## Plan and apply
 

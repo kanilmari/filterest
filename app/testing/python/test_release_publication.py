@@ -25,6 +25,7 @@ if str(APP_ROOT) not in sys.path:
 from server_tools.release import publish_release as release
 from server_tools.release import github_actions_policy as policy
 from server_tools.release import bundle_contract, bundle_verifier
+from test_release_preparation import CUT_CHANGELOG
 from release_bundle_fixture import (bundle_go_tools, local_contract_bridge, candidate, release_candidate,
     unsigned_bundle, signed_bundle)
 
@@ -466,7 +467,8 @@ def local_source(tmp_path, monkeypatch):
     (tmp_path / "app/docs/publication").mkdir(parents=True)
     (tmp_path / "app/VERSION_APP").write_text("1.2.4\n")
     (tmp_path / "app/docs/publication/RELEASE_NOTES.md").write_text("Reviewed notes\n")
-    values = {"branch": "main", "url": DETAILS.git_url, "tag": "", "mirror": "false"}
+    (tmp_path / "CHANGELOG.md").write_text(CUT_CHANGELOG)
+    values = {"created_at": "2026-09-11T00:00:00Z", "branch": "main", "url": DETAILS.git_url, "tag": "", "mirror": "false"}
     def git(root, *args):
         if args[0] == "rev-parse":
             return str(tmp_path)
@@ -481,7 +483,8 @@ def local_source(tmp_path, monkeypatch):
         raise AssertionError(args)
     monkeypatch.setattr(release, "git", git)
     monkeypatch.setitem(sys.modules, "server_tools.release.promote_release",
-                        SimpleNamespace(validate_published_source=lambda *a: {"published_commit": P}))
+                        SimpleNamespace(validate_published_source=lambda *a: {
+                            "published_commit": P, "candidate_identity": {"created_at": values["created_at"]}}))
     monkeypatch.setattr(bundle_verifier, "verify_signed_bundle",
                        lambda *a, **kw: {"app_version": "1.2.4", "source_commit": P, "assets": {}})
     return tmp_path, values
@@ -839,3 +842,24 @@ def test_remote_size_and_digest_failures_keep_verified_release_private(publicati
         release.publish(args, github)
     assert github.draft["draft"] is True
     assert not any(event[0] == "PATCH" for event in github.events)
+
+
+def test_local_publication_accepts_prepared_changelog(local_source):
+    root, _ = local_source
+    result = release.inspect_local(root, P, "1.2.4", root / "assets", trust_policy=root / "trust.json")
+    assert result["history"] == {"published_commit": P, "candidate_identity": {"created_at": "2026-09-11T00:00:00Z"}}
+
+
+@pytest.mark.parametrize("original,replacement,message", [
+    ("## [Unreleased]", "## [Unreleased]\n\n- Late change", "1 unversioned entries"),
+    ("[1.2.4]", "[1.2.5]", "no '## [1.2.4] - YYYY-MM-DD' section"),
+    ("2026-09-11", "2026-09-10", "[1.2.4] is dated 2026-09-10, expected 2026-09-11"),
+    ("2026-09-11", "2999-09-11", "[1.2.4] is dated in the future"),
+])
+def test_local_publication_blocks_invalid_changelog(local_source, original, replacement, message):
+    root, values = local_source
+    if replacement == "2999-09-11":
+        values["created_at"] = "2999-09-11T00:00:00Z"
+    (root / "CHANGELOG.md").write_text(CUT_CHANGELOG.replace(original, replacement))
+    with pytest.raises(release.PublicationError, match=re.escape("CHANGELOG.md: " + message)):
+        release.inspect_local(root, P, "1.2.4", root / "assets", trust_policy=root / "trust.json")

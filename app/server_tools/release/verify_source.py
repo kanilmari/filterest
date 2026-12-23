@@ -3,9 +3,9 @@
 
 This is `./filterest release verify`, and `./filterest release build` runs it
 before building. It checks, in order: the source boundary, the reviewed
-repository-root files, the release ledger, the app/database compatibility
-record, the public bootstrap package, the demo media, the release's database
-changes and the tracked browser bundle. Each check runs from the checked tree
+repository-root files, the release ledger, the changelog, the app/database compatibility
+record, the public bootstrap package, the demo media, rolling-contract support,
+the release's database changes and the tracked browser bundle. Each check runs from the checked tree
 itself, so a checkout is judged by its own rules, and the first failure stops
 the run.
 
@@ -51,6 +51,7 @@ def source_checks(
             python, str(tools / "release/audit_public_root_files.py"), "--target", str(target),
         ]),
         ("release ledger", [python, str(tools / "scripts/validate_release_ledger.py")]),
+        ("changelog", [python, str(tools / "release/release_changelog.py"), "--check", "--target", str(target)]),
         ("app/database compatibility", [
             python, str(tools / "scripts/validate_app_db_compatibility.py"),
             "--repository-root", str(target / "app"),

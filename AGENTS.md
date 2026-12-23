@@ -25,6 +25,7 @@ Read before changing anything:
   frontend and dataset-creation guides.
 - [CHANGELOG.md](CHANGELOG.md) — what each released version changed. Record a
   change that alters shipped behaviour under `[Unreleased]` when it is accepted.
+  Release preparation moves them under the version; never write a version heading by hand.
 
 ## Absolute Rules
 
