@@ -596,6 +596,7 @@
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts", "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts",
         "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/T_admin/T1_create_table.spec.ts", "app/testing/e2e/T_admin/T2_delete_table.spec.ts", "app/testing/e2e/T_admin/T3_modify_columns.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
+        "app/testing/e2e/C_card_view/C38_card_heading_icon.spec.ts",
         "app/testing/e2e/T_admin/T4_create_folder.spec.ts", "app/testing/e2e/T_admin/T5_rename_tree_node.spec.ts", "app/testing/e2e/T_admin/T7_card_visibility.spec.ts", "app/testing/e2e/V_refresh/V1_table_refresh.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts"
       ],
       "projects": ["mobile-card", "tablet-card", "desktop-card"],
@@ -692,7 +693,7 @@
         "app/backend/core_components/sign_in_deadline", "app/backend/core_components/sign_in_revocation", "app/backend/core_components/security", "app/backend/pipeline/auth_check",
         "app/backend/pipeline/device_id_check", "app/backend/pipeline/fingerprint_check", "app/backend/pipeline/csrf_check", "app/backend/pipeline/automation_check"
       ],
-      "specs": ["app/testing/e2e/C_card_view/C37_row_ai_conversation.spec.ts", "app/testing/e2e/C_card_view/C34_visitor_row_address_image_first.spec.ts", "app/testing/e2e/C_card_view/C35_card_links.spec.ts", "app/testing/e2e/C_card_view/C33_disclosure_defaults.spec.ts", "app/testing/e2e/L_auth/modal_backdrop_drag.spec.ts", "app/testing/e2e/C_card_view/C32_row_presentation_choice.spec.ts", "app/testing/e2e/L_auth/L12_phone_form_edges.spec.ts", "app/testing/e2e/I_inline_edit/I7_edit_during_rebuild.spec.ts", "app/testing/e2e/P_copy/P4_table_second_batch_row_index.spec.ts", "app/testing/e2e/C_card_view/C27_article_image_controls_idle.spec.ts", "app/testing/e2e/L_auth/L11_verification_setup_screens.spec.ts", "app/testing/e2e/C_card_view/C31_article_one_heading.spec.ts", "app/testing/e2e/L_auth/L9_guest_browser_privacy.spec.ts", "app/testing/e2e/G_navigation/G19_home_desktop_search.spec.ts", "app/testing/e2e/L_auth/L10_second_step_screens.spec.ts", "app/testing/e2e/G_navigation/G16_topbar_end_order.spec.ts", "app/testing/e2e/C_card_view/C28_details_edges_and_show_more.spec.ts", "app/testing/e2e/C_card_view/C29_photo_frame_removal.spec.ts", "app/testing/e2e/T_admin/T24_article_presentations.spec.ts", "app/testing/e2e/G_navigation/G14_home_menu_parity.spec.ts", "app/testing/e2e/T_admin/T23_permissions_rights_fingerprint.spec.ts", "app/testing/e2e/E_search_filter/E22_guest_text_search.spec.ts", "app/testing/e2e/C_card_view/C24_cancel_changes.spec.ts",
+      "specs": ["app/testing/e2e/C_card_view/C37_row_ai_conversation.spec.ts", "app/testing/e2e/C_card_view/C38_card_heading_icon.spec.ts", "app/testing/e2e/C_card_view/C34_visitor_row_address_image_first.spec.ts", "app/testing/e2e/C_card_view/C35_card_links.spec.ts", "app/testing/e2e/C_card_view/C33_disclosure_defaults.spec.ts", "app/testing/e2e/L_auth/modal_backdrop_drag.spec.ts", "app/testing/e2e/C_card_view/C32_row_presentation_choice.spec.ts", "app/testing/e2e/L_auth/L12_phone_form_edges.spec.ts", "app/testing/e2e/I_inline_edit/I7_edit_during_rebuild.spec.ts", "app/testing/e2e/P_copy/P4_table_second_batch_row_index.spec.ts", "app/testing/e2e/C_card_view/C27_article_image_controls_idle.spec.ts", "app/testing/e2e/L_auth/L11_verification_setup_screens.spec.ts", "app/testing/e2e/C_card_view/C31_article_one_heading.spec.ts", "app/testing/e2e/L_auth/L9_guest_browser_privacy.spec.ts", "app/testing/e2e/G_navigation/G19_home_desktop_search.spec.ts", "app/testing/e2e/L_auth/L10_second_step_screens.spec.ts", "app/testing/e2e/G_navigation/G16_topbar_end_order.spec.ts", "app/testing/e2e/C_card_view/C28_details_edges_and_show_more.spec.ts", "app/testing/e2e/C_card_view/C29_photo_frame_removal.spec.ts", "app/testing/e2e/T_admin/T24_article_presentations.spec.ts", "app/testing/e2e/G_navigation/G14_home_menu_parity.spec.ts", "app/testing/e2e/T_admin/T23_permissions_rights_fingerprint.spec.ts", "app/testing/e2e/E_search_filter/E22_guest_text_search.spec.ts", "app/testing/e2e/C_card_view/C24_cancel_changes.spec.ts",
         "app/testing/e2e/C_card_view/C25_rich_text_links.spec.ts",
         "app/testing/e2e/E_search_filter/E20_filterbar_order_and_memory.spec.ts", "app/testing/e2e/E_search_filter/E21_category_heading_order.spec.ts", "app/testing/e2e/G_navigation/G13_phone_topbar_measurements.spec.ts", "app/testing/e2e/D_view_switch/D6_table_cell_line_limit.spec.ts", "app/testing/e2e/T_admin/T21_home_text_style.spec.ts", "app/testing/e2e/J_modals/J4_client_error_notices.spec.ts", "app/testing/e2e/G_navigation/G12_top_nav_home_button.spec.ts",
         "app/testing/e2e/C_card_view/C22_article_image_arrows_probe.spec.ts", "app/testing/e2e/E_search_filter/E18_dataset_default_view.spec.ts", "app/testing/e2e/C_card_view/C21_record_titles.spec.ts", "app/testing/e2e/E_search_filter/E19_shared_filter_section.spec.ts", "app/testing/e2e/C_card_view/C19_dataset_heading_hierarchy.spec.ts", "app/testing/e2e/A_row_crud/A1_add_row.spec.ts", "app/testing/e2e/A_row_crud/A2_edit_cell.spec.ts", "app/testing/e2e/A_row_crud/A3_delete_rows.spec.ts", "app/testing/e2e/A_row_crud/A4_select_row.spec.ts",
@@ -922,6 +923,7 @@
         "app/testing/e2e/L_auth/L4_forced_login_page.spec.ts", "app/testing/e2e/L_auth/L6_register.spec.ts", "app/testing/e2e/M_language/M1_language_switch.spec.ts", "app/testing/e2e/P_copy/P2_select_range.spec.ts",
         "app/testing/e2e/T_admin/T11_site_language_embedding_and_field_view.spec.ts", "app/testing/e2e/T_admin/T13_workline_observatory.spec.ts", "app/testing/e2e/T_admin/T14_dataset_cover_palette.spec.ts", "app/testing/e2e/T_admin/T19_dataset_alias_namespace.spec.ts",
         "app/testing/e2e/C_card_view/C36_card_reading_hyphenation.spec.ts",
+        "app/testing/e2e/C_card_view/C38_card_heading_icon.spec.ts",
         "app/testing/e2e/T_admin/T15_view_field_assignments.spec.ts", "app/testing/e2e/T_admin/T16_home_palette.spec.ts", "app/testing/e2e/T_admin/T20_workline_observatory_scroll.spec.ts", "app/testing/e2e/T_admin/T17_home_article_buttons.spec.ts", "app/testing/e2e/T_admin/T25_every_page_article_buttons.spec.ts", "app/testing/e2e/C_card_view/C26_page_ifav_pilot.spec.ts",
         "app/testing/e2e/L_auth/L13_cookie_consent_banner.spec.ts"
       ],
@@ -946,6 +948,21 @@
       ],
       "specs": [],
       "none": "Internal libraries and transport policy use Go tests and consumer proofs; no isolated browser surface."
+    },
+    {
+      "area": "Card heading symbol setting",
+      "paths": [
+        "app/frontend/core_components/table_views/card_view/card_heading_fitter.js",
+        "app/frontend/core_components/table_views/card_view/card_heading_fitter.test.js",
+        "app/frontend/core_components/table_views/card_view/card_heading_fit.css",
+        "app/frontend/core_components/table_views/card_view/card_heading_icon_css.test.js",
+        "app/frontend/core_components/admin_tools/card_heading_icon_palette_control.js",
+        "app/server_tools/migrations/20261223000100_card_heading_icon.sql",
+        "app/testing/e2e/C_card_view/C38_card_heading_icon.spec.ts",
+        "app/testing/e2e/C_card_view/offline_card_fixture.ts"
+      ],
+      "specs": ["app/testing/e2e/C_card_view/C38_card_heading_icon.spec.ts"],
+      "projects": ["mobile-card", "desktop-card"]
     },
     {
       "area": "Private row AI conversation",
