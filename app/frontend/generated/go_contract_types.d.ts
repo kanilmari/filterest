@@ -246,6 +246,7 @@ export interface DatasetCoverSharedValues {
     card_description_lines: number;
     card_heading_layout?: string;
     card_style_variant: string;
+    card_show_heading_icon: boolean;
     label_value_layout: string;
     card_show_all_fields: boolean;
     active_tab_fade: number;

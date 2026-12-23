@@ -36,6 +36,9 @@ func (values SiteAppearanceValues) MarshalJSON() ([]byte, error) {
 	if stored.Defaults[HeadingLayoutPath] == "full_width_single_line" {
 		delete(stored.Defaults, HeadingLayoutPath)
 	}
+	if stored.Defaults[HeadingIconPath] == false {
+		delete(stored.Defaults, HeadingIconPath)
+	}
 	return json.Marshal(stored)
 }
 

@@ -22,6 +22,8 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
+- Result cards hide the symbol before the title by default. Administrators can enable it for the site or an individual dataset under Card layout. Multi-line titles never show the symbol.
+
 - Update archives now use standard gzip store mode.
 - A version-only application bump no longer starts the heavy installation suite, and the migration-ledger spelling suite keeps full scanner coverage while the full audit runs a representative set.
 - Category settings keep the Any and All choices within reach when a long option list shares a short popup.

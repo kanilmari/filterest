@@ -42,7 +42,7 @@ test('opens This tab first every time with native scope radios, ordered places a
     ]);
     expect(radios[0].name).toBe(radios[1].name);
     expect([...control.panel.querySelectorAll('[data-place]')].map(row => row.dataset.place))
-        .toEqual([...Array(15).fill('tab_only'), ...Array(11).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
+        .toEqual([...Array(15).fill('tab_only'), ...Array(12).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
     expect(get('scope').parentElement).toBe(control.panel);
     expect(get('save').closest('.dataset-cover-test-palette__actions').parentElement).toBe(control.panel);
     expect(options.datasetSettingsRequestFn).not.toHaveBeenCalled();
@@ -255,6 +255,7 @@ test('all default controls save explicit values together, then stage removal wit
     change('article-image-caption-position', 'overlay'); get('card-fields-values').click();
     change('label-value-layout', 'inline'); change('card-style', 'standard');
     change('card-heading', 'beside_image_multi_line');
+    get('card-heading-icon').click();
     change('row-article-default', 'article_view'); // Pin even when it equals the inherited value.
     change('card-description-lines', 5); change('card-detail-columns', 4); change('filterbar-content-top-space', 0);
     for (const path of DATASET_APPEARANCE_PATHS_BY_PLACE.site_default.filter(path => path.endsWith('_initial_open'))) {
@@ -265,7 +266,7 @@ test('all default controls save explicit values together, then stage removal wit
     expect(Object.keys(options.datasetSaveRequestFn.mock.calls[0][0].set).sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
     for (const path of DATASET_APPEARANCE_PATHS_BY_PLACE.site_default) row(path).querySelector('button').click();
-    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(26);
+    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(27);
     await save();
     expect(options.datasetSaveRequestFn.mock.calls[1][0].unset.sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
@@ -304,4 +305,49 @@ test('reload refusal keeps the draft and follows the existing FI/EN fallback cop
     expect(document.querySelector('[data-testid="toast"]').dataset.toastLevel).toBe('error');
     document.documentElement.lang = 'fi'; await vi.waitFor(() => expect(status()).toContain('tallennustapa on muuttunut'));
     expect(get('hero-height').value).toBe('100');
+});
+
+test('heading symbol explains both rules, preserves translated drafts and restores inheritance', async () => {
+    const { get, change, row, options, save } = await setup();
+    const input = get('card-heading-icon');
+    const setting = row('shared.card_show_heading_icon');
+    const hint = document.getElementById(input.getAttribute('aria-describedby'));
+    const note = hint.nextElementSibling;
+    expect(input.checked).toBe(false);
+    expect(input.labels[0].textContent).toBe('Symbol before card title');
+    expect(hint.textContent).toBe('Off by default. A title that wraps onto several lines never shows the symbol.');
+    expect(note.hidden).toBe(true);
+    expect(setting.querySelector(':scope > small').textContent).toBe('Site default');
+    input.click();
+    expect(setting.querySelector(':scope > small').textContent).toBe('Override');
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': true });
+    setting.querySelector('button').click();
+    expect(input.checked).toBe(false);
+    change('card-heading', 'beside_image_multi_line');
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toBe('Card heading is set to Up to five lines: titles that wrap are shown without the symbol.');
+    expect(input.getAttribute('aria-describedby')).toBe(`${hint.id} ${note.id}`);
+    document.documentElement.lang = 'fi';
+    await vi.waitFor(() => expect(input.labels[0].textContent).toBe('Symboli kortin otsikon edessä'));
+    expect(hint.textContent).toBe('Oletuksena pois päältä. Usealle riville jatkuvan otsikon edessä symbolia ei koskaan näytetä.');
+    expect(note.textContent).toBe('Kortin otsikoksi on valittu Enintään viisi riviä: rivittyvät otsikot näytetään ilman symbolia.');
+    expect(note.hidden).toBe(false);
+    expect(input.checked).toBe(false);
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[1][0].unset).toEqual(['shared.card_show_heading_icon']);
+});
+
+test('the site can enable title symbols and a tab can explicitly disable them', async () => {
+    const { get, options, save } = await setup();
+    get('scope-site').click();
+    expect(get('card-heading-icon').checked).toBe(false);
+    get('card-heading-icon').click();
+    await save();
+    expect(options.saveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': true });
+    get('scope-tab').click();
+    expect(get('card-heading-icon').checked).toBe(true);
+    get('card-heading-icon').click();
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': false });
 });

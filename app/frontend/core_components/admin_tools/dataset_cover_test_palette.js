@@ -11,6 +11,7 @@ import { datasetAppearanceCapabilities } from './dataset_appearance_capabilities
 import { hasRoutePermission } from '../route_permission_checker.js';
 import { DATASET_COVER_PALETTE_COPY as COPY } from './dataset_cover_palette_copy.js';
 import { buildCardStyleControl } from './card_style_palette_control.js';
+import { buildCardHeadingIconControl } from './card_heading_icon_palette_control.js';
 import { buildLabelValueLayoutControl } from './site_label_value_layout_control.js';
 import { buildCardImagePresentationControl } from './dataset_cover_card_image_control.js';
 import { buildActiveFilterRemoveSideControl } from './active_filter_remove_side_control.js';
@@ -303,9 +304,11 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
                 : control.group === 'cardLayout' ? cardScope : toolboxByGroup.get(control.group).controls);
         addRow(range, control.key, parent, Boolean(control.shared)); return range;
     });
+    const headingIcon = buildCardHeadingIconControl(scopeName, value => change('card_show_heading_icon', value));
     const controls = [
         [buildCardStyleControl(copy, value => change('card_heading_layout', value), true), 'card_heading_layout', cardScope],
         [buildCardStyleControl(copy, value => change('card_style_variant', value)), 'card_style_variant', cardScope],
+        [headingIcon, 'card_show_heading_icon', cardScope],
         [buildCardImagePresentationControl(copy, value => change('card_image_presentation', value)), 'card_image_presentation', cardScope],
         [buildCardFieldsControl(copy, value => change('card_show_all_fields', value)), 'card_show_all_fields', cardScope],
         [buildLabelValueLayoutControl(value => change('label_value_layout', value)), 'label_value_layout', cardScope],
@@ -334,6 +337,7 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
     }
     function syncControls() {
         const values = config();
+        headingIcon.setLayout(values.shared.card_heading_layout);
         panel.dataset.scope = scope;
         scopeChoices.forEach(choice => { choice.input.checked = choice.value === scope; });
         themeTabs.hidden = toolboxByGroup.get('backgroundCover').toolbox.hidden = scope === 'site';

@@ -268,3 +268,16 @@ the title stays above the image except on screens wider than 1550 CSS pixels
 with at least 1061 pixels for the card list. The same heading group then sits
 beside the image. Reading-language breaks and four sizes (1.6, 1.4, 1.25 and
 1.1 rem) precede truncation at five lines. Article and small-card titles are separate.
+
+## Card title symbol
+
+In **Card layout**, administrators can enable **Symbol before card title**
+(`shared.card_show_heading_icon`) for all datasets or override it for one.
+The default is off. A dataset icon takes precedence over the three bars in
+Glowy. Standard cards without a dataset icon have no symbol.
+
+With **Up to five lines**, the heading fitter checks the title with space
+reserved for the symbol. If the title wraps, it releases that space and fits
+the text again. Resizing, editing and font loading trigger a fresh check.
+Multiple title rows always hide the symbol. Article headings, opened cards
+and small summaries keep their own icons.

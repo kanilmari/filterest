@@ -198,6 +198,7 @@ release_data_migrations = (
     # Explicit seed IDs must exist before a missing group allocator is floored.
     "20261210000001_complete_user_group_id_generation.sql",
     "20261219000100_card_heading_layout.sql",
+    "20261223000100_card_heading_icon.sql",
 )
 # The record of each database release is not run by the bootstrap: the acceptance
 # block below writes the version row of the version this bootstrap is built for.
@@ -231,6 +232,7 @@ release_record_migrations = (
     "20261211012409_record_database_release_row_comment_cleanup.sql",
     "20261211012509_record_database_release_row_ai_conversations.sql",
     "20261219000109_record_database_release_card_heading_layout.sql",
+    "20261223000109_record_database_release_card_heading_icon.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the
