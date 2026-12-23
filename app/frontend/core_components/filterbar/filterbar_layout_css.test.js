@@ -26,8 +26,8 @@ function extractRule(css, selector) {
 }
 
 describe('filterbar layout CSS', () => {
-    test('keeps the entire hidden field selector out of the panel layout', () => {
-        expect(extractRule(readSiblingCss('filterbar_layout.css'), '.column-preset-row[hidden]')).toContain('display: none');
+    test('keeps hidden Display settings and the field selector out of the panel layout', () => {
+        expect(extractRule(readSiblingCss('filterbar_layout.css'), '.filterbar-style-section[hidden],\n.column-preset-row[hidden]')).toContain('display: none');
     });
 
     test('gives the style disclosure full width and bounds its preferences fieldset', () => {

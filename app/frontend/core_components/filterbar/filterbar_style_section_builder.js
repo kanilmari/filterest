@@ -6,6 +6,7 @@ import { buildFilterbarDisclosureSection } from './filterbar_section_heading_bui
 import { initializeThemeToggle } from '../theme.js';
 import { initializeLanguageSelector } from '../lang/lang_panel_printer.js';
 import { createDatasetHeaderConfigHeroButton } from '../admin_tools/dataset_header_config_modal.js';
+import { getFilterbarPreferences, subscribeFilterbarPreferences } from './filterbar_preferences_controller.js';
 import { buildFilterbarPreferenceControls } from './filterbar_preferences_controls.js';
 
 /** Create the filter panel's ordinary translated, reorderable appearance section. */
@@ -39,6 +40,10 @@ export function buildFilterbarStyleSection(tableName, { allowDatasetManagement =
         startOpen: false,
     });
     section.dataset.filterbarSectionKey = 'style';
+    // Retain the section's position even when the viewer cannot see it.
+    const applyVisibility = ({ shared }) => { section.hidden = shared.display_settings_visible !== true; };
+    applyVisibility(getFilterbarPreferences());
+    lifetime.signal.addEventListener('abort', subscribeFilterbarPreferences(applyVisibility), { once: true });
     const destroyDisclosure = section.destroy;
     section.destroy = () => { lifetime.abort(); destroyDisclosure?.(); };
     return { section, actions };

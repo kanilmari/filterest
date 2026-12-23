@@ -70,6 +70,13 @@ export function buildFilterbarPreferenceControls({ signal } = {}) {
             label.append(allow, copy('span', 'filterbar_own_allow')); root.append(label);
             root.append(copy('p', 'filterbar_own_allow_help'));
         }
+        if (state.shared.display_settings_editable === true) {
+            choice('filterbar_display_settings_audience', state.shared.display_settings_audience, [
+                ['admins', 'filterbar_display_settings_audience_admins'],
+                ['everyone', 'filterbar_display_settings_audience_everyone'],
+            ], value => saveSharedFilterbarLayout({ display_settings_audience: value }));
+            root.append(copy('p', 'filterbar_display_settings_audience_help'));
+        }
         if (state.canEditShared || state.mode === 'own') {
             const list = document.createElement('ol');
             list.dataset.testid = 'filterbar-order-list';

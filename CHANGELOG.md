@@ -51,6 +51,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - Pressing Add again after a failed or unanswered save no longer creates a second row or picture. The add-row form sends one attempt id until a save is confirmed; the server keeps a receipt per signed-in person and answers a resend of a save that already succeeded with the first row, refuses the same id with changed content, and saves normally when the first attempt did not commit (#194). Requires database version 9.13.18, which adds the receipt table.
 - The readiness and instance status reports (`/system/ready`, `/system/instance-status`) say `startup_maintenance_complete` once the deferred startup maintenance has finished, so a backup can wait until no media files are being written. Readiness and traffic handling are unchanged.
 - A recovery backup reads the database properties it records with one read-only query instead of a temporary function, so taking the backup no longer writes to the database and its quiet-moment check holds. A missing or unsafe input file is refused before the application stops.
+- Display settings now appears only for administrators by default on new and existing sites. Administrators can show it to everyone. Theme and language remain in the main menu (#1038).
 
 ## [9.6.26] - 2026-12-07
 

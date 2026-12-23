@@ -123,7 +123,8 @@ channel?.addEventListener('message', () => {
 });
 function forgetViewerLayout() {
     loaded = false;
-    shared = { ...shared, field_selector_admin_only: null };
+    shared = { ...shared, field_selector_admin_only: null,
+        display_settings_visible: null, display_settings_editable: false };
     personal = { order_mode: 'shared', visibility_memory: 'shared', own_order_allowed: false };
     publish();
 }
@@ -134,7 +135,7 @@ subscribeToSessionGeneration(reason => {
     loading = null;
     queuedRefresh = null;
     // The shared layout is public, so it can retain its placement during focus
-    // changes. Personal order and write affordances must not carry over.
+    // changes. Keep the section stable until revalidation, but clear personal order.
     if (reason === 'blur' || reason === 'focus') {
         personal = { order_mode: 'shared', visibility_memory: 'shared', own_order_allowed: false };
         return;

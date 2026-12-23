@@ -115,6 +115,11 @@ The right-hand filter surface (`.filterbar-panel`). In code, `filterbar` is the
 compact identifier; in English product prose, use **filter bar**. The shared
 search panel can appear inside it, in the hero, or above the dataset content.
 
+### Display settings
+The filter bar section (`style`, Finnish *Näyttöasetukset*) for appearance,
+language, section order and visibility memory. Administrators can make it
+visible to everyone on their site. By default only administrators see it.
+
 ### Search panel
 A shared search and overview surface. Instances reuse the same dataset query
 state; they are not independent search systems. Current hosts include the

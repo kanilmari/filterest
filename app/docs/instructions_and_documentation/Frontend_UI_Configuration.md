@@ -67,20 +67,32 @@ mixed automatic opens with deliberate choices; that first render uses defaults.
 
 ### Filter bar order and visibility memory
 
-The style disclosure and the configuration dataset's settings view use the same
-Finnish/English controls. Section order has one site setting
-(`system_config.filterbar_section_layout`). Its public GET endpoint
-(`/api/filterbar-section-layout`) returns its section order, collapse defaults
-and the policies for personal ordering and field-selector visibility. It requires no edit grant.
-POST `/api/filterbar-section-layout/save` retains normal authentication, CSRF,
-browser binding and the explicit route grant; administrators receive that grant
-through the existing startup policy. A separately granted ordinary editor can
-also change it. Generic configuration-row writers cannot bypass this API.
+**Display settings** appears only for administrators by default, including on
+existing installations. In this section or the configuration dataset's settings
+view, an administrator can choose **Everyone** for this site. Guests and regular
+users can always change theme and language in the main menu. Hiding the section
+keeps its place in the order and preserves personal order and visibility memory,
+but removes those choices from the filter bar. **Filter results** stays available.
+
+The shared layout (`system_config.filterbar_section_layout`) stores the order,
+personal-order and field-selector policies, and `display_settings_audience`.
+Only `"everyone"` enables public display. A missing row, missing key or unknown
+value means `"admins"`. Both public GET `/api/filterbar-section-layout` and
+POST `/api/filterbar-section-layout/save` return the audience and two read-only
+flags for the current viewer, `display_settings_visible` and
+`display_settings_editable`. The client waits for explicit visibility before
+showing the section. Dataset appearance owns disclosure defaults.
+
+POST retains authentication, CSRF, browser binding and the explicit route grant.
+Administrators receive that grant through the existing startup policy. A granted
+ordinary editor may change the other fields. Including the audience rejects
+their entire patch. Send only changed fields. Generic configuration-row writers
+cannot bypass this API.
 
 To show **Select visible fields** only to administrators on one installation,
 send `{"field_selector_admin_only":true}` to `POST /api/filterbar-section-layout/save`
 in an authenticated session with that route grant. Send only this field to
-preserve the order, collapse defaults and personal-order policy. Check the value
+preserve the order, Display settings audience and personal-order policy. Check the value
 with `GET /api/filterbar-section-layout`. Set it to `false` to restore the
 usual selector for everyone. Existing installations default to `false`.
 
@@ -92,8 +104,8 @@ existing local field picker remains available if the field-set read fails.
 
 One controller loads the shared order for the document and publishes committed
 changes to every mounted bar. Same-origin tabs receive a change notification and
-reload the safe setting; focus refreshes it too. Order edits send only the order,
-preserving collapse defaults. Explicit disclosure edits send only changed keys.
+reload the safe setting. Focus refreshes it too. Order edits send only the order
+and preserve site policies, including the Display settings audience.
 The published shaded filtering section and the style section retain their keys;
 the conversation remains in its pinned dock.
 

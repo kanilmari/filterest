@@ -80,7 +80,7 @@ async function geometry(page: Page) {
 test.describe('guest phone toolbar and style controls', () => {
   test.use({ storageState: { cookies: [], origins: [] }, hasTouch: true, locale: 'en-US' });
   for (const language of LANGUAGES) for (const theme of ['light', 'dark'] as const) {
-    test(`#901b/#902: phone search button and translated style (${language}, ${theme})`, async ({ page }, info) => {
+    test(`#901b/#902: phone search button and main menu preferences (${language}, ${theme})`, async ({ page }, info) => {
       test.skip(!/^[a-z][a-z0-9_]{0,62}$/.test(DATASET), 'Set FILTEREST_E2E_TOPBAR_DATASET to an existing readable dataset.');
       test.skip(info.project.metadata.screenWidth !== 'mobile' || info.project.metadata.cardView === 'big', 'Phone proof.');
       await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' });
@@ -162,25 +162,39 @@ test.describe('guest phone toolbar and style controls', () => {
       await input.press('Escape'); await expect(toggle).toBeFocused(); await expect(input).toBeHidden();
       await expect(bar.getByTestId('shared-topbar-menu-button')).toBeVisible();
       await expect(bar.getByTestId('filterbar-toggle')).toBeVisible();
-      const style = await revealActiveFilterbarSection(page, 'style');
-      await expect(style.locator('[data-lang-key="filterbar_style_and_colors"]')).toHaveText(labels[2]);
-      if (labels[2] !== englishLabels[2]) {
-        await expect(style.locator('[data-lang-key="filterbar_style_and_colors"]')).not.toHaveText(englishLabels[2]);
+      const style = page.locator(`#${DATASET}_filterBar_panelBody > [data-filterbar-section-key="style"]`);
+      const layout = await page.request.get('/api/filterbar-section-layout');
+      expect(layout.ok()).toBe(true);
+      const policy = await layout.json();
+      expect(policy.display_settings_editable).toBe(false);
+      // A configured preview can explicitly opt in to public Display settings.
+      if (policy.display_settings_audience === 'everyone') {
+        await revealActiveFilterbarSection(page, 'style');
+        await expect(style.locator('.filterbar-section-heading [data-lang-key="filterbar_style_and_colors"]')).toHaveText(labels[2]);
+        const widths = await style.evaluate(element => {
+          // The panel body reserves a scrollbar gutter (filterbar_layout.css scrollbar-gutter: stable), so compare with
+          // its usable content width: clientWidth excludes the gutter, minus its own inline padding (gate 254b P3).
+          const parent = element.parentElement!;
+          const css = getComputedStyle(parent);
+          const usable = parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+          const section = element.getBoundingClientRect();
+          const preferences = element.querySelector('.filterbar-preference-controls')?.getBoundingClientRect();
+          return { panel: usable, section: section.width, preferences: preferences?.width || 0 };
+        });
+        expect(widths.section).toBeCloseTo(widths.panel, 0);
+        expect(widths.preferences).toBeLessThanOrEqual(widths.section);
+      } else {
+        expect(policy.display_settings_audience).toBe('admins');
+        await expect(style).toHaveJSProperty('hidden', true);
+        await expect(style).toBeHidden();
       }
-      const widths = await style.evaluate(element => {
-        // The panel body reserves a scrollbar gutter (filterbar_layout.css scrollbar-gutter: stable), so compare with
-        // its usable content width: clientWidth excludes the gutter, minus its own inline padding (gate 254b P3).
-        const parent = element.parentElement!;
-        const css = getComputedStyle(parent);
-        const usable = parent.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-        const section = element.getBoundingClientRect();
-        const preferences = element.querySelector('.filterbar-preference-controls')?.getBoundingClientRect();
-        return { panel: usable, section: section.width, preferences: preferences?.width || 0 };
-      });
-      expect(widths.section).toBeCloseTo(widths.panel, 0);
-      expect(widths.preferences).toBeLessThanOrEqual(widths.section);
-      await expect(style.getByTestId('filterbar-theme-toggle')).toBeVisible();
-      const button = style.locator('.language-button');
+      await closeActiveFilterbarIfOpen(page);
+      await bar.getByTestId('shared-topbar-menu-button').click();
+      const themeButton = page.locator('#navbar #themeToggleBtn');
+      await expect(themeButton).toBeVisible();
+      await themeButton.click();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('theme'))).toBe(theme === 'light' ? 'system' : 'light');
+      const button = page.locator('#navbar .menu-language-selection .language-button');
       await expect(button).toBeVisible();
       await expect(button).toHaveAttribute('aria-controls', /\S+/);
       // Opening moves the panel to document.body; its button-owned ID stays stable.

@@ -21,6 +21,8 @@ import (
 
 type filterbarPreferenceFixture struct {
 	allow, admin, saved bool
+	noRow, checkError   bool
+	adminChecks         int
 	mode, order, memory string
 	owner               int64
 	configJSON          string
@@ -46,12 +48,19 @@ func (c *filterbarPreferenceConn) QueryContext(_ context.Context, query string, 
 	f := c.fixture
 	switch {
 	case strings.Contains(query, "FROM system_config"):
+		if f.noRow {
+			return queryfixture.Rows([]string{"json"}), nil
+		}
 		if f.configJSON != "" {
 			return queryfixture.Rows([]string{"json"}, []driver.Value{[]byte(f.configJSON)}), nil
 		}
 		return queryfixture.Rows([]string{"json"}, []driver.Value{[]byte(fmt.Sprintf(`{"section_order":["style","views"],"allow_own_order":%t}`, f.allow))}), nil
 	case strings.Contains(query, "SELECT public.app_is_administrator_account("):
+		f.adminChecks++
 		f.owner = args[0].Value.(int64)
+		if f.checkError {
+			return nil, fmt.Errorf("administrator unavailable")
+		}
 		return queryfixture.Rows([]string{"admin"}, []driver.Value{f.admin}), nil
 	case strings.Contains(query, "filterbar_order_mode"):
 		if f.mode == "" {
@@ -153,7 +162,11 @@ func TestUserFilterbarPreferenceRejectsInvalidSettings(t *testing.T) {
 }
 
 func TestSharedFilterbarLayoutRejectsInvalidSettings(t *testing.T) {
-	for _, body := range []string{`null`, `{"section_order":["unknown"]}`, `{"section_order":["style","style"]}`, `{"section_order":[]}`, `{"section_collapsed":{"other":true}}`, `{"section_collapsed":{"filters":true}}`, `{"section_collapsed":{"filters":null}}`, `{"allow_own_order":"yes"}`, `{"field_selector_admin_only":"true"}`, `{"arbitrary":"value"}`, `{} {}`} {
+	for _, body := range []string{
+		`{"display_settings_audience":"everyone "}`, `{"display_settings_audience":true}`,
+		`{"display_settings_audience":null}`, `{"display_settings_audience":"signed_in"}`,
+		`{"display_settings_visible":true}`, `{"display_settings_editable":false}`,
+		`null`, `{"section_order":["unknown"]}`, `{"section_order":["style","style"]}`, `{"section_order":[]}`, `{"section_collapsed":{"other":true}}`, `{"section_collapsed":{"filters":true}}`, `{"section_collapsed":{"filters":null}}`, `{"allow_own_order":"yes"}`, `{"field_selector_admin_only":"true"}`, `{"arbitrary":"value"}`, `{} {}`} {
 		request := queryfixture.Request(t, "POST", "/api/filterbar-section-layout/save", body, 42, "user")
 		response := httptest.NewRecorder()
 		SaveFilterbarSectionLayoutHandler(response, request)
@@ -167,26 +180,104 @@ func TestSharedFilterbarOrderEditPreservesPolicyAndDropsLegacyCollapse(t *testin
 	f := &filterbarPreferenceFixture{configJSON: `{"section_order":["style"],"section_collapsed":{"filters":true,"style":false},"allow_own_order":true}`}
 	db := sql.OpenDB(f)
 	defer db.Close()
-	for _, body := range []string{`{"field_selector_admin_only":true}`, `{"section_order":["views","style"]}`} {
-		request := queryfixture.Request(t, "POST", "/api/filterbar-section-layout/save", body, 42, "user")
+	for _, patch := range []struct {
+		body, audience string
+		admin          bool
+	}{
+		{`{"display_settings_audience":"admins"}`, "admins", true},
+		{`{"display_settings_audience":"everyone"}`, "everyone", true},
+		{`{"field_selector_admin_only":true}`, "everyone", false},
+		{`{"section_order":["views","style"]}`, "everyone", false},
+	} {
+		f.admin = patch.admin
+		request := queryfixture.Request(t, "POST", "/api/filterbar-section-layout/save", patch.body, 42, "user")
 		lazy := dbutils.NewLazyTx(db)
 		response := httptest.NewRecorder()
 		SaveFilterbarSectionLayoutHandler(response, request.WithContext(dbutils.SetLazyTx(request.Context(), lazy)))
 		lazy.Rollback()
-		if response.Code != 200 {
-			t.Fatalf("save: %d %s", response.Code, response.Body)
-		}
+		assertDisplaySettings(t, response, patch.audience, true, patch.admin)
 	}
 	var got filterbarSectionLayoutConfig
 	json.Unmarshal([]byte(f.configJSON), &got)
-	if !got.FieldSelectorAdminOnly || !got.AllowOwnOrder || got.SectionOrder[0] != "views" {
+	if got.DisplaySettingsAudience != "everyone" || !got.FieldSelectorAdminOnly || !got.AllowOwnOrder || got.SectionOrder[0] != "views" {
 		t.Fatalf("unrelated defaults overwritten: %s", f.configJSON)
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(f.configJSON), &raw); err != nil {
 		t.Fatal(err)
 	}
+	if raw["display_settings_visible"] != nil || raw["display_settings_editable"] != nil {
+		t.Fatalf("viewer flags persisted: %s", f.configJSON)
+	}
 	if _, found := raw["section_collapsed"]; found {
 		t.Fatal("ordering writer retained an obsolete shared collapse owner")
+	}
+}
+
+func assertDisplaySettings(t *testing.T, response *httptest.ResponseRecorder, audience string, visible, editable bool) {
+	t.Helper()
+	var got map[string]any
+	if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &got) != nil ||
+		got["display_settings_audience"] != audience || got["display_settings_visible"] != visible || got["display_settings_editable"] != editable {
+		t.Fatalf("want %s visible=%t editable=%t, got %d %s", audience, visible, editable, response.Code, response.Body)
+	}
+}
+
+func TestFilterbarLayoutDisplaySettingsDefaultsToAdmins(t *testing.T) {
+	for _, raw := range []string{"", `{}`, `{"section_order":[],"section_collapsed":{},"allow_own_order":false}`,
+		`{"display_settings_audience":"bogus"}`, `{"display_settings_audience":true}`, `{"display_settings_audience":null}`} {
+		db := sql.OpenDB(&filterbarPreferenceFixture{noRow: raw == "", configJSON: raw})
+		config, err := readFilterbarLayoutFrom(db)
+		db.Close()
+		if err != nil || config.DisplaySettingsAudience != "admins" {
+			t.Fatalf("%q: %+v %v", raw, config, err)
+		}
+	}
+}
+
+func TestFilterbarLayoutDisplaySettingsVisibleFollowsAuthoritativeAdmin(t *testing.T) {
+	old := backend.Db
+	defer func() { backend.Db = old }()
+	for _, audience := range []string{"admins", "everyone"} {
+		for _, tc := range []struct {
+			id                int
+			role              string
+			admin, checkError bool
+		}{
+			{0, "", false, false}, {1, "admin", false, false}, {42, "user", false, false},
+			{42, "admin", false, false}, {74, "user", true, false}, {74, "admin", false, true},
+		} {
+			f := &filterbarPreferenceFixture{configJSON: fmt.Sprintf(`{"display_settings_audience":%q}`, audience), admin: tc.admin, checkError: tc.checkError}
+			backend.Db = sql.OpenDB(f)
+			response := httptest.NewRecorder()
+			GetFilterbarSectionLayoutHandler(response, queryfixture.Request(t, "GET", "/api/filterbar-section-layout", "", tc.id, tc.role))
+			backend.Db.Close()
+			assertDisplaySettings(t, response, audience, tc.admin || audience == "everyone", tc.admin)
+			if (tc.id <= 1 && f.adminChecks != 0) || (tc.id > 1 && (f.adminChecks != 1 || f.owner != int64(tc.id))) {
+				t.Fatalf("actor %d checked %d", tc.id, f.owner)
+			}
+		}
+	}
+}
+
+func TestSaveDisplaySettingsAudienceRequiresAdministrator(t *testing.T) {
+	for _, body := range []string{`{"display_settings_audience":"everyone"}`, `{"section_order":["views"],"display_settings_audience":"admins"}`} {
+		for _, failure := range []bool{false, true} {
+			f := &filterbarPreferenceFixture{checkError: failure}
+			db := sql.OpenDB(f)
+			request := queryfixture.Request(t, "POST", "/api/filterbar-section-layout/save", body, 42, "admin")
+			lazy := dbutils.NewLazyTx(db)
+			response := httptest.NewRecorder()
+			SaveFilterbarSectionLayoutHandler(response, request.WithContext(dbutils.SetLazyTx(request.Context(), lazy)))
+			lazy.Rollback()
+			db.Close()
+			want := 403
+			if failure {
+				want = 500
+			}
+			if response.Code != want || f.configJSON != "" || f.owner != 42 {
+				t.Fatalf("%s: %d %+v", body, response.Code, f)
+			}
+		}
 	}
 }

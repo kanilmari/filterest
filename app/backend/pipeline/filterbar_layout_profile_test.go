@@ -28,7 +28,7 @@ func TestFilterbarLayoutPublicReadAndGrantedEdit(t *testing.T) {
 			value = []byte(`{"section_order":["style","filters"],"allow_own_order":false,"unreviewed_private_setting":"must-stay-private","section_collapsed":{"unknown":true}}`)
 		case strings.Contains(query, "SELECT username"):
 			value = "ordinary"
-		case strings.Contains(query, "specific_table_related"), strings.Contains(query, "login_to_browse"):
+		case strings.Contains(query, "SELECT public.app_is_administrator_account("), strings.Contains(query, "specific_table_related"), strings.Contains(query, "login_to_browse"):
 			value = false
 		case strings.Contains(query, "FROM system_group_table_func_rights"):
 			if !allowed {
@@ -53,7 +53,7 @@ func TestFilterbarLayoutPublicReadAndGrantedEdit(t *testing.T) {
 		name := "system_table_tools.GetFilterbarSectionLayoutHandler"
 		pipeline.BuildHandler(system_table_tools.GetFilterbarSectionLayoutHandler,
 			pipeline.RouteContext{URLPattern: "/api/filterbar-section-layout", HandlerName: name}, pipeline.GetProfile(name))(response, request)
-		if response.Code != 200 || !strings.Contains(response.Body.String(), `"style"`) || strings.Contains(response.Body.String(), "must-stay-private") || strings.Contains(response.Body.String(), "unknown") {
+		if response.Code != 200 || !strings.Contains(response.Body.String(), `"display_settings_visible":false`) || !strings.Contains(response.Body.String(), `"style"`) || strings.Contains(response.Body.String(), "must-stay-private") || strings.Contains(response.Body.String(), "unknown") {
 			t.Fatalf("public reader %d: %d %s", id, response.Code, response.Body)
 		}
 	}
