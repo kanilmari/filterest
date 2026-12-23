@@ -60,7 +60,7 @@ remain authoritative in the definition rather than in this table.
 | All fields or only filled fields | `shared.card_show_all_fields` | Site default + tab override |
 | Label/value layout | `shared.label_value_layout` | Site default + tab override |
 | Card heading | `shared.card_heading_layout` | Site default + tab override |
-| Symbol before card title | `shared.card_show_heading_icon` | Site default + tab override. Off by default and always hidden on multi-line titles. |
+| Symbol before card title | `shared.card_show_heading_icon` | Site default + tab override. Off by default. The effective `beside_image_multi_line` layout hides the symbol on every card and preserves the stored choice. |
 | Card style | `shared.card_style_variant` | Site default + tab override |
 | Card description lines | `shared.card_description_lines` | Site default + tab override |
 | Card detail columns | `shared.card_detail_columns` | Site default + tab override |

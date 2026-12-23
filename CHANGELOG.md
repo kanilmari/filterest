@@ -22,7 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 
 ## [Unreleased]
 
-- Result cards hide the symbol before the title by default. Administrators can enable it for the site or an individual dataset under Card layout. Multi-line titles never show the symbol.
+- Result cards hide the symbol before the title by default. Administrators can enable it for the site or an individual dataset under Card layout. Selecting **Up to five lines** hides the symbol on every card, even for short titles. The checkbox is disabled and keeps its saved value.
 
 - Update archives now use standard gzip store mode.
 - A version-only application bump no longer starts the heavy installation suite, and the migration-ledger spelling suite keeps full scanner coverage while the full audit runs a representative set.

@@ -1,9 +1,11 @@
-// Fit mounted result titles together. Height changes must never reschedule a fit.
+// card_heading_fitter.js
+// Fit mounted result titles together without rescheduling on height changes.
+// The layout setting controls symbol visibility across all mounted cards.
+// Font fitting never measures a title to decide whether to show its symbol.
 import { addCardResourceListener, registerCardResource } from './card_resource_lifecycle.js';
 
 const pending = new Set();
 const widths = new WeakMap();
-const iconCandidates = new WeakSet();
 let observer, frame;
 
 function fit() {
@@ -11,30 +13,6 @@ function fit() {
     const titles = [...pending].filter(title => title.isConnected && title.clientWidth);
     pending.clear();
     fitFonts(titles);
-    // Test the actual grid with its icon column reserved, in one batch before
-    // paint. This handles rem scaling, padding, bidi runs and fractional widths
-    // without duplicating CSS geometry or measuring a hidden icon.
-    const candidates = titles.filter(title => iconCandidates.has(title));
-    // Already wrapped at full width? Keep the existing fit without another pass.
-    const probes = candidates.filter(title => title.dataset.headingIcon !== 'shown' && fitsOneLine(title));
-    for (const title of probes) title.dataset.headingIcon = 'shown';
-    const wrapped = candidates.filter(title => title.dataset.headingIcon === 'shown' && !fitsOneLine(title));
-    for (const title of wrapped) title.dataset.headingIcon = 'multiline';
-    if (wrapped.length) fitFonts(wrapped);
-}
-
-function fitsOneLine(title) {
-    const field = title.querySelector('.header_value');
-    if (!field || !field.clientWidth) return false;
-    const lineHeight = parseFloat(getComputedStyle(field).lineHeight);
-    if (field.clientHeight > lineHeight * 1.5 || field.scrollWidth > field.clientWidth + 1) return false;
-    const range = document.createRange();
-    range.selectNodeContents(field);
-    if (!range.getClientRects) return field.clientHeight <= lineHeight * 1.5;
-    const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
-    if (!rects.length) return field.clientHeight <= lineHeight * 1.5;
-    const tolerance = Number.isFinite(lineHeight) ? lineHeight / 2 : 1;
-    return rects.every(rect => Math.abs(rect.top - rects[0].top) < tolerance);
 }
 
 function fitFonts(titles) {
@@ -91,10 +69,8 @@ export function bindCardHeading(card, block) {
         if (!enabled) stop();
         for (const title of titles) {
             const hasSymbol = card.classList.contains('card--modern') || title.classList.contains('card_header--with-dataset-icon');
-            const available = showIcon && hasSymbol;
-            if (available && titles.length === 1 && enabled) iconCandidates.add(title);
-            else iconCandidates.delete(title);
-            title.dataset.headingIcon = !available ? 'off' : enabled || titles.length > 1 ? 'multiline' : 'shown';
+            const available = showIcon && !enabled && titles.length === 1 && hasSymbol;
+            title.dataset.headingIcon = available ? 'shown' : 'off';
             title.toggleAttribute('data-multiline', enabled);
             const field = title.querySelector('.header_value');
             if (!field) continue;

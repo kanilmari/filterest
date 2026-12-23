@@ -337,7 +337,6 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
     }
     function syncControls() {
         const values = config();
-        headingIcon.setLayout(values.shared.card_heading_layout);
         panel.dataset.scope = scope;
         scopeChoices.forEach(choice => { choice.input.checked = choice.value === scope; });
         themeTabs.hidden = toolboxByGroup.get('backgroundCover').toolbox.hidden = scope === 'site';
@@ -353,7 +352,11 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
             row.element.dataset.appearancePath = path;
             const isOverride = Boolean(owners.tab && Object.hasOwn(owners.tab.draft.overrides, path));
             row.control.setValue(values[row.shared ? 'shared' : activeTheme][row.key], scope === 'tab' && !isOverride);
-            row.element.querySelectorAll('input, select').forEach(input => { input.disabled = !editable(path); });
+            if (row.control === headingIcon) {
+                headingIcon.setState({ layout: values.shared.card_heading_layout, editable: editable(path) });
+            } else {
+                row.element.querySelectorAll('input, select').forEach(input => { input.disabled = !editable(path); });
+            }
             row.indicator.textContent = row.field.place === 'site_only' ? copy.siteWide
                 : scope === 'site' ? '' : isOverride ? copy.override : copy.inherited;
             row.indicator.hidden = scope === 'site';

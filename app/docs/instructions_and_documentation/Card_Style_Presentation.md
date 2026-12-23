@@ -276,8 +276,9 @@ In **Card layout**, administrators can enable **Symbol before card title**
 The default is off. A dataset icon takes precedence over the three bars in
 Glowy. Standard cards without a dataset icon have no symbol.
 
-With **Up to five lines**, the heading fitter checks the title with space
-reserved for the symbol. If the title wraps, it releases that space and fits
-the text again. Resizing, editing and font loading trigger a fresh check.
+With **Up to five lines**, every card hides the symbol, even for a short
+title. The palette disables the checkbox and keeps its value for when
+**Full width, one line** is selected again. The effective site or tab layout
+decides this before font fitting, so hidden symbols take no space.
 Multiple title rows always hide the symbol. Article headings, opened cards
 and small summaries keep their own icons.

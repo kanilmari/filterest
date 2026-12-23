@@ -1,5 +1,7 @@
-// The palette owns drafts and inheritance. Keep both explanations attached
-// to the same checkbox across language, scope and layout changes.
+// card_heading_icon_palette_control.js
+// Connect the symbol checkbox to the effective heading layout and editing rights.
+// Keep the stored choice visible when the layout prevents it from taking effect.
+// Attach both explanations across language and scope changes.
 export function buildCardHeadingIconControl(scopeName, onChange) {
     const element = document.createElement('div');
     element.className = 'dataset-cover-test-palette__select';
@@ -19,8 +21,12 @@ export function buildCardHeadingIconControl(scopeName, onChange) {
     return {
         element,
         setValue(value) { input.checked = value; },
-        setLayout(layout) {
-            note.hidden = layout !== 'beside_image_multi_line';
+        setState({ layout, editable }) {
+            const locked = layout === 'beside_image_multi_line';
+            input.disabled = locked || !editable;
+            input.setAttribute('aria-disabled', String(input.disabled));
+            element.classList.toggle('is-locked', locked);
+            note.hidden = !locked;
             input.setAttribute('aria-describedby', note.hidden ? hint.id : `${hint.id} ${note.id}`);
         },
         setCopy(copy) {
