@@ -106,6 +106,7 @@ type AddRowLanguageInfo struct {
 }
 
 type AddRowColumnInfo struct {
+	OmitEmptyImportKey bool `json:"omit_empty_import_key,omitempty"`
 	// Composite keys are server-side authorization metadata, never client input.
 	CompositeForeignKeys      []ForeignKeyTuple    `json:"-"`
 	IsCompositeForeignKey     bool                 `json:"-"`

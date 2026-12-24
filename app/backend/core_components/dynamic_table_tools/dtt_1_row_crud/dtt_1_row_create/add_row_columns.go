@@ -207,6 +207,7 @@ ColLoop:
 		columnsForFrontend = append(columnsForFrontend, col)
 	}
 	columnsForFrontend = filterPilotCreateColumns(tableName, userRole, columnsForFrontend)
+	markOptionalImportKey(r, tableUID, columnsForFrontend)
 
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(columnsForFrontend); err != nil {
@@ -497,4 +498,51 @@ func getManyToMany(mainTableUID string) ([]ManyToManyInfo, error) {
 		results = append(results, info)
 	}
 	return results, nil
+}
+
+// Only the form may omit a blank key. Identify the installed draft contract
+// after permission/default filtering. Never infer it from column names alone.
+func markOptionalImportKey(r *http.Request, uid string, columns []dtt_models.AddRowColumnInfo) {
+	var key *dtt_models.AddRowColumnInfo
+	var published bool
+	for i := range columns {
+		c := &columns[i]
+		if c.ColumnDefault != "" || c.IsMultilingual || c.ForeignTableName != "" {
+			continue
+		}
+		switch c.ColumnName {
+		case "external_id":
+			if c.DataType == "text" && c.IsNullable == "YES" {
+				key = c
+			}
+		case "published":
+			published = c.DataType == "boolean" && c.IsNullable == "NO"
+		}
+	}
+	if key == nil || !published {
+		return
+	}
+	// Both metadata records and the active BEFORE INSERT row trigger
+	// must belong to the same draft-import installation. No site identifiers
+	// or trigger names are exposed to the client.
+	const contract = `SELECT EXISTS (
+        SELECT 1 FROM system_db_tables d
+        JOIN system_column_details k ON k.table_uid=d.table_uid AND k.column_name='external_id'
+        JOIN system_column_details p ON p.table_uid=d.table_uid AND p.column_name='published'
+        JOIN pg_catalog.pg_namespace n ON n.nspname=d.schema_name
+        JOIN pg_catalog.pg_class t ON t.relnamespace=n.oid AND t.relname=d.table_name
+        JOIN pg_catalog.pg_trigger g ON g.tgrelid=t.oid
+        JOIN pg_catalog.pg_proc f ON f.oid=g.tgfoid
+        WHERE d.table_uid=$1 AND d.schema_name='public' AND d.row_policy_owner_column='owner_id'
+          AND k.creation_spec=p.creation_spec AND k.creation_spec ~ ' #3304$'
+          AND p.must_be_true_unless_own AND NOT k.must_be_true_unless_own
+          AND NOT g.tgisinternal AND g.tgenabled IN ('O','A') AND (g.tgtype & 7)=7
+          AND g.tgname ~ '_draft_insert_3304$' AND f.proname=g.tgname AND f.pronamespace=n.oid
+    )`
+	var matched bool
+	if err := backend.Db.QueryRowContext(r.Context(), contract, uid).Scan(&matched); err != nil {
+		log.Printf("draft import metadata unavailable for table uid %s: %v", uid, err)
+		return
+	}
+	key.OmitEmptyImportKey = matched
 }

@@ -91,6 +91,15 @@ async function submit_new_row(table_uid, form, columns, modal_form_state, clearS
         if (column.data_type.toLowerCase() === "boolean") {
             value = form.elements[column.column_name].checked;
         }
+        // An empty optional import key means an ordinary form submission.
+        // Preserve nonempty keys verbatim so database import guards still apply.
+        if (column.omit_empty_import_key === true && column.column_default === ""
+            && column.column_name === "external_id" && value === ""
+            && column.data_type.toLowerCase() === "text"
+            && column.is_nullable?.toLowerCase() === "yes"
+            && columns.some(c => c.column_name === "published" && c.data_type.toLowerCase() === "boolean")) {
+            return;
+        }
         mainData[column.column_name] = value;
     });
 

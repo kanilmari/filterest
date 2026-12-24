@@ -353,3 +353,31 @@ describe("resend safety", () => {
         expect(second).not.toBe(first);
     });
 });
+
+describe("optional import keys on publishable rows", () => {
+    test.each([
+        ["", true, true, "YES", { published: true }],
+        ["", true, true, "YES", { external_id: "", published: true }, false],
+        ["", false, true, "YES", { external_id: "", published: false }, true, "generated()"],
+        ["", false, true, "YES", { published: false }],
+        ["ft-demo", false, true, "YES", { external_id: "ft-demo", published: false }],
+        ["ft-demo", true, true, "YES", { external_id: "ft-demo", published: true }],
+        [" ", true, true, "YES", { external_id: " ", published: true }],
+        ["", false, false, "YES", { external_id: "" }],
+        ["", false, true, "NO", { external_id: "", published: false }],
+    ])("serializes %j checked=%s paired=%s nullable=%s", async (key, checked, paired, nullable, expected, optIn = true, defaultValue = "") => {
+        endpoint_router.mockClear();
+        const form = document.createElement("form");
+        form.innerHTML = '<textarea name="external_id"></textarea><input type="checkbox" name="published">';
+        form.elements.external_id.value = key;
+        form.elements.published.checked = checked;
+        const columns = [{ column_name: "external_id", data_type: "text", is_nullable: nullable,
+            column_default: defaultValue, ...(optIn ? { omit_empty_import_key: true } : {}) }];
+        if (paired) columns.push({ column_name: "published", data_type: "boolean", is_nullable: "NO" });
+        const cleared = vi.fn();
+        appendFormActions(form, "uid", columns, {}, cleared);
+        form.dispatchEvent(new SubmitEvent("submit", { cancelable: true, submitter: form.querySelector("[type=submit]") }));
+        await vi.waitFor(() => expect(cleared).toHaveBeenCalledOnce());
+        expect(JSON.parse(endpoint_router.mock.calls[0][1].body_data.get("jsonPayload"))).toEqual(expected);
+    });
+});

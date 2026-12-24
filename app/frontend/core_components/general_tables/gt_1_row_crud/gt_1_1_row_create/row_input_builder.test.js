@@ -163,3 +163,18 @@ describe("buildRegularField", () => {
         expect(form.querySelector('input[type="hidden"][name="title"]')).not.toBeNull();
     });
 });
+
+describe("non-null database booleans", () => {
+    test("false is a valid value while empty required text still blocks the form", () => {
+        const form = document.createElement("form");
+        const state = {};
+        for (const [column_name, data_type] of [["published", "boolean"], ["title", "text"]]) {
+            buildRegularField(form, "articles", { column_name, data_type, is_nullable: "NO" }, state);
+        }
+        expect(form.elements.published.checked).toBe(false);
+        expect(form.elements.published.checkValidity()).toBe(true);
+        expect(form.checkValidity()).toBe(false);
+        form.elements.title.value = "Example";
+        expect(form.checkValidity()).toBe(true);
+    });
+});

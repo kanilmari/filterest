@@ -195,7 +195,9 @@ export function buildRegularField(form, table_name, column, modal_form_state) {
         input.id = `${table_name}-${column.column_name}-input`;
         input.name = column.column_name;
         input.dataset.testid = buildFieldTestId(column.column_name);
-        input.required = column.is_nullable.toLowerCase() === "no";
+        // An unchecked database boolean is submitted as false, not NULL.
+        // HTML required on a checkbox would force the value to be true.
+        input.required = input.type !== "checkbox" && column.is_nullable.toLowerCase() === "no";
         input.style.padding = "8px";
         input.style.border = "1px solid var(--border_color)";
         input.style.borderRadius = "4px";
