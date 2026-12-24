@@ -109,6 +109,7 @@ func installArticleDisclosureReviewFixture(t *testing.T, db *sql.DB) {
 		"20261015000020_add_row_group_heading_order_appearance_field.sql",
 		"20261106000100_move_disclosure_defaults_to_appearance.sql",
 		"20261219000100_card_heading_layout.sql",
+		"20261223000100_card_heading_icon.sql",
 	} {
 		content, err := os.ReadFile(filepath.Join("..", "..", "..", "server_tools", "migrations", name))
 		if err != nil {

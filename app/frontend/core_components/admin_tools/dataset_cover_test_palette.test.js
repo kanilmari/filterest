@@ -42,7 +42,7 @@ test('opens This tab first every time with native scope radios, ordered places a
     ]);
     expect(radios[0].name).toBe(radios[1].name);
     expect([...control.panel.querySelectorAll('[data-place]')].map(row => row.dataset.place))
-        .toEqual([...Array(15).fill('tab_only'), ...Array(11).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
+        .toEqual([...Array(15).fill('tab_only'), ...Array(12).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
     expect(get('scope').parentElement).toBe(control.panel);
     expect(get('save').closest('.dataset-cover-test-palette__actions').parentElement).toBe(control.panel);
     expect(options.datasetSettingsRequestFn).not.toHaveBeenCalled();
@@ -254,6 +254,7 @@ test('all default controls save explicit values together, then stage removal wit
     change('card-image-width', 380); change('card-image-presentation', 'contain_blur');
     change('article-image-caption-position', 'overlay'); get('card-fields-values').click();
     change('label-value-layout', 'inline'); change('card-style', 'standard');
+    get('card-heading-icon').click();
     change('card-heading', 'beside_image_multi_line');
     change('row-article-default', 'article_view'); // Pin even when it equals the inherited value.
     change('card-description-lines', 5); change('card-detail-columns', 4); change('filterbar-content-top-space', 0);
@@ -265,7 +266,7 @@ test('all default controls save explicit values together, then stage removal wit
     expect(Object.keys(options.datasetSaveRequestFn.mock.calls[0][0].set).sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
     for (const path of DATASET_APPEARANCE_PATHS_BY_PLACE.site_default) row(path).querySelector('button').click();
-    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(26);
+    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(27);
     await save();
     expect(options.datasetSaveRequestFn.mock.calls[1][0].unset.sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
@@ -304,4 +305,105 @@ test('reload refusal keeps the draft and follows the existing FI/EN fallback cop
     expect(document.querySelector('[data-testid="toast"]').dataset.toastLevel).toBe('error');
     document.documentElement.lang = 'fi'; await vi.waitFor(() => expect(status()).toContain('tallennustapa on muuttunut'));
     expect(get('hero-height').value).toBe('100');
+});
+
+test('heading symbol explains both rules, preserves translated drafts and restores inheritance', async () => {
+    const { get, change, row, options, save } = await setup();
+    const input = get('card-heading-icon');
+    const setting = row('shared.card_show_heading_icon');
+    const hint = document.getElementById(input.getAttribute('aria-describedby'));
+    const note = hint.nextElementSibling;
+    expect(input.checked).toBe(false);
+    expect(input.labels[0].textContent).toBe('Symbol before card title');
+    expect(hint.textContent).toBe('Off by default. Not available when Card heading is set to Up to five lines.');
+    expect(note.hidden).toBe(true);
+    expect(setting.querySelector(':scope > small').textContent).toBe('Site default');
+    input.click();
+    expect(setting.querySelector(':scope > small').textContent).toBe('Override');
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': true });
+    change('card-heading', 'beside_image_multi_line');
+    expect(input.disabled).toBe(true);
+    expect(input.getAttribute('aria-disabled')).toBe('true');
+    expect(input.closest('.is-locked')).not.toBeNull();
+    input.click();
+    expect(input.checked).toBe(true);
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toBe('Card heading is set to Up to five lines, so no card shows the symbol. Your choice is kept and applies again with Full width, one line.');
+    expect(input.getAttribute('aria-describedby')).toBe(`${hint.id} ${note.id}`);
+    document.documentElement.lang = 'fi';
+    await vi.waitFor(() => expect(input.labels[0].textContent).toBe('Symboli kortin otsikon edessä'));
+    expect(hint.textContent).toBe('Oletuksena pois päältä. Ei käytettävissä, kun kortin otsikoksi on valittu Enintään viisi riviä.');
+    expect(note.textContent).toBe('Kortin otsikoksi on valittu Enintään viisi riviä, joten symbolia ei näytetä yhdessäkään kortissa. Valintasi säilyy ja on taas käytössä, kun valitset Koko leveys, yksi rivi.');
+    expect(note.hidden).toBe(false);
+    expect(input.checked).toBe(true);
+    await save();
+    const layoutPatch = options.datasetSaveRequestFn.mock.calls[1][0];
+    expect(layoutPatch.set).toEqual({ 'shared.card_heading_layout': 'beside_image_multi_line' });
+    expect(layoutPatch.unset).toEqual([]);
+    change('card-heading', 'full_width_single_line');
+    expect(input.disabled).toBe(false);
+    expect(input.getAttribute('aria-disabled')).toBe('false');
+    expect(input.closest('.is-locked')).toBeNull();
+    expect(input.checked).toBe(true);
+    expect(note.hidden).toBe(true);
+    expect(input.getAttribute('aria-describedby')).toBe(hint.id);
+    get('reset').click();
+    expect(input.disabled).toBe(true);
+    setting.querySelector('button').click();
+    expect(input.checked).toBe(false);
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[2][0].unset).toEqual(['shared.card_show_heading_icon']);
+});
+
+test('symbol lock follows site draft, inherited layout, tab override and reset', async () => {
+    const { get, change, row, save } = await setup();
+    const input = get('card-heading-icon');
+    get('scope-site').click();
+    change('card-heading', 'beside_image_multi_line');
+    expect(input.disabled).toBe(true);
+    get('scope-tab').click();
+    expect(input.disabled).toBe(false);
+    get('scope-site').click();
+    expect(input.disabled).toBe(true);
+    await save();
+    get('scope-tab').click();
+    expect(input.disabled).toBe(true);
+    change('card-heading', 'full_width_single_line');
+    expect(input.disabled).toBe(false);
+    get('scope-site').click();
+    expect(input.disabled).toBe(true);
+    get('scope-tab').click();
+    expect(input.disabled).toBe(false);
+    row('shared.card_heading_layout').querySelector('button').click();
+    expect(input.disabled).toBe(true);
+    change('card-heading', 'full_width_single_line');
+    expect(input.disabled).toBe(false);
+    get('reset').click();
+    expect(input.disabled).toBe(true);
+});
+
+test.each([
+    ['ch', '默认关闭。卡片标题设为"最多五行"时不可用。', '卡片标题已设为"最多五行"，因此所有卡片都不显示该符号。您的选择会保留，改回"全宽单行"后重新生效。'],
+    ['yue', '預設關閉。卡片標題設為「最多五行」時唔可以用。', '卡片標題已經設為「最多五行」，所以所有卡片都唔會顯示符號。你嘅選擇會保留，轉返「全寬單行」就會再生效。'],
+])('locked symbol explanation is localized in %s', async (language, hint, note) => {
+    document.documentElement.lang = language;
+    const { get, change } = await setup();
+    change('card-heading', 'beside_image_multi_line');
+    const ids = get('card-heading-icon').getAttribute('aria-describedby').split(' ');
+    expect(ids.map(id => document.getElementById(id).textContent)).toEqual([hint, note]);
+});
+
+test('the site can enable title symbols and a tab can explicitly disable them', async () => {
+    const { get, options, save } = await setup();
+    get('scope-site').click();
+    expect(get('card-heading-icon').checked).toBe(false);
+    get('card-heading-icon').click();
+    await save();
+    expect(options.saveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': true });
+    get('scope-tab').click();
+    expect(get('card-heading-icon').checked).toBe(true);
+    get('card-heading-icon').click();
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': false });
 });

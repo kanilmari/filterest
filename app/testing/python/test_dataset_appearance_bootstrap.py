@@ -26,6 +26,7 @@ HEADING_ORDER = MIGRATIONS / "20261015000020_add_row_group_heading_order_appeara
 ROW_PRESENTATION = MIGRATIONS / "20261105000985_add_row_article_default_presentation.sql"
 DISCLOSURES = MIGRATIONS / "20261106000100_move_disclosure_defaults_to_appearance.sql"
 CARD_HEADING = MIGRATIONS / "20261219000100_card_heading_layout.sql"
+CARD_ICON = MIGRATIONS / "20261223000100_card_heading_icon.sql"
 OWNER = MIGRATIONS / "20261009000099_record_database_release_9_11_0.sql"
 BASE = "e314e34"
 
@@ -108,7 +109,7 @@ def test_dataset_appearance_fresh_upgrade_and_twice_replay(installed, appearance
     assert shape["registry"] == shape["check"] == 0 and shape["markers"] == 1
     # Replay each database's own migrations. Replaying an old validator on a newer
     # schema would replace its live catalogue with a previous release's rules.
-    for run, replay in ((installed, (CARD_HEADING,)), (appearance_upgrade, (SCHEMA, HEADING_ORDER, BACKFILL))):
+    for run, replay in ((installed, (CARD_ICON,)), (appearance_upgrade, (SCHEMA, HEADING_ORDER, BACKFILL))):
         assert value(run, "SELECT count(*) FROM app_check_dataset_appearance_three_places()") == "0"
         uid = value(run, "SELECT table_uid FROM system_db_tables WHERE table_name='tiketit'")
         run(f"UPDATE system_dataset_appearance SET overrides='{{\"shared.card_detail_columns\":2}}',revision=7 WHERE table_uid={uid}")
@@ -177,7 +178,10 @@ def test_three_place_migration_sources_and_definition_snapshot():
     current = json.loads(re.search(r"SELECT '\n(.*?)'::jsonb;", CARD_HEADING.read_text(), re.S).group(1))
     assert CARD_HEADING.read_text() in (BOOTSTRAP / "seed_data.sql").read_text()
     assert "UPDATE public.system_config" not in CARD_HEADING.read_text()
-    assert len(current) == 62 and current == expected
+    latest = json.loads(re.search(r"SELECT '\n(.*?)'::jsonb;", CARD_ICON.read_text(), re.S).group(1))
+    assert CARD_ICON.read_text() in (BOOTSTRAP / "seed_data.sql").read_text()
+    assert len(latest) == 63 and latest == expected
+    assert current == {key: rule for key, rule in latest.items() if key != "shared.card_show_heading_icon"}
     assert len(rules) == 61
     assert rules == {key: rule for key, rule in current.items() if key != "shared.card_heading_layout"}
     previous = json.loads(re.search(r"SELECT '\n(.*?)'::jsonb;", ROW_PRESENTATION.read_text(), re.S).group(1))

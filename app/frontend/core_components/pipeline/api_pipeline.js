@@ -366,7 +366,7 @@ async function buildFetchOptionsStage(ctx) {
         bodyData: ctx.bodyData,
     });
     if (APPEARANCE_ROUTES.has(ctx.routeName)) {
-        ctx.fetchOptions.headers['X-Filterest-Appearance'] = 'card-heading-layout';
+        ctx.fetchOptions.headers['X-Filterest-Appearance'] = 'card-heading-icon';
     }
     if (ctx.signal !== undefined) ctx.fetchOptions.signal = ctx.signal;
     markCallerOwnsFailureNotice(ctx.fetchOptions);

@@ -402,14 +402,15 @@ a.card_header:visited {
     opacity: 0.9;
 }
 
+.card_header:not([data-heading-icon="shown"]) > .card_header_dataset_icon,
 .card_view_wrapper.big-card-open .card_header_dataset_icon,
 .card_view_wrapper.big-card-open .small_card_dataset_icon,
 .card_view_wrapper.big-card-open .card_header .dataset_table_icon {
     display: none;
 }
 
-.card--modern .card_header.card_header--with-dataset-icon::before,
-.card--modern .card_header.card_header--with-dataset-icon::after {
+.card--modern .card_header[data-heading-icon="shown"].card_header--with-dataset-icon::before,
+.card--modern .card_header[data-heading-icon="shown"].card_header--with-dataset-icon::after {
     display: none;
 }
 

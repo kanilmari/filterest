@@ -107,6 +107,7 @@ function addHeaderElement(
         && !kvElem.querySelector(NESTED_CONTROL_SELECTOR);
     const headerDiv = document.createElement(asLink ? "a" : "div");
     headerDiv.classList.add("card_header");
+    headerDiv.dataset.headingIcon = 'off';
     headerDiv.dataset.testid = 'card-item-header';
 
     // Header needs the value wrapper directly so title width is governed by

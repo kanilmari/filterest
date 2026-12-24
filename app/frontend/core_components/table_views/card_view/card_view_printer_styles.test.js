@@ -139,11 +139,18 @@ test('heading changes preserve result nodes and leave article and small titles a
     const article = await create_card_view(columns, [row], table, articleOptions);
     document.body.append(cards, article);
     const heading = cards.querySelector('.card_heading_block .card_header');
+    const articleHeading = article.querySelector('.card_header');
+    expect(articleHeading.dataset.headingIcon).toBe('shown');
     const small = cards.querySelector('.small_card_name_text');
     expect(small).toBeInstanceOf(HTMLElement);
     expect(small.textContent).toBe(row.title);
     expect(heading).toBeInstanceOf(HTMLElement);
     const config = structuredClone(DEFAULT_DATASET_APPEARANCE);
+    expect(heading.dataset.headingIcon).toBe('off');
+    config.shared.card_show_heading_icon = true;
+    await datasetAppearanceState.updateSite(structuredClone(config));
+    expect(cards.querySelector('.card_header')).toBe(heading);
+    expect(heading.dataset.headingIcon).toBe('shown');
     for (const mode of ['beside_image_multi_line', 'full_width_single_line']) {
         config.shared.card_heading_layout = mode;
         await datasetAppearanceState.updateSite(structuredClone(config));
@@ -152,5 +159,7 @@ test('heading changes preserve result nodes and leave article and small titles a
         expect(heading.hasAttribute('data-multiline')).toBe(mode === 'beside_image_multi_line');
         expect(cards.querySelector('.small_card_name_text')).toBe(small);
         expect(article.querySelector('.card_heading_block')).toBeNull();
+        expect(article.querySelector('.card_header')).toBe(articleHeading);
+        expect(articleHeading.dataset.headingIcon).toBe('shown');
     }
 });

@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version's release candid
 
 ## [Unreleased]
 
+- Result cards hide the symbol before the title by default. Administrators can enable it for the site or an individual dataset under Card layout. Selecting **Up to five lines** hides the symbol on every card, even for short titles. The checkbox is disabled and keeps its saved value.
 - Release preparation moves the entries under [Unreleased] into a section for the new version, dated in Europe/Helsinki time. Preparation, promotion, publication and the release source check refuse a release that leaves entries without a version or lacks a well-formed section for its version (#1066).
 - Update archives now use standard gzip store mode.
 - A version-only application bump no longer starts the heavy installation suite, and the migration-ledger spelling suite keeps full scanner coverage while the full audit runs a representative set.

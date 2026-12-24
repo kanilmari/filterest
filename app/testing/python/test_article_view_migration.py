@@ -122,7 +122,8 @@ def test_article_bundle_bootstrap_drains_own_events_before_registry_ddl():
                  "20261106000100_move_disclosure_defaults_to_appearance.sql",
                  "20261201001040_pin_function_lookup_paths.sql",
                  "20261210000001_complete_user_group_id_generation.sql",
-                 "20261219000100_card_heading_layout.sql"):
+                 "20261219000100_card_heading_layout.sql",
+                 "20261223000100_card_heading_icon.sql"):
         migration = (APP / "server_tools/migrations" / name).read_text()
         preceding = seed[:seed.index(migration)]
         boundary = preceding[preceding.rindex("DO $article_bundle_seed_boundary$"):]
@@ -156,13 +157,15 @@ def test_article_bundle_bootstrap_drains_own_events_before_registry_ddl():
     paths = (APP / "server_tools/migrations/20261201001040_pin_function_lookup_paths.sql").read_text()
     groups = (APP / "server_tools/migrations/20261210000001_complete_user_group_id_generation.sql").read_text()
     headings = (APP / "server_tools/migrations/20261219000100_card_heading_layout.sql").read_text()
+    icons = (APP / "server_tools/migrations/20261223000100_card_heading_icon.sql").read_text()
     after_cutover = seed[cutover + len(disclosure):]
     assert after_cutover.count(paths) == 1
     assert after_cutover.count(groups) == 1
     assert after_cutover.count(headings) == 1
-    assert after_cutover.index(paths) < after_cutover.index(groups) < after_cutover.index(headings)
+    assert after_cutover.count(icons) == 1
+    assert after_cutover.index(paths) < after_cutover.index(groups) < after_cutover.index(headings) < after_cutover.index(icons)
     after_cutover, boundaries = re.subn(r"DO \$article_bundle_seed_boundary\$.*?END \$article_bundle_seed_boundary\$;", "", after_cutover, flags=re.S)
-    assert boundaries == 3
+    assert boundaries == 4
     suffix = gap + after_cutover
     assert "SET CONSTRAINTS" not in suffix
     # After each reviewed boundary only release evidence may touch the seed;

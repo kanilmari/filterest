@@ -98,7 +98,7 @@ test.each([1, 2].flatMap(schema => ['light', 'dark'].map(theme => [schema, theme
             await compare('card bound again, wrappers, detached article and preview');
             owners.forEach(owner => owner.setPreview(draftOwner, 'former', snapshot(11, 2, {
                 'light.oval_enabled': false, 'dark.oval_enabled': true, 'shared.card_image_width': 510,
-                'shared.card_style_variant': 'standard', 'shared.label_value_layout': 'stacked',
+                'shared.card_style_variant': 'standard', 'shared.card_show_heading_icon': true, 'shared.label_value_layout': 'stacked',
                 'shared.card_image_presentation': 'contain', 'shared.article_image_caption_position': 'below' })));
             await compare('preview override');
             owners.forEach(owner => owner.releasePreview(draftOwner, 'former'));

@@ -27,7 +27,7 @@ func TestRowAIConversationFreshAndUpgradePostgres(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			requireReleaseDatabaseVersion(t, db, "9.13.22")
+			requireReleaseDatabaseVersion(t, db, "9.13.23")
 			var tables int
 			if err := db.QueryRow(`SELECT count(*) FROM pg_tables WHERE schemaname='public' AND tablename IN ('system_row_ai_chat_anchors','system_row_ai_conversations')`).Scan(&tables); err != nil || tables != 2 {
 				t.Fatalf("row chat storage missing: tables=%d, %v", tables, err)
