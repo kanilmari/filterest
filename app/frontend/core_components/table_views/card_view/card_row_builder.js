@@ -212,6 +212,7 @@ let usernameElement = null;
             heading.configured && meta.show_key_on_card === true ? format_column_name(column) : '', column, false,
             row_item, table_name, headingBlock, heading.editValue, meta, heading.sourceText,
             { rowAddress: index === 0 ? rowAddress : null });
+        if (viewKey !== 'card') headerElement.dataset.headingIcon = 'shown';
         if (column) headerElement.classList.add(makeColumnClass(table_name, column));
         else headerElement.querySelectorAll('[data-column]').forEach(element => element.removeAttribute('data-column'));
         headerElement.dataset.headingLanguage = heading.language || '';

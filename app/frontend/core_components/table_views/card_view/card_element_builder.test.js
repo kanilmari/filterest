@@ -193,6 +193,7 @@ describe('card_element_builder addHeaderElement', () => {
             'Firefox'
         );
 
+        expect(header.dataset.headingIcon).toBe('off');
         expect(header.classList.contains('card_header--with-dataset-icon')).toBe(true);
         expect(header.firstElementChild?.classList.contains('card_header_dataset_icon')).toBe(true);
         expect(header.querySelector('.card_header_dataset_icon')?.dataset.symbolKey).toBe('building');
@@ -213,6 +214,7 @@ describe('card_element_builder addHeaderElement', () => {
             'Firefox'
         );
 
+        expect(header.dataset.headingIcon).toBe('off');
         expect(header.classList.contains('card_header--with-dataset-icon')).toBe(false);
         expect(header.querySelector('.card_header_dataset_icon')).toBeNull();
     });

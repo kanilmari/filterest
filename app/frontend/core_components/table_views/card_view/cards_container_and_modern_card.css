@@ -148,7 +148,7 @@ body.dark-mode .card--modern {
     position: relative;
 }
 
-.card--modern .card_header::before {
+.card--modern .card_header[data-heading-icon="shown"]::before {
     content: "";
     display: block;
     align-self: start;
@@ -159,7 +159,7 @@ body.dark-mode .card--modern {
     background-color: var(--card-modern-icon-bg);
 }
 
-.card--modern .card_header::after {
+.card--modern .card_header[data-heading-icon="shown"]::after {
     content: "";
     position: absolute;
     left: var(--card-heading-glyph-inset);

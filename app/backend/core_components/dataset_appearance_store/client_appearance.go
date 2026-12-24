@@ -2,12 +2,16 @@
 package dataset_appearance_store
 
 import (
+	"encoding/json"
 	"maps"
 	"net/http"
 	"strings"
+
+	appearance "easelect/frontend/shared/dataset_appearance"
 )
 
 const AppearanceHeader = "X-Filterest-Appearance"
+const HeadingIconPath = "shared.card_show_heading_icon"
 const HeadingLayoutPath = "shared.card_heading_layout"
 const RowPresentationPath = "shared.row_article_default_presentation"
 
@@ -19,11 +23,14 @@ const (
 	RowPresentationAppearance
 	DisclosureAppearance
 	HeadingLayoutAppearance
+	HeadingIconAppearance
 )
 
 func RequestedAppearance(w http.ResponseWriter, r *http.Request) AppearanceClient {
 	w.Header().Add("Vary", AppearanceHeader)
 	switch r.Header.Get(AppearanceHeader) {
+	case "card-heading-icon":
+		return HeadingIconAppearance
 	case "card-heading-layout":
 		return HeadingLayoutAppearance
 	case "disclosure-defaults":
@@ -36,13 +43,16 @@ func RequestedAppearance(w http.ResponseWriter, r *http.Request) AppearanceClien
 }
 
 func ValuesForClient[V any](values map[string]V, client AppearanceClient) map[string]V {
-	if client == HeadingLayoutAppearance {
+	if client == HeadingIconAppearance {
 		return values
 	}
 	result := values
 	copied := false
 	for key := range values {
-		if key == HeadingLayoutPath || (client == LegacyAppearance && key == RowPresentationPath) || client < DisclosureAppearance && strings.HasPrefix(key, "shared.") && strings.HasSuffix(key, "_initial_open") {
+		if key == HeadingIconPath ||
+			(client < HeadingLayoutAppearance && key == HeadingLayoutPath) ||
+			(client == LegacyAppearance && key == RowPresentationPath) ||
+			(client < DisclosureAppearance && strings.HasPrefix(key, "shared.") && strings.HasSuffix(key, "_initial_open")) {
 			if !copied {
 				result = maps.Clone(values)
 				copied = true
@@ -57,6 +67,9 @@ func (response AppearanceResponse) ForClient(client AppearanceClient) Appearance
 	response.Defaults = ValuesForClient(response.Defaults, client)
 	response.Overrides = ValuesForClient(response.Overrides, client)
 	response.Sources = ValuesForClient(response.Sources, client)
+	if client < HeadingIconAppearance {
+		response.Effective.Shared.CardShowHeadingIcon = false
+	}
 	if client < HeadingLayoutAppearance {
 		response.Effective.Shared.CardHeadingLayout = ""
 	}
@@ -64,4 +77,25 @@ func (response AppearanceResponse) ForClient(client AppearanceClient) Appearance
 		response.Effective.Shared.RowArticleDefaultPresentation = ""
 	}
 	return response
+}
+
+// MarshalJSON omits the nested boolean for older browsers too. A plain
+// omitempty tag would also drop explicit false from current configurations.
+func (response AppearanceResponse) MarshalJSON() ([]byte, error) {
+	type wire AppearanceResponse
+	if _, current := response.Defaults[HeadingIconPath]; current {
+		return json.Marshal(wire(response))
+	}
+	type legacyShared struct {
+		appearance.DatasetCoverSharedValues
+		Icon *bool `json:"card_show_heading_icon,omitempty"`
+	}
+	type legacyConfig struct {
+		appearance.DatasetCoverThemeConfig
+		Shared legacyShared `json:"shared"`
+	}
+	return json.Marshal(struct {
+		wire
+		Effective legacyConfig `json:"effective"`
+	}{wire(response), legacyConfig{response.Effective, legacyShared{DatasetCoverSharedValues: response.Effective.Shared}}})
 }

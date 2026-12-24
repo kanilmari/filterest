@@ -71,9 +71,9 @@ export function mountCardFieldGroup(card, parent, viewKey, render, legacyShowAll
         const heading = viewKey === 'card' && readAppearanceAttribute(card, 'cardHeadingLayout') === 'beside_image_multi_line'
             ? 'beside_image_multi_line' : 'full_width_single_line';
         projectAppearanceAttribute(card, 'cardHeadingLayout', heading);
-        card._refreshHeading?.(heading);
         projectAppearanceAttribute(card, 'cardStyleVariant', style);
         projectAppearanceClass(card, 'card--modern', style === CARD_STYLE_VARIANT_VALUES.MODERN);
+        card._refreshHeading?.(heading, viewKey === 'card' && readAppearanceAttribute(card, 'cardShowHeadingIcon') === 'true', style);
         if (presentation === applied) return;
         cleanup?.();
         nodes.forEach((node) => { disposeCardResources(node); node.remove(); });

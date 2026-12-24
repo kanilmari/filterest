@@ -18,6 +18,13 @@ if str(APP_ROOT) not in sys.path:
 from server_tools.release import prepare_release as release
 
 
+SOURCE_CHANGELOG = ("# Changelog\n\n## [Unreleased]\n\n- Fixture change for the next release.\n\n"
+                    "## [1.2.3] - 2026-09-01\n\n- Fixture published release.\n")
+CUT_CHANGELOG = ("# Changelog\n\n## [Unreleased]\n\n## [1.2.4] - 2026-09-11\n\n"
+                 "- Fixture change for the next release.\n\n## [1.2.3] - 2026-09-01\n\n- Fixture published release.\n")
+CUT_SUMMARY = {"version": "1.2.4", "date": "2026-09-11", "entries_moved": 1, "already_finalized": False}
+
+
 def write(root, relative, content):
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -66,7 +73,7 @@ def candidate(tmp_path, monkeypatch):
     schema_snapshot = "server_tools/versioning/schema_snapshots/db-2.0.0.sql"
     provenance = {"schema_version": 2, "reviewed_on": "2026-09-01", "components": {
         "Fixture asset": {"party": "third-party", "license": "MIT", "source": "https://example.invalid/fixture", "documents": ["fixture-LICENSE"]}}, "files": []}
-    files = {"app/VERSION_APP": "1.2.3\n", "app/VERSION_DB": "2.0.0\n",
+    files = {"CHANGELOG.md": SOURCE_CHANGELOG, "app/VERSION_APP": "1.2.3\n", "app/VERSION_DB": "2.0.0\n",
              release.LEDGER: ledger, release.IDENTITY: release.canonical_json_line(release.build_identity_from_entry(entry)),
              source_relative: "source bytes", "app/" + schema_relative: "schema bytes", "app/" + seed_relative: "seed bytes",
              "app/" + schema_snapshot: "schema bytes", "app/main.go": "fixture implementation\n",
@@ -104,6 +111,9 @@ def test_plan_preserves_every_source_byte_and_renders_current_candidate(candidat
     assert snapshot(root) == before
     assert result["mode"] == "plan" and result["source_clean"]
     assert result["maturity"] == "candidate" and not result["publication_ready"]
+    assert "CHANGELOG.md" in result["changed_paths"]
+    assert result["sha256"]["CHANGELOG.md"] == hashlib.sha256(CUT_CHANGELOG.encode()).hexdigest()
+    assert result["changelog"] == CUT_SUMMARY
     assert "THIRD_PARTY_LICENSES/obsolete-license" in result["changed_paths"]
     assert "THIRD_PARTY_LICENSES/manifest.json" in result["sha256"]
     assert release.git(root, "status", "--porcelain") == ""
@@ -116,6 +126,8 @@ def test_apply_appends_ledger_demotes_compatibility_and_keeps_schema(candidate):
     result = release.prepare(args)
     after = snapshot(root)
     assert result["mode"] == "applied"
+    assert after["CHANGELOG.md"] == CUT_CHANGELOG.encode()
+    assert result["changelog"] == CUT_SUMMARY
     entries = release.validate_append_only(after[release.LEDGER], before[release.LEDGER])
     assert len(entries) == 2
     identity = json.loads(after[release.IDENTITY])
@@ -468,3 +480,54 @@ def test_database_transition_cli_uses_explicit_full_option(candidate):
     parsed = release.parse_args(["--expect-current-version", "1.2.3", "--source-commit", args.source_commit,
         "--release-notes", str(args.release_notes), "--manifest-notes", "reviewed", "--db-transition-from", "2.0.0"])
     assert parsed.db_transition_from == "2.0.0"
+
+
+def test_cut_uses_helsinki_calendar_day(candidate):
+    root, args = candidate
+    args.created_at = "2026-09-10T21:30:00Z"
+    args.apply = True
+    assert release.prepare(args)["changelog"] == CUT_SUMMARY
+    assert (root / "CHANGELOG.md").read_bytes() == CUT_CHANGELOG.encode()
+
+
+@pytest.mark.parametrize("problem", ["empty", "missing", "malformed", "symlink", "date"])
+def test_changelog_failure_precedes_bundle_and_writes(candidate, problem, monkeypatch):
+    root, args = candidate
+    path = root / "CHANGELOG.md"
+    if problem == "missing":
+        path.unlink()
+    elif problem == "symlink":
+        path.unlink()
+        path.symlink_to("app/VERSION_APP")
+    elif problem == "empty":
+        path.write_text(SOURCE_CHANGELOG.replace("- Fixture change for the next release.", ""))
+    elif problem == "malformed":
+        path.write_text(SOURCE_CHANGELOG.replace("[1.2.3] -", "[1.2.3]-"))
+    else:
+        path.write_text(CUT_CHANGELOG.replace("2026-09-11", "2026-09-10"))
+    args.source_commit = commit_fixture(root)
+    args.apply = True
+    before = snapshot(root)
+    monkeypatch.setattr(release.browser_bundle, "build_browser_bundle", lambda *a: pytest.fail("bundle started"))
+    with pytest.raises(release.PreparationError, match=r"CHANGELOG\.md"):
+        release.prepare(args)
+    assert snapshot(root) == before
+    assert path.is_symlink() == (problem == "symlink")
+
+
+def test_matching_cut_is_unchanged(candidate):
+    root, args = candidate
+    write(root, "CHANGELOG.md", CUT_CHANGELOG)
+    args.source_commit = commit_fixture(root)
+    result = release.prepare(args)
+    assert result["changelog"] == dict(CUT_SUMMARY, entries_moved=0, already_finalized=True)
+    assert "CHANGELOG.md" not in result["changed_paths"]
+    assert "CHANGELOG.md" not in result["sha256"]
+
+
+def test_plan_prints_changelog_summary(candidate, capsys):
+    root, args = candidate
+    assert release.main(["--target", str(root), "--dry-run", "--expect-current-version", "1.2.3",
+                         "--source-commit", args.source_commit, "--release-notes", str(args.release_notes),
+                         "--manifest-notes", args.manifest_notes, "--created-at", args.created_at]) == 0
+    assert capsys.readouterr().out.splitlines()[1] == "Changelog: [1.2.4] - 2026-09-11 (1 entries moved)"
