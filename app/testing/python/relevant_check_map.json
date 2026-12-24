@@ -1131,6 +1131,10 @@
   ],
   "python_guards": [
     {
+      "paths": ["app/server_tools/release/release_changelog.py"],
+      "tests": ["app/testing/python/test_release_changelog.py"]
+    },
+    {
       "paths": [
         "app/backend/core_components/release_updates",
         "app/server_tools/release/rolling_contract.py",
@@ -1138,6 +1142,7 @@
         "app/server_tools/release/bundle_contract.py",
         "app/server_tools/release/bundle_verifier.py",
         "app/server_tools/release/verify_source.py",
+        "app/server_tools/release/release_changelog.py",
         "app/server_tools/release/manifest_verification",
         "app/server_tools/release_signing",
         "app/server_tools/update_verification",

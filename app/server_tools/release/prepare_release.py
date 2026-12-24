@@ -28,7 +28,7 @@ import tempfile
 APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
-from server_tools.release import browser_bundle
+from server_tools.release import browser_bundle, release_changelog
 from server_tools.release.database_transition import source_database_contract, validate_source_manifest
 from server_tools.public_slice_export import generate_third_party_notices as notices
 from server_tools.public_slice_export.third_party_notice_renderer import render_notice_from_manifest
@@ -135,6 +135,10 @@ def prepare_metadata(root, args):
     if not SEMVER.fullmatch(database):
         raise PreparationError("invalid database version marker")
     version = next_version(current, args.version, args.bump)
+    try:
+        text = release_changelog.read_changelog(regular_path(root, release_changelog.CHANGELOG))
+    except release_changelog.ChangelogError as error:
+        raise PreparationError(f"CHANGELOG.md: {error}") from error
     bootstrap = validate_bootstrap(root, current, database)
     old_ledger = regular_path(root, LEDGER).read_bytes()
     entries = validate_ledger_bytes(old_ledger)
@@ -173,6 +177,12 @@ def prepare_metadata(root, args):
               "created_at": args.created_at}
     ledger = old_ledger + canonical_json_line(record)
     updated_entries = validate_append_only(ledger, old_ledger)
+    try:
+        date = release_changelog.release_date(args.created_at)
+        cut, summary = release_changelog.finalize(text, version, date)
+        release_changelog.require_release_ready(cut, version, date)
+    except release_changelog.ChangelogError as error:
+        raise PreparationError(f"CHANGELOG.md: {error}") from error
     for row in rows:
         if row.get("status") == "active":
             row["status"] = "historical"
@@ -183,7 +193,8 @@ def prepare_metadata(root, args):
     if not note_bytes.decode("utf-8").strip():
         raise PreparationError("release notes must be nonempty UTF-8 text")
     bootstrap["app_version"] = version
-    return current, version, database, {
+    return current, version, database, summary, {
+        release_changelog.CHANGELOG: cut.encode(),
         "app/VERSION_APP": (version + "\n").encode(), LEDGER: ledger,
         IDENTITY: canonical_json_line(build_identity_from_entry(updated_entries[-1])),
         COMPATIBILITY: b"".join(canonical_json_line(row) for row in rows),
@@ -305,7 +316,7 @@ def prepare(args):
         status = inspect_source(root, args.source_commit)
         if args.apply and status:
             raise PreparationError("--apply requires a clean reviewed standalone source tree")
-        current, version, database, planned = prepare_metadata(root, args)
+        current, version, database, summary, planned = prepare_metadata(root, args)
         with tempfile.TemporaryDirectory(prefix="filterest-release-preparation-") as directory:
             staging = Path(directory)
             bundle = staging / "browser-bundle"
@@ -325,7 +336,7 @@ def prepare(args):
                 "current_version": current, "version": version, "database_version": database,
                 "source_commit": args.source_commit, "source_clean": not bool(current_status),
                 "ready_to_apply": not bool(current_status), "publication_ready": False,
-                "changed_paths": changed, "sha256": {relative: hashlib.sha256(planned[relative]).hexdigest()
+                "changelog": summary, "changed_paths": changed, "sha256": {relative: hashlib.sha256(planned[relative]).hexdigest()
                     for relative in changed if relative in planned}}
 
 
@@ -364,6 +375,8 @@ def main(argv=None):
         print(json.dumps(result, indent=2))
     else:
         print(f"Candidate {result['version']}: {result['mode']} ({len(result['changed_paths'])} changed files)")
+        summary = result["changelog"]
+        print(f"Changelog: [{summary['version']}] - {summary['date']} ({summary['entries_moved']} entries moved)")
         print("Source clean: " + str(result["source_clean"]).lower())
         print("Candidate preparation does not establish publication readiness.")
         for path in result["changed_paths"]:

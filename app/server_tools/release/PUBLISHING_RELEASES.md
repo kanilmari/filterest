@@ -441,6 +441,11 @@ and `--minimum-trust-policy-revision <retained-floor>` instead of the approval
 file. A signature entry or either trust option selects signed verification;
 missing or invalid signatures/trust refuse rather than falling back to unsigned.
 
+Before any remote read, both modes check the working tree's `CHANGELOG.md`.
+Publication stops if entries remain under Unreleased, the latest version section
+is missing, empty or malformed, or its date differs from the candidate's
+creation date in Europe/Helsinki. A future Helsinki date also blocks publication.
+
 Planning performs local verification and GitHub/Git remote reads. It does not
 push, create a local tag, create a release, upload, change Actions settings, or
 deploy anything. Long option names must be complete. The target defaults to
@@ -484,7 +489,8 @@ Before writing, publication verifies:
 
 The command repeats its preflight, then pushes the exact main and version-tag
 refs together with a normal atomic Git push. It does not create a local tag.
-It reads the remote refs back, creates a draft release using reviewed source
+The pushed source includes the cumulative `CHANGELOG.md` and the current
+`app/docs/publication/RELEASE_NOTES.md`. The command reads the remote refs back, creates a draft release using reviewed source
 release notes, and uploads the exact verified files without overwrite flags.
 Every uploaded asset's name, size and available server digest are checked, then
 every downloaded byte is checked for exact size and SHA-256. Complete filename

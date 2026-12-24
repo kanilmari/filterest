@@ -18,26 +18,29 @@ release is also described in
 [RELEASE_NOTES.md](app/docs/publication/RELEASE_NOTES.md), which every release
 overwrites.
 
-Dates are the local (Europe/Helsinki) date on which the version was published.
+Dates are the local (Europe/Helsinki) date on which the version's release candidate was prepared, which is normally also the day it was published. Release preparation writes each version heading; do not write one by hand.
 
 ## [Unreleased]
 
 - Result cards hide the symbol before the title by default. Administrators can enable it for the site or an individual dataset under Card layout. Selecting **Up to five lines** hides the symbol on every card, even for short titles. The checkbox is disabled and keeps its saved value.
-
+- Release preparation moves the entries under [Unreleased] into a section for the new version, dated in Europe/Helsinki time. Preparation, promotion, publication and the release source check refuse a release that leaves entries without a version or lacks a well-formed section for its version (#1066).
 - Update archives now use standard gzip store mode.
 - A version-only application bump no longer starts the heavy installation suite, and the migration-ledger spelling suite keeps full scanner coverage while the full audit runs a representative set.
+
+## [9.7.0] - 2026-12-19
+
 - Category settings keep the Any and All choices within reach when a long option list shares a short popup.
 - Fresh public installations register optional datasets only when their tables exist. This prevents a missing dataset from blocking the administrator's first catalogue refresh.
-
 - Dataset search restores history, unfinished text and location only for the verified account that saved them. A resumed tab clears its search controls while the account is checked.
 - Home settings explain a rejected background file next to the file field, including its size, the allowed size and how to select a replacement. A rejected selection cannot accidentally save an older draft (#1044).
 - Adding a picture to an existing article works when the image title is multilingual. Each configured content language starts with the original filename and can be edited separately.
 - Article details show complete HTTP source lists as named links with domains. Result cards keep a compact two-line preview. Editing preserves the original text.
 - Result cards can show up to five lines of title beside the image on wide cards or above it on narrow cards. The default stays on one line.
 
+## [9.6.28] - 2026-12-12
+
 - The Home button shows its label on a dataset's top row when there is room. In tight rows and in the compact toolbar it keeps its icon and its full accessible name.
 - Signed-in readers with AI access can open a private conversation on a supported row. Deleting the row removes those conversations with it. Dataset-level conversations are unchanged (K124). Requires database 9.13.21.
-
 - Deleting a dataset row removes comments that are definitely linked to that row, in the same transaction. Comments without a confirmed dataset identity and dataset-level conversations are not changed (K124).
 - The All articles menu opens the article index inside the application without a page reload. Direct links and browsers without JavaScript still receive the readable article list and its existing search metadata (K66/K67).
 - Administrators can show configured article buttons on every page, including sites without a separate Home page. Each viewer sees only articles they can open.
@@ -49,6 +52,9 @@ Dates are the local (Europe/Helsinki) date on which the version was published.
 - Releases can carry a separately signed coexistence contract for exact old/new builds, a closed database-version window, preparation and rollback limits, and browser/API/asset compatibility. Release and installation tools authenticate it through the same Go verifier; deleting its metadata cannot silently downgrade the signed requirement. Explicit rolling startup checks protected configuration and complete installed build identity before shared startup work, then refuses serving until the separate serving and writer-handover implementation exists. Ordinary single-instance updates remain available. An unreadable or malformed protected environment now refuses startup before bootstrap media or database work, without logging its contents.
 - Stopping or restarting the application waits up to 30 seconds for saves already in progress instead of cutting them off at once. On a stop signal it refuses new requests, ends live update streams, finishes the requests it has already admitted and the mail they promised (such as a password-reset code), writes its audit log and only then closes its database connections. A save still running after 28 seconds is cancelled and gets the last 2 seconds to end (saves that run under their request, such as field selections, roll back instead of committing later), and the stop is logged as failed with what was left and exits with code 1. Docker now allows the application 40 seconds instead of 10 before it kills it (#199).
 - Embedded native launchers can select the existing identity-checked backend/Vite stop policy with `FILTEREST_OWNED_NATIVE_CTL=1`, preserving unrelated Docker/systemd services. If shared-storage sync startup fails and the exact backend stop is refused, its storage/tunnel stays attached. Installation layouts, port defaults and other launcher modes are unchanged.
+
+## [9.6.27] - 2026-12-07
+
 - Docker installations can select `FILTEREST_LOG_DRIVER=journald` in `keys/docker.env` for both application and database logs, with age retention owned by the host journal. Empty keeps the engine default; other values are refused before setup/start/update-preflight changes settings or containers, and Compose receives the checked value. Applying or rolling back the driver requires a controlled recreation of both containers; removed container logs cannot be recovered by reverting the setting (#178/K624).
 - Pressing Add again after a failed or unanswered save no longer creates a second row or picture. The add-row form sends one attempt id until a save is confirmed; the server keeps a receipt per signed-in person and answers a resend of a save that already succeeded with the first row, refuses the same id with changed content, and saves normally when the first attempt did not commit (#194). Requires database version 9.13.18, which adds the receipt table.
 - The readiness and instance status reports (`/system/ready`, `/system/instance-status`) say `startup_maintenance_complete` once the deferred startup maintenance has finished, so a backup can wait until no media files are being written. Readiness and traffic handling are unchanged.

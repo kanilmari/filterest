@@ -17,6 +17,7 @@ CHECK_SCRIPTS = (
     "release/audit_source_boundary.py",
     "release/audit_public_root_files.py",
     "scripts/validate_release_ledger.py",
+    "release/release_changelog.py",
     "scripts/validate_app_db_compatibility.py",
     "public_slice_export/audit_public_bootstrap.py",
     "release/audit_public_demo_assets.py",
@@ -62,13 +63,14 @@ def test_every_check_runs_in_order_with_supplied_private_names(tmp_path, capsys)
         "--allow-local-mutable-homes",
         "--forbidden-marker=ExampleShell",
     ]
+    assert arguments["release/release_changelog.py"] == ["--check", "--target", str(target.resolve())]
     assert arguments["scripts/validate_app_db_compatibility.py"] == [
         "--repository-root", str(target.resolve() / "app"),
     ]
     assert arguments["release/audit_browser_bundle.py"] == ["--target", str(target.resolve())]
     assert arguments["release/audit_database_changes.py"] == ["--target", str(target.resolve())]
     assert arguments["release/rolling_contract.py"] == ["--check-source", "--target", str(target.resolve())]
-    assert "Release source checks passed (9 checks)" in capsys.readouterr().out
+    assert "Release source checks passed (10 checks)" in capsys.readouterr().out
 
 
 def test_failing_database_changes_stop_the_release(tmp_path, capsys):

@@ -52,6 +52,7 @@ Preparation changes only:
 - `app/VERSION_APP` and the active application/database compatibility row;
 - one appended release-ledger record and its derived `app/BUILD_IDENTITY.json`;
 - the bootstrap manifest's application version;
+- `CHANGELOG.md` with the cumulative history and the new version heading;
 - `app/docs/publication/RELEASE_NOTES.md` from the supplied reviewed text;
 - `THIRD_PARTY_NOTICES.md` and the regenerated `THIRD_PARTY_LICENSES/` documents;
 - the rebuilt browser bundle in `app/frontend/dist/`, whose content-hashed
@@ -74,6 +75,22 @@ process termination, power loss, or a storage failure that also prevents rollbac
 requires inspecting Git status and the retained release evidence before retrying.
 Do not run other source editors while applying. Release metadata input/output
 symlinks are refused.
+
+## Changelog cut
+
+Record each accepted change as a `- ` entry under the first and only
+`## [Unreleased]` heading in the reviewed source. Never write a version heading
+by hand. Preparation moves that body intact, trimming surrounding blank lines,
+into a new `## [X.Y.Z] - YYYY-MM-DD` section just below the empty heading.
+The date comes from the candidate's UTC `--created-at` in Europe/Helsinki.
+Publishing on a later day keeps that date.
+
+Each version needs an entry. Versions must descend without duplicates and dates
+must stay the same or get earlier down the file. A missing or malformed history,
+an empty pending list with no matching version, entries in both places, or a
+conflicting date stops preparation before the browser build. If the newest
+section already matches the version and date and Unreleased is empty, the file
+stays unchanged. Review the date and entry count in the plan before applying.
 
 ## Preparing a reviewed database transition
 
@@ -130,6 +147,5 @@ then requires clean source and verifies the binary dependency and ABI contracts.
 Candidate promotion and publication remain separate work.
 
 The historical private `release_artifacts` flags for a private changelog or
-feature table are not accepted. Supply public release notes and the exact reviewed
-source instead. Ordinary development and reviewed source commits can continue
-without preparing a new version.
+feature table remain unavailable. Supply reviewed public release notes and the
+exact reviewed source. Preparation updates the public `CHANGELOG.md` automatically.
