@@ -142,6 +142,8 @@ func TestSharedFilterbarRouteAuthorizationPostgres(t *testing.T) {
 		`{"allow_own_order":true}`, `{"allow_own_order":false}`,
 		`{"section_order":["views"],"allow_own_order":true}`,
 		`{"field_selector_admin_only":true}`, `{"field_selector_admin_only":false}`,
+		`{"display_settings_audience":"everyone"}`, `{"display_settings_audience":"admins"}`,
+		`{"display_settings_audience":"everyone","section_order":["tools"]}`,
 	}
 	for _, userID := range []int{1, 42, 74} {
 		for _, grant := range []bool{false, true} {
@@ -152,7 +154,7 @@ func TestSharedFilterbarRouteAuthorizationPostgres(t *testing.T) {
 					called := false
 					response := sec4CallRoute(t, "/api/filterbar-section-layout/save", "system_table_tools.SaveFilterbarSectionLayoutHandler", "POST", body, userID,
 						func(w http.ResponseWriter, r *http.Request) { called = true; SaveFilterbarSectionLayoutHandler(w, r) })
-					if userID == 1 || userID != 74 && !grant {
+					if userID == 1 || userID != 74 && (!grant || kind >= 8) {
 						sec4AssertRefusal(t, response)
 						if called != grant {
 							t.Fatal("ungranted actor reached handler, or granted guest bypassed handler refusal")
@@ -204,6 +206,15 @@ func TestSharedFilterbarRouteAuthorizationPostgres(t *testing.T) {
 						if persisted.SectionOrder[0] != "views" || !persisted.AllowOwnOrder {
 							t.Fatal("combined shared edit not fully saved")
 						}
+					case 8, 9, 10:
+						want := "everyone"
+						if kind == 9 {
+							want = "admins"
+						}
+						assertDisplaySettings(t, response, want, true, true)
+						if string(persisted.DisplaySettingsAudience) != want || (kind == 10 && persisted.SectionOrder[0] != "tools") {
+							t.Fatalf("wrong stored layout: %+v", persisted)
+						}
 					case 6, 7:
 						if persisted.FieldSelectorAdminOnly != (kind == 6) || persisted.SectionOrder[0] != "views" || !persisted.AllowOwnOrder {
 							t.Fatalf("selector policy changed unrelated layout fields: %+v", persisted)
@@ -221,7 +232,7 @@ func sec4SeedFilterbarReadPolicy(t *testing.T, db *sql.DB) {
 		UPDATE public.system_config SET json_value='{
 			"section_order":["filters","search_overview","search_controls","tools","views","field_sets","style","chat"],
 			"section_collapsed":{"filters":true,"style":false},
-			"allow_own_order":true,"field_selector_admin_only":true,
+			"allow_own_order":true,"field_selector_admin_only":true,"display_settings_audience":"admins",
 			"unrelated_internal_setting":{"value":"must not leave the safe reader"}
 		}'::jsonb WHERE key='filterbar_section_layout';
 		DELETE FROM public.system_functions WHERE url_route_endpoint='/api/filterbar-section-layout';
@@ -231,7 +242,7 @@ func sec4SeedFilterbarReadPolicy(t *testing.T, db *sql.DB) {
 			VALUES(1,500003,NULL);`)
 }
 
-func sec4AssertSafeFilterbarRead(t *testing.T, response *httptest.ResponseRecorder) {
+func sec4AssertSafeFilterbarRead(t *testing.T, response *httptest.ResponseRecorder, admin bool) {
 	t.Helper()
 	if response.Code != http.StatusOK {
 		t.Fatalf("safe layout read: %d %s", response.Code, response.Body)
@@ -244,10 +255,11 @@ func sec4AssertSafeFilterbarRead(t *testing.T, response *httptest.ResponseRecord
 	}
 	if err := json.Unmarshal([]byte(`{
 		"section_order":["filters","search_overview","search_controls","tools","views","field_sets","style","chat"],
-		"allow_own_order":true,"field_selector_admin_only":true
+		"allow_own_order":true,"field_selector_admin_only":true,"display_settings_audience":"admins"
 	}`), &want); err != nil {
 		t.Fatal(err)
 	}
+	want["display_settings_visible"], want["display_settings_editable"] = admin, admin
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("public layout must contain exactly the safe keys and stored policy: got %v, want %v", got, want)
 	}
@@ -262,7 +274,7 @@ func TestGetFilterbarSectionLayoutRoleSafeKeysPostgres(t *testing.T) {
 			t.Run(fmt.Sprintf("actor_%d_grant_%t", userID, grant), func(t *testing.T) {
 				before := sec4LayoutSnapshot(t, db)
 				response := sec4CallRoute(t, "/api/filterbar-section-layout", "system_table_tools.GetFilterbarSectionLayoutHandler", "GET", "", userID, GetFilterbarSectionLayoutHandler)
-				sec4AssertSafeFilterbarRead(t, response)
+				sec4AssertSafeFilterbarRead(t, response, userID == 74)
 				if sec4LayoutSnapshot(t, db) != before {
 					t.Fatal("public read changed shared layout or account preferences")
 				}
@@ -313,7 +325,7 @@ func TestGetFilterbarSectionLayoutForcedDatasetScopePostgres(t *testing.T) {
 			t.Run(fmt.Sprintf("actor_%d_grant_%t", userID, grant), func(t *testing.T) {
 				before := sec4LayoutSnapshot(t, db)
 				response := sec4CallRoute(t, "/api/filterbar-section-layout", "system_table_tools.GetFilterbarSectionLayoutHandler", "GET", "", userID, GetFilterbarSectionLayoutHandler)
-				sec4AssertSafeFilterbarRead(t, response)
+				sec4AssertSafeFilterbarRead(t, response, userID == 74)
 				if sec4LayoutSnapshot(t, db) != before {
 					t.Fatal("forced-scope read changed shared layout or account preferences")
 				}

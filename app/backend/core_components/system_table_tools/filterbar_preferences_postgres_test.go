@@ -22,6 +22,11 @@ import (
 
 func TestFilterbarPreferencesPostgresMigrationAndPersistence(t *testing.T) {
 	db := frontPageDisposableDB(t)
+	for _, id := range []int{1, 42} {
+		read := httptest.NewRecorder()
+		GetFilterbarSectionLayoutHandler(read, queryfixture.Request(t, "GET", "/api/filterbar-section-layout", "", id, "user"))
+		assertDisplaySettings(t, read, "admins", false, false)
+	}
 	frontPageExec(t, db, `UPDATE public.system_config SET json_value='{"section_order":["style","views","filters"],"section_collapsed":{"filters":true},"allow_own_order":true}' WHERE key='filterbar_section_layout';
         INSERT INTO public.system_user_visual_preferences(user_id,theme_mode) VALUES(42,'dark');`)
 	migration, err := os.ReadFile(filepath.Join("..", "..", "..", "server_tools", "migrations", "20261015000013_add_filterbar_preferences.sql"))

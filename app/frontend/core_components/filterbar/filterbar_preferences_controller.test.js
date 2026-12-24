@@ -15,7 +15,7 @@ vi.mock('../auth/session_generation_store.js', () => ({
         return () => mocks.sessionSubscribers.delete(callback);
     },
 }));
-const shared = { section_order: ['style', 'views', 'filters'], section_collapsed: { filters: true }, allow_own_order: true };
+const shared = { display_settings_visible: true, display_settings_editable: true, section_order: ['style', 'views', 'filters'], section_collapsed: { filters: true }, allow_own_order: true };
 let destroy = [];
 let windowListeners;
 beforeEach(() => {
@@ -200,7 +200,7 @@ test('a shared save rejects stale shared reads while keeping a fresh personal re
     localStorage.setItem('button_state', 'logout');
     const controller = await import('./filterbar_preferences_controller.js'); await controller.loadFilterbarPreferences();
     const freshPersonal = { ...controller.getFilterbarPreferences().personal, visibility_memory: 'dataset' };
-    const savedShared = { ...shared, section_order: ['views', 'style', 'filters'] };
+    const savedShared = { ...shared, display_settings_visible: false, display_settings_editable: false, section_order: ['views', 'style', 'filters'] };
     const sharedRead = deferred(), personalRead = deferred();
     mocks.api.mockImplementation((name, options) => options.method === 'POST' ? Promise.resolve(savedShared)
         : name === 'getFilterbarSectionLayout' ? sharedRead.promise : personalRead.promise);
@@ -210,6 +210,7 @@ test('a shared save rejects stale shared reads while keeping a fresh personal re
     sharedRead.resolve(shared); personalRead.resolve(freshPersonal);
     await refresh;
     expect(controller.getFilterbarPreferences().shared.section_order.slice(0, 3)).toEqual(savedShared.section_order);
+    expect(controller.getFilterbarPreferences().shared).toMatchObject({ display_settings_visible: false, display_settings_editable: false });
     expect(controller.getFilterbarPreferences().personal).toEqual(freshPersonal);
     expect(controller.getFilterbarPreferences().loaded).toBe(true);
 });
@@ -219,6 +220,7 @@ test.each(['blur', 'focus'])('a window %s keeps the loaded layout for its subscr
     const controller = await import('./filterbar_preferences_controller.js');
     await controller.loadFilterbarPreferences();
     const loadedState = controller.getFilterbarPreferences();
+    expect(loadedState.shared).toMatchObject({ display_settings_visible: true, display_settings_editable: true });
     const seen = [];
     destroy.push(controller.subscribeFilterbarPreferences(state => seen.push(state.loaded)));
     mocks.generation += 1;
@@ -231,7 +233,9 @@ test.each(['blur', 'focus'])('a window %s keeps the loaded layout for its subscr
     mocks.generation += 1;
     for (const callback of mocks.sessionSubscribers) callback('session-invalidated');
     expect(seen).toEqual([false]);
-    expect(controller.getFilterbarPreferences().shared.field_selector_admin_only).toBe(null);
+    expect(controller.getFilterbarPreferences().shared).toMatchObject({
+        field_selector_admin_only: null, display_settings_visible: null, display_settings_editable: false,
+    });
 });
 
 test('a focus refresh that cannot verify the kept layout forgets it', async () => {
@@ -248,7 +252,9 @@ test('a focus refresh that cannot verify the kept layout forgets it', async () =
     await vi.waitFor(() => expect(seen).toEqual([false]));
     expect(controller.getFilterbarPreferences().personal)
         .toEqual({ order_mode: 'shared', visibility_memory: 'shared', own_order_allowed: false });
-    expect(controller.getFilterbarPreferences().shared.field_selector_admin_only).toBe(null);
+    expect(controller.getFilterbarPreferences().shared).toMatchObject({
+        field_selector_admin_only: null, display_settings_visible: null, display_settings_editable: false,
+    });
 });
 
 test('a session change discards both old read values and its queued refresh without clearing a new load', async () => {

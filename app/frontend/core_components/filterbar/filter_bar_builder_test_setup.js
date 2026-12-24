@@ -11,6 +11,10 @@ const mockUiConfig = vi.hoisted(() => ({
 const mockMountDatasetCoverTestPalette = vi.hoisted(() => vi.fn(async () => null));
 
 vi.mock('../theme.js', () => ({ initializeThemeToggle: vi.fn() }));
+vi.mock('./filterbar_preferences_controller.js', () => ({
+    getFilterbarPreferences: vi.fn(() => ({ shared: { display_settings_visible: false } })),
+    subscribeFilterbarPreferences: () => () => {},
+}));
 vi.mock('./filterbar_preferences_controls.js', () => ({
     buildFilterbarPreferenceControls: () => document.createElement('fieldset'),
 }));

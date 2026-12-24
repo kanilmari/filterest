@@ -58,6 +58,9 @@ export function normalizeFilterbarSectionLayout(input) {
     return {
         section_order: normalizeFilterbarSectionOrder(input?.section_order),
         allow_own_order: input?.allow_own_order === true,
+        display_settings_audience: input?.display_settings_audience === "everyone" ? "everyone" : "admins",
+        display_settings_visible: hasLayout ? input.display_settings_visible === true : null,
+        display_settings_editable: hasLayout && input.display_settings_editable === true,
         field_selector_admin_only: hasLayout ? (input.field_selector_admin_only ?? false) : null,
     };
 }

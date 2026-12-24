@@ -141,6 +141,15 @@ describe('create_filter_bar inline hero mounting', () => {
         expect(filter.tabIndex).toBe(0);
     });
 
+    test.each([false, true])('Filter results stays available when Display settings visibility is %s', async visible => {
+        const { getFilterbarPreferences } = await import('./filterbar_preferences_controller.js');
+        getFilterbarPreferences.mockReturnValueOnce({ shared: { display_settings_visible: visible } });
+        const { create_filter_bar } = await import('./filter_bar_builder.js');
+        const panel = create_filter_bar('demo', 'demo_uid', ['id'], { id: 'INTEGER' }, 1, false, 'card');
+        expect(panel.querySelector('[data-filterbar-section-key="style"]').hidden).toBe(!visible);
+        expect(panel.querySelector('[data-filterbar-section-key="filters"]').hidden).toBe(false);
+    });
+
     test('mounts the dataset settings action in the authorized style section', async () => {
         sessionStorage.setItem(
             'user_permissions',

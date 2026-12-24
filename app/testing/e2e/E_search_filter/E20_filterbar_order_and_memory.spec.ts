@@ -5,11 +5,11 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import { login, loadCredentials, loadUserCredentials } from '../helpers/auth';
 import { waitForAppReady } from '../helpers/navigation';
-import { openActiveFilterbarIfCollapsed, closeActiveFilterbarIfOpen, revealActiveFilterbarSection } from '../helpers/filterbar';
+import { openActiveFilterbarIfCollapsed, closeActiveFilterbarIfOpen, revealActiveFilterbarSection, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 import { buildTempDatasetName, createTempDataset, cleanupDatasetViaRequest, fetchCsrfTokenForRequest } from '../helpers/temp-dataset';
 import { listRegisteredTestArtifacts } from '../helpers/test-artifact-run-registry';
 
-type Layout = { section_order: string[]; allow_own_order: boolean; field_selector_admin_only: boolean };
+type Layout = { section_order: string[]; allow_own_order: boolean; field_selector_admin_only: boolean; display_settings_audience: 'admins' | 'everyone' };
 type Preference = { user_id: number; order_mode: 'shared' | 'own'; section_order?: string[]; visibility_memory: 'shared' | 'dataset' };
 type Account = { request: APIRequestContext; preference: Preference; theme: { configured: boolean; theme_mode: string } };
 type Cleanup = { accounts: Account[]; contexts: BrowserContext[]; datasets: string[]; layout?: Layout; browsing?: { id: number; boolean_value: boolean } };
@@ -73,7 +73,11 @@ test.afterEach(async () => {
       }
     });
   }
-  if (administrator && state.layout) await attempt(() => write(administrator, '/api/filterbar-section-layout/save', state.layout, 'POST'));
+  if (administrator && state.layout) {
+    const { section_order, allow_own_order, field_selector_admin_only, display_settings_audience } = state.layout;
+    await attempt(() => write(administrator, '/api/filterbar-section-layout/save',
+      { section_order, allow_own_order, field_selector_admin_only, display_settings_audience }, 'POST'));
+  }
   if (administrator && state.browsing) await attempt(() => write(administrator, '/api/update-row?dataset=system_config', {
     id: state.browsing!.id, column: 'boolean_value', value: state.browsing!.boolean_value,
   }, 'POST'));
@@ -105,7 +109,7 @@ for (const theme of ['light', 'dark'] as const) for (const language of ['fi', 'e
     if (cleanup.browsing!.boolean_value) await write(admin.request, '/api/update-row?dataset=system_config', {
       id: cleanup.browsing!.id, column: 'boolean_value', value: false,
     }, 'POST');
-    await write(admin.request, '/api/filterbar-section-layout/save', { allow_own_order: true }, 'POST');
+    await write(admin.request, '/api/filterbar-section-layout/save', { allow_own_order: true, display_settings_audience: 'admins' }, 'POST');
     await write(admin.request, '/api/user-filterbar-preference', { order_mode: 'shared', visibility_memory: 'shared' });
     await write(admin.request, '/api/user-visual-preference', { theme_mode: theme });
     const dataset = buildTempDatasetName('e2e_wo77_a');
@@ -159,7 +163,34 @@ for (const theme of ['light', 'dark'] as const) for (const language of ['fi', 'e
     const denied = await user.request.post('/api/filterbar-section-layout/save', { data: { section_order: ['filters'] },
       headers: { 'X-CSRF-Token': await fetchCsrfTokenForRequest(user.request) } });
     expect(denied.status()).toBe(403);
-    await openActiveFilterbarIfCollapsed(ordinary);
+    const guestContext = await browser.newContext({ baseURL: new URL(page.url()).origin, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] },
+      viewport: page.viewportSize(), colorScheme: theme === 'light' ? 'dark' : 'light' });
+    cleanup.contexts.push(guestContext);
+    const guest = await guestContext.newPage();
+    await guest.addInitScript(({ language, theme }) => { localStorage.setItem('chosen_language', language); localStorage.setItem('theme', theme); }, { language, theme });
+    await guest.goto(`/${dataset}?view=table`); await waitForAppReady(guest);
+    await expect(guest.locator(`#${dataset}_filterBar_panel`)).toHaveClass(/filterbar-panel--hidden/);
+    await expect.poll(() => firstSection(guest, dataset)).toBe('style');
+    for (const viewer of [ordinary, guest]) {
+      await waitForActiveFilterbarLayout(viewer);
+      await openActiveFilterbarIfCollapsed(viewer);
+      const panel = viewer.locator(`#${dataset}_filterBar_panelBody`);
+      await expect(panel.locator('[data-filterbar-section-key="style"]')).toHaveJSProperty('hidden', true);
+      await expect(panel.locator('[data-filterbar-section-key="filters"]')).toBeVisible();
+    }
+    const audience = controls.getByTestId('filterbar_display_settings_audience');
+    await expect(audience).toHaveValue('admins');
+    await expect(audience.locator('option')).toHaveText(language === 'fi'
+      ? ['Vain ylläpitäjille', 'Kaikille'] : ['Administrators only', 'Everyone']);
+    await audience.selectOption('everyone');
+    await expect(audience).toHaveValue('everyone');
+    await expect(audience).toBeEnabled();
+    for (const viewer of [ordinary, guest]) {
+      await viewer.reload();
+      const style = await revealActiveFilterbarSection(viewer, 'style');
+      await expect(style.getByTestId('filterbar_display_settings_audience')).toHaveCount(0);
+      await expect(style.getByTestId('filterbar-theme-toggle')).toBeVisible();
+    }
     const personal = await revealActiveFilterbarSection(ordinary, 'style');
     await personal.getByTestId('filterbar_order_title').selectOption('own');
     await expect(personal.getByTestId('filterbar_order_title')).toBeEnabled();
@@ -185,16 +216,10 @@ for (const theme of ['light', 'dark'] as const) for (const language of ['fi', 'e
     await navigate(ordinary, dataset); // shared closed outranks this dataset's earlier open memory
     await expect(ordinary.locator(`#${dataset}_filterBar_panel`)).toHaveClass(/filterbar-panel--hidden/);
 
-    const guestContext = await browser.newContext({ baseURL: new URL(page.url()).origin, ignoreHTTPSErrors: true, storageState: { cookies: [], origins: [] },
-      viewport: page.viewportSize(), colorScheme: theme === 'light' ? 'dark' : 'light' });
-    cleanup.contexts.push(guestContext);
-    const guest = await guestContext.newPage();
-    await guest.addInitScript(({ language, theme }) => { localStorage.setItem('chosen_language', language); localStorage.setItem('theme', theme); }, { language, theme });
-    await guest.goto(`/${dataset}?view=table`); await waitForAppReady(guest);
-    await expect(guest.locator(`#${dataset}_filterBar_panel`)).toHaveClass(/filterbar-panel--hidden/);
-    await expect.poll(() => firstSection(guest, dataset)).toBe('style');
     const publicLayout = await read<Record<string, unknown>>(guest.request, '/api/filterbar-section-layout');
-    expect(Object.keys(publicLayout).sort()).toEqual(['allow_own_order', 'field_selector_admin_only', 'section_order']);
+    expect(Object.keys(publicLayout).sort()).toEqual(['allow_own_order', 'display_settings_audience',
+      'display_settings_editable', 'display_settings_visible', 'field_selector_admin_only', 'section_order']);
+    expect(publicLayout).toMatchObject({ display_settings_audience: 'everyone', display_settings_visible: true, display_settings_editable: false });
     expect(typeof publicLayout.field_selector_admin_only).toBe('boolean');
     expect(publicLayout.field_selector_admin_only).toBe(cleanup.layout.field_selector_admin_only);
   });
