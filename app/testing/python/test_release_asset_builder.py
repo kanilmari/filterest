@@ -26,6 +26,7 @@ ROOT_CHECK_FILES = ("audit_public_root_files.py", "public_root_files.txt")
 PASSING_CHECK_STANDINS = (
     "release/audit_source_boundary.py",
     "scripts/validate_release_ledger.py",
+    "release/release_changelog.py",
     "scripts/validate_app_db_compatibility.py",
     "public_slice_export/audit_public_bootstrap.py",
     "release/audit_public_demo_assets.py",
@@ -159,6 +160,7 @@ def test_root_files_must_match_the_reviewed_list(release_fixture, change):
 @pytest.mark.parametrize(("check", "label"), [
     ("release/audit_source_boundary.py", "source boundary"),
     ("scripts/validate_release_ledger.py", "release ledger"),
+    ("release/release_changelog.py", "changelog"),
     ("release/audit_public_demo_assets.py", "demo media"),
 ])
 def test_a_failing_source_check_stops_both_build_modes(release_fixture, check, label):

@@ -60,7 +60,8 @@ def test_copied_source_tools_follow_one_owner_edit_and_fail_if_missing(tmp_path)
     tools = tmp_path / "app/server_tools"
     (tools / "release").mkdir(parents=True)
     (tools / "lib").mkdir()
-    for name in ["lib/repository_details.py", "repo_details.json", "release/publish_release.py", "release/github_actions_policy.py"]:
+    for name in ["lib/repository_details.py", "repo_details.json", "release/publish_release.py",
+                 "release/release_changelog.py", "release/github_actions_policy.py"]:
         shutil.copy2(APP_ROOT / "server_tools" / name, tools / name)
     identity = json.loads((tools / "repo_details.json").read_text())
     identity["owner"] = "future-owner"
@@ -112,6 +113,7 @@ def test_release_consumers_follow_one_repository_file(tmp_path):
 
     # Add the real source consumers to the same disposable tree after the updater's clean-tree check.
     for name in ("go.mod", "server_tools/repository_details.go", "server_tools/release/publish_release.py",
+                 "server_tools/release/release_changelog.py",
                  "server_tools/release/github_actions_policy.py",
                  "backend/core_components/release_updates/latest_stable_release_checker.go",
                  "backend/core_components/release_updates/latest_stable_release_checker_test.go"):
@@ -274,7 +276,8 @@ def test_repository_guard_retains_previous_source_when_settings_change(tmp_path,
 def copied_tools(tmp_path):
     tools = tmp_path / "app/server_tools"
     for name in ("lib/repository_details.py", "repo_details.json",
-                 "release/publish_release.py", "release/github_actions_policy.py"):
+                 "release/publish_release.py", "release/release_changelog.py",
+                 "release/github_actions_policy.py"):
         destination = tools / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(APP_ROOT / "server_tools" / name, destination)

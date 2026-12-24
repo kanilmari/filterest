@@ -21,7 +21,7 @@ import sys
 APP_ROOT = Path(__file__).resolve().parents[2]
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
-from server_tools.release import prepare_release as preparation
+from server_tools.release import prepare_release as preparation, release_changelog
 from server_tools.release.database_transition import source_database_contract
 from server_tools.release.asset_verifier import verify_assets
 from server_tools.release.verify_binary_manifest import BinaryManifestError
@@ -34,7 +34,7 @@ from server_tools.versioning.release_contract_v1 import (
 PROMOTION_PATHS = {preparation.LEDGER, preparation.IDENTITY}
 PREPARATION_PATHS = PROMOTION_PATHS | {
     "app/VERSION_APP", preparation.COMPATIBILITY, preparation.BOOTSTRAP,
-    preparation.RELEASE_NOTES, "THIRD_PARTY_NOTICES.md",
+    release_changelog.CHANGELOG, preparation.RELEASE_NOTES, "THIRD_PARTY_NOTICES.md",
 }
 # Preparation regenerates whole directories — the license bundle and the
 # browser bundle — whose individual filenames it chooses, so a candidate may
@@ -133,6 +133,19 @@ def inspect_candidate(root, candidate_commit, reviewed_source_commit, expected_v
     entries = validate_append_only(ledger, previous_ledger)
     if len(entries) != len(old_entries) + 1:
         raise PromotionError("candidate must append exactly one immutable record")
+    try:
+        date = release_changelog.release_date(candidate["created_at"])
+        source = show(root, reviewed_source_commit, release_changelog.CHANGELOG).decode()
+        expected, _ = release_changelog.finalize(source, expected_version, date)
+        actual = show(root, candidate_commit, release_changelog.CHANGELOG)
+        if actual != expected.encode():
+            raise PromotionError("candidate CHANGELOG.md is not the release-preparation cut of the reviewed "
+                                 f"source's [Unreleased] entries for {expected_version} dated {date}")
+        release_changelog.require_release_ready(actual.decode(), expected_version, date)
+    except subprocess.CalledProcessError as error:
+        raise PromotionError("CHANGELOG.md: CHANGELOG.md is missing") from error
+    except (release_changelog.ChangelogError, UnicodeError) as error:
+        raise PromotionError(f"CHANGELOG.md: {error}") from error
     source_identity, _ = read_identity(root, reviewed_source_commit, reviewed_source=True)
     source_database = show(root, reviewed_source_commit, "app/VERSION_DB").decode().strip()
     source_rows = [json.loads(line) for line in show(root, reviewed_source_commit, preparation.COMPATIBILITY).splitlines()

@@ -43,6 +43,11 @@ outside tracked source. A source checkout is not a database backup.
 
 ## Versioned releases
 
+Preparation updates the cumulative [changelog](../../../CHANGELOG.md) together
+with the [release notes](RELEASE_NOTES.md) for this version. Record changes under
+Unreleased. The [changelog cut](../../server_tools/release/PREPARING_RELEASES.md#changelog-cut)
+assigns the version and the candidate's local date in Europe/Helsinki.
+
 Release assembly must read the reviewed Filterest commit directly. Generated
 binaries, frontend bundles, checksums, dependency notices, compatibility
 snapshots, and review reports are outputs of that source; generating them must
@@ -63,8 +68,8 @@ described in [source code availability](../future_documentation/Source_Code_Avai
 
 The standalone `./filterest release verify` command runs the release source
 checks on this checkout: source boundary, repository-root files, release ledger,
-app/database compatibility, public bootstrap, demo media, the database changes
-since the last published release and the new installation package, which it
+changelog, app/database compatibility, public bootstrap, demo media, rolling-contract
+support, the database changes since the last published release and the new installation package, which it
 reviews and runs in private PostgreSQL clusters, and the tracked browser bundle,
 which it rebuilds from this source and compares. The standalone
 `./filterest release build` command runs those checks first, then assembles
@@ -75,7 +80,7 @@ contract and commands](../../server_tools/release/BUILDING_LINUX_ASSETS.md)
 distinguish a read-only prerequisite check from an actual clean-source release build.
 
 The standalone `./filterest release prepare` command plans and applies candidate
-version, build identity and dependency-notice metadata. Its [preparation contract](../../server_tools/release/PREPARING_RELEASES.md) requires a clean reviewed source
+version, build identity, changelog, release notes and dependency notices. Its [preparation contract](../../server_tools/release/PREPARING_RELEASES.md) requires a clean reviewed source
 commit for writes and preserves existing release history.
 
 The standalone [promotion command](../../server_tools/release/PROMOTING_RELEASES.md)
