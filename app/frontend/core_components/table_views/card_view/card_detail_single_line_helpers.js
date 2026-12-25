@@ -5,7 +5,8 @@
 // detail field is described the same way whichever renderer draws it.
 // Exists so database-held legacy SVG can never enter the DOM rendering path.
 
-import { appendHttpLinkList } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
+import { cardLinksClickable, appendTextWithHttpLinks } from '../../../reusable_components/http_text_linkifier.js';
+import { appendCompactCardValue } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
 import { bindRowOpeningHref } from "./default_row_affordance.js";
 import { applyLabelValueLayout } from "../label_value_layout_adapter.js";
 import { printEmptyValue } from "../../../reusable_components/key_value_container/empty_value_printer.js";
@@ -124,7 +125,7 @@ function prepareSingleLineCardDetailContainer(containerElement, detailEntries, c
     }
 }
 
-function createSingleLineCardDetailValue(detailEntry) {
+function createSingleLineCardDetailValue(detailEntry, clickable) {
     const valueContainer = document.createElement("span");
     valueContainer.className = "card_detail_row_value kv-value kv-conditional-value";
     markCardReadingValue(valueContainer, detailEntry?.readingLanguage ?? "");
@@ -137,21 +138,26 @@ function createSingleLineCardDetailValue(detailEntry) {
 
     valueContainer.title = detailEntry?.titleValue || displayValue;
 
+    return appendCardDetailValue(valueContainer, detailEntry, displayValue, clickable, 'card_detail_row_value_link');
+}
+
+// Row destinations are application navigation, independent of direct web links.
+export function appendCardDetailValue(valueContainer, detailEntry, displayValue, clickable, linkClass) {
     const explicitHref = String(detailEntry?.href || "").trim();
-    if (!explicitHref && appendHttpLinkList(valueContainer, displayValue, 'compact')) return valueContainer;
+    if (!explicitHref && appendCompactCardValue(valueContainer, displayValue, clickable)) return valueContainer;
     const href = explicitHref || (
         detailEntry?.isLink === true
             ? resolveSafeExternalHttpUrl(detailEntry?.rawValue)
             : ""
     );
 
-    if (!href) {
-        valueContainer.textContent = displayValue;
+    if (!href || (!clickable && !detailEntry.rowDestination)) {
+        appendTextWithHttpLinks(valueContainer, displayValue, clickable && !href);
         return valueContainer;
     }
 
     const linkElement = document.createElement("a");
-    linkElement.className = "card_detail_row_value_link";
+    linkElement.className = linkClass;
     linkElement.href = href;
     if (detailEntry.rowDestination) bindRowOpeningHref(linkElement, detailEntry.rowDestination.path, detailEntry.rowDestination.tableName);
     linkElement.textContent = displayValue;
@@ -163,7 +169,7 @@ function createSingleLineCardDetailValue(detailEntry) {
     return valueContainer;
 }
 
-export function renderSingleLineCardDetails(containerElement, detailEntries, dataTypes = {}, { columns } = {}) {
+export function renderSingleLineCardDetails(containerElement, detailEntries, dataTypes = {}, { columns, linkPolicy = {} } = {}) {
     const entries = Array.isArray(detailEntries) ? detailEntries : [];
     prepareSingleLineCardDetailContainer(containerElement, entries, columns);
 
@@ -223,7 +229,7 @@ export function renderSingleLineCardDetails(containerElement, detailEntries, dat
         }
 
         row.dataset.cardLabelPlacement = labelPlacement;
-        const valueElement = createSingleLineCardDetailValue(detailEntry);
+        const valueElement = createSingleLineCardDetailValue(detailEntry, cardLinksClickable(labelMeta, linkPolicy));
         row.appendChild(valueElement);
         applyLabelValueLayout(row, label.parentNode === row ? label : null, valueElement);
         containerElement.appendChild(row);

@@ -6,7 +6,7 @@
 // value spelled as a script URL would have run when the reader clicked it.
 import { expect, test } from 'vitest';
 
-import { resolveCardLinkHref } from './experimental_free_layout_card_view.js';
+import { resolveCardLinkHref } from './experimental_free_layout_card_helpers.js';
 
 test('a web address is accepted as the link target', () => {
     expect(resolveCardLinkHref('https://filterest.com/a')).toBe('https://filterest.com/a');

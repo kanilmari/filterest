@@ -370,7 +370,7 @@ func TestCardVisibilityIgnoresRetiredColumnLayout(t *testing.T) {
 				t.Fatal("retired column still written")
 			}
 			args := buildCardVisibilityUpdateArgs(columns[0], true, true)
-			if len(args) != 16 {
+			if len(args) != 18 {
 				t.Fatalf("write arguments = %d", len(args))
 			}
 		})
@@ -521,6 +521,29 @@ func TestCardVisibilityResponseCarriesRawDatasetColumns(t *testing.T) {
 		}
 		if string(decoded["card_detail_columns"]) != want {
 			t.Fatalf("raw nullable count missing: %s", body)
+		}
+	}
+}
+
+func TestCardLinksOverrideWritePresence(t *testing.T) {
+	for _, tc := range []struct {
+		body     string
+		provided bool
+		value    string
+	}{
+		{`{}`, false, "null"},
+		{`{"card_links_clickable":null}`, true, "null"},
+		{`{"card_links_clickable":false}`, true, "false"},
+		{`{"card_links_clickable":true}`, true, "true"},
+	} {
+		var column CardVisibilityColumn
+		if err := json.Unmarshal([]byte(tc.body), &column); err != nil {
+			t.Fatal(err)
+		}
+		args := buildCardVisibilityUpdateArgs(column, true, true)
+		value, err := json.Marshal(args[len(args)-2])
+		if err != nil || args[len(args)-3] != tc.provided || string(value) != tc.value {
+			t.Fatalf("wrong link override for %s: %v", tc.body, args)
 		}
 	}
 }

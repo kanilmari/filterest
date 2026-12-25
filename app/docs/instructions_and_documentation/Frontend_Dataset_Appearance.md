@@ -59,6 +59,7 @@ remain authoritative in the definition rather than in this table.
 | Article image caption position | `shared.article_image_caption_position` | Site default + tab override |
 | All fields or only filled fields | `shared.card_show_all_fields` | Site default + tab override |
 | Label/value layout | `shared.label_value_layout` | Site default + tab override |
+| Make links clickable in result cards | `shared.card_links_clickable` | Site default + dataset override. Off by default. A column can override either value under **Links in cards**. |
 | Card heading | `shared.card_heading_layout` | Site default + tab override |
 | Symbol before card title | `shared.card_show_heading_icon` | Site default + tab override. Off by default. The effective `beside_image_multi_line` layout hides the symbol on every card and preserves the stored choice. |
 | Card style | `shared.card_style_variant` | Site default + tab override |

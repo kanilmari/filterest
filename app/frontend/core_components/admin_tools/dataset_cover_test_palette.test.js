@@ -42,7 +42,7 @@ test('opens This tab first every time with native scope radios, ordered places a
     ]);
     expect(radios[0].name).toBe(radios[1].name);
     expect([...control.panel.querySelectorAll('[data-place]')].map(row => row.dataset.place))
-        .toEqual([...Array(15).fill('tab_only'), ...Array(12).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
+        .toEqual([...Array(15).fill('tab_only'), ...Array(13).fill('site_default'), ...Array(8).fill('site_only'), ...Array(15).fill('site_default')]);
     expect(get('scope').parentElement).toBe(control.panel);
     expect(get('save').closest('.dataset-cover-test-palette__actions').parentElement).toBe(control.panel);
     expect(options.datasetSettingsRequestFn).not.toHaveBeenCalled();
@@ -254,6 +254,7 @@ test('all default controls save explicit values together, then stage removal wit
     change('card-image-width', 380); change('card-image-presentation', 'contain_blur');
     change('article-image-caption-position', 'overlay'); get('card-fields-values').click();
     change('label-value-layout', 'inline'); change('card-style', 'standard');
+    get('card-links-clickable').click();
     get('card-heading-icon').click();
     change('card-heading', 'beside_image_multi_line');
     change('row-article-default', 'article_view'); // Pin even when it equals the inherited value.
@@ -266,7 +267,7 @@ test('all default controls save explicit values together, then stage removal wit
     expect(Object.keys(options.datasetSaveRequestFn.mock.calls[0][0].set).sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
     for (const path of DATASET_APPEARANCE_PATHS_BY_PLACE.site_default) row(path).querySelector('button').click();
-    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(27);
+    expect(Object.keys(datasetAppearanceState.savedSnapshot('demo').overrides)).toHaveLength(28);
     await save();
     expect(options.datasetSaveRequestFn.mock.calls[1][0].unset.sort())
         .toEqual([...DATASET_APPEARANCE_PATHS_BY_PLACE.site_default].sort());
@@ -406,4 +407,18 @@ test('the site can enable title symbols and a tab can explicitly disable them', 
     get('card-heading-icon').click();
     await save();
     expect(options.datasetSaveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_show_heading_icon': false });
+});
+
+test('the site can enable direct card links and a tab can explicitly disable them', async () => {
+    const { get, options, save } = await setup();
+    get('scope-site').click();
+    expect(get('card-links-clickable').checked).toBe(false);
+    get('card-links-clickable').click();
+    await save();
+    expect(options.saveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_links_clickable': true });
+    get('scope-tab').click();
+    expect(get('card-links-clickable').checked).toBe(true);
+    get('card-links-clickable').click();
+    await save();
+    expect(options.datasetSaveRequestFn.mock.calls[0][0].set).toEqual({ 'shared.card_links_clickable': false });
 });

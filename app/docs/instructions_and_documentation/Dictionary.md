@@ -4,6 +4,7 @@
 <!-- Exists so terminology has one public authority without a private repository. -->
 # Filterest Dictionary
 
+- **Links in cards** — Whether a direct web link on a result card opens its destination. A column can inherit the dataset setting, enable links or show plain text.
 - **Card heading layout** — The site default or dataset override for displaying a result title across one line or in up to five lines beside or above the image.
 - **Symbol before card title** — The optional dataset icon or Glowy three-bar symbol beside a result card title when **Card heading** is set to **Full width, one line**.
 

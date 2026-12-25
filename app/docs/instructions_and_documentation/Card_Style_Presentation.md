@@ -260,6 +260,14 @@ keys. Retired `inherit`, `help`, and `readback_failed` keys and translations are
 preserved: stale code sources expire after seven days, then orphan marking and
 the 90-day archive window follow [the language-key lifecycle](lang_key_lifecycle.md).
 
+## Direct links in result cards
+
+**Make links clickable in result cards** is off on new and upgraded sites.
+A dataset can override the site default. In the column editor, **Links in cards**
+offers **Dataset setting** (null), **Clickable links** (true) and **Plain text**
+(false). Both card styles use the same choice for URLs, formatted links and
+source lists. Article links and navigation to related rows keep working.
+
 ## Result card headings
 
 The site default `shared.card_heading_layout` can be overridden per dataset.

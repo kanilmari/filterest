@@ -110,17 +110,17 @@ export function renderCardDetailsSection(
     dataTypes,
     cardDetailsLayout,
     cardStyleVariant,
-    { deferResponsiveLayoutMs = 0, detailColumns } = {}
+    { deferResponsiveLayoutMs = 0, detailColumns, linkPolicy = {} } = {}
 ) {
     const normalizedStyleVariant = normalizeClientCardStyleVariant(cardStyleVariant);
     if (normalizedStyleVariant === CARD_STYLE_VARIANT_VALUES.MODERN) {
-        renderModernCardDetails(containerElement, detailEntries, dataTypes, { columns: detailColumns });
+        renderModernCardDetails(containerElement, detailEntries, dataTypes, { columns: detailColumns, linkPolicy });
         return;
     }
 
     const normalizedLayout = normalizeClientCardDetailsLayout(cardDetailsLayout);
     if (normalizedLayout === CARD_DETAILS_LAYOUT_VALUES.SINGLE_LINE) {
-        renderSingleLineCardDetails(containerElement, detailEntries, dataTypes, { columns: detailColumns });
+        renderSingleLineCardDetails(containerElement, detailEntries, dataTypes, { columns: detailColumns, linkPolicy });
         return;
     }
 
@@ -130,6 +130,7 @@ export function renderCardDetailsSection(
         // Preserve the empty label that carries the column's hidden-name setting.
         labelText: entry.label,
         httpLinkList: 'compact',
+        linkPolicy,
         value: entry.rawValue,
         readingLanguage: entry.readingLanguage,
         readingLimit: CARD_READING_LIMITS.value,

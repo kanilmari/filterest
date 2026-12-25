@@ -19,7 +19,7 @@ import {
     normalizeClientCardDetailsLayout,
     normalizeClientCardStyleOverride,
 } from '../table_views/card_view/card_detail_layout_options.js';
-import { buildCardLabelVisibilityColumn, prepareCardLabelVisibilityRows } from './card_label_visibility_setting.js';
+import { buildCardLinksColumn, buildCardLabelVisibilityColumn, prepareCardLabelVisibilityRows } from './card_label_visibility_setting.js';
 import { getCardRoleOptions } from '../table_views/card_view/card_role_catalog.js';
 import { getCardDetailIconOptions } from '../table_views/card_view/card_detail_icon_builder.js';
 
@@ -130,6 +130,7 @@ function buildEditorColumns() {
                 : [],
             isCellDisabled: flag.isCellDisabled,
         })),
+        buildCardLinksColumn(),
     ];
 }
 
@@ -343,13 +344,14 @@ export async function generate_card_visibility_form(container, { initialDatasetN
             version: appearanceSnapshot?.version,
             shared_version: appearanceSnapshot?.shared_version,
         });
-        const labelRows = nextRows.filter((row) => Object.hasOwn(row, 'show_key_on_card_override'));
-        if (labelRows.length) {
+        const overrides = ['show_key_on_card_override', 'card_links_clickable'];
+        if (nextRows.some(row => overrides.some(key => Object.hasOwn(row, key)))) {
             const readback = await fetchCardVisibility(targetDataset);
             const returnedColumns = Array.isArray(readback) ? readback : readback?.columns;
-            const labelValues = new Map((returnedColumns || []).map((row) => [row.column_uid, row.show_key_on_card_override]));
+            const returned = new Map((returnedColumns || []).map(row => [row.column_uid, row]));
             if ((!Array.isArray(readback) && readback?.table_name && readback.table_name !== targetDataset)
-                || labelRows.some((row) => labelValues.get(row.column_uid) !== row.show_key_on_card_override)) {
+                || nextRows.some(row => overrides.some(key => Object.hasOwn(row, key)
+                    && returned.get(row.column_uid)?.[key] !== row[key]))) {
                 throw new Error(getCardVisibilityUiText('save_failed',
                     'Tallennus epäonnistui.', 'Save failed.'));
             }

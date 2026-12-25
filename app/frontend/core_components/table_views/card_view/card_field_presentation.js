@@ -21,6 +21,10 @@ function effectiveDatasetOverrides(card) {
     };
 }
 
+export function cardLinkPolicy(card, viewKey) {
+    return { viewKey, datasetValue: readAppearanceAttribute(card, 'cardLinksClickable') === 'true' };
+}
+
 export function cardShowsAllFields(viewKey = 'card', legacyShowAll = true, card = null) {
     return viewKey === 'card'
         ? readAppearanceAttribute(card, 'cardShowAllFields') !== 'false'
@@ -67,7 +71,8 @@ export function mountCardFieldGroup(card, parent, viewKey, render, legacyShowAll
         if (list && (!listUID || listUID === card.dataset.datasetAppearanceUid)) {
             projectAppearanceAttribute(list, 'cardDetailColumns', String(columns));
         }
-        const presentation = `${showAll}:${style}:${columns}`;
+        const linkPolicy = cardLinkPolicy(card, viewKey);
+        const presentation = `${showAll}:${style}:${columns}:${linkPolicy.datasetValue}`;
         const heading = viewKey === 'card' && readAppearanceAttribute(card, 'cardHeadingLayout') === 'beside_image_multi_line'
             ? 'beside_image_multi_line' : 'full_width_single_line';
         projectAppearanceAttribute(card, 'cardHeadingLayout', heading);
@@ -78,7 +83,7 @@ export function mountCardFieldGroup(card, parent, viewKey, render, legacyShowAll
         cleanup?.();
         nodes.forEach((node) => { disposeCardResources(node); node.remove(); });
         const previous = new Set(parent.childNodes);
-        cleanup = render(parent, showAll, style, columns);
+        cleanup = render(parent, showAll, style, columns, linkPolicy);
         nodes = [...parent.childNodes].filter((node) => !previous.has(node));
         marker.before(...nodes);
         applied = presentation;

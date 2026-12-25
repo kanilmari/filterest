@@ -347,7 +347,7 @@ describe('card language refresh', () => {
         for (const count of [1, 2, 4]) {
             await applySiteCardDefaults(true, 'standard', count);
             if (layout === 'single-line') {
-                expect(vi.mocked(renderSingleLineCardDetails).mock.calls.at(-1)[3]).toEqual({columns: count});
+                expect(vi.mocked(renderSingleLineCardDetails).mock.calls.at(-1)[3]).toEqual({columns: count, linkPolicy: { viewKey: 'card', datasetValue: false }});
             } else {
                 expect(vi.mocked(renderKeyValuePairs).mock.calls.at(-1)[2]).toMatchObject({
                     maxColumns: count, minPairWidth: 240, singleColumnBreakpoint: 0,

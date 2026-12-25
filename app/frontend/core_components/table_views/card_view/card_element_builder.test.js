@@ -480,7 +480,7 @@ describe('classic article title and show-more access', () => {
     });
 });
 
-describe("a card's details open the Page article with Details open", () => {
+describe("a card's details use the default row presentation", () => {
     beforeEach(() => {
         document.body.replaceChildren();
         sessionStorage.clear();
@@ -503,24 +503,23 @@ describe("a card's details open the Page article with Details open", () => {
         return { card, container, value };
     }
 
-    test('a value, the area and Enter open Page with Details; links and text selection keep their own action', async () => {
+    test('a value, the area and Enter open the default article; links and text selection keep their own action', async () => {
         sessionStorage.setItem('user_permissions', JSON.stringify(['/ui/view/article_view', '/ui/view/image_first_page_view']));
         // The reader's own choice for the title is Article and stays so.
         setRowPresentationChoice('news', 'article_view');
-        const { card, container, value } = await details();
+        const { container, value } = await details();
         expect(container.getAttribute('role')).toBe('link');
         expect(container.tabIndex).toBe(0);
         expect(container.dataset.articleAccess).toBe('allowed');
+        const { openRowArticleView } = await import('./row_article_opener.js');
+        vi.mocked(openRowArticleView).mockClear();
         value.click();
-        await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledTimes(1));
+        await vi.waitFor(() => expect(openRowArticleView).toHaveBeenCalledTimes(1));
         container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-        await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledTimes(2));
-        expect(openImageFirstViewMock).toHaveBeenLastCalledWith(expect.objectContaining({
-            viewKey: 'image_first_page_view', openBlocks: ['details'], presentationChoice: true,
-            rowItem: { id: 5 }, selectedCard: card, tableName: 'news',
-        }));
+        await vi.waitFor(() => expect(openRowArticleView).toHaveBeenCalledTimes(2));
+        expect(openImageFirstViewMock).not.toHaveBeenCalled();
         expect(getStoredRowPresentation('news')).toBe('article_view');
-        openImageFirstViewMock.mockClear();
+        vi.mocked(openRowArticleView).mockClear();
         const link = document.createElement('a');
         link.href = '#source';
         value.append(link);
@@ -530,6 +529,7 @@ describe("a card's details open the Page article with Details open", () => {
         value.click();
         selection.removeAllRanges();
         await new Promise(resolve => setTimeout(resolve, 0));
+        expect(openRowArticleView).not.toHaveBeenCalled();
         expect(openImageFirstViewMock).not.toHaveBeenCalled();
     });
 
@@ -544,16 +544,15 @@ describe("a card's details open the Page article with Details open", () => {
             await vi.waitFor(() => expect(openRowArticleView).toHaveBeenCalledTimes(1));
             expect(openImageFirstViewMock).not.toHaveBeenCalled();
         } else {
-            // An image-first view the reader may open still starts with its Details open.
             await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-                viewKey: 'image_first_view', openBlocks: ['details'], rowItem: { id: 8 },
+                viewKey: 'image_first_view', rowItem: { id: 8 },
             })));
             expect(openRowArticleView).not.toHaveBeenCalled();
         }
         expect(document.querySelector('[role="alert"]')).toBeNull();
     });
 
-    test('a Page-only reader opens Page from the details where the row opens as Article by default', async () => {
+    test('a Page-only reader cannot bypass row access from details where the row opens as Article by default', async () => {
         sessionStorage.setItem('user_permissions', JSON.stringify(['/ui/view/image_first_page_view']));
         const config = structuredClone(DEFAULT_DATASET_APPEARANCE);
         config.shared.row_article_default_presentation = 'article_view';
@@ -564,13 +563,10 @@ describe("a card's details open the Page article with Details open", () => {
         // The title cannot open this row for this reader.
         expect(canActivateRow('news')).toBe(false);
         const { container, value } = await details(9);
-        expect(container.dataset.articleAccess).toBe('allowed');
-        expect(container.getAttribute('role')).toBe('link');
+        expect(container.dataset.articleAccess).toBe('denied');
         value.click();
-        await vi.waitFor(() => expect(openImageFirstViewMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-            viewKey: 'image_first_page_view', openBlocks: ['details'], rowItem: { id: 9 },
-        })));
-        expect(document.querySelector('[role="alert"]')).toBeNull();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(openImageFirstViewMock).not.toHaveBeenCalled();
         datasetAppearanceState.clear();
     });
 

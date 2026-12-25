@@ -275,6 +275,13 @@ describe('card_visibility_view', () => {
         checkbox.dispatchEvent(new Event('change', { bubbles: true }));
         await flushAsyncWork();
 
+        const links = container.querySelector('[data-testid="card-links-clickable-select"]');
+        expect(links.value).toBe('inherit');
+        expect([...links.options].map(option => option.value)).toEqual(['inherit', 'true', 'false']);
+        links.value = 'false';
+        links.dispatchEvent(new Event('change', { bubbles: true }));
+        await flushAsyncWork();
+
         const selectInputs = Array.from(container.querySelectorAll('tbody tr select'));
         const cardElementSelect = /** @type {HTMLSelectElement | undefined} */ (selectInputs[0]);
         expect(cardElementSelect).toBeDefined();
@@ -319,6 +326,7 @@ describe('card_visibility_view', () => {
             columns: [expect.objectContaining({
                 column_uid: 9,
                 card_element: 'details_link',
+                card_links_clickable: false,
                 card_detail_label_mode: 'both',
                 card_detail_icon_key: 'calendar',
                 card_detail_icon_svg: '<svg viewBox="0 0 16 16"><path d="M1 1h14v14H1z" /></svg>',

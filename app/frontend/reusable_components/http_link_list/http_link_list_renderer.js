@@ -1,8 +1,19 @@
 // Both surfaces consume the same validated items. Never parse authored labels as HTML.
-import { createExternalLink } from '../http_text_linkifier.js';
+import { renderAllowedHtml, containsAllowedHtml } from '../dom_container_builder.js';
+import { linkifyHttpTextNodes, createExternalLink } from '../http_text_linkifier.js';
 import { describeHttpLinkList, parseHttpLinkList } from './http_link_list_parser.js';
 
-export function appendHttpLinkList(container, text, presentation) {
+// Card details share the same sanitized inline markup across all layouts.
+export function appendCompactCardValue(container, text, clickable) {
+    if (containsAllowedHtml(text)) {
+        container.append(renderAllowedHtml(text, { inlineOnly: true, clickable }));
+        linkifyHttpTextNodes(container, clickable);
+        return true;
+    }
+    return appendHttpLinkList(container, text, 'compact', clickable);
+}
+
+export function appendHttpLinkList(container, text, presentation, clickable = presentation !== 'compact') {
     const items = parseHttpLinkList(text);
     if (!items) return false;
     const compact = presentation === 'compact';
@@ -16,7 +27,7 @@ export function appendHttpLinkList(container, text, presentation) {
     for (const { href, label, host } of items) {
         const row = document.createElement('li');
         row.className = 'http-link-list__item';
-        const link = createExternalLink(href);
+        const link = clickable ? createExternalLink(href) : document.createElement('span');
         link.textContent = label;
         link.title = compact ? label + ' — ' + host : href;
         row.append(link);

@@ -171,6 +171,9 @@
       "area": "Card and dataset links",
       "paths": [
         "app/frontend/reusable_components/http_link_list",
+        "app/frontend/reusable_components/http_text_linkifier.js",
+        "app/frontend/core_components/table_views/card_view/card_details_page_opening.test.js",
+        "app/server_tools/migrations/20261225000100_card_links_clickable.sql",
         "app/frontend/core_components/navigation/nav_engine/live_link_address.js",
         "app/frontend/core_components/table_views/card_view/default_row_affordance.js",
         "app/frontend/core_components/table_views/card_view/card_element_builder.js",

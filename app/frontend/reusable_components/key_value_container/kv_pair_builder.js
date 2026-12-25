@@ -2,9 +2,9 @@
 // Builds key/value pair DOM while preserving existing text, link and icon handling.
 // Connects the responsive KV container to the shared site layout setting.
 // Keeps pair composition separate from the container's responsive column count.
-import { appendHttpLinkList } from '../http_link_list/http_link_list_renderer.js';
+import { appendCompactCardValue } from '../http_link_list/http_link_list_renderer.js';
 import { resolveSafeExternalHttpUrl } from "../safe_external_http_url.js";
-import { appendTextWithHttpLinks } from "../http_text_linkifier.js";
+import { cardLinksClickable, appendTextWithHttpLinks } from "../http_text_linkifier.js";
 import { applyLabelValueLayout } from "./label_value_layout.js";
 import { setReadingLanguage } from "../reading_hyphenation/reading_hyphenation.js";
 import { isEmptyValue, printEmptyValue } from "./empty_value_printer.js";
@@ -94,8 +94,10 @@ export function createKvPairBuilders({ translate, decorateKeyElement }) {
             setReadingLanguage(dest, pairObj.readingLanguage, { limit: pairObj.readingLimit });
         }
 
-        if (pairObj.httpLinkList === 'compact' && !pairObj.href && appendHttpLinkList(dest, pairObj.value, 'compact')) return;
-        if (href && !empty) {
+        const clickable = pairObj.httpLinkList !== 'compact' || Boolean(pairObj.bindLink)
+            || cardLinksClickable(pairObj.labelMeta, pairObj.linkPolicy);
+        if (pairObj.httpLinkList === 'compact' && !pairObj.href && appendCompactCardValue(dest, linkText, clickable)) return;
+        if (href && !empty && clickable) {
             const linkGroup = document.createElement("span");
             linkGroup.className = "kv-link-group";
 
@@ -125,7 +127,7 @@ export function createKvPairBuilders({ translate, decorateKeyElement }) {
             dest.classList.add("kv-empty");
             printEmptyValue(dest, pairObj.value, translate);
         } else {
-            appendTextWithHttpLinks(dest, pairObj.value);
+            appendTextWithHttpLinks(dest, pairObj.value, clickable);
         }
     }
 

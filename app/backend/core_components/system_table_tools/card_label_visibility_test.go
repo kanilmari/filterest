@@ -49,7 +49,7 @@ func TestCardLabelVisibilityRequestPresence(t *testing.T) {
 }
 
 func TestCardLabelVisibilityRejectsInvalidValuesBeforeTransaction(t *testing.T) {
-	for _, field := range []string{"show_key_on_card", "show_key_on_card_override"} {
+	for _, field := range []string{"show_key_on_card", "show_key_on_card_override", "card_links_clickable"} {
 		values := []string{`"true"`, `"false"`, `""`, "0", "1", "[]", "{}"}
 		if field == "show_key_on_card" {
 			values = append(values, "null")
@@ -82,7 +82,7 @@ func cardLabelVisibilityFixture(t *testing.T) *sql.DB {
  column_uid integer PRIMARY KEY, table_uid integer, column_name text, co_number integer,
  card_element text, show_key_on_card boolean DEFAULT false, show_value_on_card boolean,
  card_detail_label_mode text, card_detail_icon_svg text, card_detail_icon_key text,
- card_detail_capitalization boolean, updated timestamptz,
+ card_detail_capitalization boolean, card_links_clickable boolean, updated timestamptz,
  hide_everywhere boolean, client_delivery_mode text, hide_on_small_card boolean,
  hide_false_null_on_sml_crd boolean, hide_false_null_on_big_crd boolean, hide_on_bg_crd_if_not_own boolean,
  hide_in_filter_panel boolean, insertable boolean, data_type text, editable_in_ui boolean, is_multilingual boolean);

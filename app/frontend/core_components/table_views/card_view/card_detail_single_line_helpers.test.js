@@ -117,7 +117,7 @@ describe("card_detail_single_line_helpers", () => {
         renderSingleLineCardDetails(container, [
             { column: "website", label: "Website", rawValue: "https://example.test", isLink: true },
             { column: "script", label: "Script", rawValue: "javascript:alert(1)", isLink: true },
-        ]);
+        ], {}, { linkPolicy: { datasetValue: true } });
 
         const links = container.querySelectorAll(".card_detail_row_value_link");
         expect(links).toHaveLength(1);
@@ -193,7 +193,7 @@ describe("card_detail_single_line_helpers", () => {
             ];
             const before = JSON.stringify(entries);
             renderSingleLineCardDetails(container, entries, {
-                website: { label_value_layout: layout, card_detail_label_mode: "both" },
+                website: { card_links_clickable: true, label_value_layout: layout, card_detail_label_mode: "both" },
             });
             const pairs = container.querySelectorAll(".card_detail_row_single_line");
             expect(pairs[0].dataset.labelValueLayout).toBe("stacked");
@@ -300,7 +300,7 @@ describe("card_detail_single_line_helpers", () => {
                     rawValue: "javascript:alert(1)", isLink: true,
                 },
             ], {
-                homepage: { card_element: "details_link", data_type: "character varying(200)" },
+                homepage: { card_links_clickable: true, card_element: "details_link", data_type: "character varying(200)" },
                 note: { card_element: "", data_type: "text" },
             });
 

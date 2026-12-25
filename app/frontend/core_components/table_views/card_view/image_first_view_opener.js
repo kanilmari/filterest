@@ -190,8 +190,8 @@ function lockRowNavigation(navigation) {
 }
 
 /**
- * One opening's section defaults with the named blocks starting open, such as
- * Details when a card's details were clicked. Only the presentation's own blocks
+ * One opening's section defaults with the requested blocks starting open.
+ * Only the presentation's own blocks
  * can open, and nothing is saved: the dataset's stored defaults stay as they are.
  */
 export function withArticleBlocksOpen(defaults, openBlocks = []) {
@@ -227,8 +227,8 @@ function findOpenedBlock(shell, openBlocks) {
 /**
  * Once the view has finished entering, scrolls the view's own sheet just far
  * enough to show the first block this opening asked to start open, keeping as
- * much of the article above it in sight: a click on a card's details lands on
- * Details. A block taller than the sheet starts at its top. The list behind
+ * much of the article above it in sight as possible.
+ * A block taller than the sheet starts at its top. The list behind
  * keeps its place. A picture above the block is let appear first, as it would
  * push the block down. A reader who scrolls at any point from the opening on,
  * or closes the block, is left where they are. `topInset` is the height a bar
@@ -301,7 +301,7 @@ export async function openImageFirstView({
     }
 
     const containedFigure = presentation.media_kind === "contained_figure";
-    // Blocks this opening keeps open until the reader toggles them (a card's details: Details).
+    // Blocks this opening keeps open until the reader toggles them.
     let heldBlocks = openBlocks;
     const appearanceToken = datasetAppearanceState.capture(tableName);
     const callerIsCurrent = isCurrent;

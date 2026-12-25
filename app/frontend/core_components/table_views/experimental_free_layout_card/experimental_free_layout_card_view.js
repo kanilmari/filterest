@@ -3,24 +3,22 @@
 // Bridges card role metadata, localStorage layout templates, and pointer-based drag/resize interactions.
 // Exists to test a low-coupling card designer before committing to backend persistence or broader UI adoption.
 
+import { cardLinksClickable, createExternalLink } from '../../../reusable_components/http_text_linkifier.js';
+import { datasetAppearanceState } from '../dataset_appearance_state.js';
 import { addCardResourceListener } from '../card_view/card_resource_lifecycle.js';
 import { create_seeded_avatar, createImageElement } from "../card_view/card_avatar_builder.js";
 import { resolveImagePaths } from "../card_view/card_element_builder_helpers.js";
-import {
-    createTicketStatusBadge,
-} from "../card_view/card_field_formatter.js";
+import { createTicketStatusBadge } from "../card_view/card_field_formatter.js";
 import { bindRowActivation, createRowOpenerElement } from "../card_view/default_row_affordance.js";
 import { openDefaultRowPresentation } from "../row_presentation/row_presentation_dispatcher.js";
 import { update_card_selection } from "../table_view/row_selection_handler.js";
 import { isDatasetRowSelected } from "../dataset_row_selection_store.js";
 import { makeColumnClass } from "../../filterbar/filter_list/column_visibility_handler.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
-import {
-    always_show_empty_fields_on_cards,
-    resolveCardMediaFolder,
-} from "../../../ui_config.js";
+import { always_show_empty_fields_on_cards, resolveCardMediaFolder } from "../../../ui_config.js";
 import {
     buildExperimentalCardModel,
+    resolveCardLinkHref,
     getExperimentalLayoutRowCount,
     mergeExperimentalLayoutTemplate,
     normalizeExperimentalLayoutItem,
@@ -189,33 +187,7 @@ function isPointerNearResizeCorner(blockElement, pointerEvent) {
     );
 }
 
-/**
- * resolveCardLinkHref returns the address a details-link field may open, or
- * null when the value is not one. The field holds a web address, and its value
- * used to be assigned to the link as it stood, so a value spelled as a script
- * URL would have run when the reader clicked it. Only http and https pass; any
- * other value is shown as ordinary text instead of a link.
- * @param {unknown} rawValue the field value as the card received it
- * @returns {string|null} the address to open, or null when there is none
- */
-export function resolveCardLinkHref(rawValue) {
-    const candidate = String(rawValue || "").trim();
-    if (!candidate) {
-        return null;
-    }
-    let parsed;
-    try {
-        parsed = new URL(candidate, window.location.href);
-    } catch {
-        return null;
-    }
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        return null;
-    }
-    return parsed.href;
-}
-
-function buildFieldValueElement(block) {
+function buildFieldValueElement(block, clickable) {
     if (block.type === "keywords") {
         return buildKeywords(block);
     }
@@ -235,13 +207,10 @@ function buildFieldValueElement(block) {
 
     const linkHref = block.isLink ? resolveCardLinkHref(block.displayValue) : null;
     if (linkHref) {
-        const link = document.createElement("a");
-        link.href = linkHref;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.classList.add("experimental-free-layout-card__value");
-        link.textContent = String(block.displayValue || "").trim();
-        return link;
+        const value = clickable ? createExternalLink(linkHref) : document.createElement('span');
+        value.className = 'experimental-free-layout-card__value';
+        value.textContent = String(block.displayValue).trim();
+        return value;
     }
 
     const valueElement = document.createElement("div");
@@ -283,6 +252,7 @@ function maybeAppendLabel(blockElement, block) {
 
 async function createBlockElement({
     block,
+    clickable,
     summary,
     rowItem,
     tableName,
@@ -329,7 +299,7 @@ async function createBlockElement({
         const pairElement = document.createElement("div");
         maybeAppendLabel(pairElement, block);
         const labelElement = pairElement.firstElementChild;
-        const valueElement = buildFieldValueElement(block);
+        const valueElement = buildFieldValueElement(block, clickable);
         pairElement.appendChild(valueElement);
         applyLabelValueLayout(pairElement, labelElement, valueElement);
         blockElement.appendChild(pairElement);
@@ -565,6 +535,7 @@ export async function createExperimentalFreeLayoutCard({
         card.classList.add("experimental-free-layout-card--designing");
     }
 
+    const datasetValue = datasetAppearanceState.effective(tableName).shared.card_links_clickable;
     for (const block of model.blocks) {
         if (!shouldRenderBlock(block, designModeEnabled)) {
             continue;
@@ -572,6 +543,7 @@ export async function createExperimentalFreeLayoutCard({
 
         const blockElement = await createBlockElement({
             block,
+            clickable: cardLinksClickable(dataTypes[block.column], { datasetValue }),
             summary: model.summary,
             rowItem,
             tableName,

@@ -240,7 +240,7 @@ func isRowCommentError(err error, code, constraint string) bool {
 // original 9.13.20 cleanup and its release record independently of that tip.
 func requireRowCommentRelease(t *testing.T, db *sql.DB) {
 	t.Helper()
-	requireReleaseDatabaseVersion(t, db, "9.13.23")
+	requireReleaseDatabaseVersion(t, db, "9.13.24")
 	ledger := releaseMigrationRows(t, db)
 	for _, name := range []string{filepath.Base(rowCommentMigration), "20261211012409_record_database_release_row_comment_cleanup.sql"} {
 		if ledger[name] == "" {

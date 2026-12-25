@@ -146,7 +146,7 @@ test.each([
 ])('%s carry each detail value\'s language and mark its name', async (_name, style, layout, valueSelector, labelSelector) => {
     const host = document.createElement('div');
     document.body.append(host);
-    renderCardDetailsSection(host, entries, {}, layout, style, { detailColumns: 1 });
+    renderCardDetailsSection(host, entries, {}, layout, style, { detailColumns: 1, linkPolicy: { datasetValue: true } });
     const values = [...host.querySelectorAll(valueSelector)];
     expect(values).toHaveLength(entries.length);
     if (valueSelector === '.kv-value') {

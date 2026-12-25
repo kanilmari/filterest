@@ -8,8 +8,6 @@ import { asksBrowserToOpenElsewhere } from "../../navigation/nav_engine/live_lin
 import { createImageElement, create_seeded_avatar, updateCardImageFrame } from "./card_avatar_builder.js";
 import { cardImageFrameFollowsStoredShape } from "./card_image_presentation.js";
 import { openDefaultRowPresentation } from "../row_presentation/row_presentation_dispatcher.js";
-import { canChooseRowPresentation, IMAGE_FIRST_PAGE_VIEW_KEY } from "../row_presentation/row_presentation_choice.js";
-import { bindArticleViewActivation } from "./article_view_access.js";
 import { bindImageFirstViewActivation, refreshCardListImageAffordance } from "./image_first_view_activation.js";
 import { setRowArticleImageCaption } from "./row_article_image_caption.js";
 import { createKeyValueElement } from "./card_field_formatter.js";
@@ -54,25 +52,13 @@ function ignoresTextActivation(container) {
     };
 }
 
-/**
- * A card's details (Sources, Created and the like) open the row's Page-sized
- * image-first article with its Details block open and in view, so a value the
- * card cuts short can be read whole. A reader without the Page right gets what
- * the card's title opens; its Details start open there too when it is an
- * image-first view. The dataset's stored defaults are not changed.
- */
+// Descriptions and details use the same permission, selection and keyboard rules.
 function bindCardDetailsActivation(container, row_item, table_name) {
-    const canOpenPage = () => canChooseRowPresentation(table_name, IMAGE_FIRST_PAGE_VIEW_KEY);
     container.tabIndex = 0;
     container.setAttribute("role", "link");
-    // A Page-only reader may open the details even where the row's ordinary
-    // opening (Article, say) is not theirs to open.
-    bindArticleViewActivation(container, () => {
-        void openDefaultRowPresentation(row_item, table_name, container.closest(".card"), {
-            openBlocks: ["details"], ...(canOpenPage() ? { viewKey: IMAGE_FIRST_PAGE_VIEW_KEY } : {}),
-        });
-    }, { keyboard: true, ignoreEvent: ignoresTextActivation(container),
-        canOpen: () => canOpenPage() || canActivateRow(table_name) });
+    bindRowActivation(container, table_name, () => {
+        openDefaultRowPresentation(row_item, table_name, container.closest(".card"));
+    }, { keyboard: true, ignoreEvent: ignoresTextActivation(container) });
     return container;
 }
 
@@ -87,7 +73,7 @@ function addHeaderElement(
     storedRawValue = val_str,
     columnMeta = {},
     sourceText = val_str,
-    { rowAddress = null } = {}
+    { rowAddress = null, linkPolicy = {} } = {}
 ) {
     const kvElem = createKeyValueElement(
         label, // näkyy vain jos show_key_on_card === true
@@ -96,7 +82,7 @@ function addHeaderElement(
         hasLangKey, // jos true → data-lang-key attribuutti, ei tekstisisältöä
         "header_value", // css‑luokka arvolle
         sourceText,
-        columnMeta
+        columnMeta, linkPolicy
     );
 
     // The title is a real link to the row's article when this reader can open
@@ -282,7 +268,7 @@ function addDescriptionSection(
     row_item,
     table_name,
     container,
-    { rowAddress = null } = {}
+    { rowAddress = null, linkPolicy = {} } = {}
 ) {
 
     if (description_entries.length === 0) return;
@@ -305,13 +291,7 @@ function addDescriptionSection(
     desc_container.classList.add("card_description_container");
     setFieldHideAttribute(desc_container);
 
-    // Rich-text links and editors keep their own action. A drag selects text.
-    desc_container.tabIndex = 0;
-    desc_container.setAttribute("role", "link");
-    bindRowActivation(desc_container, table_name, () => {
-        openDefaultRowPresentation(row_item, table_name, container.closest(".card"));
-    }, { keyboard: true, ignoreEvent: ignoresTextActivation(desc_container) });
-
+    bindCardDetailsActivation(desc_container, row_item, table_name);
     container.appendChild(desc_container);
 
     for (const descObj of description_entries) {
@@ -338,7 +318,7 @@ function addDescriptionSection(
             descObj.hasLangKey,
             "description_value",
             shortDescriptionText,
-            descObj.columnMeta || {}
+            descObj.columnMeta || {}, linkPolicy
         );
         wrapper.classList.add(descObj.columnClass); // ★
         setFieldHideAttribute(wrapper);

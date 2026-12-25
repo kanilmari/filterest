@@ -148,7 +148,8 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('html')).toHaveAttribute('lang', 'fi');
         await expect(page.locator('body')).toHaveClass(new RegExp(theme + '-mode'));
         const compact = page.locator('#' + dataset + '_card_view_container .http-link-list--compact').first();
-        await expect(compact.getByRole('link')).toHaveCount(3);
+        await expect(compact.locator('a')).toHaveCount(0);
+        await expect(compact.locator('li > span')).toHaveText(['Saariston linnusto', 'Havaintopaikat', 'Vesinäytteet']);
         await expect(compact.locator('.http-link-list__host')).toHaveCount(0);
         await compact.scrollIntoViewIfNeeded();
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -205,7 +206,7 @@ test('Tab skips clipped sources in a two-line card preview', async ({ page }) =>
   try {
     await saveCardVisibilityWithFreshRevisions(page.request, dataset, current => ({
       columns: current.columns.map(column => column.column_name === 'e2e_sources'
-        ? { ...column, card_element: 'details', show_value_on_card: true } : column),
+        ? { ...column, card_element: 'details', show_value_on_card: true, card_links_clickable: true } : column),
     }));
     const failures: string[] = [];
     for (const width of [390, 1440]) {

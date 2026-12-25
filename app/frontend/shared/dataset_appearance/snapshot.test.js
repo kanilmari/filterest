@@ -23,7 +23,7 @@ describe('three-place snapshot', () => {
         expect(effective.shared.image_blur).toBe(0); expect(effective.shared.card_show_all_fields).toBe(false);
         expect(effective.shared.filterbar_content_top_space).toBe(0); expect(effective.shared.card_detail_columns).toBe(2);
         expect(Object.keys(data.tab_values)).toHaveLength(28); expect(Object.keys(data.site_values)).toHaveLength(8);
-        expect(Object.keys(data.defaults)).toHaveLength(27); expect(Object.keys(data.overrides)).toHaveLength(3);
+        expect(Object.keys(data.defaults)).toHaveLength(28); expect(Object.keys(data.overrides)).toHaveLength(3);
     });
     test('public site settings project definition covers without exposing a stored cover', () => {
         const data = response(); delete data.tab_values; delete data.overrides;
@@ -147,6 +147,19 @@ test('missing heading symbol is off while an explicit override must be boolean',
     expect(readDatasetAppearance(data).shared.card_show_heading_icon).toBe(true);
     data.overrides[path] = false;
     expect(readDatasetAppearance(data).shared.card_show_heading_icon).toBe(false);
+    data.overrides[path] = 'yes';
+    expect(readDatasetAppearance(data)).toBeNull();
+});
+
+test('missing card link setting is off while an explicit override must be boolean', () => {
+    const data = response();
+    const path = 'shared.card_links_clickable';
+    delete data.defaults[path];
+    expect(readDatasetAppearance(data).shared.card_links_clickable).toBe(false);
+    data.defaults[path] = true;
+    expect(readDatasetAppearance(data).shared.card_links_clickable).toBe(true);
+    data.overrides[path] = false;
+    expect(readDatasetAppearance(data).shared.card_links_clickable).toBe(false);
     data.overrides[path] = 'yes';
     expect(readDatasetAppearance(data)).toBeNull();
 });

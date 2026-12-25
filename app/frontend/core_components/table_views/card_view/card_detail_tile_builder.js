@@ -3,10 +3,10 @@
 // Bridges table read metadata, per-column icon keys, and the modern card variant DOM.
 // Exists so the opt-in modern card layout can stay separate from legacy detail renderers.
 
-import { appendHttpLinkList } from '../../../reusable_components/http_link_list/http_link_list_renderer.js';
-import { bindRowOpeningHref } from "./default_row_affordance.js";
+import { cardLinksClickable } from '../../../reusable_components/http_text_linkifier.js';
 import { applyLabelValueLayout } from "../label_value_layout_adapter.js";
 import {
+    appendCardDetailValue,
     appendConfiguredCardDetailIcon,
     normalizeClientCardDetailLabelMode,
     resolveCardDetailFieldLabelPlacement,
@@ -14,14 +14,13 @@ import {
 } from "./card_detail_single_line_helpers.js";
 import { markCardReadingLabel, markCardReadingValue } from "./card_reading_language.js";
 import { CARD_FIELD_LABEL_PLACEMENTS } from "./card_field_label_placement.js";
-import { resolveSafeExternalHttpUrl } from "../../../reusable_components/safe_external_http_url.js";
 import { printEmptyValue } from "../../../reusable_components/key_value_container/empty_value_printer.js";
 
 import { DEFAULT_CARD_DETAIL_COLUMNS, normalizeCardDetailColumns } from "./card_detail_layout_options.js";
 
 const MODERN_CARD_DETAIL_DESKTOP_COLUMNS = DEFAULT_CARD_DETAIL_COLUMNS;
 
-function createModernCardDetailTileValue(detailEntry) {
+function createModernCardDetailTileValue(detailEntry, clickable) {
     const valueElement = document.createElement("div");
     valueElement.className = "card_detail_tile_value";
     markCardReadingValue(valueElement, detailEntry?.readingLanguage ?? "");
@@ -33,30 +32,7 @@ function createModernCardDetailTileValue(detailEntry) {
     }
 
     valueElement.title = detailEntry?.titleValue || displayValue;
-    const explicitHref = String(detailEntry?.href || "").trim();
-    if (!explicitHref && appendHttpLinkList(valueElement, displayValue, 'compact')) return valueElement;
-    const href = explicitHref || (
-        detailEntry?.isLink === true
-            ? resolveSafeExternalHttpUrl(detailEntry?.rawValue)
-            : ""
-    );
-
-    if (!href) {
-        valueElement.textContent = displayValue;
-        return valueElement;
-    }
-
-    const linkElement = document.createElement("a");
-    linkElement.className = "card_detail_tile_value_link";
-    linkElement.href = href;
-    if (detailEntry.rowDestination) bindRowOpeningHref(linkElement, detailEntry.rowDestination.path, detailEntry.rowDestination.tableName);
-    linkElement.textContent = displayValue;
-    if (detailEntry?.isLink === true && !detailEntry?.href) {
-        linkElement.target = "_blank";
-        linkElement.rel = "noopener noreferrer";
-    }
-    valueElement.appendChild(linkElement);
-    return valueElement;
+    return appendCardDetailValue(valueElement, detailEntry, displayValue, clickable, 'card_detail_tile_value_link');
 }
 
 function createModernCardDetailTileLabel(detailEntry, labelMode, renderedIcon, labelPlacement) {
@@ -115,7 +91,7 @@ function prepareResponsiveCardDetailLayouts(container, entryCount, requestedColu
     });
 }
 
-export function renderModernCardDetails(containerElement, detailEntries, dataTypes = {}, { columns } = {}) {
+export function renderModernCardDetails(containerElement, detailEntries, dataTypes = {}, { columns, linkPolicy = {} } = {}) {
     const entries = Array.isArray(detailEntries) ? detailEntries : [];
     const desktopRowCount = getModernCardDetailDesktopRowCount(entries);
     containerElement.classList.add("card_details_modern_tiles");
@@ -181,7 +157,7 @@ export function renderModernCardDetails(containerElement, detailEntries, dataTyp
             textElement.classList.add("card_detail_tile_text--value-only");
         }
 
-        const valueElement = createModernCardDetailTileValue(detailEntry);
+        const valueElement = createModernCardDetailTileValue(detailEntry, cardLinksClickable(labelMeta, linkPolicy));
         if (labelElement) {
             textElement.appendChild(labelElement);
         }

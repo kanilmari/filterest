@@ -486,7 +486,7 @@ a.card_header:visited {
     padding: 0 3px;
 }
 
-/* A card's details open its article with Details open (card_element_builder.js). */
+/* A card's details use the same opening as its description (card_element_builder.js). */
 .card_details_kv[data-article-access="allowed"] {
     cursor: pointer;
 }

@@ -265,7 +265,7 @@ describe("article field layout stays independent of the site choice", () => {
 });
 
 test.each(['card', 'article'])('configured %s headings keep inline links and emphasis through editing', surface => {
-    const meta = { card_element: 'header', data_type: 'text', editable_in_ui: true };
+    const meta = { card_links_clickable: surface === 'card', card_element: 'header', data_type: 'text', editable_in_ui: true };
     for (let level = 1; level <= 6; level++) {
         const source = `<h${level}><em>Hotel</em> <a href="https://example.test/pay">news</a></h${level}>`;
         const wrapper = surface === 'card'

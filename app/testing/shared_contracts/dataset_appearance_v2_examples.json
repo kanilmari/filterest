@@ -52,6 +52,7 @@
       "shared.card_heading_layout",
       "shared.card_image_presentation",
       "shared.card_image_width",
+      "shared.card_links_clickable",
       "shared.card_show_all_fields",
       "shared.card_show_heading_icon",
       "shared.card_style_variant",
