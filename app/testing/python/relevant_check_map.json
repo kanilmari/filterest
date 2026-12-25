@@ -880,7 +880,10 @@
     },
     {
       "area": "Drawer gestures and backdrop",
-      "paths": ["app/frontend/reusable_components/dark_overlay"],
+      "paths": [
+        "app/frontend/reusable_components/dark_overlay",
+        "app/frontend/core_components/navigation/menu_button/drawer_swipe_integration.test.js"
+      ],
       "specs": ["app/testing/e2e/E_search_filter/E8_filterbar_nav_layering.spec.ts"],
       "projects": ["desktop-card"]
     },
