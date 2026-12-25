@@ -879,6 +879,12 @@
       "projects": ["mobile-card", "mobile-bigcard", "tablet-card", "tablet-bigcard", "desktop-card", "desktop-bigcard"]
     },
     {
+      "area": "Drawer gestures and backdrop",
+      "paths": ["app/frontend/reusable_components/dark_overlay"],
+      "specs": ["app/testing/e2e/E_search_filter/E8_filterbar_nav_layering.spec.ts"],
+      "projects": ["desktop-card"]
+    },
+    {
       "area": "Shared controls",
       "paths": [
         "app/frontend/reusable_components/animated_disclosure",

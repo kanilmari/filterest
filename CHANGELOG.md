@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version's release candid
 
 ## [Unreleased]
 
+- On touchscreens, drag the menu or filter bar button toward the center to open its bar. Drag the open bar back toward its edge to close it.
 - On narrow screens, clicking or tapping outside an open filter bar or menu closes it without activating anything underneath. When both are open, an outside click or Escape closes the most recently opened one first.
 - Add row now accepts an unchecked required checkbox as false. On datasets with a recognized draft import guard, an empty optional import ID is omitted. Entered IDs stay unchanged, and imported rows must still be saved as drafts before publication.
 - Display settings now appears only for administrators by default on new and existing sites. Administrators can show it to everyone. Theme and language remain in the main menu (#1038).

@@ -48,3 +48,29 @@
 
 /* The article index draws its own page bar (.row_article_page_topbar) with the
    menu and filter buttons; its menu button carries no data-navbar-menu-button. */
+
+/* Declare horizontal ownership before pointerdown, including the two inner
+   scroll containers. Vertical scrolling and browser zoom stay native. */
+#showMenuButton, [data-navbar-menu-button="true"], .public_articles_host .row_article_page_topbar__menu,
+.filterbar-fixed-toggle:not(.row_article_page_topbar__filters),
+#navbar, #navbarScroll, .filterbar-panel, .filterbar-panel-body {
+    touch-action: pan-y pinch-zoom;
+}
+
+/* Preview without exposing the hidden drawer to clicks or changing layout. */
+#navbar.drawer-swiping, .filterbar-panel.drawer-swiping {
+    transition: none !important;
+    transform: translateX(var(--drawer-swipe-x, 0));
+    visibility: visible;
+}
+#navbar.drawer-swiping {
+    max-width: var(--dataset-phone-overlay-limit, none);
+}
+#navbar.drawer-swiping > * {
+    transition: none !important;
+    opacity: 1;
+}
+.filterbar-panel--compact.drawer-swiping > .filterbar-panel-body--hidden,
+.filterbar-panel--compact.drawer-swiping > .filterbar-clock-bar--hidden {
+    display: flex;
+}

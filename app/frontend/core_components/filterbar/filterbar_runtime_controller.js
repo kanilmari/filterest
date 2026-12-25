@@ -9,6 +9,7 @@ import { FILTERBAR_BREAKPOINT_PX, updateOverlayState } from "./filterbar_engine/
 import { bindFilterbarVisibilityMemory, rememberFilterbarVisibility as setStoredVisibility } from './filterbar_visibility_memory.js';
 import { resolveResponsivePanelVisibilityState } from "./filterbar_visibility_resolver.js";
 import { FILTERBAR_COLUMN_WIDTH_PX } from "../../ui_config.js";
+import { bindDrawerSwipe } from "../../reusable_components/dark_overlay/drawer_swipe.js";
 import { setupScrollPassthrough } from "../../reusable_components/scroll_passthrough.js";
 import { VIEW_DEACTIVATE_EVENT } from "../../reusable_components/view_lifecycle_events.js";
 import { addEnvironmentBadgeIfNeeded, NAVBAR_VISIBILITY_CHANGED_EVENT, syncNavbarMenuButtonAccessibility } from "../navigation/menu_button/navbar_visibility_handler.js";
@@ -451,7 +452,9 @@ export function wireFilterbarRuntime({
 
     // Re-attach when views change (table → card → etc.)
     let viewObserverRaf = 0;
-    const viewObserver = new MutationObserver(() => {
+    const viewObserver = new MutationObserver(records => {
+        // Updating the drag offset cannot change which dataset view is active.
+        if (records.every(record => record.target === panel && record.attributeName === "style")) return;
         if (viewObserverRaf) return;
         viewObserverRaf = requestAnimationFrame(() => {
             viewObserverRaf = 0;
@@ -481,30 +484,19 @@ export function wireFilterbarRuntime({
     //  8. EVENT HANDLERS
     // =====================================================
 
-    // Fixed toggle button — toggles panel visibility
-    fixedToggleButton.addEventListener("click", () => {
+    function setPanelVisibility(visible) {
         temporaryFiltersCoordinator.releaseTemporaryOwnership();
-        if (!isHidden()) {
-            panelManuallyHidden = true;
-            autoCollapsedForNarrow = false;
-            hidePanel();
-            setStoredVisibility(tableName, false);
-        } else {
-            panelManuallyHidden = false;
-            autoCollapsedForNarrow = false;
-            showPanel();
-            setStoredVisibility(tableName, true);
-        }
-    }, { signal });
-
-    // Hide-filter button
-    hideFilterBtn.addEventListener("click", () => {
-        temporaryFiltersCoordinator.releaseTemporaryOwnership();
-        panelManuallyHidden = true;
+        panelManuallyHidden = !visible;
         autoCollapsedForNarrow = false;
-        hidePanel();
-        setStoredVisibility(tableName, false);
-    }, { signal });
+        if (visible) showPanel();
+        else hidePanel();
+        setStoredVisibility(tableName, visible);
+    }
+    const togglePanel = () => setPanelVisibility(isHidden());
+    const closePanel = () => setPanelVisibility(false);
+    fixedToggleButton.addEventListener("click", togglePanel, { signal });
+    hideFilterBtn.addEventListener("click", closePanel, { signal });
+    bindDrawerSwipe({ panel, edge: "right", opener: fixedToggleButton, isHidden, toggle: togglePanel, signal });
 
     // Resize handler
     let _filterbarResizeTimer = null;
@@ -540,13 +532,7 @@ export function wireFilterbarRuntime({
 
     // Close panel on outside click (mobile)
     wireOutsidePanelClose({ tableName, panel, fixedToggleButton, sharedTopBar, isNarrowScreen, isHidden, signal,
-        onClose: () => {
-            temporaryFiltersCoordinator.releaseTemporaryOwnership();
-            panelManuallyHidden = true;
-            autoCollapsedForNarrow = false;
-            hidePanel();
-            setStoredVisibility(tableName, false);
-        }
+        onClose: closePanel,
     });
 
     let destroyed = false;

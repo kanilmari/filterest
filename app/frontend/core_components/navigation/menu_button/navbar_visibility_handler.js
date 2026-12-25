@@ -2,6 +2,7 @@
 // Initialises the navbar show/hide toggle and repositions the floating show-button on resize.
 // Bridges NAVBAR_WIDTH_THRESHOLD from ui_config with DOM event listeners and localStorage state.
 // Exists to isolate all navbar collapse/expand logic from the main navigation entry point.
+import { bindDrawerSwipe } from "../../../reusable_components/dark_overlay/drawer_swipe.js";
 import { registerDrawer, updateOverlayState, isPlainPrimaryActivation } from "../../../reusable_components/dark_overlay/drawer_backdrop.js";
 import { NAVBAR_WIDTH_THRESHOLD } from "../../../ui_config.js";
 import { setupScrollPassthrough } from "../../../reusable_components/scroll_passthrough.js";
@@ -359,6 +360,12 @@ export function initNavbar() {
     return;
   }
 
+  bindDrawerSwipe({
+    panel: navbar, edge: 'left',
+    // The article index opens this menu directly. A modal article must leave its page first.
+    openerSelector: '#showMenuButton, [data-navbar-menu-button="true"], .public_articles_host .row_article_page_topbar__menu',
+    isHidden: () => !navVisible, toggle: toggleNavbarVisibility,
+  });
   registerDrawer(navbar, {
     isOpen: () => window.innerWidth <= NAVBAR_WIDTH_THRESHOLD && !navbar.classList.contains('collapsed'),
     close: toggleNavbarVisibility,
