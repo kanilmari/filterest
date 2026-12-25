@@ -426,11 +426,11 @@
 .filterbar-panel-body .favefox-filterbar--inline-open .filter-section--inline-open {
   overflow: visible;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-        margin-inline: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: 4px;
   grid-template-areas:
-    "header actions"
-    "content content";
+    "header"
+    "content";
   align-items: start;
   gap: 20px var(--fw-space-3);
   padding: 20px var(--filterbar-panel-inline-space, 24px);
@@ -475,14 +475,6 @@
 .filterbar-panel-body .filterbar-text-search-row .dataset-search-submit-icon {
   width: 16px;
   height: 16px;
-}
-
-.filterbar-panel-body .favefox-filterbar--inline-open .filter-section-header-actions {
-  display: flex;
-  align-items: center;
-  align-self: center;
-  justify-content: flex-end;
-  min-width: 30px;
 }
 
 /* ============================================

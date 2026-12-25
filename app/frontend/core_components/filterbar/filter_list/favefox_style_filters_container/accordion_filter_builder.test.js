@@ -116,6 +116,39 @@ describe("create_favefox_style_filter_bar", () => {
         expect(secondToggle.getAttribute("aria-expanded")).toBe("true");
     });
 
+    test("keyboard opening keeps focus on the disclosure button while pointer opening moves it to the field", async () => {
+        const sections = buildSections(3).map((section, index) => {
+            const field = document.createElement("input");
+            field.type = "text";
+            field.dataset.testid = `field-${index + 1}`;
+            section.content = field;
+            return section;
+        });
+        const wrapper = create_favefox_style_filter_bar("users", sections, {
+            layoutMode: "accordion",
+        });
+        document.body.appendChild(wrapper);
+
+        const [, keyboardSection, pointerSection] = wrapper.querySelectorAll(".filter-section");
+        const keyboardToggle = keyboardSection.querySelector(".toggle-filters-button");
+        const pointerToggle = pointerSection.querySelector(".toggle-filters-button");
+
+        // Enter or Space on a button fires a click whose detail is 0.
+        keyboardToggle.focus();
+        keyboardToggle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(keyboardToggle.getAttribute("aria-expanded")).toBe("true");
+        expect(keyboardSection.querySelector(".filter-content").inert).toBe(false);
+        expect(document.activeElement).toBe(keyboardToggle);
+
+        // A pointer click reports detail >= 1 and moves focus into the opened field.
+        pointerToggle.focus();
+        pointerToggle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(pointerToggle.getAttribute("aria-expanded")).toBe("true");
+        expect(document.activeElement).toBe(pointerSection.querySelector("input[data-testid='field-3']"));
+    });
+
     test("keeps actions inside the disclosure and leaves it open when used", () => {
         const modes = [];
         const sections = buildSections(3);
