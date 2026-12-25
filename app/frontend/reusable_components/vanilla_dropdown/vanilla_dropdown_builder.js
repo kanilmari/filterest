@@ -211,10 +211,18 @@ export function createVanillaDropdown({
   
 	let selectedValue = null;
   
-	// Klikkaus inputtiin -> avaa/sulje
-	inputEl.addEventListener('click', (e) => {
+	// The chevron shares the trigger hit area without adding a tab stop.
+	inputWrapper.addEventListener('click', (e) => {
 	  e.stopPropagation();
+	  if (inputEl.disabled) return;
+	  inputEl.focus();
 	  toggle();
+	});
+	inputEl.addEventListener('keydown', (event) => {
+	  if (event.key === 'Enter' || event.key === ' ') {
+		event.preventDefault();
+		toggle();
+	  }
 	});
   
 	// Klikkaus muualle sulkee

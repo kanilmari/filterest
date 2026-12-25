@@ -30,7 +30,8 @@ form.dataset-form label {
     min-width: 0;
     margin: 0;
 }
-form.dataset-form input:not([type="checkbox"]),
+form.dataset-form input:not([type="checkbox"], .vdw-dropdown-input),
+form.dataset-form .vdw-input-wrapper,
 form.dataset-form select {
     width: 100%;
     min-width: 0;
@@ -51,7 +52,8 @@ form.dataset-form select {
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-form.dataset-form input:not([type="checkbox"]):focus,
+form.dataset-form input:not([type="checkbox"], .vdw-dropdown-input):focus,
+form.dataset-form .vdw-input-wrapper:focus-within,
 form.dataset-form select:focus {
     border-color: var(--auth-focus-color, hsl(var(--brand-hue) 50% 50%));
     box-shadow: 0 0 0 3px var(--auth-focus-ring, hsl(var(--brand-hue) 50% 50% / 0.2));
@@ -245,10 +247,12 @@ form.dataset-form .dataset-symbol-preview[hidden] {
 form.dataset-form .dataset-symbol-dropdown {
     min-width: 0;
 }
-/* The form's padding replaces the dropdown's, so the room for its arrow is
- * asked for again here. */
+form.dataset-form .dataset-symbol-dropdown .vdw-input-wrapper {
+    padding: 0;
+}
 form.dataset-form .dataset-symbol-dropdown .vdw-dropdown-input {
-    padding-right: 2rem;
+    padding: 8px 12px;
+    font: inherit;
 }
 form.dataset-form .dataset-new-folder-toggle,
 form.dataset-form .dataset-folder-confirm {

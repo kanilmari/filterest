@@ -219,7 +219,12 @@ a common touch-target minimum. Filter results keeps the 40 px minimum in
 `filters_opener_and_closer.css`; Reset search keeps `.fw-btn`'s 44 px minimum
 and its own line-height and narrow-screen wrapping rules in `filterbar.css`.
 Category heading buttons keep the 44 px minimum in `row_group_facets.css`.
-The sort input keeps `vanilla_dropdown.css`'s font-dependent height and padding.
+The filter panel, hero and top row use the same vertically centred sort label
+and dropdown. In rows with Reset search, the button wraps below the selector
+when space runs out. The shared dropdown keeps its read-only input for selection
+and translation. Its wrapper owns the border and places the input and chevron
+in separate grid columns so long values truncate before the arrow.
+
 `E_search_filter/E19_shared_filter_section.spec.ts` compares these controls with
 inert copies outside the section at both 375 px and desktop, in both themes and
 languages. Copies use the same allocated width to preserve translated wrapping;
@@ -227,6 +232,14 @@ the reference is the unchanged component cascade, not the section's computed
 minimum. The proof compares actual heights, padding, borders, font metrics and
 size constraints, and checks each existing minimum width. Responsive row widths
 continue to follow the available space inside the shared section.
+
+Column headers keep the title and optional visibility checkbox together.
+Accordion headers also have a disclosure button. In both accordion and always-open
+layouts, the first row inside the content holds the available actions. Numeric
+and date ranges offer mode buttons and sorting. Text filters offer sorting alone.
+Sections without actions omit the row. Keyboard expansion keeps focus on
+the disclosure so Tab reaches the checkbox and actions before the field.
+
 Column inputs and selected-filter chips follow the
 [column filter visibility contract](Frontend_Dataset_Appearance.md#column-filter-visibility):
 hiding a reference source hides its generated name filter too. Saved hidden-name

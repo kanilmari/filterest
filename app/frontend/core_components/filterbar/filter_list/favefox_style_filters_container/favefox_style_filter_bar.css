@@ -101,13 +101,6 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 
 .favefox-filterbar--inline-open .filter-section--inline-open {
     min-height: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-        "header actions"
-        "content content";
-    align-items: center;
-    gap: 0 var(--fw-space-3);
     padding: 0;
 }
 
@@ -143,28 +136,20 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 .favefox-filterbar .filter-header h3 {
     margin: 0;
     font-size: 0.9rem;
+    /* A single oversized word can scroll without covering the checkbox. */
+    min-width: 0;
+    overflow-x: auto;
+    overflow-wrap: normal;
+    word-break: normal;
     font-weight: 650;
     color: var(--fw-color-text);
 }
 
 .favefox-filterbar--inline-open .filter-header--static {
-    grid-area: header;
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    align-self: center;
     cursor: default;
     padding: 0 var(--fw-space-3);
     min-width: 0;
     min-height: 38px;
-    background-color: transparent;
-    border-bottom: none;
-    color: var(--fw-color-text);
-}
-
-.favefox-filterbar--inline-open .filter-header--static:hover {
-    background-color: transparent;
 }
 
 .favefox-filterbar--inline-open .filter-header--static h2,
@@ -173,34 +158,18 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 }
 
 /* ============================================
-   HEADER ICONS (Sort button + toggle arrow)
+   EXPANDED COLUMN ACTIONS
    ============================================ */
-.favefox-filterbar .filter-section-header-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--fw-space-2);
-    min-width: 0;
-}
-
-.favefox-filterbar .filter-section-hover-actions,
-.favefox-filterbar .filter-section-persistent-actions,
+.favefox-filterbar .filter-section-actions,
 .favefox-filterbar .filter-display-mode-controls {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: var(--fw-space-1);
 }
 
-.favefox-filterbar .filter-section-hover-actions {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.15s ease;
-}
-
-.favefox-filterbar .filter-section:hover .filter-section-hover-actions,
-.favefox-filterbar .filter-section:focus-within .filter-section-hover-actions {
-    opacity: 1;
-    pointer-events: auto;
+.favefox-filterbar .filter-section-actions {
+    margin-bottom: var(--fw-space-2);
 }
 
 .favefox-filterbar .filter-display-mode-button {
@@ -218,12 +187,13 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
     color: var(--fw-color-primary);
 }
 
-.favefox-filterbar .filter-section-header-actions .sort_button {
+.favefox-filterbar .filter-section-actions .sort_button {
+    margin: 0;
     min-width: 40px;
     padding-inline: var(--fw-space-2);
 }
 
-.favefox-filterbar .filter-section-header-actions .column-visibility-toggle {
+.favefox-filterbar .filter-header > .column-visibility-toggle {
     width: 1rem;
     height: 1rem;
     margin: 0;
@@ -290,7 +260,6 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 }
 
 .favefox-filterbar--inline-open .filter-content--inline-open {
-    grid-area: content;
     height: auto;
     overflow: visible;
     padding: var(--fw-space-2) var(--fw-space-3) var(--fw-space-3);
@@ -301,33 +270,6 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 .favefox-filterbar--inline-open .filter-content--inline-open .row-container {
     padding: 0;
     min-width: 0;
-}
-
-.favefox-filterbar--inline-open .filter-content--inline-open .column-visibility-toggle {
-    margin-top: 10px;
-}
-
-.favefox-filterbar .filter-section-actions {
-    display: flex;
-    align-items: center;
-}
-
-.favefox-filterbar--inline-open .filter-section-actions--inline-open {
-    grid-area: actions;
-    opacity: 0;
-    pointer-events: none;
-    align-items: center;
-    align-self: center;
-    justify-content: flex-end;
-    min-width: 30px;
-    min-height: 30px;
-    transition: opacity 0.15s ease;
-}
-
-.favefox-filterbar--inline-open .filter-section--inline-open:hover .filter-section-actions--inline-open,
-.favefox-filterbar--inline-open .filter-section--inline-open:focus-within .filter-section-actions--inline-open {
-    opacity: 1;
-    pointer-events: auto;
 }
 
 /* ============================================

@@ -4,6 +4,9 @@
 // Exists to keep shared dropdown controls from regressing back to inline SVG markup.
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("../../icons/icon_loader.js", () => ({
@@ -48,6 +51,39 @@ describe("createVanillaDropdown", () => {
         expect(chevron?.tagName).toBe("SPAN");
         expect(chevron?.querySelector("svg")).toBeNull();
         expect(chevron?.style.maskImage).toContain("chevron-down-icon.svg");
+    });
+
+    test("separates the shrinking selection from the clickable chevron and optional clear button", async () => {
+        const { createVanillaDropdown } = await import("./vanilla_dropdown_builder.js");
+        const container = document.createElement("div");
+        document.body.append(container);
+        const dropdown = createVanillaDropdown({
+            containerElement: container, showClearButton: true, useSearch: false,
+            options: [{ value: "asc", label: "A long translated selection" }],
+        });
+        dropdown.setValue("asc", false);
+        const trigger = container.querySelector(".vdw-input-wrapper");
+        const [input, arrow] = trigger.children;
+        expect(input.readOnly).toBe(true);
+        expect(input.value).toBe("A long translated selection");
+        expect(arrow.classList.contains("vdw-dropdown-chevron")).toBe(true);
+        expect(trigger.nextElementSibling.classList.contains("vdw-clear-btn")).toBe(true);
+        const dropdownCss = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "vanilla_dropdown.css"), "utf8");
+        expect(dropdownCss).toMatch(/\.vdw-input-wrapper\s*\{[^}]*display: grid;[^}]*grid-template-columns: minmax\(0, 1fr\) auto/);
+        expect(dropdownCss).toMatch(/\.vdw-dropdown-input\s*\{[^}]*min-width: 0;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis/);
+        expect(dropdownCss).not.toMatch(/\.vdw-dropdown-chevron\s*\{[^}]*position: absolute/);
+        const list = document.querySelector(".vdw-dropdown-list");
+        arrow.click();
+        expect(list.style.display).toBe("block");
+        expect(document.activeElement).toBe(input);
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+        expect(list.style.display).toBe("none");
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: " " }));
+        expect(list.style.display).toBe("block");
+        dropdown.setDisabled(true);
+        arrow.click();
+        expect(list.style.display).toBe("none");
+        dropdown.destroy();
     });
 
     test("falls back to the option label when a lang-key translation is missing", async () => {
