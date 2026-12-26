@@ -147,37 +147,23 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         headerLead.appendChild(titleElem);
         headerContainer.appendChild(headerLead);
 
-        const headerActions = document.createElement('div');
-        headerActions.classList.add('filter-section-header-actions');
-
-        const hoverActions = document.createElement('div');
-        hoverActions.classList.add('filter-section-hover-actions');
-        if (displayModeControls) {
-            hoverActions.appendChild(displayModeControls);
-        }
-        if (sortButton) {
-            sortButton.addEventListener('click', (e) => e.stopPropagation());
-            hoverActions.appendChild(sortButton);
-        }
-        if (hoverActions.childElementCount > 0) {
-            headerActions.appendChild(hoverActions);
-        }
-
         if (visibilityToggle) {
             visibilityToggle.addEventListener('click', (e) => e.stopPropagation());
-            const persistentActions = document.createElement('div');
-            persistentActions.classList.add('filter-section-persistent-actions');
-            persistentActions.appendChild(visibilityToggle);
-            headerActions.appendChild(persistentActions);
-        }
-        if (headerActions.childElementCount > 0) {
-            headerContainer.appendChild(headerActions);
+            headerContainer.appendChild(visibilityToggle);
         }
 
         const contentContainer = document.createElement('div');
         contentContainer.classList.add('filter-content');
         if (useInlineOpenLayout) {
             contentContainer.classList.add('filter-content--inline-open');
+        }
+        // Keep actions inside the disclosure so they share its height and tab order.
+        if (displayModeControls?.querySelector('button') || sortButton) {
+            const actions = document.createElement('div');
+            actions.classList.add('filter-section-actions');
+            if (displayModeControls) actions.appendChild(displayModeControls);
+            if (sortButton) actions.appendChild(sortButton);
+            contentContainer.appendChild(actions);
         }
         if (content instanceof Node) {
             contentContainer.appendChild(content);
@@ -188,6 +174,7 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
             contentContainer.appendChild(placeholderText);
         }
         const isInitiallyExpanded = useInlineOpenLayout || opened.has(key);
+        contentContainer.inert = !isInitiallyExpanded;
         if (isInitiallyExpanded) {
             contentContainer.classList.add('expanded');
         }
@@ -217,12 +204,11 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
             }
         }
 
-        function toggle() {
-            setExpanded(!contentHeightController.isExpanded());
-        }
-
-        // The one open/close path, shared by the header toggle and the input-mode buttons.
-        function setExpanded(nextExpanded) {
+        function toggle(event) {
+            const nextExpanded = !contentHeightController.isExpanded();
+            // Keyboard users tab through visibility and actions before the field.
+            const focusField = event.detail > 0;
+            contentContainer.inert = !nextExpanded;
             sectionToggleBtn.setAttribute('aria-expanded', String(nextExpanded));
             sectionToggleBtn.textContent = nextExpanded ? '▾' : '▸';
             sectionWrapper.classList.toggle('section-expanded', nextExpanded);
@@ -231,7 +217,7 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
                 contentContainer.classList.add('expanded');
                 opened.add(key);
                 contentHeightController.expand().then(() => {
-                    if (contentHeightController.isExpanded()) {
+                    if (focusField && contentHeightController.isExpanded()) {
                         focusFirstInput();
                     }
                 });
@@ -245,21 +231,6 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
 
         if (!useInlineOpenLayout) {
             headerContainer.addEventListener('click', toggle);
-            sectionToggleBtn.addEventListener('click', (e) => {
-                e.stopPropagation();
-                toggle();
-            });
-            // WO75 (owner 20.10.): an input-mode button (= value, ↔ range, f(x)) also OPENS its collapsed section, and
-            // never closes it. Each mode button stops propagation in its own handler, so this listener sits on the
-            // button itself and runs after the mode switch. Keyboard activation of a button fires the same click.
-            // The sort button is not an input-mode button and keeps its behaviour.
-            displayModeControls?.querySelectorAll('button[data-filter-display-mode]').forEach((modeButton) => {
-                modeButton.addEventListener('click', () => {
-                    if (!contentHeightController.isExpanded()) {
-                        setExpanded(true);
-                    }
-                });
-            });
         }
 
         sectionWrapper.appendChild(headerContainer);

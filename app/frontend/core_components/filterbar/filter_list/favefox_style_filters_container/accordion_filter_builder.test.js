@@ -116,8 +116,40 @@ describe("create_favefox_style_filter_bar", () => {
         expect(secondToggle.getAttribute("aria-expanded")).toBe("true");
     });
 
-    // WO75: an input-mode button opens its collapsed section and never closes it; the sort button does not open it.
-    test("an input-mode button opens its collapsed section through the shared path and never closes it", () => {
+    test("keyboard opening keeps focus on the disclosure button while pointer opening moves it to the field", async () => {
+        const sections = buildSections(3).map((section, index) => {
+            const field = document.createElement("input");
+            field.type = "text";
+            field.dataset.testid = `field-${index + 1}`;
+            section.content = field;
+            return section;
+        });
+        const wrapper = create_favefox_style_filter_bar("users", sections, {
+            layoutMode: "accordion",
+        });
+        document.body.appendChild(wrapper);
+
+        const [, keyboardSection, pointerSection] = wrapper.querySelectorAll(".filter-section");
+        const keyboardToggle = keyboardSection.querySelector(".toggle-filters-button");
+        const pointerToggle = pointerSection.querySelector(".toggle-filters-button");
+
+        // Enter or Space on a button fires a click whose detail is 0.
+        keyboardToggle.focus();
+        keyboardToggle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(keyboardToggle.getAttribute("aria-expanded")).toBe("true");
+        expect(keyboardSection.querySelector(".filter-content").inert).toBe(false);
+        expect(document.activeElement).toBe(keyboardToggle);
+
+        // A pointer click reports detail >= 1 and moves focus into the opened field.
+        pointerToggle.focus();
+        pointerToggle.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(pointerToggle.getAttribute("aria-expanded")).toBe("true");
+        expect(document.activeElement).toBe(pointerSection.querySelector("input[data-testid='field-3']"));
+    });
+
+    test("keeps actions inside the disclosure and leaves it open when used", () => {
         const modes = [];
         const sections = buildSections(3);
         const sortButton = document.createElement("button");
@@ -141,12 +173,13 @@ describe("create_favefox_style_filter_bar", () => {
         };
         expect(content.hidden).toBe(true);
 
+        expect(content.inert).toBe(true);
+        expect(content.firstElementChild.children).toHaveLength(2);
+        expect(content.firstElementChild.lastElementChild).toBe(sortButton);
+        toggleButton.click();
+        expect(content.inert).toBe(false);
         sortButton.click();
-        expect(content.hidden).toBe(true);
-        expect(toggleButton.getAttribute("aria-expanded")).toBe("false");
-        expect(getOpenedFilters("users")).not.toContain("section_2");
-
-        // A keyboard Enter/Space on a button dispatches this same click event.
+        expectOpen();
         modeButtons[1].click();
         expect(modes).toEqual(["range"]);
         expectOpen();
@@ -181,7 +214,7 @@ describe("create_favefox_style_filter_bar", () => {
         expect(storage()).toBe(before);   // no opened-state write in the inline-open layout
     });
 
-    test("the real column builder's mode buttons open a collapsed column section and keep it open", () => {
+    test("switching modes keeps an expanded column open", () => {
         const wrapper = build_favefox_style_filter_bar_from_columns(
             "tasks",
             ["title", "id"],
@@ -197,6 +230,7 @@ describe("create_favefox_style_filter_bar", () => {
         expect(modeButtons.length).toBeGreaterThan(1);
         expect(content.classList.contains("expanded")).toBe(false);
 
+        section.querySelector(".toggle-filters-button").click();
         modeButtons[1].click();
         expect(content.classList.contains("expanded")).toBe(true);
         expect(section.querySelector(".toggle-filters-button").getAttribute("aria-expanded")).toBe("true");
@@ -239,14 +273,15 @@ describe("create_favefox_style_filter_bar", () => {
 
         const barContainer = wrapper.querySelector(".favefox-filterbar");
         const allContents = wrapper.querySelectorAll(".filter-content");
-        const firstInlineActions = wrapper.querySelector(".filter-section-hover-actions");
+        const firstInlineActions = wrapper.querySelector(".filter-section-actions");
 
         expect(wrapper.classList.contains("favefox-filterbar-wrapper--inline-open")).toBe(true);
         expect(barContainer.classList.contains("favefox-filterbar--inline-open")).toBe(true);
         expect(wrapper.querySelector(".toggle-filters-button")).toBeNull();
         expect(wrapper.querySelector(".favefox-show-more")).toBeNull();
         expect(wrapper.querySelector(".favefox-show-less")).toBeNull();
-        expect(firstInlineActions).not.toBeNull();
+        expect(firstInlineActions).toBe(allContents[0].firstElementChild);
+        expect(wrapper.querySelectorAll(".filter-section-actions")).toHaveLength(1);
         expect(firstInlineActions.querySelector("button[data-sort-state]")).not.toBeNull();
 
         allContents.forEach((content) => {
@@ -297,12 +332,14 @@ describe("create_favefox_style_filter_bar", () => {
         expect(content.querySelector(".filter-field-header")).toBeNull();
         expect(content.querySelector("label")).toBeNull();
         expect(content.querySelector("input[type='text']")).not.toBeNull();
-        expect(sortButton).not.toBeNull();
+        expect(content.firstElementChild.children).toHaveLength(1);
+        expect(content.firstElementChild.firstElementChild).toBe(sortButton);
+        expect(sortButton.classList.contains("sort_button_fade_until_hover")).toBe(false);
         expect(content.querySelector(".column-visibility-toggle")).toBeNull();
         expect(header.querySelector(".column-visibility-toggle")).not.toBeNull();
     });
 
-    test("puts accordion arrow on the left and filter actions on the right", () => {
+    test("keeps only the disclosure, title and visibility in the header", () => {
         const wrapper = build_favefox_style_filter_bar_from_columns(
             "tasks",
             ["id"],
@@ -319,15 +356,16 @@ describe("create_favefox_style_filter_bar", () => {
         const lead = header.querySelector(".filter-header-lead");
         const toggle = lead.querySelector(".toggle-filters-button");
         const title = lead.querySelector(".filter-section-title");
-        const hoverActions = header.querySelector(".filter-section-hover-actions");
-        const displayModes = hoverActions.querySelector(".filter-display-mode-controls");
-        const visibilityToggle = header.querySelector(".filter-section-persistent-actions .column-visibility-toggle");
+        expect(header.querySelectorAll("button")).toHaveLength(1);
+        const actions = section.querySelector(".filter-content > .filter-section-actions:first-child");
+        const displayModes = actions.querySelector(".filter-display-mode-controls");
+        const visibilityToggle = header.querySelector(".column-visibility-toggle");
 
         expect(lead.firstElementChild).toBe(toggle);
         expect(toggle.textContent).toBe("▾");
         expect(title.textContent).toBe("id");
         expect(displayModes.querySelectorAll("button[data-filter-display-mode]")).toHaveLength(3);
-        expect(hoverActions.querySelector("button[data-sort-state]")).not.toBeNull();
+        expect(actions.querySelector("button[data-sort-state]")).not.toBeNull();
         expect(visibilityToggle).not.toBeNull();
         expect(section.querySelector(".filter-content .column-visibility-toggle")).toBeNull();
     });
