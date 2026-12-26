@@ -93,6 +93,16 @@ function resolveDropdownOptionLabel(option, translate) {
  *   shown before each option's name. It returns one element per option, or
  *   nothing. The element is part of the option, not a control of its own: a
  *   click on it chooses the option like a click on the name does.
+ * @param {function} [config.renderOptionLabel] - Optional opt-in label painter.
+ *   Receives the label element and the option. Callers that omit it keep the
+ *   ordinary text label.
+ * @param {boolean} [config.showSelectedCheck=false] - Reserve a right-side mark
+ *   on every option and show ✓ on the current selection.
+ * @param {boolean} [config.groupOptions=false] - Insert a thin divider when
+ *   neighbouring options change `option.group`.
+ * @param {string} [config.menuClassName=""] - Extra class on the open list.
+ * @param {function} [config.shouldKeepOpenOnOutsideClick] - Optional opt-in
+ *   predicate; a matching outside click leaves the list open.
  * @param {number|null} [config.menuMaxWidth=null] - Optional viewport-bounded menu width in pixels
  */
 export function createVanillaDropdown({
@@ -106,6 +116,11 @@ export function createVanillaDropdown({
 	translate = () => undefined,
 	renderOptionTrailingAction = null,
 	renderOptionLeadingIcon = null,
+	renderOptionLabel = null,
+	showSelectedCheck = false,
+	groupOptions = false,
+	menuClassName = "",
+	shouldKeepOpenOnOutsideClick = null,
     menuMaxWidth = null,
   }) {
 	if (!containerElement) {
@@ -122,6 +137,7 @@ export function createVanillaDropdown({
 	  setOptions,
 	  setPlaceholders,
 	  setDisabled,
+	  refreshLabels,
 	  open,
 	  close,
 	  destroy
@@ -178,6 +194,7 @@ export function createVanillaDropdown({
 	// Dropdown-listan kääre
 	const listWrapper = document.createElement('div');
 	listWrapper.classList.add('vdw-dropdown-list');
+	if (menuClassName) listWrapper.classList.add(menuClassName);
 	if (baseTestId) listWrapper.dataset.testid = buildDerivedTestId(baseTestId, 'list');
 	listWrapper.style.display = 'none';
   
@@ -227,6 +244,9 @@ export function createVanillaDropdown({
   
 	// Klikkaus muualle sulkee
 	const handleOutsideClick = (e) => {
+	  if (typeof shouldKeepOpenOnOutsideClick === 'function' && shouldKeepOpenOnOutsideClick(e)) {
+		return;
+	  }
 	  if (!containerElement.contains(e.target) && !listWrapper.contains(e.target)) {
 		close();
 	  }
@@ -322,7 +342,15 @@ export function createVanillaDropdown({
 		return;
 	  }
   
+          let previousGroup = null;
           filtered.forEach(opt => {
+                if (groupOptions && previousGroup !== null && opt.group !== previousGroup) {
+		  const divider = document.createElement('div');
+		  divider.classList.add('vdw-option-group-divider');
+		  divider.setAttribute('role', 'separator');
+		  optionsList.appendChild(divider);
+		}
+		previousGroup = opt.group;
                 const item = document.createElement('div');
                 item.classList.add('vdw-option');
 					if (opt.__dropdownOptionTestId) {
@@ -337,10 +365,15 @@ export function createVanillaDropdown({
 		const hasTrailingAction = trailingAction instanceof HTMLElement;
 		const hasLeadingIcon = leadingIcon instanceof HTMLElement;
 		const optionText = resolveDropdownOptionLabel(opt, translate);
-		if (hasTrailingAction || hasLeadingIcon) {
+		const usesCustomLabel = typeof renderOptionLabel === 'function';
+		if (hasTrailingAction || hasLeadingIcon || showSelectedCheck || usesCustomLabel) {
 		  const optionLabel = document.createElement('span');
 		  optionLabel.classList.add('vdw-option-label');
-		  optionLabel.textContent = optionText;
+		  if (usesCustomLabel) {
+			renderOptionLabel(opt, optionLabel, optionText);
+		  } else {
+			optionLabel.textContent = optionText;
+		  }
 		  if (opt.langKey) optionLabel.dataset.langKey = opt.langKey;
 		  if (hasLeadingIcon) {
 			leadingIcon.classList.add('vdw-option-icon');
@@ -357,6 +390,13 @@ export function createVanillaDropdown({
 			});
 			item.appendChild(trailingAction);
 		  }
+		  if (showSelectedCheck) {
+			const check = document.createElement('span');
+			check.classList.add('vdw-option-check');
+			check.setAttribute('aria-hidden', 'true');
+			check.textContent = opt.value === selectedValue ? '✓' : '';
+			item.appendChild(check);
+		  }
 		} else {
 		  item.textContent = optionText;
 		  if (opt.langKey) item.dataset.langKey = opt.langKey;
@@ -371,8 +411,14 @@ export function createVanillaDropdown({
   
 		  // Päivitetään valinnan ulkoinen korostus
 		  const allItems = optionsList.querySelectorAll('.vdw-option');
-		  allItems.forEach(el => el.classList.remove('vdw-selected'));
+		  allItems.forEach(el => {
+			el.classList.remove('vdw-selected');
+			const check = el.querySelector('.vdw-option-check');
+			if (check) check.textContent = '';
+		  });
 		  item.classList.add('vdw-selected');
+		  const selectedCheck = item.querySelector('.vdw-option-check');
+		  if (selectedCheck) selectedCheck.textContent = '✓';
   
 		  // Odotetaan n ms ennen sulkemista
 		  setTimeout(() => {
@@ -428,6 +474,15 @@ export function createVanillaDropdown({
 	  inputEl.disabled = isDisabled;
 	  if (clearBtn) clearBtn.disabled = isDisabled;
 	  if (isDisabled) close();
+	}
+
+	// Rebuild visible copy after a language change without dropping the current
+	// selection or firing onChange. An open list is redrawn in place.
+	function refreshLabels() {
+	  setValue(selectedValue, false);
+	  if (listWrapper.style.display !== 'none') {
+		renderList(searchInput ? searchInput.value.trim() : "");
+	  }
 	}
 
 	function open() {

@@ -1,0 +1,42 @@
+// sort_dropdown_copy.js
+// Local fallback copy for descriptive sort-direction labels and the default-star action.
+// Bridges missing site translations with the shared page translator until startup fills the keys.
+// Exists so the Järjestä dropdown stays multilingual before a site has stored the new keys.
+
+export const SORT_DROPDOWN_TRANSLATION_FALLBACKS = {
+    sort_ascending: {
+        fi: "Nouseva",
+        en: "Ascending",
+        ch: "升序",
+        yue: "升序",
+        ja: "昇順",
+    },
+    sort_descending: {
+        fi: "Laskeva",
+        en: "Descending",
+        ch: "降序",
+        yue: "降序",
+        ja: "降順",
+    },
+    sort_text_ascending: {
+        fi: "a → z",
+        en: "a → z",
+        ch: "升序",
+        yue: "升序",
+        ja: "昇順",
+    },
+    sort_text_descending: {
+        fi: "z → a",
+        en: "z → a",
+        ch: "降序",
+        yue: "降序",
+        ja: "降順",
+    },
+    sort_default_star: {
+        fi: "Oletuslajittelu",
+        en: "Default sorting",
+        ch: "默认排序",
+        yue: "預設排序",
+        ja: "既定の並べ替え",
+    },
+};

@@ -28,6 +28,7 @@ import { READER_NAVIGATION_TRANSLATION_FALLBACKS } from '../navigation/reader_na
 import { VERIFICATION_SETUP_TRANSLATION_FALLBACKS } from '../auth/verification_setup_translation_fallbacks.js';
 import { SECOND_STEP_TRANSLATION_FALLBACKS } from '../auth/second_step_translation_fallbacks.js';
 import { COOKIE_CONSENT_TRANSLATION_FALLBACKS } from '../cookie_consent/cookie_consent_copy.js';
+import { SORT_DROPDOWN_TRANSLATION_FALLBACKS } from '../filterbar/top_row_buttons/sort_dropdown_copy.js';
 
 export const LOCAL_TRANSLATION_FALLBACKS = {
     reading_hyphenation: { fi: 'Tavutus', en: 'Hyphenation' },
@@ -39,6 +40,7 @@ export const LOCAL_TRANSLATION_FALLBACKS = {
     ...FRONT_PAGE_SHARE_IMAGE_TRANSLATION_FALLBACKS,
     ...FRONT_PAGE_BACKGROUND_FEEDBACK_COPY,
     ...COOKIE_CONSENT_TRANSLATION_FALLBACKS,
+    ...SORT_DROPDOWN_TRANSLATION_FALLBACKS,
     ...DISPLAY_SETTINGS_COPY,
     ...DATASET_SEARCH_NOTICE_FALLBACKS,
     ...TREE_NODE_RENAME_TRANSLATION_FALLBACKS,

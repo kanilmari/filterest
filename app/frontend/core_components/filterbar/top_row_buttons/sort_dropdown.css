@@ -1,0 +1,197 @@
+/*
+ * sort_dropdown.css
+ *
+ * Styles the Järjestä dropdown list, default-sort star and Set default pill.
+ * Bridges the shared vanilla dropdown's opt-in sort menu with Filterest themes.
+ * Exists so the redesigned sort menu stays aligned in light and dark themes
+ * without changing the other vanilla dropdown callers.
+ */
+
+.vdw-dropdown-list.sort-dropdown-menu {
+    --sort-dropdown-row-min-height: 2.25rem;
+    --sort-dropdown-star-size: 1.25rem;
+    --sort-dropdown-check-size: 1.1rem;
+    background-color: var(--bg_color);
+    color: var(--text_color);
+    padding: 0.25rem 0;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option {
+    align-items: center;
+    box-sizing: border-box;
+    display: grid;
+    gap: 0.4rem;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    min-height: var(--sort-dropdown-row-min-height);
+    padding: 0.35rem 0.6rem;
+    text-align: start;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option--with-trailing-action {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option-group-divider {
+    border: 0;
+    border-top: 1px solid var(--border_color);
+    margin: 0.15rem 0.6rem;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option-label {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-line-clamp: unset;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .sort-option-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .sort-option-direction {
+    flex: 0 0 auto;
+    margin-inline-start: 0.35rem;
+    white-space: nowrap;
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option:hover {
+    background-color: var(--interaction-selection-hover-bg);
+    color: var(--text_color);
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected {
+    background-color: var(--interaction-selection-active-bg);
+    border: 0;
+    color: var(--color-brand);
+}
+
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option-check {
+    align-items: center;
+    color: var(--color-brand);
+    display: inline-flex;
+    flex: 0 0 var(--sort-dropdown-check-size);
+    height: var(--sort-dropdown-check-size);
+    justify-content: center;
+    width: var(--sort-dropdown-check-size);
+}
+
+.sort-default-controls {
+    align-items: center;
+    display: inline-flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    min-height: var(--sort-dropdown-star-size, 1.25rem);
+    position: relative;
+}
+
+.sort-default-controls--reserved {
+    visibility: hidden;
+    width: var(--sort-dropdown-star-size, 1.25rem);
+}
+
+.sort-default-star {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    flex: 0 0 var(--sort-dropdown-star-size, 1.25rem);
+    height: var(--sort-dropdown-star-size, 1.25rem);
+    justify-content: center;
+    padding: 0;
+    width: var(--sort-dropdown-star-size, 1.25rem);
+}
+
+.sort-default-star:focus-visible {
+    outline: 2px solid var(--interaction-focus-ring);
+    outline-offset: 1px;
+}
+
+.family-star-icon,
+.family-star-icon svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+}
+
+.family-star-icon .family-star-fill {
+    fill: transparent;
+}
+
+.family-star-icon .family-star-outline,
+.family-star-icon .family-star-face {
+    fill: currentcolor;
+}
+
+.family-star-icon--selected .family-star-fill {
+    fill: var(--sort-default-star-selected-fill);
+}
+
+.family-star-icon--selected .family-star-outline,
+.family-star-icon--selected .family-star-face {
+    fill: var(--sort-default-star-selected-ink);
+}
+
+.vdw-option:hover .family-star-icon--selected .family-star-fill,
+.vdw-option.vdw-selected .family-star-icon--selected .family-star-fill {
+    fill: var(--sort-default-star-selected-fill);
+}
+
+.vdw-option:hover .family-star-icon--selected .family-star-outline,
+.vdw-option:hover .family-star-icon--selected .family-star-face,
+.vdw-option.vdw-selected .family-star-icon--selected .family-star-outline,
+.vdw-option.vdw-selected .family-star-icon--selected .family-star-face {
+    fill: var(--sort-default-star-selected-ink);
+}
+
+.sort-default-pill {
+    background-color: var(--bg_color_2);
+    border: 1px solid var(--border_color);
+    border-radius: var(--border_radius_small);
+    color: var(--text_color);
+    cursor: pointer;
+    inset-inline-end: calc(100% + 0.25rem);
+    line-height: 1.2;
+    opacity: 0;
+    padding: 0.15rem 0.45rem;
+    pointer-events: none;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    transition: opacity 140ms ease-out;
+    white-space: nowrap;
+}
+
+.vdw-option:hover .sort-default-pill,
+.vdw-option:focus-within .sort-default-pill {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sort-default-pill {
+        transition: none;
+    }
+}
+
+@media (width <= 700px) {
+    .sort-default-pill {
+        display: none;
+    }
+}
+
+@media (hover: none) {
+    .sort-default-pill {
+        display: none;
+    }
+}
+
+@media (pointer: coarse) {
+    .sort-default-pill {
+        display: none;
+    }
+}

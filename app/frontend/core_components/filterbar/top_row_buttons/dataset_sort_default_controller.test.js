@@ -47,6 +47,9 @@ vi.mock("../../../reusable_components/notifications/toast_notification_printer.j
 vi.mock("./sort_default_scope_modal_builder.js", () => ({
     showSortDefaultScopeModal: mocks.showScopeModal,
 }));
+vi.mock("../../../icons/icon_loader.js", () => ({
+    setElementSvgContent: vi.fn(async () => undefined),
+}));
 
 import {
     applyDatasetSortDefault,
@@ -90,17 +93,21 @@ describe("dataset_sort_default_controller", () => {
             value: "__newest:DESC",
             scope: "user",
         });
-        const selectOption = vi.fn();
-        const closeDropdown = vi.fn();
+        mocks.endpointRouter.mockResolvedValue({
+            configured: true,
+            value: "__newest:DESC",
+            scope: "user",
+        });
+        const refreshDefaultStars = vi.fn();
         const button = createDatasetSortDefaultAction(
             "travel_info",
             { value: "__newest:DESC", label: "Newest", langKey: "sort_newest" },
-            { selectOption, closeDropdown }
+            { refreshDefaultStars }
         );
         document.body.appendChild(button);
         await vi.waitFor(() => expect(button.hidden).toBe(false));
 
-        button.click();
+        button.querySelector(".sort-default-star").click();
 
         await vi.waitFor(() => expect(mocks.savePersonalDatasetSortDefault).toHaveBeenCalledWith({
             dataset: "travel_info",
@@ -108,8 +115,7 @@ describe("dataset_sort_default_controller", () => {
         }));
         expect(mocks.showScopeModal).not.toHaveBeenCalled();
         expect(mocks.saveDatasetSortDefault).not.toHaveBeenCalled();
-        expect(selectOption).toHaveBeenCalledWith("__newest:DESC");
-        expect(closeDropdown).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(refreshDefaultStars).toHaveBeenCalled());
         expect(mocks.showSuccessToast).toHaveBeenCalledWith(
             "Sorting was set as your default: Newest."
         );
@@ -122,17 +128,23 @@ describe("dataset_sort_default_controller", () => {
             value: "updated:ASC",
             scope: "site",
         });
-        const selectOption = vi.fn();
+        const refreshDefaultStars = vi.fn();
+        mocks.endpointRouter.mockResolvedValue({
+            configured: true,
+            value: "updated:ASC",
+            scope: "site",
+        });
         const button = createDatasetSortDefaultAction(
             "travel_deals",
             { value: "updated:ASC", label: "Least recently updated", langKey: "sort_updated_oldest" },
-            { selectOption }
+            { refreshDefaultStars }
         );
 
-        button.click();
+        button.querySelector(".sort-default-star").click();
 
-        await vi.waitFor(() => expect(selectOption).toHaveBeenCalledWith("updated:ASC"));
+        await vi.waitFor(() => expect(refreshDefaultStars).toHaveBeenCalled());
         expect(mocks.showScopeModal).toHaveBeenCalledOnce();
+        await vi.waitFor(() => expect(mocks.showSuccessToast).toHaveBeenCalled());
         expect(mocks.saveDatasetSortDefault).toHaveBeenCalledWith({
             dataset: "travel_deals",
             value: "updated:ASC",
@@ -208,6 +220,7 @@ describe("dataset_sort_default_controller", () => {
 
     test("keeps an explicit URL sort authoritative", async () => {
         mocks.getParams.mockReturnValue({ sort_column: "title", sort_order: "ASC" });
+        mocks.endpointRouter.mockResolvedValue({ configured: true, value: "__newest:DESC", scope: "site" });
         const dropdown = { setValue: vi.fn() };
 
         await applyDatasetSortDefault(
@@ -216,7 +229,7 @@ describe("dataset_sort_default_controller", () => {
             new Set(["", "created:DESC", "title:ASC"])
         );
 
-        expect(mocks.endpointRouter).not.toHaveBeenCalled();
+        expect(mocks.endpointRouter).toHaveBeenCalled();
         expect(dropdown.setValue).not.toHaveBeenCalled();
     });
     test("late default loading preserves the user's intervening sort choice", async () => {
