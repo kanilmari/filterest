@@ -41,7 +41,7 @@
 .favefox-filterbar {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 0;
     overflow: hidden;
     /* No CSS transition here — height follows children via ResizeObserver.
        Show-more/less uses inline transition set by JS. */
@@ -59,6 +59,7 @@
 
     background: var(--bar-panel-row-background, var(--filter-section-bg));
     border: none;
+    border-bottom: 1px solid var(--border_color, var(--fw-color-border));
     border-radius: 0;
     overflow: visible;
     transition:
@@ -69,24 +70,13 @@
     flex-shrink: 0;
 }
 
-.favefox-filterbar .filter-section:nth-child(even) {
-    --filter-section-bg: hsl(var(--brand-hue) 24% 96% / 0.72);
-}
-
-body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
-    --filter-section-bg: hsl(var(--brand-hue) 18% 9% / 0.92);
-}
-
 .favefox-filterbar .filter-section:last-child {
     border-bottom: none;
 }
 
-.favefox-filterbar .filter-section:hover {
-    background: var(--fw-color-surface-muted);
-}
-
+.favefox-filterbar .filter-section:hover,
 .favefox-filterbar .filter-section:focus-within {
-    background: var(--fw-color-surface-muted);
+    background: var(--bar-panel-row-background, var(--filter-section-bg));
 }
 
 .favefox-filterbar .filter-section button {
@@ -109,7 +99,7 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
    ============================================ */
 .favefox-filterbar .filter-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: var(--fw-space-2);
     background-color: transparent;
@@ -124,7 +114,7 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 .favefox-filterbar .filter-header-lead {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 12px;
     min-width: 0;
 }
 
@@ -168,17 +158,58 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
     gap: var(--fw-space-1);
 }
 
+.favefox-filterbar .filter-display-mode-controls {
+    align-items: stretch;
+    flex-wrap: nowrap;
+    gap: 0;
+    width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--fw-color-border);
+    border-radius: var(--fw-radius-md);
+    background: var(--fw-color-surface);
+}
+
 .favefox-filterbar .filter-section-actions {
+    flex-direction: column;
+    align-items: stretch;
     margin-bottom: var(--fw-space-2);
 }
 
+.favefox-filterbar .filter-section-actions .sort_button {
+    align-self: flex-start;
+}
+
 .favefox-filterbar .filter-display-mode-button {
-    min-width: 30px;
-    width: 30px;
-    padding: 0;
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    min-height: 36px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 0;
+    border-inline-end: 1px solid var(--fw-color-border);
     font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1;
+    font-weight: 650;
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.favefox-filterbar .filter-display-mode-button:last-child {
+    border-inline-end: 0;
+}
+
+.favefox-filterbar .filter-display-mode-symbol {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.favefox-filterbar .filter-display-mode-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .favefox-filterbar .filter-display-mode-button.is-active {
@@ -210,10 +241,22 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
     display: flex;
     align-items: center;
     justify-content: center;
+    justify-self: end;
     font-size: 0.95rem;
     transition:
         color 0.15s ease,
         background-color 0.15s ease;
+}
+
+.favefox-filterbar .toggle-filters-chevron {
+    width: 12px;
+    height: 8px;
+    background-color: currentcolor;
+    transform: rotate(0deg);
+}
+
+.favefox-filterbar .filter-section.section-expanded .toggle-filters-chevron {
+    transform: rotate(180deg);
 }
 
 .favefox-filterbar .toggle-filters-button:hover {
@@ -310,8 +353,21 @@ body.dark-mode .favefox-filterbar .filter-section:nth-child(even) {
 
 .favefox-filterbar .filter-content .filter-display-pane--range {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: var(--fw-space-2);
+}
+
+.favefox-filterbar .filter-content .filter-range-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.favefox-filterbar .filter-content .filter-range-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--fw-color-text);
 }
 
 .favefox-filterbar .filter-content .filter-display-pane[hidden] {

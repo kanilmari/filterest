@@ -230,6 +230,14 @@ test("reset preserves explicit sorting and its control while clearing only query
     expect(document.querySelector("#query").value).toBe("");
 });
 
+test("reset leaves column visibility checkboxes unchanged", async () => {
+    const { clearAllFilters } = await import("./top_row_builder.js");
+    document.body.innerHTML = '<input class="column-visibility-toggle" type="checkbox" checked><input id="query" value="old">';
+    clearAllFilters("orders", document.body);
+    expect(document.querySelector(".column-visibility-toggle").checked).toBe(true);
+    expect(document.querySelector("#query").value).toBe("");
+});
+
 
 test("reset keeps the language the address names: it is the page's, not a filter", async () => {
     const { clearAllFilters } = await import("./top_row_builder.js");

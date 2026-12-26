@@ -71,7 +71,7 @@
   padding: 0 72px 0 26px;
   color: var(--text_color);
   background: var(--bar-panel-layer-background, var(--bg_color_extreme));
-  border-bottom: 2px solid var(--filter_panel_border);
+  border-bottom: 1px solid var(--filter_panel_border);
 }
 
 .filterbar-panel--wide > .filterbar-dataset-title-row {
@@ -83,6 +83,11 @@
   height: 24px;
   flex: 0 0 24px;
   fill: currentcolor;
+  padding: 6px;
+  box-sizing: content-box;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fw-color-primary) 16%, transparent);
+  color: var(--fw-color-primary);
 }
 
 .filterbar-dataset-title-text {

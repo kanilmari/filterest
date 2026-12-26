@@ -516,6 +516,11 @@ describe('create_filter_bar inline hero mounting', () => {
         expect(heading.getAttribute('aria-controls')).toBe(contentShell?.id);
         expect(heading.textContent).toBe('Filter results');
         expect(heading.querySelector('[data-lang-key="filterbar_filter_results"]')).toBeTruthy();
+        const clearButton = panel.querySelector('.favefox-filterbar-wrapper > .filterbar-filters-clear-button');
+        expect(clearButton).toBeTruthy();
+        expect(heading.contains(clearButton)).toBe(false);
+        expect(clearButton.dataset.testid).toBe('btn-reset-search-filter-stack');
+        expect(panel.querySelector('.hide_filter_bar_button')?.getAttribute('aria-label')).toBeTruthy();
         expect(favefoxBuilder.build_favefox_style_filter_bar_from_columns).toHaveBeenCalledWith(
             'demo',
             ['id'],
@@ -523,12 +528,6 @@ describe('create_filter_bar inline hero mounting', () => {
             true,
             expect.objectContaining({
                 layoutMode: 'inline-open',
-                prependSections: expect.arrayContaining([
-                    expect.objectContaining({
-                        key: 'text_search',
-                        title: 'Tekstihaku',
-                    }),
-                ]),
             }),
         );
     });

@@ -11,7 +11,11 @@ import {
     saveOpenedFilters,
 } from "../../filterbar_engine/filterbar_state_saver.js";
 import { createCollapsibleHeightController } from "../../../../reusable_components/collapsible_height/collapsible_height_controller.js";
+import { createMaskIconSpan } from "../../../../icons/icon_mask_builder.js";
 import { FAVEFOX_FILTER_LAYOUT_MODE } from "../../../../ui_config.js";
+
+const STALE_OPENED_FILTER_KEYS = Object.freeze(["text_search"]);
+const COLUMN_DISCLOSURE_CHEVRON_PATH = "/frontend/icons/general/chevron-down-icon.svg";
 
 const FAVEFOX_FILTER_LAYOUT_MODES = Object.freeze({
     ACCORDION: "accordion",
@@ -71,12 +75,14 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         options.layoutMode ?? FAVEFOX_FILTER_LAYOUT_MODE
     );
     const useInlineOpenLayout = layoutMode === FAVEFOX_FILTER_LAYOUT_MODES.INLINE_OPEN;
-    const opened = useInlineOpenLayout ? new Set() : new Set(getOpenedFilters(table_name));
-
-    // If no saved preferences exist, open the first filter by default
-    const isFirstVisit = !useInlineOpenLayout && !hasOpenedFiltersSaved(table_name);
-    if (isFirstVisit && sections.length > 0) {
-        opened.add(sections[0].key);
+    const savedOpenedFilters = useInlineOpenLayout ? [] : getOpenedFilters(table_name);
+    const opened = new Set(
+        savedOpenedFilters.filter((key) => !STALE_OPENED_FILTER_KEYS.includes(key))
+    );
+    // First visits keep every column block closed. A leftover text-search key
+    // from the retired accordion is ignored and dropped from saved state.
+    if (!useInlineOpenLayout && hasOpenedFiltersSaved(table_name)
+        && savedOpenedFilters.some((key) => STALE_OPENED_FILTER_KEYS.includes(key))) {
         saveOpenedFilters(table_name, Array.from(opened));
     }
 
@@ -131,14 +137,6 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         const headerLead = document.createElement('div');
         headerLead.classList.add('filter-header-lead');
 
-        let sectionToggleBtn = null;
-        if (!useInlineOpenLayout) {
-            sectionToggleBtn = document.createElement('button');
-            sectionToggleBtn.classList.add('toggle-filters-button');
-            sectionToggleBtn.type = 'button';
-            headerLead.appendChild(sectionToggleBtn);
-        }
-
         // Filter sections are peers directly below the dataset title (h1).
         const titleElem = document.createElement('h2');
         titleElem.classList.add('filter-section-title');
@@ -150,6 +148,19 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         if (visibilityToggle) {
             visibilityToggle.addEventListener('click', (e) => e.stopPropagation());
             headerContainer.appendChild(visibilityToggle);
+        }
+
+        let sectionToggleBtn = null;
+        if (!useInlineOpenLayout) {
+            sectionToggleBtn = document.createElement('button');
+            sectionToggleBtn.classList.add('toggle-filters-button');
+            sectionToggleBtn.type = 'button';
+            const chevron = createMaskIconSpan(COLUMN_DISCLOSURE_CHEVRON_PATH, [
+                'toggle-filters-chevron',
+            ]);
+            chevron.setAttribute('aria-hidden', 'true');
+            sectionToggleBtn.appendChild(chevron);
+            headerContainer.appendChild(sectionToggleBtn);
         }
 
         const contentContainer = document.createElement('div');
@@ -191,7 +202,6 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
             contentContainer.style.height = 'auto';
         } else {
             sectionToggleBtn.setAttribute('aria-expanded', String(isInitiallyExpanded));
-            sectionToggleBtn.textContent = isInitiallyExpanded ? '▾' : '▸';
             sectionWrapper.classList.toggle('section-expanded', isInitiallyExpanded);
         }
 
@@ -210,7 +220,6 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
             const focusField = event.detail > 0;
             contentContainer.inert = !nextExpanded;
             sectionToggleBtn.setAttribute('aria-expanded', String(nextExpanded));
-            sectionToggleBtn.textContent = nextExpanded ? '▾' : '▸';
             sectionWrapper.classList.toggle('section-expanded', nextExpanded);
 
             if (nextExpanded) {

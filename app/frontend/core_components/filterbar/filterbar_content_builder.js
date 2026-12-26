@@ -13,6 +13,8 @@ import { build_favefox_style_filter_bar_from_columns } from "./filter_list/favef
 import { buildFilterbarDisclosureSection } from "./filterbar_section_heading_builder.js";
 import { FAVEFOX_FILTER_LAYOUT_MODE, show_filterbar_search_overview_section } from "../../ui_config.js";
 import { executeDatasetSurfaceFilterbarProvider } from "./dataset_surface_provider/filterbar_provider_executor.js";
+import { createMaskIconSpan } from "../../icons/icon_mask_builder.js";
+import { getTranslationForKey } from "../lang/translation_handler.js";
 
 export function buildTextSearchFilterSection(tableName, {
     placeholder = undefined,
@@ -34,6 +36,7 @@ export function buildTextSearchFilterSection(tableName, {
         placeholder,
         searchComponentOptions: {
             showLocationCheckbox,
+            hideDecorativeSearchIcon: true,
         },
     });
     row.appendChild(searchPanel.element);
@@ -46,24 +49,48 @@ export function buildTextSearchFilterSection(tableName, {
         "filterbar-text-search-controls"
     );
     const sortDropdown = createSortDropdown(tableName, columns, dataTypes, { ...sortOptions, allowPersistentDefault });
-    const resetSearchBtn = document.createElement("button");
-    resetSearchBtn.classList.add("reset-search-button", "fw-btn");
-    resetSearchBtn.dataset.testid = "btn-reset-search-filter-stack";
-    resetSearchBtn.dataset.langKey = "reset_search";
-    resetSearchBtn.textContent = "Reset search";
-    resetSearchBtn.addEventListener("click", () => clearAllFilters(tableName, row));
-    searchControls.append(sortDropdown, resetSearchBtn);
+    searchControls.append(sortDropdown);
     row.appendChild(searchControls);
 
     return {
-        key: "text_search",
-        title: "Tekstihaku",
-        content: row,
+        element: row,
         destroy: () => {
             searchPanel.destroy?.();
             sortDropdown.destroy?.();
         },
     };
+}
+
+function buildFilterResultsClearButton(tableName, filtersSection) {
+    const resetSearchBtn = document.createElement("button");
+    resetSearchBtn.type = "button";
+    resetSearchBtn.classList.add("reset-search-button", "fw-btn", "filterbar-filters-clear-button");
+    resetSearchBtn.dataset.testid = "btn-reset-search-filter-stack";
+    resetSearchBtn.dataset.langKey = "clear";
+    resetSearchBtn.dataset.ariaLabelLangKey = "clear";
+    const clearLabel = getTranslationForKey("clear") || "Clear";
+    resetSearchBtn.setAttribute("aria-label", clearLabel);
+    resetSearchBtn.title = clearLabel;
+
+    const icon = createMaskIconSpan(
+        "/frontend/icons/general/refresh-icon.svg",
+        ["filterbar-filters-clear-icon"]
+    );
+    icon.setAttribute("aria-hidden", "true");
+    const label = document.createElement("span");
+    label.dataset.langKey = "clear";
+    label.textContent = clearLabel;
+    resetSearchBtn.append(icon, label);
+
+    resetSearchBtn.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        clearAllFilters(tableName, filtersSection);
+    });
+    resetSearchBtn.addEventListener("mousedown", (event) => {
+        event.stopPropagation();
+    });
+    return resetSearchBtn;
 }
 
 /**
@@ -159,15 +186,15 @@ function buildStandardFilterbarContent(container, {
         showVisibilityToggle,
         {
             layoutMode: FAVEFOX_FILTER_LAYOUT_MODE,
-            prependSections: [textSearchFilterSection],
         }
     );
     const secondaryFilterContent = document.createElement("div");
+    secondaryFilterContent.appendChild(textSearchFilterSection.element);
     while (secondaryFilterBar.firstChild) {
         secondaryFilterContent.appendChild(secondaryFilterBar.firstChild);
     }
     const filtersSection = buildFilterbarDisclosureSection({
-        iconPath: "/frontend/icons/general/filter-list-icon.svg",
+        iconPath: "/frontend/icons/general/filterbar-sliders-icon.svg",
         iconClassName: "filterbar-section-heading-icon--filters",
         langKey: "filterbar_filter_results",
         fallbackText: "Filter results",
@@ -178,6 +205,11 @@ function buildStandardFilterbarContent(container, {
         startOpen: false,
     });
     secondaryFilterBar.dataset.filterbarSectionKey = "filters";
+    const contentShell = secondaryFilterBar.querySelector(":scope > .animated-disclosure-content-shell");
+    secondaryFilterBar.insertBefore(
+        buildFilterResultsClearButton(tableName, secondaryFilterBar),
+        contentShell
+    );
     container.appendChild(secondaryFilterBar);
 
     return {

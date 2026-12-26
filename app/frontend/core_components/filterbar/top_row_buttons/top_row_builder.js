@@ -55,6 +55,8 @@ export function clearAllFilters(tableName, filterBar) {
     emitDatasetSortSelection(tableName, selection);
     filterBar?.querySelectorAll("input, select").forEach((el) => {
         if (el.closest(".sort-dropdown-wrapper")) return;
+        // Column visibility is a display choice, not a query filter.
+        if (el.classList.contains("column-visibility-toggle")) return;
         if (el.type === "checkbox" || el.type === "radio") {
             el.checked = false;
         } else {

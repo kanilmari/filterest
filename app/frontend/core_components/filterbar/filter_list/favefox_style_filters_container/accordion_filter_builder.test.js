@@ -74,7 +74,7 @@ describe("create_favefox_style_filter_bar", () => {
         }
     });
 
-    test("opens the first section on first visit without show-more overflow controls", () => {
+    test("keeps every column section closed on first visit without show-more overflow controls", () => {
         const wrapper = create_favefox_style_filter_bar("users", buildSections(6), {
             layoutMode: "accordion",
         });
@@ -83,13 +83,27 @@ describe("create_favefox_style_filter_bar", () => {
         const firstContent = wrapper.querySelector(".filter-content");
         const barContainer = wrapper.querySelector(".favefox-filterbar");
 
-        expect(firstContent.classList.contains("expanded")).toBe(true);
-        expect(firstContent.hidden).toBe(false);
+        expect(firstContent.classList.contains("expanded")).toBe(false);
+        expect(firstContent.hidden).toBe(true);
+        expect(wrapper.querySelectorAll(".filter-content.expanded")).toHaveLength(0);
         expect(typeof barContainer.adjustSideModeHeight).toBe("function");
         expect(barContainer.classList.contains("side-mode")).toBe(false);
         expect(wrapper.classList.contains("has-overflow")).toBe(false);
         expect(wrapper.querySelector(".favefox-show-more")).toBeNull();
         expect(wrapper.querySelector(".favefox-show-less")).toBeNull();
+    });
+
+    test("ignores a stale saved text-search key and restores saved column sections", () => {
+        localStorage.setItem("users_open_filters", JSON.stringify(["text_search", "section_2"]));
+        const wrapper = create_favefox_style_filter_bar("users", buildSections(3), {
+            layoutMode: "accordion",
+        });
+        document.body.appendChild(wrapper);
+
+        const sections = wrapper.querySelectorAll(".filter-section");
+        expect(sections[0].querySelector(".filter-content").classList.contains("expanded")).toBe(false);
+        expect(sections[1].querySelector(".filter-content").classList.contains("expanded")).toBe(true);
+        expect(getOpenedFilters("users")).toEqual(["section_2"]);
     });
 
     test("toggles section content with the shared height controller", () => {
@@ -168,7 +182,8 @@ describe("create_favefox_style_filter_bar", () => {
             expect(content.classList.contains("expanded")).toBe(true);
             expect(section.classList.contains("section-expanded")).toBe(true);
             expect(toggleButton.getAttribute("aria-expanded")).toBe("true");
-            expect(toggleButton.textContent).toBe("▾");
+            expect(toggleButton.getAttribute("aria-expanded")).toBe("true");
+            expect(toggleButton.querySelector(".toggle-filters-chevron")).not.toBeNull();
             expect(getOpenedFilters("users")).toContain("section_2");
         };
         expect(content.hidden).toBe(true);
@@ -354,15 +369,17 @@ describe("create_favefox_style_filter_bar", () => {
         const section = wrapper.querySelector(".filter-section");
         const header = section.querySelector(".filter-header");
         const lead = header.querySelector(".filter-header-lead");
-        const toggle = lead.querySelector(".toggle-filters-button");
+        const toggle = header.querySelector(".toggle-filters-button");
         const title = lead.querySelector(".filter-section-title");
         expect(header.querySelectorAll("button")).toHaveLength(1);
         const actions = section.querySelector(".filter-content > .filter-section-actions:first-child");
         const displayModes = actions.querySelector(".filter-display-mode-controls");
         const visibilityToggle = header.querySelector(".column-visibility-toggle");
 
-        expect(lead.firstElementChild).toBe(toggle);
-        expect(toggle.textContent).toBe("▾");
+        expect(lead.firstElementChild).toBe(title);
+        expect(header.lastElementChild).toBe(toggle);
+        expect(toggle.querySelector(".toggle-filters-chevron")).not.toBeNull();
+        expect(toggle.getAttribute("aria-expanded")).toBe("false");
         expect(title.textContent).toBe("id");
         expect(displayModes.querySelectorAll("button[data-filter-display-mode]")).toHaveLength(3);
         expect(actions.querySelector("button[data-sort-state]")).not.toBeNull();

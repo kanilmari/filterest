@@ -10,8 +10,8 @@
  * Material model, one pane per bar:
  *   - the pane itself is the only blurred, translucent surface;
  *   - plain layers inside it turn transparent (the 2px lines keep them apart);
- *   - meaningful colours (section headings, striped rows, the active
- *     rectangular tab) stay as tints;
+ *   - meaningful colours (section headings, the active rectangular tab)
+ *     stay as tints;
  *   - the panel's clock bar is a denser cap that blurs content scrolling
  *     beneath it once more;
  *   - the top strip (the menu's controls row and Home's desktop row) is one
@@ -116,9 +116,6 @@
     --bar-panel-heading-hover-background: color-mix(in srgb, var(--filterbar-disclosure-heading-hover-bg) var(--bar-tint), transparent);
 }
 
-:root[data-bar-surface="frosted"]:not(:has(.image_first_view_overlay, .content_div:not(.hidden) .dataset-shared-topbar[data-topbar-mode="article"])) .filterbar-panel .favefox-filterbar .filter-section:nth-child(even) {
-    --bar-panel-row-background: color-mix(in srgb, var(--filter-section-bg) var(--bar-tint), transparent);
-}
 
 /* Without backdrop blur a translucent pane would show sharp text behind it:
    panes become nearly opaque and masking rows fully opaque. */
