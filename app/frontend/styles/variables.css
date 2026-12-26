@@ -35,6 +35,9 @@
     --interaction-focus-ring: color-mix(in srgb, var(--color-brand) 58%, var(--bg-surface) 42%);
     --interaction-selection-hover-bg: color-mix(in srgb, var(--color-brand) 7%, transparent);
     --interaction-selection-active-bg: color-mix(in srgb, var(--color-brand) 13%, transparent);
+    /* Selected default-sort star stays yellow with black ink in both themes. */
+    --sort-default-star-selected-fill: hsl(48deg 100% 50%);
+    --sort-default-star-selected-ink: hsl(0deg 0% 0%);
 
     /* =========================================
        2b. Secondary Harmonic Hues (Dynamic)

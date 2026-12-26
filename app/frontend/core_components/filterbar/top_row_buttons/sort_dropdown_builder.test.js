@@ -42,6 +42,7 @@ vi.mock("../text_search/dataset_search_executor.js", () => ({
 vi.mock("./dataset_sort_default_controller.js", () => ({
     applyDatasetSortDefault: mocks.applyDatasetSortDefault,
     createDatasetSortDefaultAction: vi.fn(() => null),
+    subscribeDatasetSortDefaultDisplay: vi.fn(() => vi.fn()),
 }));
 
 import { createSortDropdown } from "./sort_dropdown_builder.js";
@@ -54,6 +55,7 @@ describe("sort_dropdown_builder", () => {
             getValue: vi.fn(),
             setValue: vi.fn(),
             setOptions: vi.fn(),
+            refreshLabels: vi.fn(),
             destroy: vi.fn(),
         };
         mocks.createVanillaDropdown.mockReturnValue(mocks.dropdown);
@@ -75,7 +77,7 @@ describe("sort_dropdown_builder", () => {
         });
         const options = mocks.createVanillaDropdown.mock.calls[0][0].options;
         expect(options.map((option) => option.value)).toEqual(["__newest:DESC", "__newest:ASC", "priority:ASC", "priority:DESC"]);
-        expect(options.find((option) => option.value === "priority:ASC")).toMatchObject({ label: "Prioriteetti ↑", langKey: undefined });
+        expect(options.find((option) => option.value === "priority:ASC")).toMatchObject({ label: "Prioriteetti a → z", langKey: undefined });
     });
 
     test("an API surface whose search ranks like a dataset's can offer search relevance", () => {
@@ -144,7 +146,7 @@ describe("sort_dropdown_builder", () => {
         });
 
         expect(mocks.dropdown.setOptions).toHaveBeenCalledWith(expect.arrayContaining([
-            expect.objectContaining({ value: "id:ASC", label: "id ↑" }),
+            expect.objectContaining({ value: "id:ASC", label: "id 0 → 9" }),
         ]));
         expect(mocks.dropdown.setValue).toHaveBeenCalledWith("id:ASC");
         expect(mocks.setUnifiedTableState).not.toHaveBeenCalled();

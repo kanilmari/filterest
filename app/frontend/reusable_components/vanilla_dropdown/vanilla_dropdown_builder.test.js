@@ -238,6 +238,54 @@ describe("createVanillaDropdown", () => {
         expect(option.textContent).toBe("Ascending");
     });
 
+    test("opt-in selected checks and group dividers stay off for ordinary callers", async () => {
+        const { createVanillaDropdown } = await import("./vanilla_dropdown_builder.js");
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const dropdown = createVanillaDropdown({
+            containerElement: container,
+            options: [
+                { value: "a", label: "A", group: "one" },
+                { value: "b", label: "B", group: "two" },
+            ],
+            useSearch: false,
+            showClearButton: false,
+        });
+        dropdown.open();
+        expect(document.querySelector(".vdw-option-check")).toBeNull();
+        expect(document.querySelector(".vdw-option-group-divider")).toBeNull();
+        dropdown.destroy();
+    });
+
+    test("opt-in sort menu reserves a check on every row and keeps the current mark", async () => {
+        const { createVanillaDropdown } = await import("./vanilla_dropdown_builder.js");
+        const container = document.createElement("div");
+        document.body.appendChild(container);
+        const dropdown = createVanillaDropdown({
+            containerElement: container,
+            options: [
+                { value: "newest", label: "Newest first", group: "created" },
+                { value: "oldest", label: "Oldest first", group: "created" },
+                { value: "title:ASC", label: "Title a → z", group: "title" },
+            ],
+            useSearch: false,
+            showClearButton: false,
+            showSelectedCheck: true,
+            groupOptions: true,
+            menuClassName: "sort-dropdown-menu",
+        });
+        dropdown.setValue("newest", false);
+        dropdown.open();
+        const checks = [...document.querySelectorAll(".vdw-option-check")];
+        expect(checks).toHaveLength(3);
+        expect(checks[0].textContent).toBe("✓");
+        expect(document.querySelectorAll(".vdw-option-group-divider")).toHaveLength(1);
+        expect(document.querySelector(".vdw-dropdown-list").classList.contains("sort-dropdown-menu")).toBe(true);
+        dropdown.refreshLabels();
+        expect(dropdown.getValue()).toBe("newest");
+        dropdown.destroy();
+    });
+
     test("a dropdown that must not be used yet refuses a choice and closes", async () => {
         const { createVanillaDropdown } = await import("./vanilla_dropdown_builder.js");
         const container = document.createElement("div");

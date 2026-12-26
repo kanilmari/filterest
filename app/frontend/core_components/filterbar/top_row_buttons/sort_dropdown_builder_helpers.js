@@ -28,45 +28,69 @@ export function filterSortableColumns(columns, dataTypes) {
     return extra;
 }
 
+function columnSortOption(column, direction, dataTypes, labelOptions) {
+    const parts = typeof labelOptions.buildColumnSortLabel === "function"
+        ? labelOptions.buildColumnSortLabel(column, direction, dataTypes?.[column], labelOptions)
+        : {
+            name: labelOptions.columnLabels?.[column] || column,
+            directionExample: direction === "DESC" ? "Descending" : "Ascending",
+            label: `${labelOptions.columnLabels?.[column] || column} ${direction === "DESC" ? "Descending" : "Ascending"}`,
+        };
+    return {
+        value: `${column}:${direction}`,
+        label: parts.label,
+        labelName: parts.name,
+        labelDirection: parts.directionExample,
+        // Keep the historical key available for stored defaults and older tests,
+        // but the visible copy is generated so arrows never appear.
+        langKey: undefined,
+        legacyLangKey: `${column}_${direction.toLowerCase()}`,
+        group: column,
+    };
+}
+
 /**
  * Build the full sort dropdown options array from sortable columns.
  * Includes the default static options (relevance, newest, oldest, etc.)
  * plus ASC/DESC entries for each extra sortable column.
  *
  * @param {string[]} sortableColumns - Pre-filtered and sorted column names
- * @returns {Array<{value: string, label: string, langKey: string}>}
+ * @param {string[]} [availableColumns]
+ * @param {Object} [dataTypes]
+ * @param {{columnLabels?: Object<string, string>, language?: string, currentYear?: number}} [labelOptions]
+ * @returns {Array<{value: string, label: string, langKey?: string, group: string}>}
  */
-export function buildSortOptions(sortableColumns, availableColumns = []) {
+export function buildSortOptions(sortableColumns, availableColumns = [], dataTypes = {}, labelOptions = {}) {
     const availableColumnSet = new Set(availableColumns);
     const options = [
-        { value: "", label: "Search relevance", langKey: "search_relevance" },
+        { value: "", label: "Search relevance", langKey: "search_relevance", group: "relevance" },
         {
             value: `${IMAGE_FIRST_SORT_COLUMN}:${IMAGE_FIRST_SORT_DIRECTION}`,
             label: "Rows with images first",
             langKey: "sort_images_first",
+            group: "images",
         },
-        { value: NEWEST_SORT_VALUE, label: "Newest first", langKey: "sort_newest" },
-        { value: `${NEWEST_SORT_COLUMN}:ASC`, label: "Oldest first", langKey: "sort_oldest" },
+        { value: NEWEST_SORT_VALUE, label: "Newest first", langKey: "sort_newest", group: "created" },
+        { value: `${NEWEST_SORT_COLUMN}:ASC`, label: "Oldest first", langKey: "sort_oldest", group: "created" },
     ];
 
     if (availableColumnSet.has("updated")) {
+        const updatedMeta = dataTypes.updated || { data_type: "timestamp with time zone" };
         options.push(
-            { value: "updated:DESC", label: "Recently updated first", langKey: "sort_updated_newest" },
-            { value: "updated:ASC", label: "Least recently updated first", langKey: "sort_updated_oldest" }
+            {
+                ...columnSortOption("updated", "DESC", { updated: updatedMeta }, labelOptions),
+                group: "updated",
+            },
+            {
+                ...columnSortOption("updated", "ASC", { updated: updatedMeta }, labelOptions),
+                group: "updated",
+            },
         );
     }
 
     sortableColumns.forEach((col) => {
-        options.push({
-            value: `${col}:ASC`,
-            label: `${col} \u2191`,
-            langKey: `${col}_asc`,
-        });
-        options.push({
-            value: `${col}:DESC`,
-            label: `${col} \u2193`,
-            langKey: `${col}_desc`,
-        });
+        options.push(columnSortOption(col, "ASC", dataTypes, labelOptions));
+        options.push(columnSortOption(col, "DESC", dataTypes, labelOptions));
     });
 
     return options;

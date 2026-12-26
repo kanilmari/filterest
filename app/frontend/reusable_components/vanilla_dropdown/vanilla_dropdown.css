@@ -186,14 +186,19 @@
   border: 1px solid var(--border_color);
 }
 
-@media (width <= 360px) {
-  .vdw-option--with-trailing-action {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* Opt-in check slot used only when a caller asks to reserve the mark. */
+.vdw-option-check {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 1.1rem;
+  justify-content: center;
+  min-width: 1.1rem;
+}
 
-  .vdw-option--with-leading-icon.vdw-option--with-trailing-action {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
+.vdw-option-group-divider {
+  border: 0;
+  border-top: 1px solid var(--border_color);
+  margin: 0.2rem 0;
 }
 
 /* “Ei tuloksia” -viestille yksinkertainen tyyli */

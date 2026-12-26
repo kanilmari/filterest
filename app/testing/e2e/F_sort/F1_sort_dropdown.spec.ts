@@ -181,10 +181,10 @@ test.describe('FX — Sort Dropdown', () => {
     expect(menuBox!.x).toBeGreaterThanOrEqual(0);
     expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(viewport!.width);
 
-    const setDefaultButton = newestOption.locator('.sort-default-action');
-    await expect(setDefaultButton).toBeVisible();
-    await expect(setDefaultButton).toHaveText(/Set default|Aseta oletukseksi/);
-    await setDefaultButton.click();
+    const setDefaultStar = newestOption.locator('.sort-default-star');
+    await expect(setDefaultStar).toBeVisible();
+    await expect(setDefaultStar).toHaveAttribute('aria-label', /Set default|Aseta oletukseksi/);
+    await newestOption.locator('.sort-default-pill').click();
 
     const modal = page.locator('.modal_overlay:visible').last();
     await expect(modal).toBeVisible();
@@ -226,7 +226,7 @@ test.describe('FX — Sort Dropdown', () => {
         .locator('[data-testid="sort-dropdown-option-newest-desc"]:visible')
         .first();
       await newestOption.hover();
-      await newestOption.locator('.sort-default-action').click();
+      await newestOption.locator('.sort-default-star').click();
 
       const saveResponsePromise = page.waitForResponse((response) => (
         response.url().includes('/api/admin/dataset-sort-default')
@@ -237,10 +237,10 @@ test.describe('FX — Sort Dropdown', () => {
       expect(saveResponse.ok()).toBe(true);
 
       await expect(
-        page.locator('[data-testid="toast"]:visible').filter({ hasText: /newest|uusin/i }),
+        page.locator('[data-testid="toast"]:visible').filter({ hasText: /newest|uusimmat/i }),
       ).toBeVisible({ timeout: 5000 });
-      await expect(sortBtn).toHaveAttribute('data-lang-key', 'sort_newest', { timeout: 5000 });
-      await expect(page).toHaveURL(/sort_column=__newest.*sort_order=DESC|sort_order=DESC.*sort_column=__newest/);
+      await expect(page.locator('.vdw-dropdown-list:visible')).toBeVisible();
+      await expect(newestOption.locator('.family-star-icon--selected')).toBeVisible({ timeout: 5000 });
 
       const readResponse = await page.request.get(
         `/api/dataset-sort-default?dataset=${encodeURIComponent(datasetName)}`,

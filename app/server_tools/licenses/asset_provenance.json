@@ -227,6 +227,13 @@
     {
       "component": "Filterest original interface SVGs",
       "kind": "asset",
+      "path": "app/frontend/icons/general/family-star-icon.svg",
+      "sha256": "e312b25e376a7a368e4d072f333695ee74543fb175cd849842e578928af9fb2d",
+      "source_detail": "Owner-provided family_star.svg split into fill, outline and face paths; the empty M12,11.5Z dot was dropped and hardcoded fill was removed so CSS can style the parts independently."
+    },
+    {
+      "component": "Filterest original interface SVGs",
+      "kind": "asset",
       "path": "app/frontend/icons/general/filter-list-icon.svg",
       "sha256": "1d8cb800428950e289a562d96d91e862494fe4efc537975a03fea7c984bd8f23"
     },
