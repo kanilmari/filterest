@@ -3,7 +3,7 @@
  *
  * Full-screen dark overlay with fade transitions.
  * Bridges the overlay toggle logic and the z-index hierarchy (--z-overlay).
- * Exists to dim background content when modals or panels are open.
+ * Absorbs page gestures while a responsive drawer is open.
  */
 .mfo-overlay {
     position: fixed;
@@ -16,7 +16,35 @@
     transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 .mfo-overlay--visible {
+    pointer-events: auto;
     opacity: 1;
     visibility: visible;
     transition: opacity 0.2s ease;
 }
+
+/* A high local layer inside a result must stay below the backdrop. */
+#tabs_container:has(> .mfo-overlay--visible) .tab-content-body {
+    isolation: isolate;
+}
+
+/* Let the header escape the optional background's stacking context. Only
+   corner toggles and decorative site identity remain targets above the veil. */
+#tabs_container:has(> .mfo-overlay--visible) :is(.tab-content-area--has-dataset-background, .front-page) {
+    isolation: auto;
+}
+#tabs_container:has(> .mfo-overlay--visible) :is(.dataset-shared-topbar, .front-page-phone-topbar, .front-page > .front-page-top-row, .public_articles_host .row_article_page_topbar) {
+    z-index: calc(var(--z-overlay) + 1);
+    pointer-events: none;
+}
+#tabs_container:has(> .mfo-overlay--visible) :is(.dataset-shared-topbar, .front-page-phone-topbar, .front-page > .front-page-top-row, .public_articles_host .row_article_page_topbar) * {
+    pointer-events: none;
+}
+#tabs_container:has(> .mfo-overlay--visible) :is(.dataset-shared-topbar, .front-page-phone-topbar, .front-page > .front-page-top-row, .public_articles_host .row_article_page_topbar)
+:is(.filterbar-fixed-toggle--exposed, [data-navbar-menu-button="true"][aria-hidden="false"], .row_article_page_topbar__menu,
+    .front-page-site-icon, .front-page-site-name, .dataset-shared-topbar__site-identity,
+    .morphing-title__site-name, [data-site-identity="true"]) {
+    pointer-events: auto;
+}
+
+/* The article index draws its own page bar (.row_article_page_topbar) with the
+   menu and filter buttons; its menu button carries no data-navbar-menu-button. */

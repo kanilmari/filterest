@@ -2,7 +2,7 @@
  * E8_filterbar_nav_layering.spec.ts
  *
  * Verifies narrow filterbar opening does not get trapped under the navbar
- * overlay and that the navbar close state remains animated instead of snapping.
+ * overlay. Checks hit testing, Escape focus and the navbar slide-out transition.
  */
 
 import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
@@ -113,6 +113,69 @@ test.describe('E8 — Filterbar and Navbar Layering', () => {
       await expect(panel).toHaveClass(/filterbar-panel--hidden/);
       await expect(navbar).not.toHaveClass(/collapsed/);
     }
+  });
+
+  test.describe('Mouse and touch dismissal', () => {
+    test.use({ hasTouch: true });
+
+    test('outside presses close one drawer at a time and the next press reaches the result', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.metadata?.screenWidth !== 'desktop', 'This proof sets its own viewport.');
+      await prepareHiddenNarrowDrawers(page, 1099);
+      const host = datasetHost(page);
+      const panel = host.locator('.filterbar-panel');
+      const navbar = page.locator('#navbar');
+      const backdrop = page.locator('#mobileFilterOverlay');
+      // Keep a known, harmless result action in the gap between the drawers,
+      // independent of the installation's rows, translations and column widths.
+      await host.locator('.tab-content-body').first().evaluate(body => {
+        const result = document.createElement('button');
+        result.type = 'button';
+        result.dataset.testid = 'e8-result-action';
+        Object.assign(result.style, {
+          position: 'fixed', left: '480px', top: '380px', width: '80px', height: '60px', zIndex: '10',
+        });
+        result.dataset.events = '';
+        for (const type of ['pointerdown', 'mousedown', 'pointerup', 'click']) {
+          result.addEventListener(type, () => { result.dataset.events += type + ' '; });
+        }
+        body.append(result);
+      });
+      const result = host.getByTestId('e8-result-action');
+      await openNavbarThenFilterbar(page);
+      await expect(panel).not.toHaveClass(/filterbar-panel--hidden/);
+      await expect(backdrop).toHaveCSS('pointer-events', 'auto');
+      await page.mouse.click(520, 410);
+      await expect(panel).toHaveClass(/filterbar-panel--hidden/);
+      await expect(navbar).not.toHaveClass(/collapsed/);
+      await expect(result).toHaveAttribute('data-events', '');
+      await page.touchscreen.tap(520, 410);
+      // Check synchronously so an accidental tap guard cannot expire during polling.
+      expect(await page.evaluate(() => document.elementFromPoint(520, 410)?.getAttribute('data-testid')))
+        .toBe('e8-result-action');
+      expect(await result.getAttribute('data-events')).toBe('');
+      await page.touchscreen.tap(520, 410);
+      await expect(navbar).toHaveClass(/collapsed/);
+      await expect(result).toHaveAttribute('data-events', /pointerdown .*click /);
+    });
+  });
+
+  test('Escape follows reverse opening order and returns focus to each opener', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.metadata?.screenWidth !== 'desktop', 'This proof sets its own viewport.');
+    await prepareHiddenNarrowDrawers(page, 1099);
+    const host = datasetHost(page);
+    const toggle = host.getByTestId('filterbar-toggle');
+    const panel = host.locator('.filterbar-panel');
+    await toggle.click();
+    await menuButton(page).click();
+    await expect(page.locator('#navbar')).not.toHaveClass(/collapsed/);
+    await expect(panel).not.toHaveClass(/filterbar-panel--hidden/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#navbar')).toHaveClass(/collapsed/);
+    await expect(menuButton(page)).toBeFocused();
+    await expect(panel).not.toHaveClass(/filterbar-panel--hidden/);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveClass(/filterbar-panel--hidden/);
+    await expect(toggle).toBeFocused();
   });
 
   test('navbar is still sliding during its narrow close transition', async ({ page }, testInfo) => {

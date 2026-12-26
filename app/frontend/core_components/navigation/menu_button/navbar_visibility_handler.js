@@ -2,6 +2,7 @@
 // Initialises the navbar show/hide toggle and repositions the floating show-button on resize.
 // Bridges NAVBAR_WIDTH_THRESHOLD from ui_config with DOM event listeners and localStorage state.
 // Exists to isolate all navbar collapse/expand logic from the main navigation entry point.
+import { registerDrawer, updateOverlayState, isPlainPrimaryActivation } from "../../../reusable_components/dark_overlay/drawer_backdrop.js";
 import { NAVBAR_WIDTH_THRESHOLD } from "../../../ui_config.js";
 import { setupScrollPassthrough } from "../../../reusable_components/scroll_passthrough.js";
 
@@ -240,6 +241,7 @@ function applyNavbarVisibility(
     );
   }
 
+  updateOverlayState();
   updateShowMenuButtonPosition();
   window.dispatchEvent(
     new CustomEvent(NAVBAR_VISIBILITY_CHANGED_EVENT, {
@@ -252,12 +254,12 @@ function applyNavbarVisibility(
 // Kynnysarvo pikseleinä
 let navVisible = true; // Nykyisen leveyden näkyvyystila
 
-function isPlainPrimaryActivation(event) {
-  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
-}
-
 function recoverFocusFromClosedNavbar() {
   if (!document.activeElement?.closest('#navbar.collapsed')) return;
+  focusNavbarToggle();
+}
+
+function focusNavbarToggle() {
   const openers = document.querySelectorAll('button[aria-controls="navbar"][aria-expanded="false"][aria-hidden="false"]');
   const visible = Array.from(openers).find(button => !button.closest('[hidden], [inert], .hidden, [aria-hidden="true"]'));
   visible?.focus({ preventScroll: true });
@@ -357,6 +359,12 @@ export function initNavbar() {
     return;
   }
 
+  registerDrawer(navbar, {
+    isOpen: () => window.innerWidth <= NAVBAR_WIDTH_THRESHOLD && !navbar.classList.contains('collapsed'),
+    close: toggleNavbarVisibility,
+    focusToggle: focusNavbarToggle,
+  });
+
   // Haetaan tilat localStoragesta ja asetetaan alkutila
   const storedNavVisibleWide = localStorage.getItem('navVisibleWide');
   const storedNavVisibleNarrow = localStorage.getItem('navVisibleNarrow');
@@ -407,10 +415,15 @@ export function initNavbar() {
     }
   }, { capture: true });
 
-  // Piilota navigaatio, jos klikataan sen ulkopuolelle kapeassa näkymässä
+  // The backdrop owns physical outside presses on narrow screens. Keep the
+  // earlier outside-click policy for non-pointer activation (keyboard or
+  // assistive technology, click detail 0), which targets the underlying
+  // element directly instead of the backdrop.
   document.addEventListener('click', (event) => {
+    if (event.detail) return;
     // Native link gestures must leave both the current page and its menu alone.
     if (!isPlainPrimaryActivation(event)) return;
+    if (event.target === document.getElementById('mobileFilterOverlay')) return;
     const currentIsWide = window.innerWidth > NAVBAR_WIDTH_THRESHOLD;
     if (!currentIsWide && navVisible) {
       if (

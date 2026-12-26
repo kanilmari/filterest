@@ -3,7 +3,7 @@
 // Bridges viewport width, local storage state, and overlay helpers with filter bar rendering.
 // Exists to keep responsive filter bar open/close behavior consistent across dataset views.
 
-import OverlayFilter from "../../../reusable_components/dark_overlay/dark_overlay_handler.js";
+import { ensureFilterOverlay, updateOverlayState } from "../../../reusable_components/dark_overlay/drawer_backdrop.js";
 import { FILTERBAR_OVERLAY_BREAKPOINT_PX } from "../../../ui_config.js";
 import { updateShowMenuButtonPosition } from "../../navigation/menu_button/navbar_visibility_handler.js";
 import { getAllSpecs } from "../../state_stores/table_specs_reader.js";
@@ -59,85 +59,7 @@ export function isFilterBarElementVisible(filterBarElement) {
     return !filterBarElement.classList.contains("hidden");
 }
 
-/**
- * Näyttää jo luodun sijaintirivin, jos se on piilotettuna.
- */
-
-let filterOverlay = null;
-let overlayStateListenersAttached = false;
-
-export function ensureOverlayStateListenersAttached() {
-    if (overlayStateListenersAttached) return;
-    overlayStateListenersAttached = true;
-
-    // Debounced 150ms to avoid layout thrashing during continuous resize.
-    // IMPORTANT: The resize handler must only HIDE the overlay, never show it.
-    // Showing is handled explicitly by moveContentToSidebar() and other
-    // sidebar-management functions that call updateOverlayState() at the
-    // correct time.  If the resize handler also tries to show the overlay,
-    // a race condition occurs when crossing the filterbar breakpoint from
-    // wide → narrow: the sidebar is still visible for a brief moment and
-    // the overlay flashes dark before the filterbar handler hides it.
-    let _overlayResizeTimer = null;
-    window.addEventListener("resize", () => {
-        clearTimeout(_overlayResizeTimer);
-        _overlayResizeTimer = setTimeout(_hideOverlayOnResize, 150);
-    });
-
-    // Navbar visibility can change via clicks outside the navbar (see navbar.js).
-    // This keeps the overlay in sync without tightly coupling modules.
-    document.addEventListener("click", () => {
-        setTimeout(updateOverlayState, 0);
-    });
-
-    document.addEventListener("dataset-filterbar-visibility-changed", () => {
-        requestAnimationFrame(updateOverlayState);
-    });
-}
-
-/**
- * Resize-only overlay handler: hides overlay when screen is wide,
- * but NEVER shows it.  Prevents the flash-dark race condition when
- * crossing the filterbar breakpoint while a sidebar is still visible.
- */
-function _hideOverlayOnResize() {
-    if (!filterOverlay) return;
-    if (window.innerWidth >= FILTERBAR_BREAKPOINT_PX) {
-        filterOverlay.hideOverlay();
-    }
-    // On narrow screens we intentionally do nothing here.
-    // The overlay will be shown/hidden by explicit sidebar code paths
-    // (moveContentToSidebar, showSearchOnly, etc.) that call
-    // updateOverlayState() at the right time.
-}
-
-export function updateOverlayState() {
-    if (!filterOverlay) return;
-
-    const isNarrow = window.innerWidth < FILTERBAR_BREAKPOINT_PX;
-    if (!isNarrow) {
-        filterOverlay.hideOverlay();
-        return;
-    }
-
-    // On narrow screens, show overlay when panel is visible (darkens content behind it)
-    const anySidebarVisible = document.querySelector(
-        ".filterbar-panel:not(.filterbar-panel--hidden)"
-    );
-    if (anySidebarVisible) {
-        filterOverlay.showOverlay();
-    } else {
-        filterOverlay.hideOverlay();
-    }
-}
-
-export function ensureFilterOverlay() {
-    if (!filterOverlay) {
-        filterOverlay = new OverlayFilter();
-        ensureOverlayStateListenersAttached();
-    }
-    return filterOverlay;
-}
+export { ensureFilterOverlay, updateOverlayState };
 
 /* ===========================================================
  *  Näytä/piilota dataset-filter-panel
