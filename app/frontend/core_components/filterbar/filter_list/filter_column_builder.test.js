@@ -55,10 +55,15 @@ describe("filter column row builders", () => {
             "range",
             "query",
         ]);
-        expect(Array.from(modeButtons).map((button) => button.textContent)).toEqual([
+        expect(Array.from(modeButtons).map((button) => button.querySelector(".filter-display-mode-symbol")?.textContent)).toEqual([
             "=",
             "↔",
             "ƒx",
+        ]);
+        expect(Array.from(modeButtons).map((button) => button.querySelector(".filter-display-mode-label")?.textContent)).toEqual([
+            "Exact value",
+            "Range",
+            "Condition or expression",
         ]);
         expect(Array.from(modeButtons).map((button) => button.title)).toEqual([
             "Exact value",
@@ -87,6 +92,21 @@ describe("filter column row builders", () => {
         ]);
         expect(parts.displayModeControls.querySelector(".sort_button")).toBeNull();
         expect(parts.sortButton.classList.contains("sort_button")).toBe(true);
+        const rangeLabels = Array.from(parts.filterElement.querySelectorAll(".filter-range-label")).map((label) => label.dataset.langKey);
+        expect(rangeLabels).toEqual(["filter_range_from", "filter_range_to"]);
+        expect(parts.filterElement.querySelector("#users_id_from")?.getAttribute("type")).toBe("number");
+    });
+
+    test("date range filters keep native date inputs and localized from/to labels", () => {
+        const parts = buildFilterControlParts("users", "created", { data_type: "date" }, {
+            showVisibilityToggle: true,
+            includeFieldHeader: false,
+            includeFieldLabel: false,
+        });
+        expect(parts.filterElement.querySelector("#users_created_from")?.getAttribute("type")).toBe("date");
+        expect(parts.filterElement.querySelector("#users_created_to")?.getAttribute("type")).toBe("date");
+        expect(parts.filterElement.querySelector('label[for="users_created_from"]')?.dataset.langKey).toBe("filter_range_from");
+        expect(parts.filterElement.querySelector('label[for="users_created_to"]')?.dataset.langKey).toBe("filter_range_to");
     });
 
     test("buildFilterRowParts wraps shared controls in the standard legacy row shell", () => {

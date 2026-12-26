@@ -35,6 +35,16 @@ describe('filterbar layout CSS', () => {
         expect(css).toMatch(/\.filter-section-actions,[^{]+\{[^}]*display: flex/);
     });
 
+    test('places Clear on the Filter results heading row and keeps column dividers visible', () => {
+        const morphing = readSiblingCss('morphing_filterbar_content.css');
+        expect(extractRule(morphing, '.filterbar-disclosure-section.filterbar-filters-section')).toContain('display: grid');
+        expect(extractRule(morphing, '.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button')).toContain('grid-column: 2');
+        expect(extractRule(morphing, '.filterbar-panel-body .favefox-filterbar .filter-section')).toContain('border-bottom-color: var(--border_color, var(--fw-color-border))');
+        const favefox = readSiblingCss('filter_list/favefox_style_filters_container/favefox_style_filter_bar.css');
+        expect(extractRule(favefox, '.favefox-filterbar .filter-section')).toContain('border-bottom: 1px solid var(--border_color, var(--fw-color-border))');
+        expect(favefox).not.toContain('nth-child(even)');
+    });
+
     test('centres the shared sort label at every width and lets Reset wrap', () => {
         const css = readSiblingCss('filterbar.css');
         const sort = extractRule(css, '.sort-dropdown-wrapper');

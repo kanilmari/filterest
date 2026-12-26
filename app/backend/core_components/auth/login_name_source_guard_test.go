@@ -92,6 +92,7 @@ func collectLoginNameSourceGuardFindings(appRoot string) ([]string, error) {
 		"server_tools/versioning/schema_snapshots/db-9.13.22.sql": "356d9e1824b6bc39a8acbc3082b80d086f6ed560e49264ae0ec388b0ea9fcb86",
 		"server_tools/versioning/schema_snapshots/db-9.13.23.sql": "356d9e1824b6bc39a8acbc3082b80d086f6ed560e49264ae0ec388b0ea9fcb86",
 		"server_tools/versioning/schema_snapshots/db-9.13.24.sql": "356d9e1824b6bc39a8acbc3082b80d086f6ed560e49264ae0ec388b0ea9fcb86",
+		"server_tools/versioning/schema_snapshots/db-9.13.25.sql": "356d9e1824b6bc39a8acbc3082b80d086f6ed560e49264ae0ec388b0ea9fcb86",
 	}
 	// Each reviewed line may occur once. Added reads or logs, even in these
 	// files or alongside an existing use, need their own confidentiality review.

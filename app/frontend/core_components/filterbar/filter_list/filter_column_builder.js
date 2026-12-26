@@ -165,10 +165,18 @@ function createFilterDisplayModeControls(tableName, column, colType, filterEleme
         button.classList.add("filter-display-mode-button", "fw-btn");
         button.dataset.filterDisplayMode = mode;
         button.dataset.testid = `filter-display-mode-${safeColumnName}-${mode}`;
-        button.textContent = presentation.symbol;
-        button.title = getTranslationForKey(presentation.langKey, {
+        const symbol = document.createElement("span");
+        symbol.classList.add("filter-display-mode-symbol");
+        symbol.setAttribute("aria-hidden", "true");
+        symbol.textContent = presentation.symbol;
+        const modeLabel = document.createElement("span");
+        modeLabel.classList.add("filter-display-mode-label");
+        modeLabel.dataset.langKey = presentation.langKey;
+        modeLabel.textContent = getTranslationForKey(presentation.langKey, {
             fallback: presentation.fallback,
         });
+        button.append(symbol, modeLabel);
+        button.title = modeLabel.textContent;
         button.setAttribute("aria-label", button.title);
         button.dataset.titleLangKey = presentation.langKey;
         button.dataset.titleLangKeyFallback = presentation.fallback;

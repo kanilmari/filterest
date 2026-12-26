@@ -28,6 +28,7 @@ import { wireFilterbarRuntime } from "./filterbar_runtime_controller.js";
 import { buildFilterbarStyleSection } from "./filterbar_style_section_builder.js";
 import { buildMobileSiteIdentity } from "./mobile_site_identity_builder.js";
 import { getFilterableColumns } from "./filter_list/filter_column_builder_helpers.js";
+import { getTranslationForKey } from "../lang/translation_handler.js";
 export { createFilterBarContent, buildTextSearchFilterSection } from "./filterbar_content_builder.js";
 
 /**
@@ -101,7 +102,12 @@ export function create_filter_bar(
 
     const hideFilterBtn = document.createElement("button");
     hideFilterBtn.classList.add("hide_filter_bar_button", "fw-btn");
-    hideFilterBtn.title = "Piilota tai näytä suodatuspalkki";
+    const hideFilterLabel = getTranslationForKey("filterbar_hide_panel")
+        || "Hide filter bar";
+    hideFilterBtn.title = hideFilterLabel;
+    hideFilterBtn.setAttribute("aria-label", hideFilterLabel);
+    hideFilterBtn.dataset.ariaLabelLangKey = "filterbar_hide_panel";
+    hideFilterBtn.dataset.titleLangKey = "filterbar_hide_panel";
     hideFilterBtn.appendChild(
         createMaskIconSpan(
             "/frontend/icons/general/filterbar-hide-icon.svg",
