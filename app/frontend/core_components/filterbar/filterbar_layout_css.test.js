@@ -26,6 +26,27 @@ function extractRule(css, selector) {
 }
 
 describe('filterbar layout CSS', () => {
+    test('wraps column titles at word boundaries and keeps expanded actions visible', () => {
+        const css = readSiblingCss('filter_list/favefox_style_filters_container/favefox_style_filter_bar.css');
+        const title = extractRule(css, '.favefox-filterbar .filter-header h3');
+        expect(title).toContain('overflow-wrap: normal');
+        expect(title).toContain('word-break: normal');
+        expect(css).not.toMatch(/hyphens:\s*auto|filter-section-hover-actions/);
+        expect(css).toMatch(/\.filter-section-actions,[^{]+\{[^}]*display: flex/);
+    });
+
+    test('centres the shared sort label at every width and lets Reset wrap', () => {
+        const css = readSiblingCss('filterbar.css');
+        const sort = extractRule(css, '.sort-dropdown-wrapper');
+        expect(sort).toContain('align-items: center');
+        expect(sort).toContain('minmax(0, 1fr)');
+        expect(sort).toContain('flex: 1 1 16rem');
+        expect(css.match(/\.sort-dropdown-wrapper\s*\{/g)).toHaveLength(1);
+        expect(css).not.toContain('[data-lang-key="sort_by"]');
+        expect(extractRule(css, '.dataset-filter-primary-actions')).toContain('flex-wrap: wrap');
+        expect(extractRule(css, '.dataset-filter-primary-actions.dataset-filter-row-spread')).toContain('display: flex');
+    });
+
     test('keeps hidden Display settings and the field selector out of the panel layout', () => {
         expect(extractRule(readSiblingCss('filterbar_layout.css'), '.filterbar-style-section[hidden],\n.column-preset-row[hidden]')).toContain('display: none');
     });

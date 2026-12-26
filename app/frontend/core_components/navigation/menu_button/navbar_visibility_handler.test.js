@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // navbar_visibility_handler.test.js
-// Verifies navbar visibility events and floating menu-button positioning in jsdom.
+// Verifies navbar visibility, shared drawer gestures and keyboard focus in jsdom.
 // Bridges navbar show/hide interactions, shared topbar listeners, and content-rect-based offsets.
 // Exists to prevent regressions where menu-button state or placement drifts after layout changes.
 
@@ -47,6 +47,128 @@ describe("navbar_visibility_handler", () => {
         });
     });
 
+    async function mountDrawers() {
+        window.innerWidth = 1024;
+        const { initNavbar, toggleNavbarVisibility } = await loadModule();
+        const { wireOutsidePanelClose } = await import('../../filterbar/filterbar_outside_panel_close.js');
+        const { updateOverlayState } = await import('../../../reusable_components/dark_overlay/drawer_backdrop.js');
+        initNavbar();
+        const tabs = document.getElementById('tabs_container');
+        tabs.insertAdjacentHTML('beforeend', `
+            <button class="filterbar-fixed-toggle"></button>
+            <aside class="filterbar-panel filterbar-panel--hidden"><input></aside>
+            <button class="result"></button>`);
+        const panel = tabs.querySelector('aside');
+        const toggle = tabs.querySelector('.filterbar-fixed-toggle');
+        const hidden = 'filterbar-panel--hidden';
+        const controller = new AbortController();
+        wireOutsidePanelClose({
+            panel, fixedToggleButton: toggle, signal: controller.signal,
+            isHidden: () => panel.classList.contains(hidden), isNarrowScreen: () => window.innerWidth < 1100,
+            onClose: () => panel.classList.add(hidden),
+        });
+        toggle.onclick = () => {
+            panel.classList.toggle(hidden);
+            updateOverlayState();
+        };
+        const overlay = document.getElementById('mobileFilterOverlay');
+        const navbar = document.getElementById('navbar');
+        function state() {
+            return [!navbar.classList.contains('collapsed'), !panel.classList.contains(hidden),
+                overlay.classList.contains('mfo-overlay--visible')];
+        }
+        return { overlay, panel, toggle, state, controller, toggleNavbarVisibility, updateOverlayState };
+    }
+
+    test.each([true, false])('backdrop closes only the last opened drawer (menu first %s)', async menuFirst => {
+        const { overlay, toggle, state, controller, toggleNavbarVisibility, updateOverlayState } = await mountDrawers();
+        try {
+            if (menuFirst) toggleNavbarVisibility();
+            toggle.click();
+            if (!menuFirst) toggleNavbarVisibility();
+            updateOverlayState(); // Reconciliation must preserve open order.
+            expect(state()).toEqual([true, true, true]);
+            overlay.click();
+            expect(state()).toEqual([menuFirst, !menuFirst, true]);
+            overlay.click();
+            expect(state()).toEqual([false, false, false]);
+        } finally { controller.abort(); }
+    });
+
+    test('a docked filter bar stays open when Escape closes the overlay menu', async () => {
+        const { toggle, state, controller, toggleNavbarVisibility, updateOverlayState } = await mountDrawers();
+        try {
+            window.innerWidth = 1100;
+            toggle.click();
+            expect(state()).toEqual([false, true, false]);
+            toggleNavbarVisibility();
+            expect(state()).toEqual([true, true, true]);
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            expect(state()).toEqual([false, true, false]);
+            window.innerWidth = 1851;
+            toggleNavbarVisibility();
+            updateOverlayState();
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+            expect(state()).toEqual([true, true, false]);
+        } finally { controller.abort(); }
+    });
+
+    test('only a complete primary gesture dismisses and no press or click bubbles through', async () => {
+        const { overlay, toggle, state, controller } = await mountDrawers();
+        const leaked = vi.fn();
+        const result = document.querySelector('.result');
+        toggle.click();
+        const dispatch = (type, options = {}) => overlay.dispatchEvent(Object.assign(
+            new MouseEvent(type, { bubbles: true, detail: 1, ...options }),
+            { pointerId: 7, isPrimary: true, pointerType: 'mouse' }));
+        try {
+            for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
+                document.addEventListener(type, leaked, { signal: controller.signal });
+            }
+            dispatch('pointerup');
+            dispatch('click');
+            dispatch('pointerdown');
+            dispatch('pointercancel');
+            dispatch('click');
+            dispatch('pointerdown');
+            dispatch('pointerup');
+            dispatch('click', { ctrlKey: true });
+            expect(state()).toEqual([false, true, true]);
+            for (const type of ['pointerdown', 'touchstart', 'mousedown', 'pointerup', 'touchend', 'mouseup', 'click']) dispatch(type);
+            expect(state()).toEqual([false, false, false]);
+            expect(leaked).not.toHaveBeenCalled();
+            result.click();
+            expect(leaked).toHaveBeenCalledOnce();
+        } finally { controller.abort(); }
+    });
+
+    test('Escape respects controls and disappearing popups, then closes in order and restores focus', async () => {
+        const { panel, toggle, state, controller, toggleNavbarVisibility } = await mountDrawers();
+        const escape = (target = document.body) => target.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        try {
+            toggle.click();
+            toggleNavbarVisibility();
+            escape(panel.querySelector('input'));
+            panel.addEventListener('keydown', event => event.preventDefault(), { once: true });
+            escape(panel);
+            for (const markup of ['<div role="dialog"></div>', '<div class="filterbar-calendar"></div>',
+                '<div class="modal_overlay"></div>', '<div class="vdw-dropdown-list"></div>', '<div role="menu"></div>']) {
+                document.body.insertAdjacentHTML('beforeend', markup);
+                const popup = document.body.lastElementChild;
+                document.addEventListener('keydown', () => popup.remove(), { once: true });
+                escape();
+            }
+            expect(state()).toEqual([true, true, true]);
+            escape();
+            expect(state()).toEqual([false, true, true]);
+            expect(document.activeElement).toBe(document.getElementById('showMenuButton'));
+            escape();
+            expect(state()).toEqual([false, false, false]);
+            expect(document.activeElement).toBe(toggle);
+        } finally { controller.abort(); }
+    });
+
     test.each([390, 1280, 1800, 1850, 2000])('site identity never closes the menu; ordinary outside clicks retain the shared policy at %ipx', async width => {
         window.innerWidth = width;
         localStorage.setItem('navVisibleWide', 'true');
@@ -84,7 +206,9 @@ describe("navbar_visibility_handler", () => {
         prefixedTitle.click();
         expect(navbar.classList.contains('collapsed')).toBe(false);
         expect(localStorage.getItem(width > 1850 ? 'navVisibleWide' : 'navVisibleNarrow')).toBe('true');
-        content.click();
+        const backdrop = document.getElementById('mobileFilterOverlay');
+        expect(backdrop.classList.contains('mfo-overlay--visible')).toBe(width <= 1850);
+        backdrop.click();
         expect(navbar.classList.contains('collapsed')).toBe(width <= 1850);
         expect(localStorage.getItem(width > 1850 ? 'navVisibleWide' : 'navVisibleNarrow')).toBe(String(width > 1850));
     });
@@ -470,7 +594,7 @@ describe("navbar_visibility_handler", () => {
         const navbar = document.getElementById("navbar");
 
         initNavbar();
-        document.body.click();
+        document.getElementById("mobileFilterOverlay").click();
 
         expect(navbar.classList.contains("collapsed")).toBe(true);
         expect(navbar.classList.contains("navbar-collapse-complete")).toBe(false);

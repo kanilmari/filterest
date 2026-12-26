@@ -12,51 +12,52 @@
 */
 .vdw-dropdown {
   display: inline-block;
+  min-width: 0;
+  max-width: 100%;
   position: relative;
 }
 
-/* 
-    Tämä rivi sisältää input-kentän ja x-napin vierekkäin.
-    - 1fr = input venyy 
-    - auto = nappi pysyy pienenä 
-  */
+/* The optional clear button takes space only while visible. */
 .vdw-dropdown-input-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   gap: 0.5rem;
-  /* väli inputin ja napin välillä */
   align-items: center;
 }
 
-/* Syötekenttä (näkyvä tekstikenttä) */
-.vdw-dropdown-input {
+/* The read-only selection and chevron occupy separate tracks inside one trigger. */
+.vdw-input-wrapper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
   background-color: var(--bg_color);
   border: 1px solid var(--border_color);
+  border-radius: var(--border_radius_small);
+  cursor: pointer;
+}
+
+.vdw-input-wrapper > .vdw-dropdown-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
   color: var(--text_color);
   padding: 0.7rem;
-  cursor: pointer;
-  /* osoitin muuttuu, kun vie hiiren päälle */
-  width: 100%;
-  box-sizing: border-box;
-  border-radius: var(--border_radius_small);
-  padding-right: 2rem;
+  cursor: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Inputin ja nuolen kääre */
-.vdw-input-wrapper {
-  position: relative;
-  width: 100%;
-}
-
-/* Dropdownin nuoli */
 .vdw-dropdown-chevron {
-  position: absolute;
-  top: 50%;
-  right: 0.7rem;
   width: 0.85rem;
   height: 0.85rem;
-  transform: translateY(-50%);
-  pointer-events: none;
+  margin-inline-end: 0.7rem;
   color: var(--text_color);
   background-color: currentcolor;
 }
@@ -107,7 +108,7 @@
 }
 
 /* Dropdown, jota ei voi vielä käyttää */
-.vdw-dropdown-input:disabled {
+.vdw-input-wrapper:has(> .vdw-dropdown-input:disabled) {
   cursor: not-allowed;
   opacity: 0.6;
 }
