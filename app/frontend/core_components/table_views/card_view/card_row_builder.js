@@ -16,7 +16,7 @@ import { generateGoogleMapsEmbedSrcFromRow, addHeaderElement, addUsernameElement
 import { parseRoleString, createKeyValueElement, format_column_name, createTicketStatusBadge } from "./card_field_formatter.js";
 import { isTicketStatusField, resolveCardFieldDisplayValue } from "./card_field_formatter_helpers.js";
 import { expandForeignKeyDetailEntries } from "./relation_detail_helpers.js";
-import { isEmptyCardFieldValue, mountCardFieldGroup, selectCardFieldEntries } from "./card_field_presentation.js";
+import { cardLinkPolicy, isEmptyCardFieldValue, mountCardFieldGroup, selectCardFieldEntries } from "./card_field_presentation.js";
 import { makeColumnClass } from "../../filterbar/filter_list/column_visibility_handler.js";
 import { always_show_empty_fields_on_cards, show_more_button_on_cards } from "../../../ui_config.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
@@ -211,7 +211,7 @@ let usernameElement = null;
         headerElement = addHeaderElement(heading.text,
             heading.configured && meta.show_key_on_card === true ? format_column_name(column) : '', column, false,
             row_item, table_name, headingBlock, heading.editValue, meta, heading.sourceText,
-            { rowAddress: index === 0 ? rowAddress : null });
+            { rowAddress: index === 0 ? rowAddress : null, linkPolicy: cardLinkPolicy(card, viewKey) });
         if (viewKey !== 'card') headerElement.dataset.headingIcon = 'shown';
         if (column) headerElement.classList.add(makeColumnClass(table_name, column));
         else headerElement.querySelectorAll('[data-column]').forEach(element => element.removeAttribute('data-column'));
@@ -294,14 +294,14 @@ let usernameElement = null;
             if (!collectEmptyFields && !val_str.trim()) {
                 continue;
             }
-            mountCardFieldGroup(card, card_text_content, viewKey, (parent, showAll) => {
+            mountCardFieldGroup(card, card_text_content, viewKey, (parent, showAll, _style, _columns, linkPolicy) => {
                 if (!showAll && isEmptyCardFieldValue(val_str, isMultilingual)) return;
                 const wrap = document.createElement("div");
                 wrap.classList.add("card_pair", columnClass);
                 setFieldHideAttribute(wrap);
                 wrap.appendChild(markCardReadingPair(createKeyValueElement(
                     col_label, storedRawValue, column, hasLangKey,
-                    "card_value", val_str, data_types[column]
+                    "card_value", val_str, data_types[column], linkPolicy
                 ), readingLanguage));
                 parent.appendChild(wrap);
             }, always_show_empty_fields_on_cards);
@@ -368,6 +368,7 @@ for (const role of baseRoles) {
             }
     if (role === "keywords" && (collectEmptyFields || val_str.trim())) {
                 keywords_list.push({
+                    columnMeta: data_types[column],
                     column,
                     rawValue: val_str,
                     isMultilingual,
@@ -419,14 +420,14 @@ for (const role of baseRoles) {
                 continue;
             }
     if (val_str.trim() || collectEmptyFields) {
-                mountCardFieldGroup(card, card_text_content, viewKey, (parent, showAll) => {
+                mountCardFieldGroup(card, card_text_content, viewKey, (parent, showAll, _style, _columns, linkPolicy) => {
                     if (!showAll && isEmptyCardFieldValue(val_str, isMultilingual)) return;
                     const wrap = document.createElement("div");
                     wrap.classList.add("card_pair", columnClass);
                     setFieldHideAttribute(wrap);
                     wrap.appendChild(markCardReadingPair(createKeyValueElement(
                         col_label, storedRawValue, column, hasLangKey,
-                        "card_details", val_str, data_types[column]
+                        "card_details", val_str, data_types[column], linkPolicy
                     ), readingLanguage));
                     parent.appendChild(wrap);
                 }, always_show_empty_fields_on_cards);
@@ -513,7 +514,7 @@ for (const role of baseRoles) {
     }
     const deferResponsiveLayoutMs = getCardPostEntranceDelay(cardIndex);
     const cardDetailsLayout = getCardDetailsLayout(table_name);
-    mountCardFieldGroup(card, card_text_content, viewKey, (parent, showAll, effectiveStyle, detailColumns) => {
+    mountCardFieldGroup(card, card_text_content, viewKey, (parent, showAll, effectiveStyle, detailColumns, linkPolicy) => {
         const isModernCardStyle = effectiveStyle === CARD_STYLE_VARIANT_VALUES.MODERN;
         const cardInfoSectionContainer = isModernCardStyle
             ? document.createElement("div") : parent;
@@ -524,11 +525,11 @@ for (const role of baseRoles) {
         }
         addDescriptionSection(
             selectCardFieldEntries(description_entries, showAll, data_types),
-            row_item, table_name, cardInfoSectionContainer, { rowAddress }
+            row_item, table_name, cardInfoSectionContainer, { rowAddress, linkPolicy }
         );
         const disposeKeywords = addKeywordsSection(
             selectCardFieldEntries(keywords_list, showAll, data_types),
-            row_item, table_name, cardInfoSectionContainer, { deferResponsiveLayoutMs, rowAddress }
+            row_item, table_name, cardInfoSectionContainer, { deferResponsiveLayoutMs, rowAddress, linkPolicy }
         );
         let disposeDetails;
         try {
@@ -548,7 +549,7 @@ for (const role of baseRoles) {
                 cardInfoSectionContainer.appendChild(kvContainerDiv);
                 disposeDetails = renderCardDetailsSection(
                     kvContainerDiv, formattedDetailsEntries, data_types,
-                    cardDetailsLayout, effectiveStyle, { deferResponsiveLayoutMs, detailColumns }
+                    cardDetailsLayout, effectiveStyle, { deferResponsiveLayoutMs, detailColumns, linkPolicy }
                 );
             }
         } catch (err) {

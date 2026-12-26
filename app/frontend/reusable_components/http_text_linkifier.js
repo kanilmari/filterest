@@ -39,7 +39,14 @@ export function createExternalLink(safeHref) {
     return link;
 }
 
-export function appendTextWithHttpLinks(container, value) {
+// Only explicit booleans override the effective dataset/site value.
+export function cardLinksClickable(column, { viewKey, datasetValue } = {}) {
+    if (viewKey === 'article_view') return true;
+    return typeof column?.card_links_clickable === 'boolean'
+        ? column.card_links_clickable : datasetValue === true;
+}
+
+export function appendTextWithHttpLinks(container, value, clickable = true) {
     const text = String(value ?? "");
     let cursor = 0;
 
@@ -53,8 +60,8 @@ export function appendTextWithHttpLinks(container, value) {
         const { urlText, trailing } = splitTrailingPunctuation(originalCandidate);
         const safeHref = resolveSafeExternalHttpUrl(urlText);
         if (safeHref) {
-            const link = createExternalLink(safeHref);
-            link.classList.add("auto-http-link");
+            const link = clickable ? createExternalLink(safeHref) : document.createElement('span');
+            if (clickable) link.classList.add("auto-http-link");
             link.textContent = urlText;
             container.appendChild(link);
         } else {
@@ -71,7 +78,7 @@ export function appendTextWithHttpLinks(container, value) {
     }
 }
 
-export function linkifyHttpTextNodes(root) {
+export function linkifyHttpTextNodes(root, clickable = true) {
     if (!(root instanceof HTMLElement)) return;
 
     const textNodes = [];
@@ -91,7 +98,7 @@ export function linkifyHttpTextNodes(root) {
 
     for (const textNode of textNodes) {
         const fragment = document.createDocumentFragment();
-        appendTextWithHttpLinks(fragment, textNode.nodeValue || "");
+        appendTextWithHttpLinks(fragment, textNode.nodeValue || "", clickable);
         textNode.replaceWith(fragment);
     }
 }

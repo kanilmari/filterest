@@ -22,6 +22,7 @@ Dates are the local (Europe/Helsinki) date on which the version's release candid
 
 ## [Unreleased]
 
+- Result cards now show direct links as text by default. Clicking Sources or other details opens the same article as clicking the description. Administrators can enable links by site, dataset or column. Article links and related rows keep their destinations.
 - On touchscreens, drag the menu or filter bar button toward the center to open its bar. Drag the open bar back toward its edge to close it.
 - On narrow screens, clicking or tapping outside an open filter bar or menu closes it without activating anything underneath. When both are open, an outside click or Escape closes the most recently opened one first.
 - Filter column names now wrap at word boundaries. Expand a column to find its filter modes and sort button above the input. Always-open filters show these actions directly.

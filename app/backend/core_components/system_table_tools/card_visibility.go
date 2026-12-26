@@ -36,8 +36,10 @@ type CardVisibilityColumn struct {
 	CardDetailIconSVG             string `json:"card_detail_icon_svg"`
 	CardDetailIconKey             string `json:"card_detail_icon_key"`
 	CardDetailCapitalization      bool   `json:"card_detail_capitalization"`
-	ShowKeyOnCard                 bool   `json:"show_key_on_card"`
-	ShowKeyOnCardOverride         *bool  `json:"show_key_on_card_override"`
+	CardLinksClickable            *bool  `json:"card_links_clickable"`
+	cardLinksClickableProvided    bool
+	ShowKeyOnCard                 bool  `json:"show_key_on_card"`
+	ShowKeyOnCardOverride         *bool `json:"show_key_on_card_override"`
 	showKeyOnCardProvided         bool
 	showKeyOnCardOverrideProvided bool
 	ShowValueOnCard               bool `json:"show_value_on_card"`
@@ -263,7 +265,7 @@ func GetCardVisibilityHandler(w http.ResponseWriter, r *http.Request) {
 		       %s,
 		       %s,
 		       public.resolve_card_label_visibility(scd.show_key_on_card, scd.card_element) AS show_key_on_card,
-		       scd.show_key_on_card AS show_key_on_card_override,
+		       scd.show_key_on_card AS show_key_on_card_override, scd.card_links_clickable,
 		       COALESCE(scd.show_value_on_card, true)      AS show_value_on_card,
 		       COALESCE(scd.hide_everywhere, false)         AS hide_everywhere,
 		       COALESCE(scd.client_delivery_mode, 'include') AS client_delivery_mode,
@@ -300,7 +302,7 @@ func GetCardVisibilityHandler(w http.ResponseWriter, r *http.Request) {
 			&c.ColumnUID, &c.ColumnName, &c.CoNumber, &c.CardElement,
 			&c.CardDetailLabelMode, &c.CardDetailIconSVG, &c.CardDetailIconKey,
 			&c.CardDetailCapitalization,
-			&c.ShowKeyOnCard, &c.ShowKeyOnCardOverride, &c.ShowValueOnCard, &c.HideEverywhere,
+			&c.ShowKeyOnCard, &c.ShowKeyOnCardOverride, &c.CardLinksClickable, &c.ShowValueOnCard, &c.HideEverywhere,
 			&c.ClientDeliveryMode,
 			&c.HideOnSmallCard, &c.HideFalseNullOnSmlCrd, &c.HideFalseNullOnBigCrd,
 			&c.HideOnBgCrdIfNotOwn, &c.HideInFilterPanel,
@@ -571,6 +573,11 @@ func buildCardVisibilityUpdateQuery(includeIconKey, includeCapitalization bool) 
 	addSetClause("hide_false_null_on_big_crd")
 	addSetClause("hide_on_bg_crd_if_not_own")
 	addSetClause("hide_in_filter_panel")
+	setClauses = append(setClauses, fmt.Sprintf(
+		"card_links_clickable = CASE WHEN $%d THEN $%d::boolean ELSE card_links_clickable END",
+		placeholder, placeholder+1,
+	))
+	placeholder += 2
 
 	return fmt.Sprintf(`
 		UPDATE system_column_details
@@ -604,6 +611,7 @@ func buildCardVisibilityUpdateArgs(col CardVisibilityColumn, includeIconKey, inc
 		col.HideFalseNullOnBigCrd,
 		col.HideOnBgCrdIfNotOwn,
 		col.HideInFilterPanel,
+		col.cardLinksClickableProvided, col.CardLinksClickable,
 		col.ColumnUID,
 	)
 	return args

@@ -19,21 +19,36 @@ export function prepareCardLabelVisibilityRows(rows) {
     });
 }
 
+const CARD_LINKS_COPY = {
+    en: { label: 'Links in cards', inherit: 'Dataset setting', show: 'Clickable links', hide: 'Plain text' },
+    fi: { label: 'Korttien linkit', inherit: 'Tietoaineiston asetus', show: 'Avattavat linkit', hide: 'Pelkkä teksti' },
+    ch: { label: '卡片链接', inherit: '使用数据集设置', show: '可点击链接', hide: '纯文本' },
+    yue: { label: '卡片連結', inherit: '跟資料集設定', show: '可撳連結', hide: '純文字' },
+};
+
 export function buildCardLabelVisibilityColumn() {
-    const copy = COPY[getLanguageWithBrowserFallback()] || COPY.en;
+    return nullableChoice('show_key_on_card_override', 'card-label-visibility-select', COPY);
+}
+
+export function buildCardLinksColumn() {
+    return nullableChoice('card_links_clickable', 'card-links-clickable-select', CARD_LINKS_COPY);
+}
+
+function nullableChoice(key, testid, translations) {
+    const copy = translations[getLanguageWithBrowserFallback()] || translations.en;
     const choices = [
         { value: 'inherit', label: copy.inherit },
         { value: 'true', label: copy.show },
         { value: 'false', label: copy.hide },
     ];
     return {
-        key: 'show_key_on_card_override', label: copy.label, type: 'select',
+        key, label: copy.label, type: 'select',
         width: '12rem', minWidth: '12rem', maxWidth: '12rem',
         formatReadOnly: value => value == null ? copy.inherit : value === true ? copy.show : copy.hide,
         renderEditableCell({ value, column, updateValue, isDisabled }) {
             const select = document.createElement('select');
             select.className = 'vct-input-select';
-            select.dataset.testid = 'card-label-visibility-select';
+            select.dataset.testid = testid;
             select.setAttribute('aria-label', column.label);
             for (const choice of choices) {
                 const option = document.createElement('option');

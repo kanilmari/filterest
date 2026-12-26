@@ -36,3 +36,14 @@ test('an explicit rebuild language wins; a rebuild without it still uses browser
     document.body.append(english);
     expect(english._renderedLanguage).toBe('en'); expect(english.textContent).toContain('Article');
 });
+
+test.each([null, false, true])('direct detail links respect the column choice %s', async choice => {
+    const card = await createExperimentalFreeLayoutCard({
+        rowItem: { id: 8, site: 'https://example.test/' }, columns: ['site'], tableName: 'events',
+        dataTypes: { site: { card_element: 'details_link', show_value_on_card: true, card_links_clickable: choice } },
+        renderContext: { hasDeleteRight: false, tableHasImageRole: false },
+    });
+    document.body.append(card);
+    const field = card.querySelector('[data-layout-block-id="details_link:site"] .experimental-free-layout-card__value');
+    expect(field.tagName).toBe(choice ? 'A' : 'SPAN');
+});

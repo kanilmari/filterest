@@ -87,7 +87,7 @@ export async function resolveRowOpening(tableName, { rowId = null, viewKey = nul
 
 /**
  * Dispatch the exact row. Explicit links never write a tab preference.
- * `openBlocks` (a card's details: ["details"]) start open in an image-first
+ * Blocks requested through `openBlocks` start open in an image-first
  * opening only; the classic Article keeps the dataset's own defaults.
  */
 export async function openDefaultRowPresentation(rowItem, tableName, selectedCard = null, {

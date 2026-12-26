@@ -12,7 +12,7 @@ import { renderAllowedHtml, containsAllowedHtml, containsHeadingMarkup } from '.
 import { getLanguageWithBrowserFallback } from '../../state_stores/lang_preference_reader.js';
 import { readCachedUserPermissions, canEditServiceCatalogColumn } from '../../service_catalog/service_catalog_moderation.js';
 import { formatTimestampDisplayParts } from '../timestamp_display_formatter.js';
-import { linkifyHttpTextNodes } from '../../../reusable_components/http_text_linkifier.js';
+import { cardLinksClickable, linkifyHttpTextNodes } from '../../../reusable_components/http_text_linkifier.js';
 import {
     formatTemporalValueForInput,
     getTemporalValueKind,
@@ -38,15 +38,7 @@ import { applyRowArticleHeadingRules } from './row_article_heading_renderer.js';
 import { resolveHeadingLanguage } from './row_article_heading_match.js';
 import { extractLangValue } from '../../../reusable_components/lang_value_reader.js';
 
-/**
- * parseRoleString - tukee useita pilkulla erotettuja rooleja 
- * (esim. "image,header+lang-key" tai "header+lang_key").
- * Palauttaa:
- *   {
- *     baseRoles: [...],  // esim. ['image','header']
- *     hasLangKey: boolean
- *   }
- */
+// Split comma-separated roles and recognize both +lang-key and +lang_key.
 export function parseRoleString(roleStr) {
     if (!roleStr) return { baseRoles: [], hasLangKey: false };
 
@@ -78,7 +70,8 @@ export function createKeyValueElement(
     hasLangKey,
     cssClass = "big_card_generic_field",
     display_value = raw_value,
-    columnMeta = {}
+    columnMeta = {},
+    linkPolicy = {}
 ) {
     const wrapper = document.createElement("div");
     wrapper.classList.add("key_value_wrapper");
@@ -100,6 +93,10 @@ export function createKeyValueElement(
     /* ---------- VALUE ---------- */
     const valueDiv = document.createElement("div");
     valueDiv.classList.add(cssClass);
+    // Keep the preview policy across in-place edit, cancel and save.
+    if (!cssClass.startsWith('big_card_')) {
+        valueDiv.dataset.cardLinksClickable = String(cardLinksClickable(columnMeta, linkPolicy));
+    }
     valueDiv.setAttribute("data-column", column);
     // Tallennetaan raaka arvo muokkausta varten
     valueDiv.setAttribute("data-raw-value", String(raw_value ?? ''));
@@ -123,14 +120,15 @@ export function createKeyValueElement(
 // Both configured and inferred headings keep inline formatting through edit, cancel and save.
 export function appendCardFieldText(field, text) {
     if (field.dataset.httpLinkList === 'block' && appendHttpLinkList(field, text, 'block')) return;
+    const clickable = field.dataset.cardLinksClickable !== 'false';
     const inlineOnly = field.matches('.header_value, .big_card_header_value');
     if (inlineOnly ? containsHeadingMarkup(text) : containsAllowedHtml(text)) {
-        field.appendChild(renderAllowedHtml(text, { inlineOnly }));
+        field.appendChild(renderAllowedHtml(text, { inlineOnly, clickable }));
     } else {
         field.textContent = text;
         field.style.whiteSpace = 'pre-wrap';
     }
-    linkifyHttpTextNodes(field);
+    linkifyHttpTextNodes(field, clickable);
 }
 
 function restoreReadOnlyFieldContent(fieldElem, displayValue, fallbackText = '') {

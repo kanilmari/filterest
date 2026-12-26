@@ -329,6 +329,15 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 	if hasCardDetailLabelMode {
 		cardDetailLabelModeExpr = `COALESCE(scd.card_detail_label_mode, 'label') AS card_detail_label_mode`
 	}
+	// Maintenance readers may still serve a schema predating column overrides.
+	hasCardLinks, err := columnExistsInTable(db, "system_column_details", "card_links_clickable")
+	if err != nil {
+		return nil, fmt.Errorf("checking card link metadata: %w", err)
+	}
+	cardLinksExpr := "NULL::boolean AS card_links_clickable"
+	if hasCardLinks {
+		cardLinksExpr = "scd.card_links_clickable"
+	}
 	cardDetailCapitalizationExpr := `TRUE AS card_detail_capitalization`
 	if hasCardDetailCapitalization {
 		cardDetailCapitalizationExpr = `COALESCE(scd.card_detail_capitalization, true) AS card_detail_capitalization`
@@ -362,6 +371,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
             %s,
             %s,
             %s,
+            %s,
             %s
         FROM information_schema.columns c
         LEFT JOIN pg_catalog.pg_namespace type_schema
@@ -391,7 +401,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 		  AND COALESCE(scd.client_delivery_mode, 'include') = 'include'
 		  AND c.column_name NOT IN ('embedding_vector', 'search_vector_simple')
 		  AND `+dbutils.NotEmbeddingHelperColumn("c.column_name", "(SELECT named.table_uid FROM system_db_tables named WHERE named.table_name = $1)")+`
-    `, fkCTE, cardDetailIconExpr, cardDetailIconKeyExpr, cardDetailCapitalizationExpr, cardDetailLabelModeExpr, fkSource)
+    `, fkCTE, cardDetailIconExpr, cardDetailIconKeyExpr, cardDetailCapitalizationExpr, cardDetailLabelModeExpr, cardLinksExpr, fkSource)
 	rows, err := db.Query(query, tableName)
 	if err != nil {
 		fmt.Printf("\033[31merror: %s\033[0m\n", middlewares.AppLogSearchError(err, "getColumnDataTypesWithFK", tableName))
@@ -414,6 +424,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 		var cardDetailIconKey string
 		var cardDetailCapitalization bool
 		var cardDetailLabelMode string
+		var cardLinksClickable *bool
 
 		if err := rows.Scan(
 			&columnName,
@@ -436,7 +447,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 			&cardDetailIconSVG,
 			&cardDetailIconKey,
 			&cardDetailCapitalization,
-			&cardDetailLabelMode,
+			&cardDetailLabelMode, &cardLinksClickable,
 		); err != nil {
 			fmt.Printf("\033[31merror: %s\033[0m\n", middlewares.AppLogSearchError(err, "getColumnDataTypesWithFK", tableName))
 			return nil, fmt.Errorf("getColumnDataTypesWithFK: %v", err)
@@ -460,6 +471,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 			"card_detail_icon_svg":       cardDetailIconSVG,
 			"card_detail_icon_key":       cardDetailIconKey,
 			"card_detail_capitalization": cardDetailCapitalization,
+			"card_links_clickable":       cardLinksClickable,
 			"card_detail_label_mode":     normalizeCardDetailLabelMode(cardDetailLabelMode),
 		})
 		if foreignTableName.Valid && foreignColumnName.Valid {

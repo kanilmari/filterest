@@ -215,6 +215,7 @@ def test_current_allowlist_preserves_nullable_presentation_overrides(generator):
         ("DatasetTable", "default_view", True),
         ("RelatedTableResult", "kind_capabilities", True),
         ("RelatedTableResult", "dataset_appearance", True),
+        ("CardVisibilityColumn", "card_links_clickable", False),
         ("CardVisibilityColumn", "show_key_on_card_override", False),
         ("CardVisibilityResponse", "card_style_variant", False),
         ("CardVisibilityResponse", "card_detail_columns", False),
@@ -229,6 +230,8 @@ def test_current_allowlist_preserves_nullable_presentation_overrides(generator):
     assert {"DatasetCoverThemeValues", "DatasetCoverSharedValues", "DatasetCoverThemeConfig",
             "DatasetAppearanceResponse"} <= contracts.keys()
     shared = generator.build_output([contracts["DatasetCoverSharedValues"]])
+    assert "    card_links_clickable: boolean;" in shared
+    assert "    card_links_clickable: boolean | null;" in columns
     assert "    label_value_layout: string;" in shared
     response = output.split("export interface DatasetAppearanceResponse {", 1)[1].split("\n}", 1)[0]
     assert "    shared:" not in response

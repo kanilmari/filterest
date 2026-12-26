@@ -195,7 +195,7 @@ func (c *layoutMetadataConn) QueryContext(_ context.Context, query string, args 
 	}
 	return &layoutMetadataRows{values: []driver.Value{
 		"url", dataType, nil, nil, "details_link", true, true, false, false, false, false, false, false,
-		int64(1), int64(1), false, c.state.editable, "", "", true, "label",
+		int64(1), int64(1), false, c.state.editable, "", "", true, "label", false,
 	}}, nil
 }
 func (r *layoutMetadataRows) Columns() []string {
@@ -238,6 +238,9 @@ func TestColumnMetadataOmitsRetiredLayoutWithoutExposingHiddenFields(t *testing.
 	}
 	if _, exists := result["url"]["label_value_layout"]; exists || strings.Contains(query, "label_value_layout") {
 		t.Fatalf("retired layout in query or metadata: %s %s", query, encoded)
+	}
+	if result["url"]["card_links_clickable"] != false || !strings.Contains(query, "scd.card_links_clickable") {
+		t.Fatalf("explicit card link override lost: %s", encoded)
 	}
 	if result["url"]["show_key_on_card"] != true || result["url"]["show_value_on_card"] != true {
 		t.Fatalf("visibility lost: %s", encoded)

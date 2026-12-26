@@ -100,7 +100,7 @@
       "component": "Lucide Icons",
       "kind": "embedded-icon-source",
       "path": "app/frontend/reusable_components/key_value_container/kv_pair_builder.js",
-      "sha256": "e281423e00ebb4630dfb9c6feb4fc3058f391324ea294a9d5d4288f80618631d",
+      "sha256": "78d0a48070736363fe005fbc40d3866d4ff3b988f4081f807313aeb0f7e0bb63",
       "source_detail": "Embedded external-link geometry conservatively covered by the retained Lucide/Feather terms; no first-party authorship claim is made."
     },
     {

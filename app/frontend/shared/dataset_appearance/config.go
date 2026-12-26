@@ -43,6 +43,7 @@ type DatasetCoverSharedValues struct {
 	CardHeadingLayout             string  `json:"card_heading_layout,omitempty"`
 	CardStyleVariant              string  `json:"card_style_variant"`
 	CardShowHeadingIcon           bool    `json:"card_show_heading_icon"`
+	CardLinksClickable            bool    `json:"card_links_clickable"`
 	LabelValueLayout              string  `json:"label_value_layout"`
 	CardShowAllFields             bool    `json:"card_show_all_fields"`
 	ActiveTabFade                 float64 `json:"active_tab_fade"`

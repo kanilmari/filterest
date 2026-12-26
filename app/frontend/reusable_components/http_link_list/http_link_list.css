@@ -26,7 +26,7 @@ ul.http-link-list--compact, .http-link-list--compact > .http-link-list__item {
     overflow: clip;
     max-height: 2lh;
 }
-.http-link-list--compact a {
+.http-link-list--compact :is(a, span) {
     display: inline-block;
     max-width: 100%;
     vertical-align: top;

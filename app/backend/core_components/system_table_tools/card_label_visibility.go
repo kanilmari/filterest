@@ -24,6 +24,7 @@ func (column *CardVisibilityColumn) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	*column = CardVisibilityColumn(decoded)
+	_, column.cardLinksClickableProvided = fields["card_links_clickable"]
 	return decodeCardLabelVisibilityPresence(column, fields)
 }
 

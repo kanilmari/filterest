@@ -161,6 +161,7 @@ func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
 			{"", false, "disclosure-defaults"},
 			{"", false, "card-heading-layout"},
 			{"", false, "card-heading-icon"},
+			{"", false, "card-links-clickable"},
 			{"include_card_support=1", true, "row-presentation"},
 			{"view_key=card", true, "row-presentation"},
 			{"view_key=article_view", true, "row-presentation"},
@@ -376,11 +377,13 @@ func TestGalleryCacheAuthorizationAtResponseHandlers(t *testing.T) {
 							case "card-heading-layout":
 								modern, wantDefaults = true, 26
 							case "card-heading-icon":
+								modern, wantDefaults = true, 27
+							case "card-links-clickable":
 								modern, wantDefaults = true, len(appearance.Rules().DefaultsForPlace(appearance.SiteDefault))
 							}
 							heading, hasHeading := packet.Appearance.Defaults[store.HeadingLayoutPath]
 							icon, hasIcon := packet.Appearance.Defaults[store.HeadingIconPath]
-							if hasIcon != (support.appearance == "card-heading-icon") || hasIcon && icon != false {
+							if hasIcon != (support.appearance == "card-heading-icon" || support.appearance == "card-links-clickable") || hasIcon && icon != false {
 								t.Fatal("wrong icon negotiation", support.appearance, icon)
 							}
 							if hasHeading != (support.appearance == "card-heading-layout" || hasIcon) || hasHeading && heading != "full_width_single_line" {

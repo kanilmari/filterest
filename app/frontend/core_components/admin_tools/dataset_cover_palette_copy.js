@@ -8,6 +8,7 @@
 export const DATASET_COVER_PALETTE_COPY = Object.freeze({
     en: Object.freeze({
         cardHeading: 'Card heading', headingSingle: 'Full width, one line', headingMulti: 'Up to five lines', cardHeadingHint: 'Beside the image on wide cards, above it on narrow cards.',
+        cardLinksClickable: 'Make links clickable in result cards',
         cardHeadingIcon: 'Symbol before card title',
         cardHeadingIconHint: 'Off by default. Not available when Card heading is set to Up to five lines.',
         cardHeadingIconMultiNote: 'Card heading is set to Up to five lines, so no card shows the symbol. Your choice is kept and applies again with Full width, one line.',
@@ -59,6 +60,7 @@ export const DATASET_COVER_PALETTE_COPY = Object.freeze({
     }),
     fi: Object.freeze({
         cardHeading: 'Kortin otsikko', headingSingle: 'Koko leveys, yksi rivi', headingMulti: 'Enintään viisi riviä', cardHeadingHint: 'Leveällä kortilla kuvan vieressä, kapealla sen yllä.',
+        cardLinksClickable: 'Salli linkkien avaaminen tuloskorteissa',
         cardHeadingIcon: 'Symboli kortin otsikon edessä',
         cardHeadingIconHint: 'Oletuksena pois päältä. Ei käytettävissä, kun kortin otsikoksi on valittu Enintään viisi riviä.',
         cardHeadingIconMultiNote: 'Kortin otsikoksi on valittu Enintään viisi riviä, joten symbolia ei näytetä yhdessäkään kortissa. Valintasi säilyy ja on taas käytössä, kun valitset Koko leveys, yksi rivi.',
@@ -113,6 +115,7 @@ export const DATASET_COVER_PALETTE_COPY = Object.freeze({
     // translated and every other label falls back to the English dictionary.
     ch: Object.freeze({
         cardHeading: '卡片标题', headingSingle: '全宽单行', headingMulti: '最多五行', cardHeadingHint: '宽卡片在图片旁，窄卡片在图片上方。',
+        cardLinksClickable: '允许点击结果卡片中的链接',
         cardHeadingIcon: '卡片标题前的符号',
         cardHeadingIconHint: '默认关闭。卡片标题设为"最多五行"时不可用。',
         cardHeadingIconMultiNote: '卡片标题已设为"最多五行"，因此所有卡片都不显示该符号。您的选择会保留，改回"全宽单行"后重新生效。',
@@ -123,6 +126,7 @@ export const DATASET_COVER_PALETTE_COPY = Object.freeze({
     }),
     yue: Object.freeze({
         cardHeading: '卡片標題', headingSingle: '全寬單行', headingMulti: '最多五行', cardHeadingHint: '闊卡片喺圖片旁邊，窄卡片喺圖片上面。',
+        cardLinksClickable: '容許撳結果卡片入面嘅連結',
         cardHeadingIcon: '卡片標題前面嘅符號',
         cardHeadingIconHint: '預設關閉。卡片標題設為「最多五行」時唔可以用。',
         cardHeadingIconMultiNote: '卡片標題已經設為「最多五行」，所以所有卡片都唔會顯示符號。你嘅選擇會保留，轉返「全寬單行」就會再生效。',

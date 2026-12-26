@@ -49,7 +49,7 @@ function renderDatasetAppearance(surface, config) {
     // Keep the resolved source separate from attributes painted onto reused
     // card nodes, so releasing the scoped draft restores the saved projection.
     surface._datasetAppearanceAttributes = { cardShowAllFields: String(shared.card_show_all_fields),
-        cardShowHeadingIcon: String(shared.card_show_heading_icon), cardHeadingLayout: shared.card_heading_layout,
+        cardLinksClickable: String(shared.card_links_clickable === true), cardShowHeadingIcon: String(shared.card_show_heading_icon), cardHeadingLayout: shared.card_heading_layout,
         cardStyleVariant: shared.card_style_variant, cardDetailColumns: String(shared.card_detail_columns),
         cardImagePresentation: shared.card_image_presentation, labelValueLayout: shared.label_value_layout };
     projectAppearanceAttribute(surface, 'articleImageCaptionPosition', shared.article_image_caption_position);
@@ -274,7 +274,7 @@ export function createLegacyAppearanceOracle() {
         site = { config: normalize(config), version, preview };
         const shared = site.config.shared;
         setPublicAppearanceAttributes({ cardShowAllFields: String(shared.card_show_all_fields),
-            cardShowHeadingIcon: String(shared.card_show_heading_icon), cardHeadingLayout: shared.card_heading_layout,
+            cardLinksClickable: String(shared.card_links_clickable === true), cardShowHeadingIcon: String(shared.card_show_heading_icon), cardHeadingLayout: shared.card_heading_layout,
             cardStyleVariant: shared.card_style_variant, cardDetailColumns: String(shared.card_detail_columns),
             cardImagePresentation: shared.card_image_presentation, labelValueLayout: shared.label_value_layout });
         for (const name of surfaces.keys()) paint(name);

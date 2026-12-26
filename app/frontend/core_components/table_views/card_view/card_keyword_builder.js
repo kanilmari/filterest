@@ -43,7 +43,7 @@ function observeKeywordContainer(target, onResize) {
 function addKeywordsSection(keywords_list, row_item, table_name, container, userOptions = {}) {
     const CARD_MOUNT_EVENT = "easelect:card-mounted";
 
-    const { deferResponsiveLayoutMs = 0, rowAddress = null } = userOptions;
+    const { deferResponsiveLayoutMs = 0, rowAddress = null, linkPolicy = {} } = userOptions;
 
     if (keywords_list.length === 0) return;
 
@@ -84,7 +84,7 @@ function addKeywordsSection(keywords_list, row_item, table_name, container, user
                 shortened,
                 kwObj.column,
                 kwObj.hasLangKey,
-                "keyword_value"
+                "keyword_value", undefined, kwObj.columnMeta, linkPolicy
             );
             const v = contentElement.querySelector(
                 `[data-column="${kwObj.column}"]`
@@ -99,7 +99,7 @@ function addKeywordsSection(keywords_list, row_item, table_name, container, user
                 word,
                 kwObj.column,
                 kwObj.hasLangKey,
-                "keyword_value"
+                "keyword_value", undefined, kwObj.columnMeta, linkPolicy
             );
         }
         contentElement.classList.add(kwObj.columnClass);

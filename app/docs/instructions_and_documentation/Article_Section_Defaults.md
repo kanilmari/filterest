@@ -17,10 +17,8 @@ choice, not a missing value. The browser keeps it in session storage, never in a
 shared setting or a cross-tab broadcast. Refresh and remount preserve the choice;
 logout/account changes clear it. Unknown identity cannot read remembered choices.
 Search, shortcuts, assembly and programmatic reveals do not create preferences.
-An opening may hold a block open above this order without remembering it, as a
-click on a card's details does for Details
-([Card details](Frontend_Results_Cards_And_Articles.md#card-details)); the
-reader's own toggle ends the hold.
+Clicking a result card's details respects the same opening defaults as its
+description. See [Card details](Frontend_Results_Cards_And_Articles.md#card-details).
 
 Administrators edit the shared defaults through the existing appearance palette's
 **Block opening defaults** section. This tab edits optional dataset overrides;

@@ -194,9 +194,12 @@ func TestDatasetAppearancePostgresCardOverridesKeepResultsReadableAfterValidShar
 			if err != nil || !reflect.DeepEqual(after, stored) {
 				t.Fatal("shared save changed overrides or revision", after, err)
 			}
-			for _, contract := range []string{"disclosure-defaults", "card-heading-layout", "card-heading-icon"} {
+			for _, contract := range []string{"disclosure-defaults", "card-heading-layout", "card-heading-icon", "card-links-clickable"} {
 				expectedDefaults := maps.Clone(settings.Defaults)
-				if contract != "card-heading-icon" {
+				if contract != "card-links-clickable" {
+					delete(expectedDefaults, store.CardLinksPath)
+				}
+				if contract != "card-heading-icon" && contract != "card-links-clickable" {
 					delete(expectedDefaults, store.HeadingIconPath)
 				}
 				if contract == "disclosure-defaults" {
@@ -307,7 +310,7 @@ func TestCardHeadingOverrideSurvivesSiteChangesPostgres(t *testing.T) {
 		t.Helper()
 		w := httptest.NewRecorder()
 		r := frontPageSessionRequest(t, 42, "basic", "GET", "/api/get-results?dataset=wl143_content")
-		r.Header.Set(store.AppearanceHeader, "card-heading-icon")
+		r.Header.Set(store.AppearanceHeader, "card-links-clickable")
 		read.GetResults(w, r)
 		var result struct {
 			Appearance store.AppearanceResponse `json:"dataset_appearance"`
@@ -358,7 +361,7 @@ func TestCardHeadingOverrideSurvivesSiteChangesPostgres(t *testing.T) {
 		}
 		handler := input.handler
 		input.handler = func(w http.ResponseWriter, r *http.Request) {
-			r.Header.Set(store.AppearanceHeader, "card-heading-icon")
+			r.Header.Set(store.AppearanceHeader, "card-links-clickable")
 			handler(w, r)
 		}
 		commitAppearanceHTTP(t, db, input)

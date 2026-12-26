@@ -106,10 +106,10 @@ export function readInlineHeadingText(value) {
  * All source attributes are otherwise stripped and nested elements are sanitized.
  *
  * @param {string} htmlString - The HTML snippet to render, e.g. "<div>Hello</div>".
- * @param {{inlineOnly?: boolean}} [options] Flattens blocks in a record heading.
+ * @param {{inlineOnly?: boolean, clickable?: boolean}} [options] Flattens blocks in a record heading.
  * @returns {DocumentFragment} A fragment containing the cleaned elements.
  */
-export function renderAllowedHtml(htmlString, { inlineOnly = false } = {}) {
+export function renderAllowedHtml(htmlString, { inlineOnly = false, clickable = true } = {}) {
     const allowed = new Set(ALLOWED_HTML_TAGS);
 
     // An inert template also lets plain-text search labels read markup without
@@ -138,7 +138,8 @@ export function renderAllowedHtml(htmlString, { inlineOnly = false } = {}) {
             if (block || !allowed.has(tag) || (tag === 'a' && !safeHref)) {
                 cleanEl = document.createDocumentFragment();
             } else {
-                cleanEl = tag === 'a' ? createExternalLink(safeHref) : document.createElement(tag);
+                if (tag === 'a') cleanEl = clickable ? createExternalLink(safeHref) : document.createElement('span');
+                else cleanEl = document.createElement(tag);
             }
             node.childNodes.forEach(child => {
                 const cleanChild = sanitize(child);

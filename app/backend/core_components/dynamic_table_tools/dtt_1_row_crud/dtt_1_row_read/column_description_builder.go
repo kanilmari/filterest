@@ -29,6 +29,7 @@ func buildColumnDescription(overrides map[string]interface{}) map[string]interfa
 		"card_detail_icon_svg":       "",
 		"card_detail_icon_key":       "",
 		"card_detail_capitalization": true,
+		"card_links_clickable":       nil,
 		"card_detail_label_mode":     "label",
 	}
 

@@ -247,6 +247,7 @@ export interface DatasetCoverSharedValues {
     card_heading_layout?: string;
     card_style_variant: string;
     card_show_heading_icon: boolean;
+    card_links_clickable: boolean;
     label_value_layout: string;
     card_show_all_fields: boolean;
     active_tab_fade: number;
@@ -453,6 +454,7 @@ export interface CardVisibilityColumn {
     card_detail_icon_svg: string;
     card_detail_icon_key: string;
     card_detail_capitalization: boolean;
+    card_links_clickable: boolean | null;
     show_key_on_card: boolean;
     show_key_on_card_override: boolean | null;
     show_value_on_card: boolean;

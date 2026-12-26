@@ -280,12 +280,12 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
         parent.append(element);
         rows.push({ control, key, shared, field, element, indicator, action });
     }
-    function toggle(id, key, parent, shared = false) {
+    function toggle(id, key, parent, shared = false, copyKey = 'maskEnabled') {
         const element = document.createElement('label'), input = document.createElement('input'), text = document.createElement('span');
         element.className = 'dataset-cover-test-palette__toggle'; input.type = 'checkbox';
         input.dataset.testid = `dataset-cover-test-palette-${id}`;
         input.addEventListener('change', () => change(key, input.checked, shared)); element.append(input, text);
-        addRow({ element, setValue: value => { input.checked = value; }, setCopy: next => { text.textContent = next.maskEnabled; } }, key, parent, shared);
+        addRow({ element, setValue: value => { input.checked = value; }, setCopy: next => { text.textContent = next[copyKey]; } }, key, parent, shared);
         return input;
     }
     toggle('mask-enabled', 'oval_enabled', imageScopes.get('coverImage').fieldset);
@@ -304,6 +304,7 @@ function buildPaletteControl(hero, datasetName, siteState, options) {
                 : control.group === 'cardLayout' ? cardScope : toolboxByGroup.get(control.group).controls);
         addRow(range, control.key, parent, Boolean(control.shared)); return range;
     });
+    toggle('card-links-clickable', 'card_links_clickable', cardScope, true, 'cardLinksClickable');
     const headingIcon = buildCardHeadingIconControl(scopeName, value => change('card_show_heading_icon', value));
     const controls = [
         [buildCardStyleControl(copy, value => change('card_heading_layout', value), true), 'card_heading_layout', cardScope],

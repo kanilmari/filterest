@@ -33,7 +33,7 @@ test('markdown, bullets, weak delimiters and query-free short labels', () => {
 });
 test.each(['block', 'compact'])('renders safe %s links without interpreting author markup', mode => {
     const field = document.createElement('div');
-    expect(appendHttpLinkList(field, '[<img src=x onerror=alert(1)>](' + url + ')', mode)).toBe(true);
+    expect(appendHttpLinkList(field, '[<img src=x onerror=alert(1)>](' + url + ')', mode, true)).toBe(true);
     expect(field.querySelector('img')).toBeNull();
     const link = field.querySelector('ul > li > a');
     expect(link.textContent).toBe('<img src=x onerror=alert(1)>');

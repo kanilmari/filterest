@@ -179,7 +179,7 @@ describe.each(['standard', 'modern'])('site wrapping in %s style', style => {
                 const host = document.createElement('div');
                 host.className = 'card card_details_kv' + (style === 'modern' ? ' card--modern' : '');
                 document.body.append(host);
-                const metadata = { card_element: 'details_link', show_key_on_card: showLabel, card_detail_label_mode: 'label', label_value_layout: mode === 'inline' ? 'stacked' : 'inline' };
+                const metadata = { card_links_clickable: true, card_element: 'details_link', show_key_on_card: showLabel, card_detail_label_mode: 'label', label_value_layout: mode === 'inline' ? 'stacked' : 'inline' };
                 render(host, showLabel, metadata);
                 const pair = host.querySelector('.label-value-layout');
                 expect(pair.dataset.labelValueLayout).toBe(mode);

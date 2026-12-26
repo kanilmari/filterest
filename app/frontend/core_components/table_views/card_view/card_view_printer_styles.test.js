@@ -117,7 +117,7 @@ test('uses modern by default and changes only inherited card presentation throug
     expect(articleCard.querySelector('.card_modern_info_panel')).not.toBeNull();
     expect(renderModernCardDetails).toHaveBeenCalledTimes(initialModernCalls + 2);
     await setSiteCardStyle('modern', 4);
-    expect(renderModernCardDetails.mock.calls.at(-1)[3]).toEqual({ columns: 4 });
+    expect(renderModernCardDetails.mock.calls.at(-1)[3]).toEqual({ columns: 4, linkPolicy: { viewKey: 'article_view', datasetValue: false } });
     expect(cards.querySelector('.card')).toBe(card);
     expect(card.querySelector('.card_checkbox')).toBe(checkbox);
     expect(card.querySelector('.card_image_content')).toBe(media);

@@ -83,7 +83,7 @@ describe("card_detail_tile_builder", () => {
             label: "Website",
             rawValue: "https://example.test",
             isLink: true,
-        }]);
+        }], { website_url: { card_links_clickable: true } });
 
         const link = container.querySelector(".card_detail_tile_value_link");
         expect(container.querySelector(
@@ -204,7 +204,7 @@ describe("card_detail_tile_builder", () => {
             ];
             const before = JSON.stringify(entries);
             renderModernCardDetails(container, entries, {
-                website: { label_value_layout: layout, card_detail_label_mode: "both" },
+                website: { card_links_clickable: true, label_value_layout: layout, card_detail_label_mode: "both" },
             });
             const pairs = container.querySelectorAll(".card_detail_tile_text");
             expect(pairs[0].dataset.labelValueLayout).toBe("stacked");
@@ -305,7 +305,7 @@ describe("card_detail_tile_builder", () => {
                     rawValue: "javascript:alert(1)", isLink: true,
                 },
             ], {
-                homepage: { card_element: "details_link", data_type: "character varying(200)" },
+                homepage: { card_links_clickable: true, card_element: "details_link", data_type: "character varying(200)" },
                 note: { card_element: "", data_type: "text" },
             });
 
