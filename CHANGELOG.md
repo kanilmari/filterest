@@ -23,6 +23,9 @@ Dates are the local (Europe/Helsinki) date on which the version's release candid
 ## [Unreleased]
 
 - On narrow screens, clicking or tapping outside an open filter bar or menu closes it without activating anything underneath. When both are open, an outside click or Escape closes the most recently opened one first.
+- Filter column names now wrap at word boundaries. Expand a column to find its filter modes and sort button above the input. Always-open filters show these actions directly.
+- Sort labels stay centred beside their dropdowns. On narrow panels, Reset search can move below the dropdown, and long selections end in an ellipsis before the arrow.
+
 - Add row now accepts an unchecked required checkbox as false. On datasets with a recognized draft import guard, an empty optional import ID is omitted. Entered IDs stay unchanged, and imported rows must still be saved as drafts before publication.
 - Display settings now appears only for administrators by default on new and existing sites. Administrators can show it to everyone. Theme and language remain in the main menu (#1038).
 - Result cards hide the symbol before the title by default. Administrators can enable it for the site or an individual dataset under Card layout. Selecting **Up to five lines** hides the symbol on every card, even for short titles. The checkbox is disabled and keeps its saved value.

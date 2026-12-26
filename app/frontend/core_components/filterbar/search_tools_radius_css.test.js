@@ -44,7 +44,7 @@ describe('search tools shared soft radius', () => {
 
     test.each([
         ['box', '.dataset-filter-section'],
-        ['sort select', '.dataset-filter-section .sort-dropdown-wrapper .vdw-dropdown-input'],
+        ['sort select', '.dataset-filter-section .sort-dropdown-wrapper .vdw-input-wrapper'],
         ['Filter results', '.dataset-filter-section .filterbar-filters-toggle-button'],
         ['Reset search', '.dataset-filter-section .reset-search-button'],
         ['category heading', '.dataset-filter-section .row-group-facet-heading'],
@@ -79,7 +79,7 @@ describe('search tools shared soft radius', () => {
         ['popup mode tag', facets, '.msd-dropdown-list--rich .row-group-facet-mode__tag', '999px'],
         ['facet action', facets, '.row-group-facet-action', '6px'],
         ['heading outside the box', facets, '.row-group-facet-heading', '18px'],
-        ['sort outside the box', dropdown, '.vdw-dropdown-input', 'var(--border_radius_small)'],
+        ['sort outside the box', dropdown, '.vdw-input-wrapper', 'var(--border_radius_small)'],
         ['button outside the box', framework, '.fw-btn', 'var(--primary-button-radius, var(--border_radius))'],
     ])('preserves the %s radius', (_label, css, selector, radius) => {
         expect(radii(css, selector)).toEqual([`border-radius: ${radius};`]);

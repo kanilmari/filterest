@@ -13,7 +13,7 @@ const baseline = {
     'front_page.css': 'df5fc9abbd72abda304e6da657f86885046e91d1790bf49766fb444db4f4fc47',
     'top_nav_home_button.css': 'e07ba5d39833e1ab7bb586f9b6b5ae152c5416cee0c0674a24ae009bff26d2a1',
     '../filterbar/shared_topbar.css': '4b5a5b25fe96baab109abd1119935a992516e5b7d027ec0ffd9a076bd1231700',
-    '../filterbar/morphing_filterbar_content.css': '22f61686967ca56a017ed9d3cf7ea552828e3e33ec6af8770965f98caa9a0b1c',
+    '../filterbar/morphing_filterbar_content.css': 'f39cc409c14d6c2073c7833b935ecfac08e70f81878f1ae959cdf169cb962f1f',
 };
 const sheets = Object.fromEntries(Object.keys(baseline).map(file =>
     [file, postcss.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))]));
@@ -66,6 +66,7 @@ function rulesAtWidth(file, selector, width) {
 // #189 B re-pins only the desktop row's shared strip surface and the background's reach beneath a docked frosted menu.
 // #176 re-pins only the top bar's every-page article buttons: hidden outside the bar, a column after the tabs inside it.
 // G16 narrows the always-icon-only rules to Home in the toolbar's end slot.
+// PR #16 review removes the unused always-open header-actions rule and its empty grid column.
 test.each(Object.keys(baseline))('%s keeps every rule outside the phone breakpoint byte-identical to its approved baseline', file => {
     const root = sheets[file].clone();
     root.walkAtRules('media', media => { if (media.params === '(width <= 700px)') media.remove(); });

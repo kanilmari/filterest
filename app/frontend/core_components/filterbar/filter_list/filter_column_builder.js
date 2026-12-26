@@ -58,15 +58,17 @@ function createColumnVisibilityToggle(tableName, column, safeTableName, safeColu
  *
  * @param {string} tableName
  * @param {string} column
+ * @param {boolean} fadeUntilHover Legacy field headers only.
  * @returns {HTMLButtonElement}
  */
-function createSortButton(tableName, column) {
+function createSortButton(tableName, column, fadeUntilHover) {
     const sortButton = document.createElement("button");
+    sortButton.type = "button";
     sortButton.classList.add("sort_button", "fw-btn");
     sortButton.setAttribute("data-sort-state", "none");
     sortButton.textContent = "\u21C5";
 
-    if (!always_show_column_sort_buttons) {
+    if (fadeUntilHover) {
         sortButton.classList.add("sort_button_fade_until_hover");
     }
 
@@ -248,7 +250,7 @@ function buildFilterControlParts(
         )
         : null;
 
-    const sortButton = createSortButton(tableName, column);
+    const sortButton = createSortButton(tableName, column, includeFieldHeader && !always_show_column_sort_buttons);
     const filterElement = createFilterElement(tableName, column, colType);
     const displayModeControls = createFilterDisplayModeControls(
         tableName,

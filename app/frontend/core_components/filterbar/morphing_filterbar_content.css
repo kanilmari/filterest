@@ -280,7 +280,7 @@
 /* K465: one soft radius for the search-tools box and its controls; the search
    field above it uses the same token (text_search.css). Shared controls
    elsewhere keep their own radii. */
-.dataset-filter-section .sort-dropdown-wrapper .vdw-dropdown-input,
+.dataset-filter-section .sort-dropdown-wrapper .vdw-input-wrapper,
 .dataset-filter-section .filterbar-filters-toggle-button,
 .dataset-filter-section .reset-search-button,
 .dataset-filter-section .row-group-facet-heading {
@@ -426,11 +426,11 @@
 .filterbar-panel-body .favefox-filterbar--inline-open .filter-section--inline-open {
   overflow: visible;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-        margin-inline: 4px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: 4px;
   grid-template-areas:
-    "header actions"
-    "content content";
+    "header"
+    "content";
   align-items: start;
   gap: 20px var(--fw-space-3);
   padding: 20px var(--filterbar-panel-inline-space, 24px);
@@ -475,14 +475,6 @@
 .filterbar-panel-body .filterbar-text-search-row .dataset-search-submit-icon {
   width: 16px;
   height: 16px;
-}
-
-.filterbar-panel-body .favefox-filterbar--inline-open .filter-section-header-actions {
-  display: flex;
-  align-items: center;
-  align-self: center;
-  justify-content: flex-end;
-  min-width: 30px;
 }
 
 /* ============================================
