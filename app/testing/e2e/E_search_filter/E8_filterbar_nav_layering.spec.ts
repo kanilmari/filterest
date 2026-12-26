@@ -6,7 +6,7 @@
  */
 
 import { PUBLIC_SERVICE_CATALOG } from '../helpers/public-bootstrap-fixture';
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { closeActiveFilterbarIfOpen, waitForActiveFilterbarLayout } from '../helpers/filterbar';
 
@@ -117,6 +117,48 @@ test.describe('E8 — Filterbar and Navbar Layering', () => {
 
   test.describe('Mouse and touch dismissal', () => {
     test.use({ hasTouch: true });
+
+    test('touch drags open both bars from their corners and close each independently', async ({ page, browserName }, testInfo) => {
+      test.skip(browserName !== 'chromium' || testInfo.project.metadata?.screenWidth !== 'desktop',
+        'Native touch movement uses Chromium input at a fixed viewport.');
+      await prepareHiddenNarrowDrawers(page, 1024);
+      const touch = await page.context().newCDPSession(page);
+      const host = datasetHost(page);
+      const navbar = page.locator('#navbar');
+      const panel = host.locator('.filterbar-panel');
+      async function swipe(start: Locator, drawer: Locator, dx: number) {
+        await start.click({ trial: true });
+        const box = (await start.boundingBox())!;
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (const fraction of [0.3, 0.6, 1]) {
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + dx * fraction, y }] });
+        }
+        await expect(drawer).toHaveClass(/drawer-swiping/);
+        await expect(drawer).toHaveCSS('transition-property', 'none');
+        const preview = (await drawer.boundingBox())!;
+        expect(preview.x).toBeLessThan(1024);
+        expect(preview.x + preview.width).toBeGreaterThan(0);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        await expect(drawer).not.toHaveClass(/drawer-swiping/);
+      }
+      try {
+        await swipe(menuButton(page), navbar, 100);
+        await expect(navbar).not.toHaveClass(/collapsed/);
+        await swipe(host.getByTestId('filterbar-toggle'), panel, -100);
+        await expect(panel).not.toHaveClass(/filterbar-panel--hidden/);
+        await swipe(navbar.locator('.top-button-bar'), navbar, -100);
+        await expect(navbar).toHaveClass(/collapsed/);
+        await expect(page.locator('#mobileFilterOverlay')).toBeVisible();
+        await expect(panel).not.toHaveClass(/filterbar-panel--hidden/);
+        await swipe(panel.locator('.filterbar-clock-bar'), panel, 100);
+        await expect(panel).toHaveClass(/filterbar-panel--hidden/);
+        await expect(page.locator('#mobileFilterOverlay')).toBeHidden();
+      } finally {
+        await touch.detach();
+      }
+    });
 
     test('outside presses close one drawer at a time and the next press reaches the result', async ({ page }, testInfo) => {
       test.skip(testInfo.project.metadata?.screenWidth !== 'desktop', 'This proof sets its own viewport.');

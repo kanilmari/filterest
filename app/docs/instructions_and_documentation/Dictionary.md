@@ -105,6 +105,7 @@ shown beside the dataset content or opened over it on narrow screens. Its
 controls row stays put while the other sections scroll in their own region
 below it, and its right edge is a 2 px inset shadow that nothing inside it may
 cover ([Frontend Coding Conventions §7.2](Frontend_Coding_Conventions.md#72-the-menu-bars-structure-and-right-edge)).
+On touchscreens, drag the menu button right to open the menu bar and drag the open bar left to close it.
 
 ### Dataset content area
 The primary working area inside `.tab_parts_container` containing the active
@@ -115,6 +116,7 @@ controls share its viewport space according to the current responsive layout.
 The right-hand filter surface (`.filterbar-panel`). In code, `filterbar` is the
 compact identifier; in English product prose, use **filter bar**. The shared
 search panel can appear inside it, in the hero, or above the dataset content.
+On touchscreens, drag the filter bar button left to open the bar and drag the open bar right to close it.
 
 ### Display settings
 The filter bar section (`style`, Finnish *Näyttöasetukset*) for appearance,
