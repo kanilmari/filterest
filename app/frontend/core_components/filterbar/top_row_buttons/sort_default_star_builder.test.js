@@ -21,11 +21,11 @@ describe("sort_default_star_builder", () => {
     test("marks the current default and keeps the selected star class", () => {
         const cluster = createSortDefaultStarControl({ isDefault: true, interactive: true });
         expect(cluster.querySelector(".family-star-icon--selected")).not.toBeNull();
-        expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Unset default");
-        expect(cluster.querySelector(".sort-default-star")?.getAttribute("aria-label")).toBe("Unset default");
+        expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Unset my default");
+        expect(cluster.querySelector(".sort-default-star")?.getAttribute("aria-label")).toBe("Unset my default");
         markSortDefaultStarControl(cluster, false);
         expect(cluster.querySelector(".family-star-icon--selected")).toBeNull();
-        expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Set default");
+        expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Set as my default");
     });
 
     test("keeps Set default as a visual tooltip on the star itself", async () => {
@@ -39,7 +39,7 @@ describe("sort_default_star_builder", () => {
         star.click();
         await vi.waitFor(() => expect(onActivate).toHaveBeenCalledTimes(1));
         markSortDefaultStarControl(cluster, true);
-        expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Unset default");
+        expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Unset my default");
         star.click();
         await vi.waitFor(() => expect(onActivate).toHaveBeenCalledTimes(2));
     });

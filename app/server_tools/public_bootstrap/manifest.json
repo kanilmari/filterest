@@ -453,8 +453,8 @@
     "public.system_functions": 50,
     "public.system_group_table_func_rights": 24,
     "public.system_lang_key_sources": 59,
-    "public.system_lang_key_translations": 1653,
-    "public.system_lang_keys": 1648,
+    "public.system_lang_key_translations": 1678,
+    "public.system_lang_keys": 1653,
     "public.system_languages": 6,
     "public.system_permission_actions": 7,
     "public.system_permission_categories": 4,
@@ -473,7 +473,7 @@
       "sha256": "7336729945cf39a3bf85af436c450f45f228bf6792e1a38cdc2d73d80adc4c03"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "2dbb8bc47b96ecb7041bca07e2aff7a9471e938c7443c402c2118269db9dec1f"
+      "sha256": "fce4495bd721ae92a63cbf616003627ee263fefff7bdb243427bbb20ca579a7a"
     }
   },
   "source_files": {
@@ -1384,7 +1384,7 @@
       "sha256": "937ea303e76f1d165b4431aa00d65a174119e8f4d7a863d0e24addea55578e99"
     },
     "filterest/app/server_tools/migrations/20261227000101_seed_sort_default_unset_language_keys.sql": {
-      "sha256": "e1e3c2812e5affb48944a33010d5c781e396f657cc5deac50970452aeab96434"
+      "sha256": "cc9b38cb48b9ce5fb60d450b549f1db8992ea05516023638845afdff93bf4c80"
     },
     "filterest/app/server_tools/migrations/20261227000109_record_database_release_sort_default_unset.sql": {
       "sha256": "f6b15dea68a820ceec14e80e80dc8d92759b8b81ea7a37e3949f369bb7db2b64"

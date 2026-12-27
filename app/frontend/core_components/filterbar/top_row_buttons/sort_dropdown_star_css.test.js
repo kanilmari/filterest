@@ -39,7 +39,9 @@ describe("selected default-sort star theme colours", () => {
 
     test("Set default is a star-only speech bubble and the active row uses the accent tint", () => {
         expect(sortCss).toMatch(/\.sort-default-pill \{[\s\S]*pointer-events: none;/);
-        expect(sortCss).toMatch(/\.sort-default-star:hover \.sort-default-pill,\s*\.sort-default-star:focus-visible \.sort-default-pill \{\s*opacity: 1;/);
+        expect(sortCss).toMatch(/\.sort-default-star:hover \.sort-default-pill,\s*\.sort-default-star:focus-visible \.sort-default-pill,/);
+        expect(sortCss).toMatch(/\.sort-default-globe:hover \.sort-default-pill,\s*\.sort-default-globe:focus-visible \.sort-default-pill \{\s*opacity: 1;/);
+        expect(sortCss).toContain("--sort-default-globe-selected-fill");
         expect(sortCss).not.toMatch(/\.vdw-option:hover \.sort-default-pill/);
         expect(sortCss).toContain("--sort-dropdown-star-size: calc(1.25rem + 2px);");
         expect(sortCss).toContain("--sort-dropdown-active-row-bg: color-mix(in srgb, var(--color-brand) 22%, transparent);");

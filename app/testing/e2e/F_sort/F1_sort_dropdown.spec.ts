@@ -226,13 +226,12 @@ test.describe('FX — Sort Dropdown', () => {
         .locator('[data-testid="sort-dropdown-option-newest-desc"]:visible')
         .first();
       await newestOption.hover();
-      await newestOption.locator('.sort-default-star').click();
-
       const saveResponsePromise = page.waitForResponse((response) => (
-        response.url().includes('/api/admin/dataset-sort-default')
+        response.url().includes('/api/dataset-sort-default/personal')
+          && !response.url().includes('/delete')
           && response.request().method() === 'POST'
       ));
-      await page.locator('[data-lang-key="sort_default_for_me"]:visible').click();
+      await newestOption.locator('.sort-default-star').click();
       const saveResponse = await saveResponsePromise;
       expect(saveResponse.ok()).toBe(true);
 

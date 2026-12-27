@@ -10,6 +10,7 @@
 .vdw-dropdown-list.sort-dropdown-menu {
     --sort-dropdown-row-min-height: 2.25rem;
     --sort-dropdown-star-size: calc(1.25rem + 2px);
+    --sort-dropdown-globe-size: calc(1.25rem + 2px);
     --sort-dropdown-check-size: 1.1rem;
     --sort-dropdown-active-row-bg: color-mix(in srgb, var(--color-brand) 22%, transparent);
     --sort-default-tooltip-bg: var(--bg_color_2);
@@ -100,6 +101,7 @@
     align-items: center;
     display: inline-flex;
     flex: 0 0 auto;
+    gap: 0.15rem;
     justify-content: flex-end;
     min-height: var(--sort-dropdown-star-size, calc(1.25rem + 2px));
     position: relative;
@@ -126,9 +128,64 @@
     width: var(--sort-dropdown-star-size, calc(1.25rem + 2px));
 }
 
-.sort-default-star:focus-visible {
+.sort-default-star:focus-visible,
+.sort-default-globe:focus-visible {
     outline: 2px solid var(--interaction-focus-ring);
     outline-offset: 1px;
+}
+
+.sort-default-globe {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    flex: 0 0 var(--sort-dropdown-globe-size, calc(1.25rem + 2px));
+    height: var(--sort-dropdown-globe-size, calc(1.25rem + 2px));
+    justify-content: center;
+    opacity: 0.52;
+    overflow: visible;
+    padding: 0;
+    position: relative;
+    width: var(--sort-dropdown-globe-size, calc(1.25rem + 2px));
+}
+
+.sort-default-globe:hover,
+.sort-default-globe:focus-visible,
+.sort-default-globe--current {
+    opacity: 1;
+}
+
+.sort-default-globe--passive {
+    cursor: default;
+}
+
+.site-globe-icon,
+.site-globe-icon svg {
+    display: block;
+    height: 100%;
+    width: 100%;
+}
+
+.site-globe-icon .site-globe-fill {
+    fill: transparent;
+}
+
+.site-globe-icon .site-globe-outline,
+.site-globe-icon .site-globe-line {
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.6;
+}
+
+.site-globe-icon--selected .site-globe-fill {
+    fill: var(--sort-default-globe-selected-fill);
+}
+
+.site-globe-icon--selected .site-globe-outline,
+.site-globe-icon--selected .site-globe-line {
+    stroke: var(--sort-default-globe-selected-ink);
 }
 
 .family-star-icon,
@@ -229,7 +286,9 @@ body.dark-mode .vdw-option.vdw-selected .family-star-icon--selected .family-star
 }
 
 .sort-default-star:hover .sort-default-pill,
-.sort-default-star:focus-visible .sort-default-pill {
+.sort-default-star:focus-visible .sort-default-pill,
+.sort-default-globe:hover .sort-default-pill,
+.sort-default-globe:focus-visible .sort-default-pill {
     opacity: 1;
 }
 

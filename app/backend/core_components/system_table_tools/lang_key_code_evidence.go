@@ -17,7 +17,6 @@ import (
 // local dictionary, and the article-button copy/field/report take suffixes;
 // none is a full-key helper. nameRefusal has no maintained definition.
 var langKeyHelperOwners = map[string]map[string]int{
-	"filterbar/top_row_buttons/sort_default_scope_modal_builder.js": {"t": 0},
 	"filterbar/top_row_buttons/dataset_sort_default_controller.js":  {"t": 0},
 	"filterbar/top_row_buttons/sort_default_star_builder.js":        {"t": 0},
 	"filterbar/filter_list/column_view_preset_builder.js":           {"t": 0},

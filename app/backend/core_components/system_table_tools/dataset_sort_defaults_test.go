@@ -250,6 +250,41 @@ func TestDeleteDatasetSortDefaultRejectsUnknownScope(t *testing.T) {
 	}
 }
 
+func TestSaveDatasetSortDefaultRejectsPersonalScope(t *testing.T) {
+	request := datasetSortRequestWithUser(
+		t,
+		http.MethodPost,
+		"/api/admin/dataset-sort-default",
+		`{"dataset":"travel_info","value":"__newest:DESC","scope":"user"}`,
+		7,
+	)
+	originalSave := datasetSortDefaultSave
+	datasetSortDefaultSave = func(http.ResponseWriter, *http.Request, string, string, string, int) {
+		t.Fatal("administrator route must not save a personal default")
+	}
+	t.Cleanup(func() { datasetSortDefaultSave = originalSave })
+	response := httptest.NewRecorder()
+	SaveDatasetSortDefaultHandler(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	}
+}
+
+func TestDeleteDatasetSortDefaultRejectsPersonalScope(t *testing.T) {
+	request := datasetSortRequestWithUser(
+		t,
+		http.MethodPost,
+		"/api/admin/dataset-sort-default/delete",
+		`{"dataset":"travel_info","scope":"user"}`,
+		7,
+	)
+	response := httptest.NewRecorder()
+	DeleteDatasetSortDefaultHandler(response, request)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+	}
+}
+
 func TestSaveDatasetSortDefaultRetainsAdministratorSiteScope(t *testing.T) {
 	request := datasetSortRequestWithUser(
 		t,

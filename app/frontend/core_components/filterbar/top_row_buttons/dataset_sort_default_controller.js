@@ -1,6 +1,6 @@
 // dataset_sort_default_controller.js
 // Loads and saves persistent sorting defaults for the shared dataset sort dropdown.
-// Bridges route-permission state, the backend settings API, modal scope choice, and sort controls.
+// Bridges route-permission state, the backend settings API, and the star and globe controls.
 // Exists so hero and filterbar controls share one behavior and one database-backed source of truth.
 
 import { endpoint_router } from "../../endpoints/endpoint_router.js";
@@ -19,7 +19,6 @@ import { postponeUntilDatasetOwnsAddress } from "../../navigation/nav_engine/dat
 import { hasRoutePermission } from "../../route_permission_checker.js";
 import { fetchCurrentUserProfile } from "../../user_tools/current_user_profile_fetcher.js";
 import { showErrorToast, showSuccessToast } from "../../../reusable_components/notifications/toast_notification_printer.js";
-import { showSortDefaultScopeModal } from "./sort_default_scope_modal_builder.js";
 import { NEWEST_SORT_COLUMN } from "./sort_dropdown_builder_helpers.js";
 import {
     createSortDefaultStarControl,
@@ -40,13 +39,46 @@ export function normalizeStoredDatasetSortValue(value) {
     return `${NEWEST_SORT_COLUMN}:${match[1].toUpperCase()}`;
 }
 
+function normalizeChoice(choice) {
+    return {
+        configured: Boolean(choice?.configured),
+        value: normalizeStoredDatasetSortValue(choice?.value),
+    };
+}
+
+export function normalizeDatasetSortDefaultResponse(response) {
+    const personal = response?.personal
+        ? normalizeChoice(response.personal)
+        : {
+            configured: Boolean(response?.configured) && response?.scope === "user",
+            value: response?.scope === "user" ? normalizeStoredDatasetSortValue(response?.value) : "",
+        };
+    const site = response?.site
+        ? normalizeChoice(response.site)
+        : {
+            configured: Boolean(response?.configured) && response?.scope === "site",
+            value: response?.scope === "site" ? normalizeStoredDatasetSortValue(response?.value) : "",
+        };
+    const configured = personal.configured || site.configured || Boolean(response?.configured);
+    const value = personal.configured
+        ? personal.value
+        : (site.configured ? site.value : normalizeStoredDatasetSortValue(response?.value));
+    const scope = personal.configured ? "user" : (site.configured ? "site" : (response?.scope || ""));
+    return { configured, value, scope, personal, site };
+}
+
 export function isSavedDatasetSortDefault(optionValue, savedDefault) {
     if (!savedDefault?.configured) return false;
     return normalizeStoredDatasetSortValue(optionValue) === normalizeStoredDatasetSortValue(savedDefault.value);
 }
 
+function choiceMatches(optionValue, choice) {
+    if (!choice?.configured) return false;
+    return normalizeStoredDatasetSortValue(optionValue) === normalizeStoredDatasetSortValue(choice.value);
+}
+
 export function getDisplayedDatasetSortDefault(tableName) {
-    return displayedDefaults.get(tableName) || { configured: false, value: "" };
+    return displayedDefaults.get(tableName) || normalizeDatasetSortDefaultResponse({ configured: false });
 }
 
 export function subscribeDatasetSortDefaultDisplay(tableName, listener) {
@@ -56,11 +88,7 @@ export function subscribeDatasetSortDefaultDisplay(tableName, listener) {
 }
 
 function publishDisplayedDatasetSortDefault(tableName, response) {
-    const next = {
-        configured: Boolean(response?.configured),
-        value: normalizeStoredDatasetSortValue(response?.value),
-        scope: response?.scope || "",
-    };
+    const next = normalizeDatasetSortDefaultResponse(response);
     displayedDefaults.set(tableName, next);
     defaultDisplayListeners.get(tableName)?.forEach((listener) => listener(next));
 }
@@ -75,6 +103,17 @@ async function viewerMaySetSortDefault() {
     }
 }
 
+function globeStateForOption(tableName, optionValue) {
+    const saved = getDisplayedDatasetSortDefault(tableName);
+    const isAdmin = hasRoutePermission(ADMIN_SAVE_ROUTE);
+    const isDefault = choiceMatches(optionValue, saved.site);
+    return {
+        show: isAdmin || isDefault,
+        interactive: isAdmin,
+        isDefault,
+    };
+}
+
 export function createDatasetSortDefaultAction(
     tableName,
     option,
@@ -84,16 +123,33 @@ export function createDatasetSortDefaultAction(
         return createSortDefaultStarControl({ reservedOnly: true });
     }
 
+    const saved = getDisplayedDatasetSortDefault(tableName);
+    const globe = globeStateForOption(tableName, option.value);
     const cluster = createSortDefaultStarControl({
-        isDefault: isSavedDatasetSortDefault(option.value, getDisplayedDatasetSortDefault(tableName)),
+        isDefault: choiceMatches(option.value, saved.personal),
         interactive: true,
+        showGlobe: globe.show,
+        globeInteractive: globe.interactive,
+        globeIsDefault: globe.isDefault,
         onActivate: () => {
-            if (isSavedDatasetSortDefault(option.value, getDisplayedDatasetSortDefault(tableName))) {
-                return unsetSortDefaultFromStar(tableName, refreshDefaultStars);
+            if (choiceMatches(option.value, getDisplayedDatasetSortDefault(tableName).personal)) {
+                return unsetPersonalSortDefaultFromStar(tableName, refreshDefaultStars);
             }
-            return saveSortDefaultFromStar(tableName, option, refreshDefaultStars);
+            return savePersonalSortDefaultFromStar(tableName, option, refreshDefaultStars);
+        },
+        onGlobeActivate: () => {
+            if (choiceMatches(option.value, getDisplayedDatasetSortDefault(tableName).site)) {
+                return unsetSiteSortDefaultFromGlobe(tableName, refreshDefaultStars);
+            }
+            return saveSiteSortDefaultFromGlobe(tableName, option, refreshDefaultStars);
         },
     });
+    cluster.sortDefaultGlobeActivate = () => {
+        if (choiceMatches(option.value, getDisplayedDatasetSortDefault(tableName).site)) {
+            return unsetSiteSortDefaultFromGlobe(tableName, refreshDefaultStars);
+        }
+        return saveSiteSortDefaultFromGlobe(tableName, option, refreshDefaultStars);
+    };
     cluster.hidden = !hasRoutePermission(ADMIN_SAVE_ROUTE);
     if (cluster.hidden) {
         void viewerMaySetSortDefault().then((allowed) => {
@@ -107,60 +163,64 @@ export function createDatasetSortDefaultAction(
     return cluster;
 }
 
-async function saveSortDefaultFromStar(tableName, option, refreshDefaultStars) {
-    const canChooseSiteScope = hasRoutePermission(ADMIN_SAVE_ROUTE);
-    let scope = "user";
-    if (canChooseSiteScope) {
-        scope = await showSortDefaultScopeModal();
-        if (!scope) return;
-    }
+async function publishAfterMutation(tableName, response, refreshDefaultStars) {
+    defaultRequestCache.delete(tableName);
+    const effective = await fetchDatasetSortDefault(tableName).catch(() => response);
+    publishDisplayedDatasetSortDefault(tableName, effective);
+    refreshDefaultStars?.();
+}
 
+async function savePersonalSortDefaultFromStar(tableName, option, refreshDefaultStars) {
     try {
-        const response = canChooseSiteScope
-            ? await saveDatasetSortDefault({
-                dataset: tableName,
-                value: option.value,
-                scope,
-            })
-            : await savePersonalDatasetSortDefault({
-                dataset: tableName,
-                value: option.value,
-            });
-        defaultRequestCache.delete(tableName);
-        const effective = await fetchDatasetSortDefault(tableName).catch(() => response);
-        publishDisplayedDatasetSortDefault(tableName, effective);
-        refreshDefaultStars?.();
-
-        const scopeMessage = scope === "site"
-            ? t("sort_default_saved_for_everyone", "Sorting was set as the default for everyone.")
-            : t("sort_default_saved_for_me", "Sorting was set as your default.");
+        const response = await savePersonalDatasetSortDefault({
+            dataset: tableName,
+            value: option.value,
+        });
+        await publishAfterMutation(tableName, response, refreshDefaultStars);
         const optionLabel = option.label || t(option.langKey, option.value);
-        const normalizedScopeMessage = scopeMessage.replace(/[.!?。！？]+$/u, "");
-        showSuccessToast(`${normalizedScopeMessage}: ${optionLabel}.`);
+        const message = t("sort_default_saved_for_me", "Sorting was set as your default.").replace(/[.!?。！？]+$/u, "");
+        showSuccessToast(`${message}: ${optionLabel}.`);
     } catch (error) {
         console.warn("dataset_sort_default_controller: save failed", error);
         showErrorToast(t("save_failed", "Saving failed."));
     }
 }
 
-async function unsetSortDefaultFromStar(tableName, refreshDefaultStars) {
-    const saved = getDisplayedDatasetSortDefault(tableName);
-    const canChooseSiteScope = hasRoutePermission(ADMIN_SAVE_ROUTE);
-    const scope = saved.scope === "site" ? "site" : "user";
+async function unsetPersonalSortDefaultFromStar(tableName, refreshDefaultStars) {
     try {
-        const response = canChooseSiteScope
-            ? await deleteDatasetSortDefault({ dataset: tableName, scope })
-            : await deletePersonalDatasetSortDefault({ dataset: tableName });
-        defaultRequestCache.delete(tableName);
-        const effective = await fetchDatasetSortDefault(tableName).catch(() => response);
-        publishDisplayedDatasetSortDefault(tableName, effective);
-        refreshDefaultStars?.();
-        const message = scope === "site"
-            ? t("sort_default_unset_for_everyone", "Sorting default was removed for everyone.")
-            : t("sort_default_unset_for_me", "Sorting default was removed.");
-        showSuccessToast(message);
+        const response = await deletePersonalDatasetSortDefault({ dataset: tableName });
+        await publishAfterMutation(tableName, response, refreshDefaultStars);
+        showSuccessToast(t("sort_default_unset_for_me", "Sorting default was removed."));
     } catch (error) {
         console.warn("dataset_sort_default_controller: unset failed", error);
+        showErrorToast(t("save_failed", "Saving failed."));
+    }
+}
+
+async function saveSiteSortDefaultFromGlobe(tableName, option, refreshDefaultStars) {
+    try {
+        const response = await saveDatasetSortDefault({
+            dataset: tableName,
+            value: option.value,
+            scope: "site",
+        });
+        await publishAfterMutation(tableName, response, refreshDefaultStars);
+        const optionLabel = option.label || t(option.langKey, option.value);
+        const message = t("sort_default_saved_for_everyone", "Sorting was set as the default for everyone.").replace(/[.!?。！？]+$/u, "");
+        showSuccessToast(`${message}: ${optionLabel}.`);
+    } catch (error) {
+        console.warn("dataset_sort_default_controller: site save failed", error);
+        showErrorToast(t("save_failed", "Saving failed."));
+    }
+}
+
+async function unsetSiteSortDefaultFromGlobe(tableName, refreshDefaultStars) {
+    try {
+        const response = await deleteDatasetSortDefault({ dataset: tableName, scope: "site" });
+        await publishAfterMutation(tableName, response, refreshDefaultStars);
+        showSuccessToast(t("sort_default_unset_for_everyone", "Sorting default was removed for everyone."));
+    } catch (error) {
+        console.warn("dataset_sort_default_controller: site unset failed", error);
         showErrorToast(t("save_failed", "Saving failed."));
     }
 }
@@ -172,7 +232,11 @@ export function refreshVisibleSortDefaultStars(listRoot, tableName) {
         const cluster = row.querySelector(".sort-default-controls");
         if (!cluster) return;
         const optionValue = row.dataset.sortOptionValue;
-        markSortDefaultStarControl(cluster, isSavedDatasetSortDefault(optionValue, saved));
+        markSortDefaultStarControl(
+            cluster,
+            choiceMatches(optionValue, saved.personal),
+            globeStateForOption(tableName, optionValue),
+        );
     });
 }
 
@@ -224,12 +288,12 @@ export async function applyDatasetSortDefault(tableName, dropdown, availableValu
             return;
         }
         application.completed = true;
-        if (!response?.configured) return;
+        if (!response?.configured && !normalizeDatasetSortDefaultResponse(response).configured) return;
         // A late settings response must not overwrite a choice made while it loaded.
         if (getUnifiedTableState(tableName).sortSelectionExplicit) return;
         const latestParams = getParams(tableName);
         if (latestParams.sort_column && latestParams.sort_order) return;
-        const responseValue = normalizeStoredDatasetSortValue(response.value);
+        const responseValue = normalizeDatasetSortDefaultResponse(response).value;
         if (!responseValue && !String(latestParams.search || "").trim()) return;
         if (!availableValues.has(responseValue)) return;
         dropdown.setValue(responseValue, true);

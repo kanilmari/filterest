@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
     savePersonalDatasetSortDefault: vi.fn(),
     deleteDatasetSortDefault: vi.fn(),
     deletePersonalDatasetSortDefault: vi.fn(),
-    showScopeModal: vi.fn(),
     showSuccessToast: vi.fn(),
     showErrorToast: vi.fn(),
     imageFirstViewOwnsEntry: vi.fn(() => false),
@@ -47,9 +46,6 @@ vi.mock("../../lang/translation_handler.js", () => ({
 vi.mock("../../../reusable_components/notifications/toast_notification_printer.js", () => ({
     showSuccessToast: mocks.showSuccessToast,
     showErrorToast: mocks.showErrorToast,
-}));
-vi.mock("./sort_default_scope_modal_builder.js", () => ({
-    showSortDefaultScopeModal: mocks.showScopeModal,
 }));
 vi.mock("../../../icons/icon_loader.js", () => ({
     setElementSvgContent: vi.fn(async () => undefined),
@@ -119,7 +115,6 @@ describe("dataset_sort_default_controller", () => {
             dataset: "travel_info",
             value: "__newest:DESC",
         }));
-        expect(mocks.showScopeModal).not.toHaveBeenCalled();
         expect(mocks.saveDatasetSortDefault).not.toHaveBeenCalled();
         await vi.waitFor(() => expect(refreshDefaultStars).toHaveBeenCalled());
         expect(mocks.showSuccessToast).toHaveBeenCalledWith(
@@ -133,6 +128,8 @@ describe("dataset_sort_default_controller", () => {
             configured: true,
             value: "__newest:DESC",
             scope: "user",
+            personal: { configured: true, value: "__newest:DESC" },
+            site: { configured: false, value: "" },
         });
         mocks.deletePersonalDatasetSortDefault.mockResolvedValue({ configured: false });
         const refreshDefaultStars = vi.fn();
@@ -157,18 +154,23 @@ describe("dataset_sort_default_controller", () => {
         expect(mocks.showSuccessToast).toHaveBeenCalledWith("Sorting default was removed.");
     });
 
-    test("reports and immediately applies a site-wide default", async () => {
-        mocks.showScopeModal.mockResolvedValue("site");
+    test("administrator star saves only a personal default and the globe saves the site default", async () => {
+        mocks.hasRoutePermission.mockReturnValue(true);
+        mocks.savePersonalDatasetSortDefault.mockResolvedValue({
+            configured: true,
+            personal: { configured: true, value: "updated:ASC" },
+            site: { configured: false, value: "" },
+        });
         mocks.saveDatasetSortDefault.mockResolvedValue({
             configured: true,
-            value: "updated:ASC",
-            scope: "site",
+            personal: { configured: false, value: "" },
+            site: { configured: true, value: "updated:ASC" },
         });
         const refreshDefaultStars = vi.fn();
         mocks.endpointRouter.mockResolvedValue({
-            configured: true,
-            value: "updated:ASC",
-            scope: "site",
+            configured: false,
+            personal: { configured: false, value: "" },
+            site: { configured: false, value: "" },
         });
         const button = createDatasetSortDefaultAction(
             "travel_deals",
@@ -177,18 +179,57 @@ describe("dataset_sort_default_controller", () => {
         );
 
         button.querySelector(".sort-default-star").click();
+        await vi.waitFor(() => expect(mocks.savePersonalDatasetSortDefault).toHaveBeenCalledWith({
+            dataset: "travel_deals",
+            value: "updated:ASC",
+        }));
+        expect(mocks.saveDatasetSortDefault).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(mocks.showSuccessToast).toHaveBeenCalledWith(
+            "Sorting was set as your default: Least recently updated."
+        ));
 
-        await vi.waitFor(() => expect(refreshDefaultStars).toHaveBeenCalled());
-        expect(mocks.showScopeModal).toHaveBeenCalledOnce();
-        await vi.waitFor(() => expect(mocks.showSuccessToast).toHaveBeenCalled());
-        expect(mocks.saveDatasetSortDefault).toHaveBeenCalledWith({
+        mocks.endpointRouter.mockResolvedValue({
+            configured: true,
+            personal: { configured: true, value: "updated:ASC" },
+            site: { configured: false, value: "" },
+        });
+        button.querySelector(".sort-default-globe").click();
+        await vi.waitFor(() => expect(mocks.saveDatasetSortDefault).toHaveBeenCalledWith({
             dataset: "travel_deals",
             value: "updated:ASC",
             scope: "site",
-        });
-        expect(mocks.showSuccessToast).toHaveBeenCalledWith(
+        }));
+        await vi.waitFor(() => expect(mocks.showSuccessToast).toHaveBeenCalledWith(
             "Sorting was set as the default for everyone: Least recently updated."
+        ));
+    });
+
+    test("regular user sees a passive globe only on the site default and the star follows only the personal default", async () => {
+        mocks.hasRoutePermission.mockReturnValue(false);
+        mocks.endpointRouter.mockResolvedValue({
+            configured: true,
+            value: "updated:ASC",
+            scope: "site",
+            personal: { configured: false, value: "" },
+            site: { configured: true, value: "updated:ASC" },
+        });
+        await applyDatasetSortDefault("site_only_fixture", { setValue: vi.fn() }, new Set(["updated:ASC"]));
+        const button = createDatasetSortDefaultAction(
+            "site_only_fixture",
+            { value: "updated:ASC", label: "Least recently updated", langKey: "sort_updated_oldest" },
         );
+        document.body.appendChild(button);
+        await vi.waitFor(() => expect(button.hidden).toBe(false));
+
+        const globe = button.querySelector(".sort-default-globe");
+        expect(globe?.tagName).toBe("SPAN");
+        expect(globe?.classList.contains("sort-default-globe--passive")).toBe(true);
+        expect(button.querySelector(".family-star-icon--selected")).toBeNull();
+
+        button.querySelector(".sort-default-star").click();
+        await vi.waitFor(() => expect(mocks.savePersonalDatasetSortDefault).toHaveBeenCalled());
+        expect(mocks.deleteDatasetSortDefault).not.toHaveBeenCalled();
+        expect(mocks.showSuccessToast).not.toHaveBeenCalledWith("Sorting default was removed for everyone.");
     });
 
     test("waits for the list while an image-first article owns the entry", async () => {

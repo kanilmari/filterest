@@ -181,12 +181,12 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
         placeholder: "Select...",
         showClearButton: false,
         useSearch: false,
-        menuMaxWidth: 380,
+        menuMaxWidth: 440,
         menuClassName: "sort-dropdown-menu",
         showSelectedCheck: true,
         groupOptions: true,
         renderOptionLabel: paintSortOptionLabel,
-        shouldKeepOpenOnOutsideClick: (event) => Boolean(event.target?.closest?.(".modal_overlay")),
+        shouldKeepOpenOnOutsideClick: () => false,
         renderOptionTrailingAction: (option) => {
             if (!allowPersistentDefault) return null;
             const control = createDatasetSortDefaultAction(tableName, option, {

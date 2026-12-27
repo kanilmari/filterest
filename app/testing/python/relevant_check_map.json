@@ -415,6 +415,7 @@
         "app/frontend/core_components/filterbar/top_row_buttons/sort_dropdown_star_css.test.js",
         "app/frontend/styles/variables.css",
         "app/frontend/icons/general/family-star-icon.svg",
+        "app/frontend/icons/general/site-default-globe-icon.svg",
         "app/frontend/core_components/table_views/table_view/table_header_sort.js",
         "app/frontend/core_components/table_views/table_view/table_structure_builder.js",
         "app/frontend/core_components/table_views/table_view/table_structure_builder.test.js",
