@@ -199,6 +199,18 @@ describe('stable_endpoint_router', () => {
                 scope: 'site',
             },
         });
+
+        await mod.deletePersonalDatasetSortDefault({ dataset: 'travel_info' });
+        expect(endpointRouterMock).toHaveBeenLastCalledWith('deletePersonalDatasetSortDefault', {
+            method: 'POST',
+            body_data: { dataset: 'travel_info' },
+        });
+
+        await mod.deleteDatasetSortDefault({ dataset: 'travel_info', scope: 'site' });
+        expect(endpointRouterMock).toHaveBeenLastCalledWith('deleteDatasetSortDefault', {
+            method: 'POST',
+            body_data: { dataset: 'travel_info', scope: 'site' },
+        });
     });
 
     test('refreshFKCacheTrigger posts the typed request body using the manifest-backed default method', async () => {

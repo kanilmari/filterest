@@ -41,6 +41,6 @@ describe("sort_default_star_builder", () => {
         markSortDefaultStarControl(cluster, true);
         expect(cluster.querySelector(".sort-default-pill")?.textContent).toBe("Unset default");
         star.click();
-        expect(onActivate).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => expect(onActivate).toHaveBeenCalledTimes(2));
     });
 });

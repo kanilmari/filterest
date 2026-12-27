@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
     hasRoutePermission: vi.fn(),
     saveDatasetSortDefault: vi.fn(),
     savePersonalDatasetSortDefault: vi.fn(),
+    deleteDatasetSortDefault: vi.fn(),
+    deletePersonalDatasetSortDefault: vi.fn(),
     showScopeModal: vi.fn(),
     showSuccessToast: vi.fn(),
     showErrorToast: vi.fn(),
@@ -24,6 +26,8 @@ vi.mock("../../endpoints/endpoint_router.js", () => ({ endpoint_router: mocks.en
 vi.mock("../../endpoints/stable_endpoint_router.js", () => ({
     saveDatasetSortDefault: mocks.saveDatasetSortDefault,
     savePersonalDatasetSortDefault: mocks.savePersonalDatasetSortDefault,
+    deleteDatasetSortDefault: mocks.deleteDatasetSortDefault,
+    deletePersonalDatasetSortDefault: mocks.deletePersonalDatasetSortDefault,
 }));
 vi.mock("../../navigation/nav_engine/query_params.js", () => ({ getParams: mocks.getParams }));
 // Who owns the entry, and what the list put off meanwhile, are decided by these two modules.
@@ -69,6 +73,8 @@ describe("dataset_sort_default_controller", () => {
         mocks.fetchCurrentUserProfile.mockResolvedValue({ user_id: 42 });
         mocks.saveDatasetSortDefault.mockResolvedValue({ configured: true });
         mocks.savePersonalDatasetSortDefault.mockResolvedValue({ configured: true });
+        mocks.deleteDatasetSortDefault.mockResolvedValue({ configured: false });
+        mocks.deletePersonalDatasetSortDefault.mockResolvedValue({ configured: false });
     });
 
     afterEach(() => vi.restoreAllMocks());
@@ -119,6 +125,36 @@ describe("dataset_sort_default_controller", () => {
         expect(mocks.showSuccessToast).toHaveBeenCalledWith(
             "Sorting was set as your default: Newest."
         );
+    });
+
+    test("clicking the saved default star removes that personal default", async () => {
+        mocks.hasRoutePermission.mockReturnValue(false);
+        mocks.endpointRouter.mockResolvedValue({
+            configured: true,
+            value: "__newest:DESC",
+            scope: "user",
+        });
+        mocks.deletePersonalDatasetSortDefault.mockResolvedValue({ configured: false });
+        const refreshDefaultStars = vi.fn();
+        await applyDatasetSortDefault("travel_unset_fixture", { setValue: vi.fn() }, new Set(["__newest:DESC"]));
+        const button = createDatasetSortDefaultAction(
+            "travel_unset_fixture",
+            { value: "__newest:DESC", label: "Newest", langKey: "sort_newest" },
+            { refreshDefaultStars },
+        );
+        document.body.appendChild(button);
+        await vi.waitFor(() => expect(button.hidden).toBe(false));
+        expect(button.querySelector(".family-star-icon--selected")).not.toBeNull();
+
+        mocks.endpointRouter.mockResolvedValue({ configured: false });
+        button.querySelector(".sort-default-star").click();
+
+        await vi.waitFor(() => expect(mocks.deletePersonalDatasetSortDefault).toHaveBeenCalledWith({
+            dataset: "travel_unset_fixture",
+        }));
+        expect(mocks.savePersonalDatasetSortDefault).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(refreshDefaultStars).toHaveBeenCalled());
+        expect(mocks.showSuccessToast).toHaveBeenCalledWith("Sorting default was removed.");
     });
 
     test("reports and immediately applies a site-wide default", async () => {

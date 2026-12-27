@@ -327,7 +327,9 @@ func RegisterRoutes(frontendDir string, storagePath string) {
 	functionRegisterHandler("/api/user-filterbar-preference", system_table_tools.UserFilterbarPreferenceHandler, "system_table_tools.UserFilterbarPreferenceHandler", http.MethodGet, http.MethodPatch, http.MethodDelete)
 	functionRegisterHandler("/api/dataset-sort-default", system_table_tools.GetDatasetSortDefaultHandler, "system_table_tools.GetDatasetSortDefaultHandler", http.MethodGet)
 	functionRegisterHandler("/api/dataset-sort-default/personal", system_table_tools.SavePersonalDatasetSortDefaultHandler, "system_table_tools.SavePersonalDatasetSortDefaultHandler", http.MethodPost)
+	functionRegisterHandler("/api/dataset-sort-default/personal/delete", system_table_tools.DeletePersonalDatasetSortDefaultHandler, "system_table_tools.DeletePersonalDatasetSortDefaultHandler", http.MethodPost)
 	functionRegisterHandler("/api/admin/dataset-sort-default", system_table_tools.SaveDatasetSortDefaultHandler, "system_table_tools.SaveDatasetSortDefaultHandler", http.MethodPost)
+	functionRegisterHandler("/api/admin/dataset-sort-default/delete", system_table_tools.DeleteDatasetSortDefaultHandler, "system_table_tools.DeleteDatasetSortDefaultHandler", http.MethodPost)
 	functionRegisterHandler("/api/task-todo-progress", system_table_tools.GetTaskTodoProgressHandler, "system_table_tools.GetTaskTodoProgressHandler", http.MethodGet)
 
 	// dtt_1_row_create

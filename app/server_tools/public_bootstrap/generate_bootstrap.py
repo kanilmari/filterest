@@ -98,6 +98,7 @@ language_seed_migrations = (
     "20261207011100_replace_login_privacy_acceptance_with_link.sql",
     "20261207019401_seed_row_submission_language_keys.sql",
     "20261211012501_seed_row_ai_conversation_text.sql",
+    "20261227000101_seed_sort_default_unset_language_keys.sql",
 )
 # A setting an upgrade adds is added for a new installation by the same file, so
 # the default is written once and an upgraded site and a new one start with the
@@ -173,6 +174,7 @@ seed_completion_sources = ("row_actor_metadata.seed.sql",)
 # installation withholds table creation from PUBLIC exactly as an upgrade does.
 schema_privilege_migrations = (
     "20260921000001_withdraw_public_table_creation.sql",
+    "20261227000100_allow_unsetting_dataset_sort_defaults.sql",
 )
 # A release's data step is run for a new installation by the same file, after every
 # seed: it needs the groups, folders, users and registry rows the seeds create. Each
@@ -235,6 +237,7 @@ release_record_migrations = (
     "20261219000109_record_database_release_card_heading_layout.sql",
     "20261223000109_record_database_release_card_heading_icon.sql",
     "20261225000109_record_database_release_card_links_clickable.sql",
+    "20261227000109_record_database_release_sort_default_unset.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to
 # exactly one list above, so no file is marked as run while missing from the

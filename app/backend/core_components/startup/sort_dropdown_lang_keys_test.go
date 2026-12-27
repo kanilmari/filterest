@@ -6,7 +6,7 @@ package startup
 import "testing"
 
 func TestSortDropdownLangKeySeedsStayComplete(t *testing.T) {
-	want := []string{"sort_ascending", "sort_descending", "sort_text_ascending", "sort_text_descending", "sort_default_star", "sort_unset_default"}
+	want := []string{"sort_ascending", "sort_descending", "sort_text_ascending", "sort_text_descending", "sort_default_star", "sort_unset_default", "sort_default_unset_for_me", "sort_default_unset_for_everyone"}
 	if len(sortDropdownLangKeySeeds) != len(want) {
 		t.Fatalf("expected %d sort-dropdown seeds, got %d", len(want), len(sortDropdownLangKeySeeds))
 	}

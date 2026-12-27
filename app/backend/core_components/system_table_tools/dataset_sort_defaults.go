@@ -176,6 +176,141 @@ func SavePersonalDatasetSortDefaultHandler(w http.ResponseWriter, r *http.Reques
 	datasetSortDefaultSave(w, r, request.Dataset, request.Value, "user", userID)
 }
 
+type deleteDatasetSortDefaultRequest struct {
+	Dataset string `json:"dataset"`
+	Scope   string `json:"scope"`
+}
+
+// DeletePersonalDatasetSortDefaultHandler removes only the authenticated user's
+// own saved default. A remaining site-wide default becomes the effective choice.
+func DeletePersonalDatasetSortDefaultHandler(w http.ResponseWriter, r *http.Request) {
+	var request savePersonalDatasetSortDefaultRequest
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&request); err != nil {
+		httpresponse.RespondWithError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	userID, err := e_sessions.GetUserIDFromSession(r)
+	if err != nil || userID <= 1 {
+		httpresponse.RespondWithError(w, http.StatusUnauthorized, "authenticated user required")
+		return
+	}
+	if !permissions.RequireDatasetRead(w, r, backend.Db, request.Dataset) {
+		return
+	}
+	deleteDatasetSortDefault(w, r, request.Dataset, "user", userID)
+}
+
+// DeleteDatasetSortDefaultHandler removes an administrator's own default or the
+// site-wide default. The route uses the administrator pipeline profile.
+func DeleteDatasetSortDefaultHandler(w http.ResponseWriter, r *http.Request) {
+	var request deleteDatasetSortDefaultRequest
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		httpresponse.RespondWithError(w, http.StatusBadRequest, "invalid request")
+		return
+	}
+	request.Scope = strings.ToLower(strings.TrimSpace(request.Scope))
+	if request.Scope != "user" && request.Scope != "site" {
+		httpresponse.RespondWithError(w, http.StatusBadRequest, "scope must be user or site")
+		return
+	}
+	userID, err := e_sessions.GetUserIDFromSession(r)
+	if err != nil || userID <= 1 {
+		httpresponse.RespondWithError(w, http.StatusUnauthorized, "authenticated administrator required")
+		return
+	}
+	deleteDatasetSortDefault(w, r, request.Dataset, request.Scope, userID)
+}
+
+func deleteDatasetSortDefault(
+	w http.ResponseWriter,
+	r *http.Request,
+	rawDataset string,
+	scope string,
+	userID int,
+) {
+	dataset, err := security.SanitizeIdentifier(strings.TrimSpace(rawDataset))
+	if err != nil {
+		httpresponse.RespondWithError(w, http.StatusBadRequest, "invalid dataset")
+		return
+	}
+
+	tx, ok := dbutils.RequireTx(r.Context())
+	if !ok {
+		httpresponse.RespondWithError(w, http.StatusInternalServerError, "transaction unavailable")
+		return
+	}
+
+	var tableUID int
+	if err := tx.QueryRow(`
+		SELECT table_uid
+		FROM public.system_db_tables
+		WHERE table_name = $1
+		  AND COALESCE(NULLIF(schema_name, ''), 'public') = 'public'
+		LIMIT 1`, dataset).Scan(&tableUID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			httpresponse.RespondWithError(w, http.StatusNotFound, "dataset not found")
+			return
+		}
+		httpresponse.RespondWithError(w, http.StatusInternalServerError, "dataset lookup failed")
+		return
+	}
+
+	if scope == "site" {
+		_, err = tx.Exec(`
+			DELETE FROM public.system_dataset_sort_defaults
+			WHERE table_uid = $1 AND user_id IS NULL`, tableUID)
+	} else {
+		_, err = tx.Exec(`
+			DELETE FROM public.system_dataset_sort_defaults
+			WHERE table_uid = $1 AND user_id = $2`, tableUID, userID)
+	}
+	if err != nil {
+		httpresponse.RespondWithError(w, http.StatusInternalServerError, "dataset sorting default delete failed")
+		return
+	}
+
+	response, err := readEffectiveDatasetSortDefault(tx, dataset, userID)
+	if err != nil {
+		httpresponse.RespondWithError(w, http.StatusInternalServerError, "dataset sorting default unavailable")
+		return
+	}
+	httpresponse.RespondWithJSON(w, http.StatusOK, response)
+}
+
+func readEffectiveDatasetSortDefault(q dbutils.Querier, dataset string, userID int) (datasetSortDefaultResponse, error) {
+	var sortColumn, sortDirection, scope string
+	err := q.QueryRow(`
+		SELECT defaults.sort_column,
+		       defaults.sort_direction,
+		       CASE WHEN defaults.user_id IS NULL THEN 'site' ELSE 'user' END AS scope
+		FROM public.system_dataset_sort_defaults AS defaults
+		JOIN public.system_db_tables AS tables
+		  ON tables.table_uid = defaults.table_uid
+		WHERE tables.table_name = $1
+		  AND COALESCE(NULLIF(tables.schema_name, ''), 'public') = 'public'
+		  AND (defaults.user_id = $2 OR defaults.user_id IS NULL)
+		ORDER BY (defaults.user_id IS NOT NULL) DESC
+		LIMIT 1`, dataset, userID).Scan(&sortColumn, &sortDirection, &scope)
+	if errors.Is(err, sql.ErrNoRows) || isMissingDatasetSortDefaultsTableError(err) {
+		return datasetSortDefaultResponse{Dataset: dataset}, nil
+	}
+	if err != nil {
+		return datasetSortDefaultResponse{}, err
+	}
+	value := sortColumn + ":" + sortDirection
+	if sortColumn == searchRelevanceSortColumn {
+		value = ""
+	}
+	return datasetSortDefaultResponse{
+		Dataset:    dataset,
+		Value:      value,
+		Scope:      scope,
+		Configured: true,
+	}, nil
+}
+
 func saveDatasetSortDefault(
 	w http.ResponseWriter,
 	r *http.Request,

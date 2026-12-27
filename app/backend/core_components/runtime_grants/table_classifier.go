@@ -187,7 +187,7 @@ var operationalPrivileges = map[string][]string{
 	"system_column_field_sets":          {"SELECT", "INSERT", "UPDATE", "DELETE"},
 	"system_column_field_set_members":   {"SELECT", "INSERT", "DELETE"},
 	"system_view_field_set_assignments": {"SELECT", "INSERT", "UPDATE", "DELETE"},
-	"system_dataset_sort_defaults":      {"SELECT", "INSERT", "UPDATE"},
+	"system_dataset_sort_defaults":      {"SELECT", "INSERT", "UPDATE", "DELETE"},
 	"system_front_page_blocks":          {"SELECT"},
 	"system_favorites":                  {"SELECT", "INSERT", "DELETE"},
 	"system_user_visual_preferences":    {"SELECT", "INSERT", "UPDATE", "DELETE"},

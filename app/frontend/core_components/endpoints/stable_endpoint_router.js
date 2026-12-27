@@ -368,6 +368,20 @@ export async function saveDatasetSortDefault(request) {
     });
 }
 
+/** Remove the authenticated user's own saved sorting default. */
+export async function deletePersonalDatasetSortDefault(request) {
+    return stable_candidate_endpoint_router('deletePersonalDatasetSortDefault', {
+        body_data: request,
+    });
+}
+
+/** Remove an administrator-selected personal or site-wide sorting default. */
+export async function deleteDatasetSortDefault(request) {
+    return stable_candidate_endpoint_router('deleteDatasetSortDefault', {
+        body_data: request,
+    });
+}
+
 /** Load effective and reusable field collections for one dataset view. */
 export async function getViewFieldSets(dataset, viewKey) {
     const query = new URLSearchParams({ dataset, view_key: viewKey });

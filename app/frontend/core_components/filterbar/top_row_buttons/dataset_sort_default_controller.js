@@ -5,6 +5,8 @@
 
 import { endpoint_router } from "../../endpoints/endpoint_router.js";
 import {
+    deleteDatasetSortDefault,
+    deletePersonalDatasetSortDefault,
     saveDatasetSortDefault,
     savePersonalDatasetSortDefault,
 } from "../../endpoints/stable_endpoint_router.js";
@@ -85,7 +87,12 @@ export function createDatasetSortDefaultAction(
     const cluster = createSortDefaultStarControl({
         isDefault: isSavedDatasetSortDefault(option.value, getDisplayedDatasetSortDefault(tableName)),
         interactive: true,
-        onActivate: () => saveSortDefaultFromStar(tableName, option, refreshDefaultStars),
+        onActivate: () => {
+            if (isSavedDatasetSortDefault(option.value, getDisplayedDatasetSortDefault(tableName))) {
+                return unsetSortDefaultFromStar(tableName, refreshDefaultStars);
+            }
+            return saveSortDefaultFromStar(tableName, option, refreshDefaultStars);
+        },
     });
     cluster.hidden = !hasRoutePermission(ADMIN_SAVE_ROUTE);
     if (cluster.hidden) {
@@ -132,6 +139,28 @@ async function saveSortDefaultFromStar(tableName, option, refreshDefaultStars) {
         showSuccessToast(`${normalizedScopeMessage}: ${optionLabel}.`);
     } catch (error) {
         console.warn("dataset_sort_default_controller: save failed", error);
+        showErrorToast(t("save_failed", "Saving failed."));
+    }
+}
+
+async function unsetSortDefaultFromStar(tableName, refreshDefaultStars) {
+    const saved = getDisplayedDatasetSortDefault(tableName);
+    const canChooseSiteScope = hasRoutePermission(ADMIN_SAVE_ROUTE);
+    const scope = saved.scope === "site" ? "site" : "user";
+    try {
+        const response = canChooseSiteScope
+            ? await deleteDatasetSortDefault({ dataset: tableName, scope })
+            : await deletePersonalDatasetSortDefault({ dataset: tableName });
+        defaultRequestCache.delete(tableName);
+        const effective = await fetchDatasetSortDefault(tableName).catch(() => response);
+        publishDisplayedDatasetSortDefault(tableName, effective);
+        refreshDefaultStars?.();
+        const message = scope === "site"
+            ? t("sort_default_unset_for_everyone", "Sorting default was removed for everyone.")
+            : t("sort_default_unset_for_me", "Sorting default was removed.");
+        showSuccessToast(message);
+    } catch (error) {
+        console.warn("dataset_sort_default_controller: unset failed", error);
         showErrorToast(t("save_failed", "Saving failed."));
     }
 }

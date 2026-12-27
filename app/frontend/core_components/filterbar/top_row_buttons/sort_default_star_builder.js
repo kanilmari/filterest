@@ -80,7 +80,6 @@ export function createSortDefaultStarControl({
         starButton.addEventListener("click", async (event) => {
             event.preventDefault();
             event.stopPropagation();
-            if (starButton.classList.contains("sort-default-star--current")) return;
             await cluster.sortDefaultActivate?.();
         });
     } else if (isDefault) {

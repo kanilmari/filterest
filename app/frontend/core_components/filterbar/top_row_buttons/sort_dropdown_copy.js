@@ -53,4 +53,18 @@ export const SORT_DROPDOWN_TRANSLATION_FALLBACKS = {
         yue: "取消預設",
         ja: "既定を解除",
     },
+    sort_default_unset_for_me: {
+        fi: "Lajitteluoletus poistettiin.",
+        en: "Sorting default was removed.",
+        ch: "排序默认值已移除。",
+        yue: "排序預設值已移除。",
+        ja: "既定の並べ替えを解除しました。",
+    },
+    sort_default_unset_for_everyone: {
+        fi: "Lajitteluoletus poistettiin kaikilta.",
+        en: "Sorting default was removed for everyone.",
+        ch: "已移除所有人的排序默认值。",
+        yue: "已移除所有人嘅排序預設值。",
+        ja: "全員の既定の並べ替えを解除しました。",
+    },
 };
