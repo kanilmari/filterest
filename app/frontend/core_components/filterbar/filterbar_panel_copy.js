@@ -24,4 +24,11 @@ export const FILTERBAR_PANEL_COPY = Object.freeze({
         yue: '結束',
         ja: '終了',
     },
+    filter_mode_condition_expression: {
+        fi: 'Kaava',
+        en: 'Query',
+        ch: '查询',
+        yue: '查詢',
+        ja: 'クエリ',
+    },
 });

@@ -12,7 +12,9 @@ import {
 } from "../../filterbar_engine/filterbar_state_saver.js";
 import { createCollapsibleHeightController } from "../../../../reusable_components/collapsible_height/collapsible_height_controller.js";
 import { createMaskIconSpan } from "../../../../icons/icon_mask_builder.js";
+import { createSymbolMaskElement } from "../../../../reusable_components/symbol_asset_resolver.js";
 import { FAVEFOX_FILTER_LAYOUT_MODE } from "../../../../ui_config.js";
+import { resolveFilterColumnSymbolKey } from "../filter_column_symbol.js";
 
 const STALE_OPENED_FILTER_KEYS = Object.freeze(["text_search"]);
 const COLUMN_DISCLOSURE_CHEVRON_PATH = "/frontend/icons/general/chevron-down-icon.svg";
@@ -121,7 +123,7 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         barHeightController.sync({ animate: false });
     };
 
-    sections.forEach(({ key, title, content, sortButton, displayModeControls, visibilityToggle }) => {
+    sections.forEach(({ key, title, content, sortButton, displayModeControls, visibilityToggle, symbolKey }) => {
         const sectionWrapper = document.createElement('div');
         sectionWrapper.classList.add('filter-section');
         if (useInlineOpenLayout) {
@@ -137,6 +139,11 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         const headerLead = document.createElement('div');
         headerLead.classList.add('filter-header-lead');
 
+        if (symbolKey) {
+            const symbol = createSymbolMaskElement(symbolKey, ['filter-column-symbol']);
+            headerLead.appendChild(symbol);
+        }
+
         // Filter sections are peers directly below the dataset title (h1).
         const titleElem = document.createElement('h2');
         titleElem.classList.add('filter-section-title');
@@ -148,6 +155,13 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         if (visibilityToggle) {
             visibilityToggle.addEventListener('click', (e) => e.stopPropagation());
             headerContainer.appendChild(visibilityToggle);
+        }
+
+        // Sort stays a sibling of the disclosure so a sort click never toggles the column.
+        if (sortButton) {
+            sortButton.classList.add('filter-header-sort-button');
+            sortButton.addEventListener('click', (event) => event.stopPropagation());
+            headerContainer.appendChild(sortButton);
         }
 
         let sectionToggleBtn = null;
@@ -168,12 +182,11 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
         if (useInlineOpenLayout) {
             contentContainer.classList.add('filter-content--inline-open');
         }
-        // Keep actions inside the disclosure so they share its height and tab order.
-        if (displayModeControls?.querySelector('button') || sortButton) {
+        // Mode switches stay inside the disclosure; sort lives on the header row.
+        if (displayModeControls?.querySelector('button')) {
             const actions = document.createElement('div');
             actions.classList.add('filter-section-actions');
-            if (displayModeControls) actions.appendChild(displayModeControls);
-            if (sortButton) actions.appendChild(sortButton);
+            actions.appendChild(displayModeControls);
             contentContainer.appendChild(actions);
         }
         if (content instanceof Node) {
@@ -258,7 +271,7 @@ export function create_favefox_style_filter_bar(table_name, sections = [], optio
  * @param {string[]} columns
  * @param {Object<string, object>} data_types
  * @param {boolean} [show_visibility_toggle]
- * @param {{layoutMode?: string, prependSections?: Array<{key: string, title: string, content: Node|string, sortButton?: HTMLButtonElement|null, displayModeControls?: HTMLDivElement|null, visibilityToggle?: HTMLInputElement|null}>}} [options]
+ * @param {{layoutMode?: string, prependSections?: Array<{key: string, title: string, content: Node|string, sortButton?: HTMLButtonElement|null, displayModeControls?: HTMLDivElement|null, visibilityToggle?: HTMLInputElement|null, symbolKey?: string}>}} [options]
  * @returns {HTMLDivElement}
  */
 export function build_favefox_style_filter_bar_from_columns(
@@ -294,6 +307,7 @@ export function build_favefox_style_filter_bar_from_columns(
             sortButton,
             displayModeControls,
             visibilityToggle,
+            symbolKey: resolveFilterColumnSymbolKey(col, data_types[col]),
         };
     });
 

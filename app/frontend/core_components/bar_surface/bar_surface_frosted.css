@@ -105,6 +105,7 @@
     --bar-panel-background: color-mix(in srgb, var(--filter_panel_bg_color) calc(var(--bar-alpha) * 100%), transparent);
     --bar-panel-backdrop: blur(var(--bar-blur)) saturate(var(--bar-saturate));
     --bar-panel-layer-background: transparent;
+    --bar-panel-row-background: transparent;
     --bar-panel-cap-background: color-mix(in srgb, var(--filter_panel_bg_color) calc(var(--bar-cap-alpha) * 100%), transparent);
     --bar-panel-cap-backdrop: blur(8px);
     --text-muted: var(--text_color);

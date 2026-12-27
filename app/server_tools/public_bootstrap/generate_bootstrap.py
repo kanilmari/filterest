@@ -201,6 +201,7 @@ release_data_migrations = (
     "20261219000100_card_heading_layout.sql",
     "20261223000100_card_heading_icon.sql",
     "20261225000100_card_links_clickable.sql",
+    "20261226000101_shorten_filter_query_mode_label.sql",
 )
 # The record of each database release is not run by the bootstrap: the acceptance
 # block below writes the version row of the version this bootstrap is built for.

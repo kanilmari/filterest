@@ -13,7 +13,7 @@ const baseline = {
     'front_page.css': 'df5fc9abbd72abda304e6da657f86885046e91d1790bf49766fb444db4f4fc47',
     'top_nav_home_button.css': 'e07ba5d39833e1ab7bb586f9b6b5ae152c5416cee0c0674a24ae009bff26d2a1',
     '../filterbar/shared_topbar.css': '4b5a5b25fe96baab109abd1119935a992516e5b7d027ec0ffd9a076bd1231700',
-    '../filterbar/morphing_filterbar_content.css': 'b8f36f4a425d0b107833d58794e77d7a031e84bc18bb93cf955bf1dff3738166',
+    '../filterbar/morphing_filterbar_content.css': 'c83a4e0656a2b38cb6f0e4aa4b98b473b98f296c63784a7ced533b90fde6d846',
 };
 const sheets = Object.fromEntries(Object.keys(baseline).map(file =>
     [file, postcss.parse(readFileSync(new URL(file, import.meta.url), 'utf8'))]));
@@ -68,6 +68,7 @@ function rulesAtWidth(file, selector, width) {
 // G16 narrows the always-icon-only rules to Home in the toolbar's end slot.
 // PR #16 review removes the unused always-open header-actions rule and its empty grid column.
 // Filterbar visual redesign re-pins only the compact panel search padding, sibling Clear control and one-icon search field.
+// Owner review re-pins the Clear control so its heading row stays one surface without a button fill.
 test.each(Object.keys(baseline))('%s keeps every rule outside the phone breakpoint byte-identical to its approved baseline', file => {
     const root = sheets[file].clone();
     root.walkAtRules('media', media => { if (media.params === '(width <= 700px)') media.remove(); });

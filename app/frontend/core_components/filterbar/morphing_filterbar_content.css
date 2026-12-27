@@ -488,25 +488,23 @@
 }
 
 .filterbar-filters-section > .filterbar-section-heading {
-  grid-column: 1;
+  grid-column: 1 / -1;
+  grid-row: 1;
   min-width: 0;
+  padding-inline-end: 7.5rem;
 }
 
 .filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button {
-  grid-column: 2;
-  align-self: center;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-inline-end: 12px;
-  min-height: 36px;
-  max-width: none;
-  padding: 0 8px;
-  border: 0;
-  background: transparent;
-  color: var(--fw-color-primary);
-  box-shadow: none;
-  white-space: nowrap;
+  grid-column: 2; grid-row: 1; z-index: 1; align-self: stretch;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-inline-end: 12px; min-height: 36px; max-width: none; padding: 0 8px;
+  border: none; background: transparent; color: var(--fw-color-primary);
+  box-shadow: none; filter: none; white-space: nowrap;
+}
+.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button:hover:not(:disabled),
+.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button:active:not(:disabled) {
+  border: none; box-shadow: none; filter: none; color: var(--fw-color-primary);
+  background: color-mix(in srgb, var(--fw-color-primary) 12%, transparent);
 }
 
 .filterbar-filters-clear-icon {

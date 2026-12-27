@@ -98,8 +98,7 @@
    FILTER HEADER (Clickable toggle area)
    ============================================ */
 .favefox-filterbar .filter-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    display: flex;
     align-items: center;
     gap: var(--fw-space-2);
     background-color: transparent;
@@ -114,8 +113,22 @@
 .favefox-filterbar .filter-header-lead {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
+    flex: 1 1 auto;
+}
+
+.favefox-filterbar .filter-column-symbol {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    color: var(--fw-color-muted);
+}
+
+.favefox-filterbar .filter-section.section-expanded .filter-column-symbol,
+.favefox-filterbar .filter-header:has(.sort_button[data-sort-state="asc"]) .filter-column-symbol,
+.favefox-filterbar .filter-header:has(.sort_button[data-sort-state="desc"]) .filter-column-symbol {
+    color: var(--fw-color-primary);
 }
 
 .favefox-filterbar .filter-header:hover {
@@ -126,9 +139,10 @@
 .favefox-filterbar .filter-header h3 {
     margin: 0;
     font-size: 0.9rem;
-    /* A single oversized word can scroll without covering the checkbox. */
     min-width: 0;
-    overflow-x: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     overflow-wrap: normal;
     word-break: normal;
     font-weight: 650;
@@ -175,10 +189,6 @@
     margin-bottom: var(--fw-space-2);
 }
 
-.favefox-filterbar .filter-section-actions .sort_button {
-    align-self: flex-start;
-}
-
 .favefox-filterbar .filter-display-mode-button {
     flex: 1 1 0;
     min-width: 0;
@@ -208,8 +218,19 @@
 
 .favefox-filterbar .filter-display-mode-label {
     min-width: 0;
-    overflow-wrap: anywhere;
-    white-space: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.favefox-filterbar .filter-display-mode-controls,
+.favefox-filterbar .filter-display-mode-button,
+.favefox-filterbar .filter-input-group--date-range,
+.favefox-filterbar .filter-range-field--date,
+.favefox-filterbar .filter-range-field--date .filter-range-label,
+.favefox-filterbar .filter-range-field--date input,
+.favefox-filterbar .filter-input-group--date-range input[type="date"] {
+    user-select: none;
 }
 
 .favefox-filterbar .filter-display-mode-button.is-active {
@@ -218,10 +239,28 @@
     color: var(--fw-color-primary);
 }
 
-.favefox-filterbar .filter-section-actions .sort_button {
+.favefox-filterbar .filter-header > .sort_button {
     margin: 0;
-    min-width: 40px;
-    padding-inline: var(--fw-space-2);
+    min-width: 30px;
+    width: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--fw-color-text);
+    flex: 0 0 auto;
+}
+
+.favefox-filterbar .filter-header > .sort_button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fw-color-primary) 12%, transparent);
+    color: var(--fw-color-primary);
+    box-shadow: none;
+}
+
+.favefox-filterbar .filter-header > .sort_button[data-sort-state="asc"],
+.favefox-filterbar .filter-header > .sort_button[data-sort-state="desc"] {
+    background: var(--fw-color-primary-soft);
+    color: var(--fw-color-primary);
 }
 
 .favefox-filterbar .filter-header > .column-visibility-toggle {

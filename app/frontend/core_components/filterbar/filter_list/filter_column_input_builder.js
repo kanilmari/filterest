@@ -30,7 +30,7 @@ export const FILTER_DISPLAY_MODE_PRESENTATION = Object.freeze({
     [FILTER_DISPLAY_MODES.QUERY]: Object.freeze({
         symbol: "ƒx",
         langKey: "filter_mode_condition_expression",
-        fallback: "Condition or expression",
+        fallback: "Query",
     }),
 });
 
@@ -139,6 +139,9 @@ function getSavedDropdownFilterState(savedFilters, baseId) {
 function buildFilterRangeField(input, langKey, fallback) {
     const field = document.createElement("div");
     field.classList.add("filter-range-field");
+    if (input.type === "date") {
+        field.classList.add("filter-range-field--date");
+    }
     const label = document.createElement("label");
     label.classList.add("filter-range-label");
     label.setAttribute("for", input.id);
@@ -173,6 +176,9 @@ export function createColumnFilterInput(tableName, column, colType, { updateFilt
             savedModeFallback
         );
         container.classList.add("filter-input-group--with-display-modes");
+        if (filterElementKind === "date_range") {
+            container.classList.add("filter-input-group--date-range");
+        }
         container.dataset.filterDisplayModes = modes.join(",");
         container.dataset.filterDisplayMode = initialMode;
         container.dataset.filterBaseId = baseId;

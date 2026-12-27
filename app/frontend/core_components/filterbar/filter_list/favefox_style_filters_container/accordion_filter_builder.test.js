@@ -189,8 +189,9 @@ describe("create_favefox_style_filter_bar", () => {
         expect(content.hidden).toBe(true);
 
         expect(content.inert).toBe(true);
-        expect(content.firstElementChild.children).toHaveLength(2);
-        expect(content.firstElementChild.lastElementChild).toBe(sortButton);
+        expect(content.firstElementChild.children).toHaveLength(1);
+        expect(section.querySelector(".filter-header > .filter-header-sort-button")).toBe(sortButton);
+        expect(content.querySelector(".sort_button")).toBeNull();
         toggleButton.click();
         expect(content.inert).toBe(false);
         sortButton.click();
@@ -295,9 +296,9 @@ describe("create_favefox_style_filter_bar", () => {
         expect(wrapper.querySelector(".toggle-filters-button")).toBeNull();
         expect(wrapper.querySelector(".favefox-show-more")).toBeNull();
         expect(wrapper.querySelector(".favefox-show-less")).toBeNull();
-        expect(firstInlineActions).toBe(allContents[0].firstElementChild);
-        expect(wrapper.querySelectorAll(".filter-section-actions")).toHaveLength(1);
-        expect(firstInlineActions.querySelector("button[data-sort-state]")).not.toBeNull();
+        expect(wrapper.querySelector(".filter-header > .filter-header-sort-button")).toBe(inlineSortButton);
+        expect(wrapper.querySelectorAll(".filter-section-actions")).toHaveLength(0);
+        expect(firstInlineActions).toBeNull();
 
         allContents.forEach((content) => {
             expect(content.hidden).toBe(false);
@@ -347,14 +348,15 @@ describe("create_favefox_style_filter_bar", () => {
         expect(content.querySelector(".filter-field-header")).toBeNull();
         expect(content.querySelector("label")).toBeNull();
         expect(content.querySelector("input[type='text']")).not.toBeNull();
-        expect(content.firstElementChild.children).toHaveLength(1);
-        expect(content.firstElementChild.firstElementChild).toBe(sortButton);
+        expect(content.querySelector(".filter-section-actions")).toBeNull();
+        expect(header.querySelector(".sort_button")).toBe(sortButton);
         expect(sortButton.classList.contains("sort_button_fade_until_hover")).toBe(false);
         expect(content.querySelector(".column-visibility-toggle")).toBeNull();
         expect(header.querySelector(".column-visibility-toggle")).not.toBeNull();
+        expect(header.querySelector(".filter-column-symbol")?.dataset.symbolKey).toBe("file-text");
     });
 
-    test("keeps only the disclosure, title and visibility in the header", () => {
+    test("keeps the disclosure, title, visibility and sort in the header", () => {
         const wrapper = build_favefox_style_filter_bar_from_columns(
             "tasks",
             ["id"],
@@ -371,20 +373,29 @@ describe("create_favefox_style_filter_bar", () => {
         const lead = header.querySelector(".filter-header-lead");
         const toggle = header.querySelector(".toggle-filters-button");
         const title = lead.querySelector(".filter-section-title");
-        expect(header.querySelectorAll("button")).toHaveLength(1);
+        expect(header.querySelectorAll("button")).toHaveLength(2);
         const actions = section.querySelector(".filter-content > .filter-section-actions:first-child");
         const displayModes = actions.querySelector(".filter-display-mode-controls");
         const visibilityToggle = header.querySelector(".column-visibility-toggle");
+        const sortButton = header.querySelector("button[data-sort-state]");
 
-        expect(lead.firstElementChild).toBe(title);
+        expect(lead.firstElementChild.classList.contains("filter-column-symbol")).toBe(true);
+        expect(lead.firstElementChild.dataset.symbolKey).toBe("hash");
+        expect(lead.lastElementChild).toBe(title);
         expect(header.lastElementChild).toBe(toggle);
+        expect(sortButton.nextElementSibling).toBe(toggle);
         expect(toggle.querySelector(".toggle-filters-chevron")).not.toBeNull();
         expect(toggle.getAttribute("aria-expanded")).toBe("false");
         expect(title.textContent).toBe("id");
         expect(displayModes.querySelectorAll("button[data-filter-display-mode]")).toHaveLength(3);
-        expect(actions.querySelector("button[data-sort-state]")).not.toBeNull();
+        expect(actions.querySelector("button[data-sort-state]")).toBeNull();
         expect(visibilityToggle).not.toBeNull();
         expect(section.querySelector(".filter-content .column-visibility-toggle")).toBeNull();
+
+        toggle.click();
+        sortButton.click();
+        expect(section.classList.contains("section-expanded")).toBe(true);
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
     });
 
     test("passes explicit layout mode through the column-section builder", () => {

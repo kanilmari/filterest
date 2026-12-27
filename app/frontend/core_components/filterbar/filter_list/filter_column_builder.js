@@ -79,7 +79,8 @@ function createSortButton(tableName, column, fadeUntilHover) {
         sortButton.textContent = isAsc ? "\u25B2" : "\u25BC";
     }
 
-    sortButton.addEventListener("click", () => {
+    sortButton.addEventListener("click", (event) => {
+        event.stopPropagation();
         const root =
             sortButton.closest(".favefox-filterbar") ||
             sortButton.closest(".combined-filter-sort-container") ||

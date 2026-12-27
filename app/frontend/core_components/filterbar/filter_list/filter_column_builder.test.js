@@ -63,17 +63,17 @@ describe("filter column row builders", () => {
         expect(Array.from(modeButtons).map((button) => button.querySelector(".filter-display-mode-label")?.textContent)).toEqual([
             "Exact value",
             "Range",
-            "Condition or expression",
+            "Query",
         ]);
         expect(Array.from(modeButtons).map((button) => button.title)).toEqual([
             "Exact value",
             "Range",
-            "Condition or expression",
+            "Query",
         ]);
         expect(Array.from(modeButtons).map((button) => button.getAttribute("aria-label"))).toEqual([
             "Exact value",
             "Range",
-            "Condition or expression",
+            "Query",
         ]);
         expect(Array.from(modeButtons).map((button) => button.dataset.titleLangKey)).toEqual([
             "filter_mode_exact_value",
@@ -83,12 +83,12 @@ describe("filter column row builders", () => {
         expect(Array.from(modeButtons).map((button) => button.dataset.titleLangKeyFallback)).toEqual([
             "Exact value",
             "Range",
-            "Condition or expression",
+            "Query",
         ]);
         expect(Array.from(modeButtons).map((button) => button.dataset.ariaLabelLangKeyFallback)).toEqual([
             "Exact value",
             "Range",
-            "Condition or expression",
+            "Query",
         ]);
         expect(parts.displayModeControls.querySelector(".sort_button")).toBeNull();
         expect(parts.sortButton.classList.contains("sort_button")).toBe(true);
@@ -105,6 +105,8 @@ describe("filter column row builders", () => {
         });
         expect(parts.filterElement.querySelector("#users_created_from")?.getAttribute("type")).toBe("date");
         expect(parts.filterElement.querySelector("#users_created_to")?.getAttribute("type")).toBe("date");
+        expect(parts.filterElement.classList.contains("filter-input-group--date-range")).toBe(true);
+        expect(parts.filterElement.querySelectorAll(".filter-range-field--date")).toHaveLength(2);
         expect(parts.filterElement.querySelector('label[for="users_created_from"]')?.dataset.langKey).toBe("filter_range_from");
         expect(parts.filterElement.querySelector('label[for="users_created_to"]')?.dataset.langKey).toBe("filter_range_to");
     });
