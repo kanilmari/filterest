@@ -181,7 +181,7 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
         placeholder: "Select...",
         showClearButton: false,
         useSearch: false,
-        menuMaxWidth: 300,
+        menuMaxWidth: 380,
         menuClassName: "sort-dropdown-menu",
         showSelectedCheck: true,
         groupOptions: true,

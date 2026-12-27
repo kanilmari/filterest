@@ -177,14 +177,14 @@ test.describe('FX — Sort Dropdown', () => {
     const viewport = page.viewportSize();
     expect(menuBox).not.toBeNull();
     expect(viewport).not.toBeNull();
-    expect(menuBox!.width).toBeLessThanOrEqual(300);
+    expect(menuBox!.width).toBeLessThanOrEqual(380);
     expect(menuBox!.x).toBeGreaterThanOrEqual(0);
     expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(viewport!.width);
 
     const setDefaultStar = newestOption.locator('.sort-default-star');
     await expect(setDefaultStar).toBeVisible();
     await expect(setDefaultStar).toHaveAttribute('aria-label', /Set default|Aseta oletukseksi/);
-    await newestOption.locator('.sort-default-pill').click();
+    await setDefaultStar.click();
 
     const modal = page.locator('.modal_overlay:visible').last();
     await expect(modal).toBeVisible();

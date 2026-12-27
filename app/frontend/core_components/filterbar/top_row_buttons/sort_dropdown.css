@@ -1,7 +1,7 @@
 /*
  * sort_dropdown.css
  *
- * Styles the Järjestä dropdown list, default-sort star and Set default pill.
+ * Styles the Järjestä dropdown list, default-sort star and Set default tooltip.
  * Bridges the shared vanilla dropdown's opt-in sort menu with Filterest themes.
  * Exists so the redesigned sort menu stays aligned in light and dark themes
  * without changing the other vanilla dropdown callers.
@@ -11,6 +11,10 @@
     --sort-dropdown-row-min-height: 2.25rem;
     --sort-dropdown-star-size: 1.25rem;
     --sort-dropdown-check-size: 1.1rem;
+    --sort-dropdown-active-row-bg: color-mix(in srgb, var(--color-brand) 22%, transparent);
+    --sort-default-tooltip-bg: var(--bg_color_2);
+    --sort-default-tooltip-border: var(--border_color);
+    --sort-default-tooltip-text: var(--text_color);
     background-color: var(--bg_color);
     color: var(--text_color);
     padding: 0.25rem 0;
@@ -41,6 +45,7 @@
     display: flex;
     min-width: 0;
     overflow: hidden;
+    white-space: nowrap;
     -webkit-line-clamp: unset;
 }
 
@@ -63,8 +68,21 @@
 }
 
 .vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected {
-    background-color: var(--interaction-selection-active-bg);
+    background-color: var(--sort-dropdown-active-row-bg);
     border: 0;
+    color: var(--color-brand);
+}
+
+/* The global * { color } rule paints every child, so the active row must
+   restate the accent on the label, star and unselected star artwork. */
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .vdw-option-label,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-option-name,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-option-direction,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-default-star,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-icon,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-icon svg,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-outline,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-face {
     color: var(--color-brand);
 }
 
@@ -102,7 +120,9 @@
     flex: 0 0 var(--sort-dropdown-star-size, 1.25rem);
     height: var(--sort-dropdown-star-size, 1.25rem);
     justify-content: center;
+    overflow: visible;
     padding: 0;
+    position: relative;
     width: var(--sort-dropdown-star-size, 1.25rem);
 }
 
@@ -154,16 +174,32 @@
     fill: var(--sort-default-star-selected-ink);
 }
 
+/* Dark theme hides the outline path so the yellow fill is one solid silhouette. */
+body.dark-mode .family-star-icon--selected .family-star-outline,
+body.dark-mode .vdw-option:hover .family-star-icon--selected .family-star-outline,
+body.dark-mode .vdw-option.vdw-selected .family-star-icon--selected .family-star-outline {
+    display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    body:not(.light-mode) .family-star-icon--selected .family-star-outline,
+    body:not(.light-mode) .vdw-option:hover .family-star-icon--selected .family-star-outline,
+    body:not(.light-mode) .vdw-option.vdw-selected .family-star-icon--selected .family-star-outline {
+        display: none;
+    }
+}
+
 .sort-default-pill {
-    background-color: var(--bg_color_2);
-    border: 1px solid var(--border_color);
-    border-radius: var(--border_radius_small);
-    color: var(--text_color);
-    cursor: pointer;
-    inset-inline-end: calc(100% + 0.25rem);
+    background-color: var(--sort-default-tooltip-bg);
+    border: 1px solid var(--sort-default-tooltip-border);
+    border-radius: 0.35rem;
+    box-shadow: 0 1px 4px color-mix(in srgb, var(--text_color) 16%, transparent);
+    color: var(--sort-default-tooltip-text);
+    font-size: 0.72rem;
+    inset-inline-end: calc(100% + 0.45rem);
     line-height: 1.2;
     opacity: 0;
-    padding: 0.15rem 0.45rem;
+    padding: 0.2rem 0.5rem;
     pointer-events: none;
     position: absolute;
     top: 50%;
@@ -172,10 +208,29 @@
     white-space: nowrap;
 }
 
-.vdw-option:hover .sort-default-pill,
-.vdw-option:focus-within .sort-default-pill {
+.sort-default-pill::before,
+.sort-default-pill::after {
+    content: "";
+    inset-inline-start: 100%;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.sort-default-pill::before {
+    border-block: 0.32rem solid transparent;
+    border-inline-start: 0.36rem solid var(--sort-default-tooltip-border);
+}
+
+.sort-default-pill::after {
+    border-block: 0.28rem solid transparent;
+    border-inline-start: 0.32rem solid var(--sort-default-tooltip-bg);
+    margin-inline-start: -1px;
+}
+
+.sort-default-star:hover .sort-default-pill,
+.sort-default-star:focus-visible .sort-default-pill {
     opacity: 1;
-    pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

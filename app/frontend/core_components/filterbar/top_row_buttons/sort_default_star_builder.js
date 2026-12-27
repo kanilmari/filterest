@@ -1,5 +1,5 @@
 // sort_default_star_builder.js
-// Builds the always-visible default-sort star and the left-expanding Set default pill.
+// Builds the always-visible default-sort star and its Set default speech-bubble tooltip.
 // Bridges the owner-provided family star artwork with the shared sort-default save flow.
 // Exists so visitors see no stars while signed-in rows keep one stable star position.
 
@@ -8,6 +8,15 @@ import { getTranslationForKey } from "../../lang/translation_handler.js";
 
 const FAMILY_STAR_ICON_PATH = "/frontend/icons/general/family-star-icon.svg";
 const t = (key, fallback) => getTranslationForKey(key, { fallback }) || fallback;
+
+function createSetDefaultTooltip() {
+    const tooltip = document.createElement("span");
+    tooltip.classList.add("sort-default-pill");
+    tooltip.dataset.langKey = "sort_set_default";
+    tooltip.setAttribute("aria-hidden", "true");
+    tooltip.textContent = t("sort_set_default", "Set default");
+    return tooltip;
+}
 
 /**
  * @param {{
@@ -48,29 +57,19 @@ export function createSortDefaultStarControl({
     starButton.appendChild(icon);
     void setElementSvgContent(icon, FAMILY_STAR_ICON_PATH);
 
-    if (!interactive || isDefault) {
-        starButton.disabled = false;
-        if (isDefault) {
-            starButton.addEventListener("click", (event) => {
-                event.stopPropagation();
-            });
-        }
-    }
-
-    if (interactive && !isDefault) {
-        const pill = document.createElement("span");
-        pill.classList.add("sort-default-pill");
-        pill.dataset.langKey = "sort_set_default";
-        pill.textContent = setDefaultLabel;
-        cluster.appendChild(pill);
-
-        const activate = async (event) => {
+    if (interactive) {
+        cluster.sortDefaultActivate = onActivate;
+        if (!isDefault) starButton.appendChild(createSetDefaultTooltip());
+        starButton.addEventListener("click", async (event) => {
             event.preventDefault();
             event.stopPropagation();
-            await onActivate?.();
-        };
-        starButton.addEventListener("click", activate);
-        pill.addEventListener("click", activate);
+            if (starButton.classList.contains("sort-default-star--current")) return;
+            await cluster.sortDefaultActivate?.();
+        });
+    } else if (isDefault) {
+        starButton.addEventListener("click", (event) => {
+            event.stopPropagation();
+        });
     }
 
     cluster.appendChild(starButton);
@@ -83,7 +82,6 @@ export function markSortDefaultStarControl(cluster, isDefault) {
     }
     const starButton = cluster.querySelector(".sort-default-star");
     const icon = cluster.querySelector(".family-star-icon");
-    const pill = cluster.querySelector(".sort-default-pill");
     if (!starButton || !icon) return;
     starButton.classList.toggle("sort-default-star--current", isDefault);
     icon.classList.toggle("family-star-icon--selected", isDefault);
@@ -94,5 +92,10 @@ export function markSortDefaultStarControl(cluster, isDefault) {
             ? t("sort_default_star", "Default sorting")
             : t("sort_set_default", "Set default"),
     );
-    if (pill) pill.hidden = isDefault;
+    const tooltip = starButton.querySelector(".sort-default-pill");
+    if (isDefault) {
+        tooltip?.remove();
+        return;
+    }
+    if (!tooltip) starButton.appendChild(createSetDefaultTooltip());
 }

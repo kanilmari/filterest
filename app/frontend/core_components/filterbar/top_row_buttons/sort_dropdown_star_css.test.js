@@ -1,7 +1,7 @@
 // @vitest-environment node
-// Verifies the selected default-sort star keeps a theme-aware outline and a dark face.
+// Verifies the selected default-sort star keeps a dark face and a theme-aware outline.
 // Connects sort_dropdown.css with the shared theme tokens in variables.css.
-// Exists so a dark menu can blend the yellow star without losing the face contrast.
+// Exists so a dark menu can show one solid yellow star without an inner outline seam.
 
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -11,11 +11,14 @@ import { describe, expect, test } from "vitest";
 const directory = dirname(fileURLToPath(import.meta.url));
 const sortCss = readFileSync(resolve(directory, "sort_dropdown.css"), "utf8");
 const variablesCss = readFileSync(resolve(directory, "../../../styles/variables.css"), "utf8");
+const starSvg = readFileSync(resolve(directory, "../../../icons/general/family-star-icon.svg"), "utf8");
 
 describe("selected default-sort star theme colours", () => {
     test("unselected stars keep currentcolor outline and face", () => {
         expect(sortCss).toMatch(/\.family-star-icon \.family-star-outline,\s*\.family-star-icon \.family-star-face \{\s*fill: currentcolor;/);
         expect(sortCss).toMatch(/\.family-star-icon \.family-star-fill \{\s*fill: transparent;/);
+        expect(starSvg).toMatch(/class="family-star-fill" d="M7\.63,6\.4/);
+        expect(starSvg).toMatch(/class="family-star-outline"[^>]*d="M7\.63,6\.4/);
     });
 
     test("selected fill stays yellow and the face stays dark in every row state", () => {
@@ -25,11 +28,22 @@ describe("selected default-sort star theme colours", () => {
         expect(sortCss).not.toMatch(/#[0-9a-fA-F]{3,8}/);
     });
 
-    test("selected outline uses the theme token, yellow in dark mode and dark in light mode", () => {
+    test("selected outline stays dark in light mode and is hidden in dark mode", () => {
         expect(sortCss).toMatch(/\.family-star-icon--selected \.family-star-outline \{\s*fill: var\(--sort-default-star-selected-outline\);/);
         expect(sortCss).toMatch(/\.vdw-option:hover \.family-star-icon--selected \.family-star-outline,\s*\.vdw-option\.vdw-selected \.family-star-icon--selected \.family-star-outline \{\s*fill: var\(--sort-default-star-selected-outline\);/);
+        expect(sortCss).toMatch(/body\.dark-mode \.family-star-icon--selected \.family-star-outline[\s\S]*display: none;/);
+        expect(sortCss).toMatch(/@media \(prefers-color-scheme: dark\) \{[\s\S]*body:not\(\.light-mode\) \.family-star-icon--selected \.family-star-outline[\s\S]*display: none;/);
         expect(variablesCss).toContain("--sort-default-star-selected-outline: var(--sort-default-star-selected-ink);");
-        expect(variablesCss).toMatch(/body\.dark-mode \{[^}]*--sort-default-star-selected-outline: var\(--sort-default-star-selected-fill\);/);
         expect(variablesCss).toMatch(/body\.light-mode \{[^}]*--sort-default-star-selected-outline: var\(--sort-default-star-selected-ink\);/);
+    });
+
+    test("Set default is a star-only speech bubble and the active row uses the accent tint", () => {
+        expect(sortCss).toMatch(/\.sort-default-pill \{[\s\S]*pointer-events: none;/);
+        expect(sortCss).toMatch(/\.sort-default-star:hover \.sort-default-pill,\s*\.sort-default-star:focus-visible \.sort-default-pill \{\s*opacity: 1;/);
+        expect(sortCss).not.toMatch(/\.vdw-option:hover \.sort-default-pill/);
+        expect(sortCss).toContain("--sort-dropdown-star-size: 1.25rem;");
+        expect(sortCss).toContain("--sort-dropdown-active-row-bg: color-mix(in srgb, var(--color-brand) 22%, transparent);");
+        expect(sortCss).toMatch(/\.vdw-option\.vdw-selected \.family-star-outline,[\s\S]*color: var\(--color-brand\);/);
+        expect(sortCss).toMatch(/\.sort-dropdown-menu \.vdw-option-label \{[\s\S]*white-space: nowrap;/);
     });
 });

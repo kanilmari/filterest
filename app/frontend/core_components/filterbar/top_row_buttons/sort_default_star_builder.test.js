@@ -24,5 +24,22 @@ describe("sort_default_star_builder", () => {
         expect(cluster.querySelector(".sort-default-pill")).toBeNull();
         markSortDefaultStarControl(cluster, false);
         expect(cluster.querySelector(".family-star-icon--selected")).toBeNull();
+        expect(cluster.querySelector(".sort-default-pill")).not.toBeNull();
+    });
+
+    test("keeps Set default as a visual tooltip on the star itself", async () => {
+        const onActivate = vi.fn();
+        const cluster = createSortDefaultStarControl({ interactive: true, onActivate });
+        const star = cluster.querySelector(".sort-default-star");
+        const tooltip = cluster.querySelector(".sort-default-pill");
+        expect(tooltip).not.toBeNull();
+        expect(star.contains(tooltip)).toBe(true);
+        expect(tooltip.getAttribute("aria-hidden")).toBe("true");
+        star.click();
+        await vi.waitFor(() => expect(onActivate).toHaveBeenCalledTimes(1));
+        markSortDefaultStarControl(cluster, true);
+        expect(cluster.querySelector(".sort-default-pill")).toBeNull();
+        star.click();
+        expect(onActivate).toHaveBeenCalledTimes(1);
     });
 });
