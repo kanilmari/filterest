@@ -131,7 +131,10 @@
     fill: var(--sort-default-star-selected-fill);
 }
 
-.family-star-icon--selected .family-star-outline,
+.family-star-icon--selected .family-star-outline {
+    fill: var(--sort-default-star-selected-outline);
+}
+
 .family-star-icon--selected .family-star-face {
     fill: var(--sort-default-star-selected-ink);
 }
@@ -142,8 +145,11 @@
 }
 
 .vdw-option:hover .family-star-icon--selected .family-star-outline,
+.vdw-option.vdw-selected .family-star-icon--selected .family-star-outline {
+    fill: var(--sort-default-star-selected-outline);
+}
+
 .vdw-option:hover .family-star-icon--selected .family-star-face,
-.vdw-option.vdw-selected .family-star-icon--selected .family-star-outline,
 .vdw-option.vdw-selected .family-star-icon--selected .family-star-face {
     fill: var(--sort-default-star-selected-ink);
 }
