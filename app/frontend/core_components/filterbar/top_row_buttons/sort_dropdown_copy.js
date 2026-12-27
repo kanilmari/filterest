@@ -39,4 +39,18 @@ export const SORT_DROPDOWN_TRANSLATION_FALLBACKS = {
         yue: "預設排序",
         ja: "既定の並べ替え",
     },
+    sort_set_default: {
+        fi: "Aseta oletukseksi",
+        en: "Set default",
+        ch: "设为默认",
+        yue: "設為預設",
+        ja: "既定にする",
+    },
+    sort_unset_default: {
+        fi: "Poista oletus",
+        en: "Unset default",
+        ch: "取消默认",
+        yue: "取消預設",
+        ja: "既定を解除",
+    },
 };

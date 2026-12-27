@@ -41,7 +41,7 @@ describe("selected default-sort star theme colours", () => {
         expect(sortCss).toMatch(/\.sort-default-pill \{[\s\S]*pointer-events: none;/);
         expect(sortCss).toMatch(/\.sort-default-star:hover \.sort-default-pill,\s*\.sort-default-star:focus-visible \.sort-default-pill \{\s*opacity: 1;/);
         expect(sortCss).not.toMatch(/\.vdw-option:hover \.sort-default-pill/);
-        expect(sortCss).toContain("--sort-dropdown-star-size: 1.25rem;");
+        expect(sortCss).toContain("--sort-dropdown-star-size: calc(1.25rem + 2px);");
         expect(sortCss).toContain("--sort-dropdown-active-row-bg: color-mix(in srgb, var(--color-brand) 22%, transparent);");
         expect(sortCss).toMatch(/\.vdw-option\.vdw-selected \.family-star-outline,[\s\S]*color: var\(--color-brand\);/);
         expect(sortCss).toMatch(/\.sort-dropdown-menu \.vdw-option-label \{[\s\S]*white-space: nowrap;/);
