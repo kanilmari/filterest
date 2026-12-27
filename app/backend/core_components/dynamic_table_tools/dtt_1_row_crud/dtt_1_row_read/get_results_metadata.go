@@ -338,6 +338,16 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 	if hasCardLinks {
 		cardLinksExpr = "scd.card_links_clickable"
 	}
+	// Sort-menu membership is nullable: a missing schema column, missing row or
+	// SQL NULL must stay JSON null so the browser does not invent a sort slot.
+	hasScoNumber, err := columnExistsInTable(db, "system_column_details", "sco_number")
+	if err != nil {
+		return nil, fmt.Errorf("checking sort-column metadata: %w", err)
+	}
+	scoNumberExpr := "NULL::integer AS sco_number"
+	if hasScoNumber {
+		scoNumberExpr = "scd.sco_number"
+	}
 	cardDetailCapitalizationExpr := `TRUE AS card_detail_capitalization`
 	if hasCardDetailCapitalization {
 		cardDetailCapitalizationExpr = `COALESCE(scd.card_detail_capitalization, true) AS card_detail_capitalization`
@@ -372,6 +382,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
             %s,
             %s,
             %s,
+            %s,
             %s
         FROM information_schema.columns c
         LEFT JOIN pg_catalog.pg_namespace type_schema
@@ -401,7 +412,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 		  AND COALESCE(scd.client_delivery_mode, 'include') = 'include'
 		  AND c.column_name NOT IN ('embedding_vector', 'search_vector_simple')
 		  AND `+dbutils.NotEmbeddingHelperColumn("c.column_name", "(SELECT named.table_uid FROM system_db_tables named WHERE named.table_name = $1)")+`
-    `, fkCTE, cardDetailIconExpr, cardDetailIconKeyExpr, cardDetailCapitalizationExpr, cardDetailLabelModeExpr, cardLinksExpr, fkSource)
+    `, fkCTE, cardDetailIconExpr, cardDetailIconKeyExpr, cardDetailCapitalizationExpr, cardDetailLabelModeExpr, cardLinksExpr, scoNumberExpr, fkSource)
 	rows, err := db.Query(query, tableName)
 	if err != nil {
 		fmt.Printf("\033[31merror: %s\033[0m\n", middlewares.AppLogSearchError(err, "getColumnDataTypesWithFK", tableName))
@@ -425,6 +436,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 		var cardDetailCapitalization bool
 		var cardDetailLabelMode string
 		var cardLinksClickable *bool
+		var scoNumber sql.NullInt64
 
 		if err := rows.Scan(
 			&columnName,
@@ -448,6 +460,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 			&cardDetailIconKey,
 			&cardDetailCapitalization,
 			&cardDetailLabelMode, &cardLinksClickable,
+			&scoNumber,
 		); err != nil {
 			fmt.Printf("\033[31merror: %s\033[0m\n", middlewares.AppLogSearchError(err, "getColumnDataTypesWithFK", tableName))
 			return nil, fmt.Errorf("getColumnDataTypesWithFK: %v", err)
@@ -473,6 +486,7 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 			"card_detail_capitalization": cardDetailCapitalization,
 			"card_links_clickable":       cardLinksClickable,
 			"card_detail_label_mode":     normalizeCardDetailLabelMode(cardDetailLabelMode),
+			"sco_number":                 columnSortOrderValue(scoNumber),
 		})
 		if foreignTableName.Valid && foreignColumnName.Valid {
 			columnInfo["foreign_table"] = foreignTableName.String
@@ -490,6 +504,15 @@ func readColumnDataTypesWithFK(tableName string, db dbutils.Querier, fkCTE, fkSo
 
 	fmt.Printf("\033[36m[getColumnDataTypesWithFK] column data for table '%s' loaded successfully.\033[0m\n", tableName)
 	return data_types, nil
+}
+
+// columnSortOrderValue publishes a plain int or JSON null. A typed nil or the
+// raw sql.NullInt64 would leak a driver shape the sort menu cannot read.
+func columnSortOrderValue(scoNumber sql.NullInt64) interface{} {
+	if !scoNumber.Valid {
+		return nil
+	}
+	return int(scoNumber.Int64)
 }
 
 func fetchTableReadMeta(db dbutils.Querier, tableName string) (dtt_models.TableReadMeta, error) {

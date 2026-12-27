@@ -19,6 +19,7 @@ import (
 var langKeyHelperOwners = map[string]map[string]int{
 	"filterbar/top_row_buttons/sort_default_scope_modal_builder.js": {"t": 0},
 	"filterbar/top_row_buttons/dataset_sort_default_controller.js":  {"t": 0},
+	"filterbar/top_row_buttons/sort_default_star_builder.js":        {"t": 0},
 	"filterbar/filter_list/column_view_preset_builder.js":           {"t": 0},
 	"admin_tools/row_group_assignment_editor.js":                    {"text": 0, "element": 1, "field": 1},
 	"admin_tools/dataset_default_view_row.js":                       {"text": 0},

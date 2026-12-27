@@ -418,6 +418,9 @@
         "app/frontend/core_components/table_views/table_view/table_structure_builder.test.js",
         "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results_effective_sort.go",
         "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results_effective_sort_test.go",
+        "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results_metadata.go",
+        "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/get_results_metadata_test.go",
+        "app/backend/core_components/dynamic_table_tools/dtt_1_row_crud/dtt_1_row_read/column_description_builder.go",
         "app/frontend/config.json"
       ],
       "specs": ["app/testing/e2e/F_sort/F1_sort_dropdown.spec.ts", "app/testing/e2e/F_sort/F2_column_header_sort.spec.ts"],

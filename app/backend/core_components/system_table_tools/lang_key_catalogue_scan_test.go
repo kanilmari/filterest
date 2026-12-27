@@ -187,7 +187,7 @@ func TestReviewedLangKeyHelperOwners(t *testing.T) {
 		argument                       int
 	}{
 		{"frontend/core_components/filterbar/top_row_buttons/sort_default_scope_modal_builder.js", "t", "const t = (key, fallback)", "sort_default_scope_title", 0},
-		{"frontend/core_components/filterbar/top_row_buttons/dataset_sort_default_controller.js", "t", "const t = (key, fallback)", "sort_set_default", 0},
+		{"frontend/core_components/filterbar/top_row_buttons/sort_default_star_builder.js", "t", "const t = (key, fallback)", "sort_set_default", 0},
 		{"frontend/core_components/filterbar/filter_list/column_view_preset_builder.js", "t", "const t = (key, fallback)", "filterbar_select_visible_fields", 0},
 		{"frontend/core_components/admin_tools/row_group_assignment_editor.js", "text", "function text(key, fallback = key)", "row_group_window_invalid_response", 0},
 		{"frontend/core_components/admin_tools/row_group_assignment_editor.js", "element", "function element(tag, key, fallback)", "row_group_window_edit_names", 1},

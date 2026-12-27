@@ -51,7 +51,7 @@ function paintSortOptionLabel(option, labelElement, optionText) {
         const direction = document.createElement("span");
         direction.classList.add("sort-option-direction");
         direction.textContent = option.labelDirection;
-        labelElement.replaceChildren(name, direction);
+        labelElement.replaceChildren(name, document.createTextNode(" "), direction);
         return;
     }
     labelElement.textContent = optionText;

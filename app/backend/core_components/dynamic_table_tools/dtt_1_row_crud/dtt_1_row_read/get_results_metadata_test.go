@@ -142,17 +142,19 @@ func TestPersonalFieldSetAssignmentUserExcludesGuestIdentity(t *testing.T) {
 }
 
 type layoutMetadataDriver struct {
-	dataType          string
-	defaultView       driver.Value
-	filterbarDefault  driver.Value
-	defaultViewColumn bool
-	detailColumn      bool
-	cardDetailColumns driver.Value
-	tableMeta         bool
-	styleColumn       bool
-	cardStyle         driver.Value
-	editable          bool
-	query             *string
+	dataType               string
+	defaultView            driver.Value
+	filterbarDefault       driver.Value
+	defaultViewColumn      bool
+	detailColumn           bool
+	cardDetailColumns      driver.Value
+	tableMeta              bool
+	styleColumn            bool
+	cardStyle              driver.Value
+	editable               bool
+	missingScoNumberColumn bool
+	scoNumber              driver.Value
+	query                  *string
 }
 type layoutMetadataConn struct{ state *layoutMetadataDriver }
 type layoutMetadataRows struct {
@@ -183,6 +185,9 @@ func (c *layoutMetadataConn) QueryContext(_ context.Context, query string, args 
 		if args[1].Value == "label_value_layout" {
 			return nil, fmt.Errorf("retired column presence read")
 		}
+		if args[1].Value == "sco_number" {
+			present = !c.state.missingScoNumberColumn
+		}
 		return &layoutMetadataRows{values: []driver.Value{present}}, nil
 	}
 	*c.state.query = query
@@ -195,7 +200,7 @@ func (c *layoutMetadataConn) QueryContext(_ context.Context, query string, args 
 	}
 	return &layoutMetadataRows{values: []driver.Value{
 		"url", dataType, nil, nil, "details_link", true, true, false, false, false, false, false, false,
-		int64(1), int64(1), false, c.state.editable, "", "", true, "label", false,
+		int64(1), int64(1), false, c.state.editable, "", "", true, "label", false, c.state.scoNumber,
 	}}, nil
 }
 func (r *layoutMetadataRows) Columns() []string {
@@ -334,6 +339,103 @@ func TestColumnMetadataCarriesDeclaredNumericScale(t *testing.T) {
 // dataset column and a dataset-specific overlay from publishing different
 // description contracts. The builder owns the expected fields, so adding a
 // field there automatically extends this check without another hand-kept list.
+func TestColumnMetadataPublishesNullableSortOrder(t *testing.T) {
+	for _, test := range []struct {
+		name      string
+		missing   bool
+		value     driver.Value
+		wantJSON  string
+		wantQuery string
+	}{
+		{name: "sql null", value: nil, wantJSON: "null", wantQuery: "scd.sco_number"},
+		{name: "zero is first", value: int64(0), wantJSON: "0", wantQuery: "scd.sco_number"},
+		{name: "positive order", value: int64(2), wantJSON: "2", wantQuery: "scd.sco_number"},
+		{name: "schema without sco_number", missing: true, value: nil, wantJSON: "null", wantQuery: "NULL::integer AS sco_number"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			query := ""
+			name := "sco-number-meta-" + t.Name()
+			sql.Register(name, &layoutMetadataDriver{
+				missingScoNumberColumn: test.missing,
+				scoNumber:              test.value,
+				query:                  &query,
+			})
+			db, err := sql.Open(name, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+
+			metadata, err := getColumnDataTypesWithFK("example", db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			encoded, err := json.Marshal(metadata)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(encoded), `"sco_number":`+test.wantJSON) {
+				t.Fatalf("sco_number JSON = %s, want %s", encoded, test.wantJSON)
+			}
+			if !strings.Contains(query, test.wantQuery) {
+				t.Fatalf("query missing %q: %s", test.wantQuery, query)
+			}
+			if test.missing && strings.Contains(query, "scd.sco_number") {
+				t.Fatal("a schema without sco_number must not read the missing column")
+			}
+			if strings.Contains(query, "COALESCE(scd.sco_number") || strings.Contains(query, "COALESCE(scd.co_number, scd.sco_number") {
+				t.Fatal("sco_number must stay nullable and must not fall back to co_number")
+			}
+
+			columnInfo, ok := metadata["url"].(map[string]interface{})
+			if !ok {
+				t.Fatalf("column description type = %T", metadata["url"])
+			}
+			switch typed := columnInfo["sco_number"].(type) {
+			case nil:
+				if test.wantJSON != "null" {
+					t.Fatalf("sco_number = nil, want %s", test.wantJSON)
+				}
+			case int:
+				if fmt.Sprint(typed) != test.wantJSON {
+					t.Fatalf("sco_number = %d, want %s", typed, test.wantJSON)
+				}
+			default:
+				t.Fatalf("sco_number stored as %T (%#v), want nil or int", columnInfo["sco_number"], columnInfo["sco_number"])
+			}
+		})
+	}
+}
+
+func TestBuildColumnDescriptionDefaultsSortOrderToNil(t *testing.T) {
+	ordinary := buildColumnDescription(nil)
+	if _, exists := ordinary["sco_number"]; !exists || ordinary["sco_number"] != nil {
+		t.Fatalf("ordinary description sco_number = %#v, want nil", ordinary["sco_number"])
+	}
+
+	query := ""
+	const driverName = "sco-number-synthetic-description"
+	sql.Register(driverName, &layoutMetadataDriver{query: &query})
+	db, err := sql.Open(driverName, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	metadata, err := getColumnDataTypesWithFK(serviceCatalogModerationTableName, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, columnName := range serviceCatalogModerationColumns {
+		columnInfo, ok := metadata[columnName].(map[string]interface{})
+		if !ok {
+			t.Fatalf("synthetic column %q missing", columnName)
+		}
+		if _, exists := columnInfo["sco_number"]; !exists || columnInfo["sco_number"] != nil {
+			t.Fatalf("synthetic column %q sco_number = %#v, want nil", columnName, columnInfo["sco_number"])
+		}
+	}
+}
+
 func TestDatasetColumnDescriptionsConformToBuilderFieldSet(t *testing.T) {
 	query := ""
 	const driverName = "column-description-conformance"
