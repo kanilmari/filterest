@@ -1,6 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="24" width="24" aria-hidden="true">
   <circle class="site-globe-fill" cx="12" cy="12" r="9"/>
+  <circle class="site-globe-fill site-globe-fill--outer" cx="12" cy="12" r="9.8"/>
   <circle class="site-globe-outline" cx="12" cy="12" r="9" fill="none"/>
-  <ellipse class="site-globe-line" cx="12" cy="12" rx="4" ry="9" fill="none"/>
-  <path class="site-globe-line" fill="none" d="M3.4 12h17.2M5.2 7.4h13.6M5.2 16.6h13.6"/>
+  <circle class="site-globe-ring" cx="12" cy="12" r="8.6" fill="none"/>
+  <g class="site-globe-lines">
+    <ellipse class="site-globe-line" cx="12" cy="12" rx="4" ry="9" fill="none"/>
+    <path class="site-globe-line" fill="none" d="M3.4 12h17.2M5.2 7.4h13.6M5.2 16.6h13.6"/>
+  </g>
+  <g class="site-globe-lines site-globe-lines--inset">
+    <ellipse class="site-globe-line" cx="12" cy="12" rx="3.5" ry="8.1" fill="none"/>
+    <path class="site-globe-line" fill="none" d="M4.1 12h15.8M5.8 7.8h12.4M5.8 16.2h12.4"/>
+  </g>
 </svg>

@@ -12,6 +12,7 @@ const directory = dirname(fileURLToPath(import.meta.url));
 const sortCss = readFileSync(resolve(directory, "sort_dropdown.css"), "utf8");
 const variablesCss = readFileSync(resolve(directory, "../../../styles/variables.css"), "utf8");
 const starSvg = readFileSync(resolve(directory, "../../../icons/general/family-star-icon.svg"), "utf8");
+const globeSvg = readFileSync(resolve(directory, "../../../icons/general/site-default-globe-icon.svg"), "utf8");
 
 describe("selected default-sort star theme colours", () => {
     test("unselected stars keep currentcolor outline and face", () => {
@@ -41,7 +42,16 @@ describe("selected default-sort star theme colours", () => {
         expect(sortCss).toMatch(/\.sort-default-pill \{[\s\S]*pointer-events: none;/);
         expect(sortCss).toMatch(/\.sort-default-star:hover \.sort-default-pill,\s*\.sort-default-star:focus-visible \.sort-default-pill,/);
         expect(sortCss).toMatch(/\.sort-default-globe:hover \.sort-default-pill,\s*\.sort-default-globe:focus-visible \.sort-default-pill \{\s*opacity: 1;/);
-        expect(sortCss).toContain("--sort-default-globe-selected-fill");
+        expect(sortCss).toContain("fill: var(--sort-default-globe-selected-fill);");
+        expect(sortCss).not.toMatch(/\.sort-default-globe \{[\s\S]*opacity: 0\.52;/);
+        expect(sortCss).toMatch(/\.vdw-option\.vdw-selected \.sort-default-globe:not\(\.sort-default-globe--current\)[\s\S]*color: var\(--color-brand\);/);
+        expect(sortCss).toMatch(/\.site-globe-icon--selected \.site-globe-outline,[\s\S]*stroke: var\(--sort-default-globe-selected-ink\);/);
+        expect(sortCss).toMatch(/body\.dark-mode \.site-globe-icon--selected \.site-globe-ring \{[\s\S]*stroke-width: 0\.8;/);
+        expect(sortCss).toMatch(/body\.dark-mode \.site-globe-icon--selected \.site-globe-fill--outer \{[\s\S]*fill: var\(--sort-default-globe-selected-fill\);/);
+        expect(variablesCss).toContain("--sort-default-globe-selected-fill: #34d399;");
+        expect(variablesCss).toContain("--sort-default-globe-selected-ink: #111827;");
+        expect(globeSvg).toContain('class="site-globe-ring"');
+        expect(globeSvg).toContain('r="9"');
         expect(sortCss).not.toMatch(/\.vdw-option:hover \.sort-default-pill/);
         expect(sortCss).toContain("--sort-dropdown-star-size: calc(1.25rem + 2px);");
         expect(sortCss).toContain("--sort-dropdown-active-row-bg: color-mix(in srgb, var(--color-brand) 22%, transparent);");

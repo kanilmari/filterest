@@ -83,7 +83,12 @@
 .vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-icon,
 .vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-icon svg,
 .vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-outline,
-.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-face {
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .family-star-face,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-default-globe:not(.sort-default-globe--current),
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-default-globe:not(.sort-default-globe--current) .site-globe-icon,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-default-globe:not(.sort-default-globe--current) .site-globe-icon svg,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-default-globe:not(.sort-default-globe--current) .site-globe-outline,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-selected .sort-default-globe:not(.sort-default-globe--current) .site-globe-line {
     color: var(--color-brand);
 }
 
@@ -144,17 +149,10 @@
     flex: 0 0 var(--sort-dropdown-globe-size, calc(1.25rem + 2px));
     height: var(--sort-dropdown-globe-size, calc(1.25rem + 2px));
     justify-content: center;
-    opacity: 0.52;
     overflow: visible;
     padding: 0;
     position: relative;
     width: var(--sort-dropdown-globe-size, calc(1.25rem + 2px));
-}
-
-.sort-default-globe:hover,
-.sort-default-globe:focus-visible,
-.sort-default-globe--current {
-    opacity: 1;
 }
 
 .sort-default-globe--passive {
@@ -172,11 +170,24 @@
     fill: transparent;
 }
 
+.site-globe-icon .site-globe-fill--outer {
+    fill: transparent;
+}
+
 .site-globe-icon .site-globe-outline,
 .site-globe-icon .site-globe-line {
     fill: none;
     stroke: currentcolor;
     stroke-width: 1.6;
+}
+
+.site-globe-icon .site-globe-ring {
+    fill: none;
+    stroke: none;
+}
+
+.site-globe-icon .site-globe-lines--inset .site-globe-line {
+    stroke: transparent;
 }
 
 .site-globe-icon--selected .site-globe-fill {
@@ -186,6 +197,52 @@
 .site-globe-icon--selected .site-globe-outline,
 .site-globe-icon--selected .site-globe-line {
     stroke: var(--sort-default-globe-selected-ink);
+}
+
+/* Dark selected globe keeps the unselected outer size: the outer half of
+   that ring stays emerald and the inner half is the dark outline. */
+body.dark-mode .site-globe-icon--selected .site-globe-fill--outer {
+    fill: var(--sort-default-globe-selected-fill);
+}
+
+body.dark-mode .site-globe-icon--selected .site-globe-outline {
+    stroke: none;
+}
+
+body.dark-mode .site-globe-icon--selected .site-globe-ring {
+    stroke: var(--sort-default-globe-selected-ink);
+    stroke-width: 0.8;
+}
+
+body.dark-mode .site-globe-icon--selected .site-globe-lines .site-globe-line {
+    stroke: transparent;
+}
+
+body.dark-mode .site-globe-icon--selected .site-globe-lines--inset .site-globe-line {
+    stroke: var(--sort-default-globe-selected-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+    body:not(.light-mode) .site-globe-icon--selected .site-globe-fill--outer {
+        fill: var(--sort-default-globe-selected-fill);
+    }
+
+    body:not(.light-mode) .site-globe-icon--selected .site-globe-outline {
+        stroke: none;
+    }
+
+    body:not(.light-mode) .site-globe-icon--selected .site-globe-ring {
+        stroke: var(--sort-default-globe-selected-ink);
+        stroke-width: 0.8;
+    }
+
+    body:not(.light-mode) .site-globe-icon--selected .site-globe-lines .site-globe-line {
+        stroke: transparent;
+    }
+
+    body:not(.light-mode) .site-globe-icon--selected .site-globe-lines--inset .site-globe-line {
+        stroke: var(--sort-default-globe-selected-ink);
+    }
 }
 
 .family-star-icon,

@@ -228,8 +228,8 @@
       "component": "Filterest original interface SVGs",
       "kind": "asset",
       "path": "app/frontend/icons/general/site-default-globe-icon.svg",
-      "sha256": "23d789a87316517dd0b0c31a761d9cfa1d63fe93529a6eaf85962d154451d29c",
-      "source_detail": "Original Filterest globe for the site-wide sort default: a fill circle, an outline circle, and latitude and longitude lines that CSS can style separately."
+      "sha256": "dcc51c5f850c67658951413060ae7d26e9879786ae8140742820973beb21aefb",
+      "source_detail": "Original Filterest globe for the site-wide sort default: fill circles, an outline circle, an inner ring, and latitude and longitude lines that CSS can style separately."
     },
     {
       "component": "Filterest original interface SVGs",

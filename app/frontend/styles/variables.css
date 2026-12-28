@@ -39,8 +39,8 @@
     --sort-default-star-selected-fill: hsl(48deg 100% 50%);
     --sort-default-star-selected-ink: hsl(0deg 0% 0%);
     --sort-default-star-selected-outline: var(--sort-default-star-selected-ink);
-    --sort-default-globe-selected-fill: hsl(142deg 72% 29%);
-    --sort-default-globe-selected-ink: hsl(0deg 0% 0%);
+    --sort-default-globe-selected-fill: #34d399;
+    --sort-default-globe-selected-ink: #111827;
 
     /* =========================================
        2b. Secondary Harmonic Hues (Dynamic)
@@ -312,7 +312,7 @@ body.light-mode {
 /* Dark Mode Force */
 body.dark-mode {
     --sort-default-star-selected-outline: var(--sort-default-star-selected-fill);
-    --sort-default-globe-selected-fill: hsl(158deg 64% 52%);
+    --sort-default-globe-selected-fill: #34d399;
     color-scheme: dark;
     --bg-base: hsl(var(--brand-hue) 20% 8%);
     --bg-surface: hsl(var(--brand-hue) 20% 12%);
