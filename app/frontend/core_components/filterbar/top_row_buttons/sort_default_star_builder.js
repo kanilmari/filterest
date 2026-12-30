@@ -7,7 +7,8 @@ import { setElementSvgContent } from "../../../icons/icon_loader.js";
 import { getTranslationForKey } from "../../lang/translation_handler.js";
 
 const FAMILY_STAR_ICON_PATH = "/frontend/icons/general/family-star-icon.svg";
-const SITE_GLOBE_ICON_PATH = "/frontend/icons/general/site-default-globe-icon.svg";
+// The query changes with the split-ring artwork so a normal reload does not keep an older globe drawing.
+const SITE_GLOBE_ICON_PATH = "/frontend/icons/general/site-default-globe-icon.svg?v=split-ring";
 const t = (key, fallback) => getTranslationForKey(key, { fallback }) || fallback;
 
 function starTooltipCopy(isDefault) {

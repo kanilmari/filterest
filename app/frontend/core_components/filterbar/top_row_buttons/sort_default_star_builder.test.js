@@ -9,6 +9,7 @@ vi.mock("../../lang/translation_handler.js", () => ({
     getTranslationForKey: (_key, { fallback } = {}) => fallback || _key,
 }));
 
+import { setElementSvgContent } from "../../../icons/icon_loader.js";
 import { createSortDefaultStarControl, markSortDefaultStarControl } from "./sort_default_star_builder.js";
 
 describe("sort_default_star_builder", () => {
@@ -16,6 +17,14 @@ describe("sort_default_star_builder", () => {
         const cluster = createSortDefaultStarControl({ reservedOnly: true });
         expect(cluster.classList.contains("sort-default-controls--reserved")).toBe(true);
         expect(cluster.querySelector(".sort-default-star")).toBeNull();
+    });
+
+    test("loads the site globe from a versioned icon address", () => {
+        createSortDefaultStarControl({ showGlobe: true, globeInteractive: true });
+        expect(setElementSvgContent).toHaveBeenCalledWith(
+            expect.anything(),
+            "/frontend/icons/general/site-default-globe-icon.svg?v=split-ring",
+        );
     });
 
     test("marks the current default and keeps the selected star class", () => {

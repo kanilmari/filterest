@@ -17,7 +17,7 @@ import (
 )
 
 func TestFileServerMutableAssetsIgnoreOldValidatorsAndKeepRequestIntact(t *testing.T) {
-	for _, name := range []string{"module.js", "module.mjs", "styles/main.css", "data.json", "entry.html", "dist/site_presentation_bootstrap.js"} {
+	for _, name := range []string{"module.js", "module.mjs", "styles/main.css", "data.json", "entry.html", "dist/site_presentation_bootstrap.js", "icons/general/site-default-globe-icon.svg"} {
 		t.Run(name, func(t *testing.T) {
 			directory := t.TempDir()
 			file := filepath.Join(directory, name)
@@ -186,7 +186,7 @@ func TestMutableBrowserAssetClassification(t *testing.T) {
 			t.Errorf("%s should keep normal asset caching", name)
 		}
 	}
-	for _, name := range []string{"/main.js", "/dist/main.min.js", "/dist/main.short.min.js", "/source/main.Abc123_-.min.js", "/dist/../main.js"} {
+	for _, name := range []string{"/main.js", "/dist/main.min.js", "/dist/main.short.min.js", "/source/main.Abc123_-.min.js", "/dist/../main.js", "/icons/general/site-default-globe-icon.svg"} {
 		if !isMutableBrowserAsset(name) {
 			t.Errorf("%s must not retain a stable browser-code URL", name)
 		}

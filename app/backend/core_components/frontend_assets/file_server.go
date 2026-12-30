@@ -1,5 +1,5 @@
 // file_server.go
-// Serves mutable browser code without retaining an incompatible module generation.
+// Serves mutable browser code and icons without retaining an incompatible module generation.
 // Bridges core, extension and fallback frontend routes with one cache policy.
 // Keeps fingerprinted build assets and media on their normal conditional path.
 package frontendassets
@@ -104,7 +104,7 @@ func isMutableBrowserAsset(urlPath string) bool {
 		return false
 	}
 	switch strings.ToLower(path.Ext(cleanPath)) {
-	case ".js", ".mjs", ".css", ".json", ".html":
+	case ".js", ".mjs", ".css", ".json", ".html", ".svg":
 		return true
 	default:
 		return false
