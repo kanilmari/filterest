@@ -1,18 +1,15 @@
 // sort_dropdown_label_builder.js
 // Builds descriptive Järjestä labels from a column name, data type, direction and UI language.
-// Bridges localized field names with the shared numeric-type detector and current calendar year.
-// Exists so the sort dropdown can drop arrows without depending on legacy column_asc/_desc keys.
+// Bridges localized field names with the shared numeric and temporal type detectors.
+// Exists so the sort dropdown can describe directions without depending on legacy column_asc/_desc keys.
 
 import { resolveNumberInputStep } from "../../general_tables/gt_1_row_crud/number_input_step_resolver.js";
 import { getTranslationForKey } from "../../lang/translation_handler.js";
 import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
+import { getTemporalValueKind } from "../../table_views/temporal_value_formatter.js";
+import { readSortCopyFallback } from "./sort_dropdown_copy.js";
 
-const DATE_SORT_TYPES = new Set([
-    "date",
-    "timestamp",
-    "timestamp without time zone",
-    "timestamp with time zone",
-]);
+const COLUMN_TOKEN = "{column}";
 const TEXT_SORT_TYPES = new Set([
     "text",
     "character varying",
@@ -24,7 +21,6 @@ const TEXT_SORT_TYPES = new Set([
     "uuid",
 ]);
 const NON_LATIN_SORT_LANGUAGES = /^(?:ja|ch|zh|yue)(?:-|$)/i;
-const DATE_YEAR_SPAN = 6;
 
 /**
  * Read a PostgreSQL type from either a metadata object or a bare type string.
@@ -48,13 +44,13 @@ export function readSortColumnDataType(columnMeta) {
  * helper, because a foreign key can still sort as a number.
  *
  * @param {string|{data_type?: string}|null|undefined} columnMeta
- * @returns {'numeric'|'date'|'text'|'unknown'}
+ * @returns {'numeric'|'time'|'text'|'unknown'}
  */
 export function resolveSortColumnKind(columnMeta) {
     const dataType = readSortColumnDataType(columnMeta);
     if (!dataType) return "unknown";
     if (resolveNumberInputStep(dataType) !== null) return "numeric";
-    if (DATE_SORT_TYPES.has(dataType)) return "date";
+    if (getTemporalValueKind(dataType) !== null) return "time";
     if (TEXT_SORT_TYPES.has(dataType) || dataType.startsWith("character")) return "text";
     return "unknown";
 }
@@ -68,23 +64,18 @@ function usesLatinDirectionExamples(language) {
 }
 
 /**
- * Short direction example for one column sort, without arrows.
+ * Short direction example for one non-time column sort.
  *
- * @param {'numeric'|'date'|'text'|'unknown'} kind
+ * @param {'numeric'|'text'|'unknown'} kind
  * @param {string} direction
- * @param {{language?: string, currentYear?: number}} [options]
+ * @param {{language?: string}} [options]
  * @returns {string}
  */
 export function buildSortDirectionExample(kind, direction, {
     language = getLanguageWithBrowserFallback(),
-    currentYear = new Date().getFullYear(),
 } = {}) {
     const descending = String(direction || "").toUpperCase() === "DESC";
     if (kind === "numeric") return descending ? "9 → 0" : "0 → 9";
-    if (kind === "date") {
-        const olderYear = currentYear - DATE_YEAR_SPAN;
-        return descending ? `${currentYear} → ${olderYear}` : `${olderYear} → ${currentYear}`;
-    }
     if (kind === "text" && usesLatinDirectionExamples(language)) {
         return descending
             ? translateSortCopy("sort_text_descending", "z → a", language)
@@ -110,25 +101,40 @@ export function resolveSortColumnDisplayName(column, {
     return translateSortCopy(column, column, language);
 }
 
+// Bypass the shared catalogue on misses. Only the canonical English seed
+// counts as a copied translation, matching the time-key migration.
+function readSortTemplate(key, language = getLanguageWithBrowserFallback()) {
+    const missing = `\u0000missing ${key}`;
+    const stored = getTranslationForKey(key, { language, fallback: missing, countUsage: false });
+    const canonicalEnglish = readSortCopyFallback(key, "en");
+    const isEnglish = /^en(?:-|$)/i.test(String(language || ""));
+    if (stored !== missing && (isEnglish || stored !== canonicalEnglish)) return stored;
+    return readSortCopyFallback(key, language) || canonicalEnglish;
+}
+
 /**
  * Full visible label for one column sort option.
  *
  * @param {string} column
  * @param {string} direction
  * @param {string|{data_type?: string}|null|undefined} columnMeta
- * @param {{columnLabels?: Object<string, string>, language?: string, currentYear?: number}} [options]
- * @returns {{label: string, name: string, directionExample: string}}
+ * @param {{columnLabels?: Object<string, string>, language?: string}} [options]
+ * @returns {{label: string, name: string, directionExample: string, directionJoined: boolean}}
  */
 export function buildColumnSortLabel(column, direction, columnMeta, options = {}) {
     const name = resolveSortColumnDisplayName(column, options);
-    const directionExample = buildSortDirectionExample(
-        resolveSortColumnKind(columnMeta),
-        direction,
-        options,
-    );
-    return {
-        name,
-        directionExample,
-        label: `${name} ${directionExample}`.trim(),
-    };
+    const kind = resolveSortColumnKind(columnMeta);
+    if (kind === "time") {
+        const key = String(direction).toUpperCase() === "DESC" ? "sort_column_newest_first" : "sort_column_oldest_first";
+        const template = readSortTemplate(key, options.language);
+        if (template.includes(COLUMN_TOKEN)) {
+            const directionJoined = template.startsWith(COLUMN_TOKEN);
+            const label = template.replaceAll(COLUMN_TOKEN, () => name);
+            // A site may put the direction first. Render that translation as a single string.
+            return { name, label, directionJoined, directionExample: directionJoined ? label.slice(name.length) : "" };
+        }
+        return { name, directionExample: template, label: `${name} ${template}`, directionJoined: false };
+    }
+    const directionExample = buildSortDirectionExample(kind, direction, options);
+    return { name, directionExample, label: `${name} ${directionExample}`.trim(), directionJoined: false };
 }

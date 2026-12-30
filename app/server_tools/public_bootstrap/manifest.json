@@ -280,6 +280,7 @@
     "20261225000109_record_database_release_card_links_clickable.sql",
     "20261227000100_allow_unsetting_dataset_sort_defaults.sql",
     "20261227000101_seed_sort_default_unset_language_keys.sql",
+    "20261227000102_seed_sort_column_time_language_keys.sql",
     "20261227000109_record_database_release_sort_default_unset.sql"
   ],
   "allowed_schema_tables": [
@@ -454,11 +455,11 @@
     "public.system_group_table_func_rights": 24,
     "public.system_lang_key_sources": 59,
     "public.system_lang_key_translations": 1678,
-    "public.system_lang_keys": 1653,
+    "public.system_lang_keys": 1663,
     "public.system_languages": 6,
     "public.system_permission_actions": 7,
     "public.system_permission_categories": 4,
-    "public.system_schema_migrations": 274,
+    "public.system_schema_migrations": 275,
     "public.system_table_folders": 14,
     "public.system_table_views": 13,
     "public.system_user_group_memberships": 2,
@@ -473,7 +474,7 @@
       "sha256": "7336729945cf39a3bf85af436c450f45f228bf6792e1a38cdc2d73d80adc4c03"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "fce4495bd721ae92a63cbf616003627ee263fefff7bdb243427bbb20ca579a7a"
+      "sha256": "3353d5cac9ac1701d286ce8c2603a873d208b532ed1813efd96416cba1951686"
     }
   },
   "source_files": {
@@ -490,7 +491,7 @@
       "sha256": "235e4b887181e150bd436d035d2d268eb821d9e5d0b830b54eb444988f31d5d1"
     },
     "filterest/app/server_tools/public_bootstrap/generate_bootstrap.py": {
-      "sha256": "0c3f23a6aff6d72ab7cf3c271759bd722c093051a1facc140cbae1d9f0dc5fd6"
+      "sha256": "525574f519c81a86ebac5de71d42d47bb3f6732416133c985e7b1f2347b07877"
     },
     "filterest/app/server_tools/public_bootstrap/sql_identifier_validator.py": {
       "sha256": "748245fac4328a3608740c1b0fe948e6a09d6489d587143bd3b4c67064bea732"
@@ -1385,6 +1386,9 @@
     },
     "filterest/app/server_tools/migrations/20261227000101_seed_sort_default_unset_language_keys.sql": {
       "sha256": "cc9b38cb48b9ce5fb60d450b549f1db8992ea05516023638845afdff93bf4c80"
+    },
+    "filterest/app/server_tools/migrations/20261227000102_seed_sort_column_time_language_keys.sql": {
+      "sha256": "b00ce68930c57b63a70950ff84f12ec593ae6ce955a5ad29d3810cbf941b7fca"
     },
     "filterest/app/server_tools/migrations/20261227000109_record_database_release_sort_default_unset.sql": {
       "sha256": "f6b15dea68a820ceec14e80e80dc8d92759b8b81ea7a37e3949f369bb7db2b64"

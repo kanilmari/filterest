@@ -24,7 +24,7 @@ import {
     normalizeSortSelection,
     NEWEST_SORT_VALUE,
 } from "./sort_dropdown_builder_helpers.js";
-import { buildColumnSortLabel } from "./sort_dropdown_label_builder.js";
+import { buildColumnSortLabel, resolveSortColumnKind } from "./sort_dropdown_label_builder.js";
 import {
     hasCachedSearchResults,
     sortCachedSearchResults,
@@ -39,11 +39,12 @@ function currentSortLabelOptions(columnLabels) {
     return {
         columnLabels,
         language: getLanguageWithBrowserFallback(),
-        currentYear: new Date().getFullYear(),
+        resolveSortColumnKind,
     };
 }
 
 function paintSortOptionLabel(option, labelElement, optionText) {
+    labelElement.dataset.value = option.value;
     if (option.labelName && option.labelDirection) {
         const name = document.createElement("span");
         name.classList.add("sort-option-name");
@@ -51,7 +52,12 @@ function paintSortOptionLabel(option, labelElement, optionText) {
         const direction = document.createElement("span");
         direction.classList.add("sort-option-direction");
         direction.textContent = option.labelDirection;
-        labelElement.replaceChildren(name, document.createTextNode(" "), direction);
+        if (option.labelJoined) {
+            direction.classList.add("sort-option-direction--joined");
+            labelElement.replaceChildren(name, direction);
+        } else {
+            labelElement.replaceChildren(name, document.createTextNode(" "), direction);
+        }
         return;
     }
     labelElement.textContent = optionText;
@@ -82,7 +88,7 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
             const [column, direction] = option.value.split(':');
             if (!columnLabels[column] || !direction) return option;
             const parts = buildColumnSortLabel(column, direction, dataTypes[column], currentSortLabelOptions(columnLabels));
-            return { ...option, label: parts.label, labelName: parts.name, labelDirection: parts.directionExample, langKey: undefined };
+            return { ...option, label: parts.label, labelName: parts.name, labelDirection: parts.directionExample, labelJoined: parts.directionJoined, langKey: undefined };
         });
 
     // An API-backed surface advertises the sorts it can actually execute, so its
@@ -158,17 +164,38 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
     }
 
     let dropdown;
-    const refreshOpenSortCopy = () => {
-        options = rebuildOptions().map((option) => {
-            const existing = options.find((candidate) => candidate.value === option.value && candidate.transient);
-            return existing || option;
+    function addTransientSelectedOption(value) {
+        if (!value || availableValues.has(value) || !representableValues.has(value)) return;
+        const [column, direction] = value.split(":");
+        const parts = buildColumnSortLabel(column, direction, dataTypes[column], currentSortLabelOptions(columnLabels));
+        options.push({
+            value,
+            label: parts.label,
+            labelName: parts.name,
+            labelDirection: parts.directionExample,
+            labelJoined: parts.directionJoined,
+            langKey: undefined,
+            group: column,
+            transient: true,
         });
+        availableValues.add(value);
+    }
+
+    function syncSortInputTitle() {
+        if (!inputEl) return;
+        if (inputEl.value) inputEl.title = inputEl.value;
+        else inputEl.removeAttribute("title");
+    }
+
+    const refreshOpenSortCopy = () => {
+        const currentValue = dropdown.getValue();
+        options = rebuildOptions();
         availableValues.clear();
         options.forEach((option) => availableValues.add(option.value));
-        const currentValue = dropdown.getValue();
+        addTransientSelectedOption(currentValue);
         dropdown.setOptions(contextualOptions());
         dropdown.setValue(currentValue || "", false);
-        dropdown.refreshLabels?.();
+        syncSortInputTitle();
     };
 
     dropdown = createVanillaDropdown({
@@ -200,27 +227,11 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
     const inputEl = dropdownContainer.querySelector(".vdw-dropdown-input");
     if (inputEl) inputEl.dataset.langKey = "sort_select_placeholder";
 
-    const ensureSelectedOptionExists = (value) => {
-        if (!value || availableValues.has(value) || !representableValues.has(value)) return;
-        const [column, direction] = value.split(":");
-        const parts = buildColumnSortLabel(column, direction, dataTypes[column], currentSortLabelOptions(columnLabels));
-        options.push({
-            value,
-            label: parts.label,
-            labelName: parts.name,
-            labelDirection: parts.directionExample,
-            langKey: undefined,
-            group: column,
-            transient: true,
-        });
-        availableValues.add(value);
-        dropdown.setOptions(contextualOptions());
-    };
-
     const unsubscribeSortSelection = subscribeDatasetSortSelection(tableName, (value) => {
-        ensureSelectedOptionExists(value);
+        addTransientSelectedOption(value);
         dropdown.setOptions(contextualOptions());
         dropdown.setValue(value || "");
+        syncSortInputTitle();
     });
     const unsubscribeDefaultDisplay = allowPersistentDefault
         ? subscribeDatasetSortDefaultDisplay(tableName, () => dropdown.refreshLabels?.())

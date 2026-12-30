@@ -99,6 +99,7 @@ language_seed_migrations = (
     "20261207019401_seed_row_submission_language_keys.sql",
     "20261211012501_seed_row_ai_conversation_text.sql",
     "20261227000101_seed_sort_default_unset_language_keys.sql",
+    "20261227000102_seed_sort_column_time_language_keys.sql",
 )
 # A setting an upgrade adds is added for a new installation by the same file, so
 # the default is written once and an upgraded site and a new one start with the

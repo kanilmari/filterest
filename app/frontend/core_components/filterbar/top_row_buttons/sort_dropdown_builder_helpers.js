@@ -41,8 +41,9 @@ function columnSortOption(column, direction, dataTypes, labelOptions) {
         label: parts.label,
         labelName: parts.name,
         labelDirection: parts.directionExample,
+        labelJoined: parts.directionJoined,
         // Keep the historical key available for stored defaults and older tests,
-        // but the visible copy is generated so arrows never appear.
+        // but the visible copy is generated from column metadata.
         langKey: undefined,
         legacyLangKey: `${column}_${direction.toLowerCase()}`,
         group: column,
@@ -57,7 +58,7 @@ function columnSortOption(column, direction, dataTypes, labelOptions) {
  * @param {string[]} sortableColumns - Pre-filtered and sorted column names
  * @param {string[]} [availableColumns]
  * @param {Object} [dataTypes]
- * @param {{columnLabels?: Object<string, string>, language?: string, currentYear?: number}} [labelOptions]
+ * @param {{columnLabels?: Object<string, string>, language?: string, resolveSortColumnKind?: Function, buildColumnSortLabel?: Function}} [labelOptions]
  * @returns {Array<{value: string, label: string, langKey?: string, group: string}>}
  */
 export function buildSortOptions(sortableColumns, availableColumns = [], dataTypes = {}, labelOptions = {}) {
@@ -89,8 +90,10 @@ export function buildSortOptions(sortableColumns, availableColumns = [], dataTyp
     }
 
     sortableColumns.forEach((col) => {
-        options.push(columnSortOption(col, "ASC", dataTypes, labelOptions));
-        options.push(columnSortOption(col, "DESC", dataTypes, labelOptions));
+        const isTime = labelOptions.resolveSortColumnKind?.(dataTypes[col]) === "time";
+        for (const direction of isTime ? ["DESC", "ASC"] : ["ASC", "DESC"]) {
+            options.push(columnSortOption(col, direction, dataTypes, labelOptions));
+        }
     });
 
     return options;

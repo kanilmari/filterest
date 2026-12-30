@@ -1,9 +1,25 @@
 // sort_dropdown_copy.js
 // Local fallback copy for descriptive sort-direction labels and the default-star action.
-// Bridges missing site translations with the shared page translator until startup fills the keys.
+// Bridges missing site translations with the shared page translator until the seed migration or startup fills the keys.
 // Exists so the Järjestä dropdown stays multilingual before a site has stored the new keys.
 
 export const SORT_DROPDOWN_TRANSLATION_FALLBACKS = {
+    sort_column_newest_first: {
+        fi: "{column}, uusimmat ensin",
+        en: "{column}, newest first",
+        ch: "{column}，最新优先",
+        tw: "{column}，最新優先",
+        yue: "{column}，最新先",
+        ja: "{column}：新しい順",
+    },
+    sort_column_oldest_first: {
+        fi: "{column}, vanhimmat ensin",
+        en: "{column}, oldest first",
+        ch: "{column}，最旧优先",
+        tw: "{column}，最舊優先",
+        yue: "{column}，最舊先",
+        ja: "{column}：古い順",
+    },
     sort_ascending: {
         fi: "Nouseva",
         en: "Ascending",
@@ -103,3 +119,16 @@ export const SORT_DROPDOWN_TRANSLATION_FALLBACKS = {
         ja: "全員の既定の並べ替えを解除しました。",
     },
 };
+
+/** Keep Traditional Chinese distinct from the shared catalogue's generic Chinese fallback. */
+export function readSortCopyFallback(key, language) {
+    const locale = String(language || "").toLowerCase();
+    const copy = SORT_DROPDOWN_TRANSLATION_FALLBACKS[key];
+    let code = "en";
+    if (locale.startsWith("fi")) code = "fi";
+    else if (locale === "zh-tw" || locale.startsWith("zh-hant")) code = "tw";
+    else if (locale.startsWith("yue") || locale === "zh-hk") code = "yue";
+    else if (locale === "ch" || locale.startsWith("zh")) code = "ch";
+    else if (locale.startsWith("ja")) code = "ja";
+    return copy?.[code] || copy?.en;
+}

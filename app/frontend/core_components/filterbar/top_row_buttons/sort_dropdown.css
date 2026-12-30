@@ -7,6 +7,18 @@
  * without changing the other vanilla dropdown callers.
  */
 
+@font-face {
+    font-family: "Filterest Sort Arrow";
+    src: url("/frontend/fonts/filterest-sort-arrow.woff2") format("woff2");
+    unicode-range: U+2192;
+    font-display: swap;
+}
+
+.sort-dropdown-wrapper .vdw-dropdown-input,
+.vdw-dropdown-list.sort-dropdown-menu .sort-option-direction {
+    font-family: "Filterest Sort Arrow", var(--font-body, Arial, sans-serif);
+}
+
 .vdw-dropdown-list.sort-dropdown-menu {
     --sort-dropdown-row-min-height: 2.25rem;
     --sort-dropdown-star-size: calc(1.25rem + 2px);
@@ -61,6 +73,12 @@
     flex: 0 0 auto;
     margin-inline-start: 0.35rem;
     white-space: nowrap;
+}
+
+/* Localized time suffixes supply their own punctuation and spacing. */
+.vdw-dropdown-list.sort-dropdown-menu .sort-option-direction.sort-option-direction--joined {
+    margin-inline-start: 0;
+    white-space: pre;
 }
 
 .vdw-dropdown-list.sort-dropdown-menu .vdw-option:hover,

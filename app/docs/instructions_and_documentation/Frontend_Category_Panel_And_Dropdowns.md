@@ -233,6 +233,19 @@ minimum. The proof compares actual heights, padding, borders, font metrics and
 size constraints, and checks each existing minimum width. Responsive row widths
 continue to follow the available space inside the shared section.
 
+### Sort by
+
+The menu uses the column data type to identify dates and timestamps. Their
+translated `{column}` templates put newest first above oldest first. The suffix
+keeps its punctuation and remains visible when a long column name is shortened.
+Text and number examples keep their existing order and spacing.
+
+The closed field is a plain read-only input. A sort-only font aligns the
+right arrow in both the field and the menu without changing other characters.
+Ship `/frontend/fonts/` (including the font and OFL licence) alongside
+`/frontend/dist/`. The compiled stylesheet references the font separately.
+If the asset is missing, the browser uses the body font for the arrow.
+
 Column headers keep the title and optional visibility checkbox together.
 Accordion headers also have a disclosure button. In both accordion and always-open
 layouts, the first row inside the content holds the available actions. Numeric

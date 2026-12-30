@@ -87,10 +87,10 @@ test('selected sort, every built-in option and count follow live Finnish/English
             const option = document.body.querySelector(`.vdw-option [data-lang-key="${key}"], .vdw-option[data-lang-key="${key}"]`);
             expect(option.textContent).toBe(copy[language][key]);
         }
-        const updatedOptions = [...document.body.querySelectorAll('.vdw-option')].filter((option) =>
-            option.textContent.includes('→'));
-        expect(updatedOptions.length).toBeGreaterThanOrEqual(2);
-        expect(updatedOptions.every((option) => !/[↑↓]/.test(option.textContent))).toBe(true);
+        for (const direction of ['DESC', 'ASC']) {
+            const option = document.querySelector(`.vdw-option-label[data-value="updated:${direction}"]`);
+            expect(option.textContent).not.toMatch(/[→↑↓]/);
+        }
         trigger.click();
     }
 });

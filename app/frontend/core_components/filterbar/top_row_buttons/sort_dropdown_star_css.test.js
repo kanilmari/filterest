@@ -59,3 +59,23 @@ describe("selected default-sort star theme colours", () => {
         expect(sortCss).toMatch(/\.sort-dropdown-menu \.vdw-option-label \{[\s\S]*white-space: nowrap;/);
     });
 });
+
+test("only sort labels use the arrow font and joined time suffixes remove the gap", () => {
+    const face = sortCss.match(/@font-face\s*\{[^}]+\}/)[0];
+    expect(face).toContain('font-family: "Filterest Sort Arrow"');
+    expect(face).toContain('url("/frontend/fonts/filterest-sort-arrow.woff2")');
+    expect(face).toContain("unicode-range: U+2192");
+    expect(face).toContain("font-display: swap");
+    const direction = ".vdw-dropdown-list.sort-dropdown-menu .sort-option-direction";
+    expect(sortCss).toContain(`.sort-dropdown-wrapper .vdw-dropdown-input,
+${direction} {
+    font-family: "Filterest Sort Arrow", var(--font-body, Arial, sans-serif);`);
+    const base = sortCss.indexOf(`${direction} {\n    flex: 0 0 auto;`);
+    const joined = sortCss.indexOf(`${direction}.sort-option-direction--joined {`);
+    expect(base).toBeGreaterThan(-1);
+    expect(joined).toBeGreaterThan(base);
+    expect(sortCss.slice(base, joined)).toContain("margin-inline-start: 0.35rem");
+    expect(sortCss.slice(joined).split("}")[0]).toContain("margin-inline-start: 0;");
+    const shared = resolve(directory, "../../../reusable_components/vanilla_dropdown/vanilla_dropdown.css");
+    expect(readFileSync(shared, "utf8")).not.toContain("Filterest Sort Arrow");
+});
