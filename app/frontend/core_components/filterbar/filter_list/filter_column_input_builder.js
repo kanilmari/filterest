@@ -30,7 +30,7 @@ export const FILTER_DISPLAY_MODE_PRESENTATION = Object.freeze({
     [FILTER_DISPLAY_MODES.QUERY]: Object.freeze({
         symbol: "ƒx",
         langKey: "filter_mode_condition_expression",
-        fallback: "Condition or expression",
+        fallback: "Query",
     }),
 });
 
@@ -136,6 +136,21 @@ function getSavedDropdownFilterState(savedFilters, baseId) {
  * @param {{updateFilterAndRefresh: function}} callbacks - Existing filter state/URL refresh boundary
  * @returns {HTMLDivElement}
  */
+function buildFilterRangeField(input, langKey, fallback) {
+    const field = document.createElement("div");
+    field.classList.add("filter-range-field");
+    if (input.type === "date") {
+        field.classList.add("filter-range-field--date");
+    }
+    const label = document.createElement("label");
+    label.classList.add("filter-range-label");
+    label.setAttribute("for", input.id);
+    label.dataset.langKey = langKey;
+    label.textContent = getTranslationForKey(langKey, { fallback });
+    field.append(label, input);
+    return field;
+}
+
 export function createColumnFilterInput(tableName, column, colType, { updateFilterAndRefresh }) {
     const container = document.createElement("div");
     container.classList.add("input-group");
@@ -161,6 +176,9 @@ export function createColumnFilterInput(tableName, column, colType, { updateFilt
             savedModeFallback
         );
         container.classList.add("filter-input-group--with-display-modes");
+        if (filterElementKind === "date_range") {
+            container.classList.add("filter-input-group--date-range");
+        }
         container.dataset.filterDisplayModes = modes.join(",");
         container.dataset.filterDisplayMode = initialMode;
         container.dataset.filterBaseId = baseId;
@@ -204,8 +222,6 @@ export function createColumnFilterInput(tableName, column, colType, { updateFilt
         } else {
             fromInput.type = "date";
             toInput.type = "date";
-            fromInput.title = "From";
-            toInput.title = "To";
         }
 
         fromInput.id = `${baseId}_from`;
@@ -233,8 +249,10 @@ export function createColumnFilterInput(tableName, column, colType, { updateFilt
             }, 250);
         });
 
-        rangePane.appendChild(fromInput);
-        rangePane.appendChild(toInput);
+        rangePane.append(
+            buildFilterRangeField(fromInput, "filter_range_from", "From"),
+            buildFilterRangeField(toInput, "filter_range_to", "To"),
+        );
 
         const queryPane = document.createElement("div");
         queryPane.classList.add("filter-display-pane");

@@ -26,13 +26,38 @@ function extractRule(css, selector) {
 }
 
 describe('filterbar layout CSS', () => {
-    test('wraps column titles at word boundaries and keeps expanded actions visible', () => {
+    test('truncates column titles and keeps header sort beside the disclosure', () => {
         const css = readSiblingCss('filter_list/favefox_style_filters_container/favefox_style_filter_bar.css');
         const title = extractRule(css, '.favefox-filterbar .filter-header h3');
-        expect(title).toContain('overflow-wrap: normal');
-        expect(title).toContain('word-break: normal');
+        expect(title).toContain('text-overflow: ellipsis');
+        expect(title).toContain('white-space: nowrap');
         expect(css).not.toMatch(/hyphens:\s*auto|filter-section-hover-actions/);
         expect(css).toMatch(/\.filter-section-actions,[^{]+\{[^}]*display: flex/);
+        expect(extractRule(css, '.favefox-filterbar .filter-header > .sort_button[data-sort-state="asc"],\n.favefox-filterbar .filter-header > .sort_button[data-sort-state="desc"]')).toContain('var(--fw-color-primary)');
+        expect(css).toContain('user-select: none');
+    });
+
+    test('keeps the sidebar search field and Sort by row inset like column filters', () => {
+        const morphing = readSiblingCss('morphing_filterbar_content.css');
+        const searchRow = extractRule(morphing, '.filterbar-panel-body .filterbar-text-search-row');
+        expect(searchRow).toContain('padding: 0 15px 12px');
+        expect(searchRow).toContain('box-sizing: border-box');
+        const favefox = readSiblingCss('filter_list/favefox_style_filters_container/favefox_style_filter_bar.css');
+        expect(extractRule(favefox, '.favefox-filterbar .filter-content')).toContain('padding: 0 15px');
+    });
+
+    test('places Clear on the Filter results heading row and keeps column dividers visible', () => {
+        const morphing = readSiblingCss('morphing_filterbar_content.css');
+        expect(extractRule(morphing, '.filterbar-disclosure-section.filterbar-filters-section')).toContain('display: grid');
+        expect(extractRule(morphing, '.filterbar-filters-section > .filterbar-section-heading')).toContain('grid-column: 1 / -1');
+        const clear = extractRule(morphing, '.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button');
+        expect(clear).toContain('grid-column: 2');
+        expect(clear).toContain('background: transparent');
+        expect(clear).toContain('border: none');
+        expect(extractRule(morphing, '.filterbar-panel-body .favefox-filterbar .filter-section')).toContain('border-bottom-color: var(--border_color, var(--fw-color-border))');
+        const favefox = readSiblingCss('filter_list/favefox_style_filters_container/favefox_style_filter_bar.css');
+        expect(extractRule(favefox, '.favefox-filterbar .filter-section')).toContain('border-bottom: 1px solid var(--border_color, var(--fw-color-border))');
+        expect(favefox).not.toContain('nth-child(even)');
     });
 
     test('centres the shared sort label at every width and lets Reset wrap', () => {

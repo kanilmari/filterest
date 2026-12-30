@@ -22,10 +22,11 @@ Dates are the local (Europe/Helsinki) date on which the version's release candid
 
 ## [Unreleased]
 
+- The filter bar uses one calm surface with thin dividers between columns. Text search stays visible under Filter results, Sort by has its own row, and Clear sits beside the Filter results heading. The search field and Sort by row keep the same side inset as the column filters. Date and number filters use a full-width mode switch, and range fields show From and To labels. Each column row shows its symbol, and the column sort control sits on the header beside the disclosure. The formula filter mode is labelled Query.
 - Result cards now show direct links as text by default. Clicking Sources or other details opens the same article as clicking the description. Administrators can enable links by site, dataset or column. Article links and related rows keep their destinations.
 - On touchscreens, drag the menu or filter bar button toward the center to open its bar. Drag the open bar back toward its edge to close it.
 - On narrow screens, clicking or tapping outside an open filter bar or menu closes it without activating anything underneath. When both are open, an outside click or Escape closes the most recently opened one first.
-- Filter column names now wrap at word boundaries. Expand a column to find its filter modes and sort button above the input. Always-open filters show these actions directly.
+- Filter column names stay on one line and end in an ellipsis when the panel is narrow. Expand a column to find its filter modes above the input. Always-open filters show these modes directly.
 - Sort labels stay centred beside their dropdowns. On narrow panels, Reset search can move below the dropdown, and long selections end in an ellipsis before the arrow.
 
 - Add row now accepts an unchecked required checkbox as false. On datasets with a recognized draft import guard, an empty optional import ID is omitted. Entered IDs stay unchanged, and imported rows must still be saved as drafts before publication.

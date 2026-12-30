@@ -231,6 +231,12 @@
       "sha256": "1d8cb800428950e289a562d96d91e862494fe4efc537975a03fea7c984bd8f23"
     },
     {
+      "component": "Filterest original interface SVGs",
+      "kind": "asset",
+      "path": "app/frontend/icons/general/filterbar-sliders-icon.svg",
+      "sha256": "aecccc50648eb9734c87d2ab52710e9c384724c54371907be76ae5df2564390d"
+    },
+    {
       "component": "Google Material Icons and Symbols",
       "kind": "asset",
       "path": "app/frontend/icons/general/filterbar-hide-icon.svg",

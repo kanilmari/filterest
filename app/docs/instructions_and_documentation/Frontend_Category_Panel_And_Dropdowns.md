@@ -210,7 +210,8 @@ padding stays inside its border box; aligning chips with the inset Categories
 child would make their row too narrow. Comparing only the 550 px cap misses
 narrow-screen differences between the two hosts. Chip wrapping and removal
 targets stay unchanged.
-The ordinary filter panel has sort/reset in its text-search disclosure and no
+The ordinary filter panel keeps text search visible under Filter results, with
+Sort by on its own row and Clear beside the Filter results heading. It has no
 Categories card, so it does not duplicate this section. Phone layouts reuse the
 same inline-hero section. Site-authored translations are preserved; only the
 exact superseded selector seed wording is replaced as described above.
@@ -234,9 +235,10 @@ size constraints, and checks each existing minimum width. Responsive row widths
 continue to follow the available space inside the shared section.
 
 Column headers keep the title and optional visibility checkbox together.
-Accordion headers also have a disclosure button. In both accordion and always-open
-layouts, the first row inside the content holds the available actions. Numeric
-and date ranges offer mode buttons and sorting. Text filters offer sorting alone.
+Accordion headers also have a disclosure chevron on the right edge. In both
+accordion and always-open layouts, the first row inside the content holds the
+available actions. Numeric and date ranges offer a full-width mode switch and
+sorting. Range fields show From and To labels. Text filters offer sorting alone.
 Sections without actions omit the row. Keyboard expansion keeps focus on
 the disclosure so Tab reaches the checkbox and actions before the field.
 
