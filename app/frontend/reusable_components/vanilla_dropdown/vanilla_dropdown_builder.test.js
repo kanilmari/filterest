@@ -415,7 +415,7 @@ describe("selection feedback", () => {
         expect(vi.getTimerCount()).toBe(0);
     }
 
-    test("a bubbling selection survives a synchronous rebuild for exactly 150 ms", () => {
+    test("a bubbling selection survives a synchronous rebuild for exactly 250 ms", () => {
         change.mockImplementation(value => {
             dropdown.setOptions(options);
             dropdown.setValue(value);
@@ -429,7 +429,7 @@ describe("selection feedback", () => {
         expect(search.parentElement.hasAttribute("inert")).toBe(true);
         expect(row().querySelector("button").closest("[inert]")).toBe(row().parentElement);
         expect(list.querySelector(".vdw-selected.vdw-option--chosen .vdw-option-check").textContent).toBe("✓");
-        expect(duration).toBe(150);
+        expect(duration).toBe(250);
         vi.advanceTimersByTime(duration - 1);
         expect(list.style.display).toBe("block");
         vi.advanceTimersByTime(1);
@@ -548,7 +548,7 @@ describe("selection feedback", () => {
         expect(css).toMatch(/\.vdw-dropdown-input:focus \{[^}]*outline: none !important;\s*box-shadow: none;\s*transform: none/);
         expect(css).toMatch(/\.vdw-input-wrapper:has\(> .vdw-dropdown-input:focus-visible\) \{[^}]*var\(--interaction-focus-ring\)/);
         expect(css).not.toMatch(/\.vdw-dropdown-list \{[^}]*transition:/);
-        expect(css).toMatch(/--closing \{[^}]*transition: opacity var\(--vdw-close-fade-duration, 150ms\) ease-out/);
+        expect(css).toMatch(/--closing \{[^}]*transition: opacity var\(--vdw-close-fade-duration, 250ms\) ease-out/);
         expect(css).toMatch(/prefers-reduced-motion: reduce[^}]*--closing \{\s*transition: none/);
         for (const sheet of [css, sort]) expect(sheet).toMatch(/\.vdw-option:hover,[^{]*\.vdw-option\.vdw-option--chosen \{/);
     });

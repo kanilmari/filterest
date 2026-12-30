@@ -82,7 +82,7 @@ async function recordSelection(page: Page, suffix: string, reduced: boolean, dou
         function frame() {
           inspect();
           frames.push(sample());
-          if (performance.now() - start < 410) {
+          if (performance.now() - start < 510) {
             requestAnimationFrame(frame);
             return;
           }
@@ -112,8 +112,8 @@ async function recordSelection(page: Page, suffix: string, reduced: boolean, dou
     expect(proof.frames.every(frame => !frame.shown)).toBe(true);
     return;
   }
-  expect(proof.hiddenAt).toBeGreaterThanOrEqual(100);
-  expect(proof.hiddenAt).toBeLessThanOrEqual(400);
+  expect(proof.hiddenAt).toBeGreaterThanOrEqual(200);
+  expect(proof.hiddenAt).toBeLessThanOrEqual(500);
   const first = proof.frames[0];
   expect(first.shown).toBe(true);
   expect(first.opacity).toBeGreaterThanOrEqual(0.9);

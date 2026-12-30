@@ -5,7 +5,7 @@
 
 import { createMaskIconSpan } from '../../icons/icon_mask_builder.js';
 
-export const SELECTION_CLOSE_FADE_MS = 150;
+export const SELECTION_CLOSE_FADE_MS = 250;
 
 function isReducedMotionPreferred() {
 	return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;

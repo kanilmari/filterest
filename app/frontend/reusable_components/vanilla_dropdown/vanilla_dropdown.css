@@ -181,7 +181,7 @@
 /* Keep the box over the page to absorb repeated presses during the fade. */
 .vdw-dropdown-list.vdw-dropdown-list--closing {
   opacity: 0;
-  transition: opacity var(--vdw-close-fade-duration, 150ms) ease-out;
+  transition: opacity var(--vdw-close-fade-duration, 250ms) ease-out;
   cursor: default;
 }
 
