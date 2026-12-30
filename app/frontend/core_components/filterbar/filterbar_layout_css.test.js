@@ -37,6 +37,15 @@ describe('filterbar layout CSS', () => {
         expect(css).toContain('user-select: none');
     });
 
+    test('keeps the sidebar search field and Sort by row inset like column filters', () => {
+        const morphing = readSiblingCss('morphing_filterbar_content.css');
+        const searchRow = extractRule(morphing, '.filterbar-panel-body .filterbar-text-search-row');
+        expect(searchRow).toContain('padding: 0 15px 12px');
+        expect(searchRow).toContain('box-sizing: border-box');
+        const favefox = readSiblingCss('filter_list/favefox_style_filters_container/favefox_style_filter_bar.css');
+        expect(extractRule(favefox, '.favefox-filterbar .filter-content')).toContain('padding: 0 15px');
+    });
+
     test('places Clear on the Filter results heading row and keeps column dividers visible', () => {
         const morphing = readSiblingCss('morphing_filterbar_content.css');
         expect(extractRule(morphing, '.filterbar-disclosure-section.filterbar-filters-section')).toContain('display: grid');

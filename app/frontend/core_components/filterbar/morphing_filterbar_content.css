@@ -461,6 +461,10 @@
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
+  box-sizing: border-box;
+  /* The always-visible search row left the padded Text search section.
+     Keep the same 15px inset that column filter bodies still use. */
+  padding: 0 15px 12px;
 }
 
 .filterbar-panel-body .filterbar-text-search-controls {
