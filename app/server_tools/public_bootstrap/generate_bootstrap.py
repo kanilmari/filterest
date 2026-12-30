@@ -98,6 +98,7 @@ language_seed_migrations = (
     "20261207011100_replace_login_privacy_acceptance_with_link.sql",
     "20261207019401_seed_row_submission_language_keys.sql",
     "20261211012501_seed_row_ai_conversation_text.sql",
+    "20261226000100_seed_filterbar_panel_language_keys.sql",
     "20261227000101_seed_sort_default_unset_language_keys.sql",
     "20261227000102_seed_sort_column_time_language_keys.sql",
 )
@@ -203,6 +204,7 @@ release_data_migrations = (
     "20261219000100_card_heading_layout.sql",
     "20261223000100_card_heading_icon.sql",
     "20261225000100_card_links_clickable.sql",
+    "20261226000101_shorten_filter_query_mode_label.sql",
 )
 # The record of each database release is not run by the bootstrap: the acceptance
 # block below writes the version row of the version this bootstrap is built for.
@@ -238,6 +240,7 @@ release_record_migrations = (
     "20261219000109_record_database_release_card_heading_layout.sql",
     "20261223000109_record_database_release_card_heading_icon.sql",
     "20261225000109_record_database_release_card_links_clickable.sql",
+    "20261226000109_record_database_release_filterbar_panel.sql",
     "20261227000109_record_database_release_sort_default_unset.sql",
 )
 # Every public migration whose sequence number comes after this one belongs to

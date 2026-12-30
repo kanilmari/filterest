@@ -1291,7 +1291,7 @@ INSERT INTO public.system_lang_keys (lang_key, fi, en, ch, yue, creation_spec) V
   ('privacy_notice_login_read_link', 'Lue tietosuojaseloste', 'Read the privacy notice', '阅读隐私声明', '閱讀私隱聲明', 'Sign-in page link that opens the privacy notice; reading it is not required to sign in (K111).'),
   ('filter_mode_exact_value', 'Tarkka arvo', 'Exact value', '精确值', '精確值', 'Tooltip and accessible name for the filter mode that matches one exact value.'),
   ('filter_mode_range', 'Arvoväli', 'Range', '范围', '範圍', 'Tooltip and accessible name for the filter mode that matches a lower-to-upper range.'),
-  ('filter_mode_condition_expression', 'Ehto tai lauseke', 'Condition or expression', '条件或表达式', '條件或運算式', 'Tooltip and accessible name for the filter mode that accepts a condition or expression.'),
+  ('filter_mode_condition_expression', 'Kaava', 'Query', '查询', '查詢', 'Tooltip and accessible name for the filter mode that accepts a query.'),
   ('system_config', 'Järjestelmäasetukset', 'System configuration', '系统配置', '系統設定', 'public fixture seed'),
   ('users', 'Käyttäjät', 'Users', '用户', '用戶', 'public fixture seed'),
   ('system_users_front_page', 'Käyttäjät', 'Users', '用户', '用戶', 'public fixture seed'),
@@ -1993,11 +1993,11 @@ WITH authored_translations(lang_key, language_code, translation, review_status) 
         ('filter_mode_range', 'zh-CN', '范围', 'needs_review'),
         ('filter_mode_range', 'zh-TW', '範圍', 'needs_review'),
         ('filter_mode_range', 'zh-HK', '範圍', 'needs_review'),
-        ('filter_mode_condition_expression', 'en', 'Condition or expression', 'approved'),
-        ('filter_mode_condition_expression', 'fi', 'Ehto tai lauseke', 'approved'),
-        ('filter_mode_condition_expression', 'zh-CN', '条件或表达式', 'needs_review'),
-        ('filter_mode_condition_expression', 'zh-TW', '條件或運算式', 'needs_review'),
-        ('filter_mode_condition_expression', 'zh-HK', '條件或運算式', 'needs_review'),
+        ('filter_mode_condition_expression', 'en', 'Query', 'approved'),
+        ('filter_mode_condition_expression', 'fi', 'Kaava', 'approved'),
+        ('filter_mode_condition_expression', 'zh-CN', '查询', 'needs_review'),
+        ('filter_mode_condition_expression', 'zh-TW', '查詢', 'needs_review'),
+        ('filter_mode_condition_expression', 'zh-HK', '查詢', 'needs_review'),
         ('previous_image', 'en', 'Previous image', 'approved'),
         ('previous_image', 'fi', 'Edellinen kuva', 'approved'),
         ('previous_image', 'zh-CN', '上一张图片', 'needs_review'),
@@ -8137,6 +8137,87 @@ JOIN public.system_languages language ON language.language_code = translated.lan
 ON CONFLICT (lang_key_id, language_code) DO UPDATE
 SET translation = EXCLUDED.translation, source_kind = EXCLUDED.source_kind, review_status = EXCLUDED.review_status
 WHERE NULLIF(btrim(existing.translation), '') IS NULL;
+-- Seed compact filter-panel hide, clear-range, and from/to labels.
+-- VERSION_DB: 9.13.25
+-- VERSION_DB_OWNER: 20261226000109_record_database_release_filterbar_panel.sql
+-- COMPLETION_MARKER: filterbar_panel_language_keys
+
+WITH copy(lang_key, fi, en, zh_cn, zh_tw, zh_hk, ja) AS (VALUES
+    ('filterbar_hide_panel',
+     'Piilota suodatuspalkki',
+     'Hide filter bar',
+     '隐藏筛选栏',
+     '隱藏篩選列',
+     '隱藏篩選列',
+     'フィルターバーを隠す'),
+    ('filter_range_from',
+     'Alkaen',
+     'From',
+     '开始',
+     '開始',
+     '開始',
+     '開始'),
+    ('filter_range_to',
+     'Päättyen',
+     'To',
+     '结束',
+     '結束',
+     '結束',
+     '終了')
+), written AS (
+    INSERT INTO public.system_lang_keys AS existing (lang_key, fi, en, creation_spec)
+    SELECT lang_key, fi, en, 'Compact filterbar hide control and date-range field labels.' FROM copy
+    ON CONFLICT (lang_key) DO UPDATE
+    SET fi = CASE WHEN NULLIF(btrim(existing.fi), '') IS NULL THEN EXCLUDED.fi ELSE existing.fi END,
+        en = CASE WHEN NULLIF(btrim(existing.en), '') IS NULL THEN EXCLUDED.en ELSE existing.en END
+    WHERE NULLIF(btrim(existing.fi), '') IS NULL OR NULLIF(btrim(existing.en), '') IS NULL
+    RETURNING id, lang_key, fi, en
+), served AS (
+    SELECT * FROM written UNION ALL
+    SELECT k.id, k.lang_key, k.fi, k.en FROM public.system_lang_keys k JOIN copy USING (lang_key)
+    WHERE k.id NOT IN (SELECT id FROM written)
+)
+INSERT INTO public.system_lang_key_translations AS existing
+    (lang_key_id, language_code, translation, source_kind, review_status)
+SELECT s.id, translated.language_code, translated.translation, 'manual',
+       CASE WHEN translated.language_code IN ('fi', 'en') THEN 'approved' ELSE 'needs_review' END
+FROM served s
+JOIN copy USING (lang_key)
+CROSS JOIN LATERAL (VALUES
+    ('fi', s.fi),
+    ('en', s.en),
+    ('zh-CN', copy.zh_cn),
+    ('zh-TW', copy.zh_tw),
+    ('zh-HK', copy.zh_hk),
+    ('ja', copy.ja)
+) AS translated(language_code, translation)
+JOIN public.system_languages language ON language.language_code = translated.language_code
+WHERE NULLIF(btrim(translated.translation), '') IS NOT NULL
+ON CONFLICT (lang_key_id, language_code) DO UPDATE
+SET translation = EXCLUDED.translation, source_kind = EXCLUDED.source_kind, review_status = EXCLUDED.review_status
+WHERE NULLIF(btrim(existing.translation), '') IS NULL;
+
+INSERT INTO public.system_lang_key_sources
+    (lang_key_id, source_type, source_high, source_low, usage_explanation, last_seen)
+SELECT keys.id, 'code', source.source_high, '', source.explanation, CURRENT_DATE
+FROM public.system_lang_keys keys
+JOIN (VALUES
+    ('filterbar_hide_panel',
+     'frontend/core_components/filterbar/filter_bar_builder.js',
+     'Accessible name of the sidebar hide button that collapses the filter bar.'),
+    ('filter_range_from',
+     'frontend/core_components/filterbar/filter_list/filter_column_input_builder.js',
+     'Visible label above the start value of a date or numeric range filter.'),
+    ('filter_range_to',
+     'frontend/core_components/filterbar/filter_list/filter_column_input_builder.js',
+     'Visible label above the end value of a date or numeric range filter.')
+) AS source(lang_key, source_high, explanation) ON source.lang_key = keys.lang_key
+ON CONFLICT (lang_key_id, source_type, source_high) DO NOTHING;
+
+INSERT INTO public.system_data_repair_records (migration, action, detail)
+SELECT 'filterbar_panel_language_keys', 'completed', '{"file":"20261226000100_seed_filterbar_panel_language_keys.sql"}'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records
+    WHERE migration = 'filterbar_panel_language_keys' AND action = 'completed');
 -- Seed the unset-default interface copy for saved dataset sorting.
 -- Bridges the Sort by star tooltip and success notices with reviewed Finnish and English rows.
 -- Exists so a new or upgraded installation receives the same wording without overwriting site edits.
@@ -12880,6 +12961,49 @@ INSERT INTO public.system_data_repair_records(migration,action,detail)
 SELECT 'card_links_clickable','completed',jsonb_build_object('file','20261225000100_card_links_clickable.sql')
 WHERE NOT EXISTS(SELECT 1 FROM public.system_data_repair_records WHERE migration='card_links_clickable' AND action='completed');
 
+-- Drain article events before the next data migration without changing other constraints.
+DO $article_bundle_seed_boundary$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_catalog.pg_constraint
+               WHERE conrelid = 'public.system_db_tables'::regclass
+                 AND conname = 'article_bundle_invariant') THEN
+        SET CONSTRAINTS public.article_bundle_invariant IMMEDIATE;
+        SET CONSTRAINTS public.article_bundle_invariant DEFERRED;
+    END IF;
+END $article_bundle_seed_boundary$;
+-- Shorten the formula-mode filter label so the three-mode switch stays on one line.
+-- VERSION_DB: 9.13.25
+-- VERSION_DB_OWNER: 20261226000109_record_database_release_filterbar_panel.sql
+-- COMPLETION_MARKER: filter_query_mode_label
+
+UPDATE public.system_lang_keys
+SET fi = 'Kaava',
+    en = 'Query',
+    creation_spec = 'Tooltip and accessible name for the filter mode that accepts a query.'
+WHERE lang_key = 'filter_mode_condition_expression';
+
+UPDATE public.system_lang_key_translations AS translations
+SET translation = copy.translation,
+    source_kind = 'manual',
+    review_status = CASE WHEN copy.language_code IN ('fi', 'en') THEN 'approved' ELSE 'needs_review' END
+FROM public.system_lang_keys keys
+JOIN (VALUES
+    ('fi', 'Kaava'),
+    ('en', 'Query'),
+    ('zh-CN', '查询'),
+    ('zh-TW', '查詢'),
+    ('zh-HK', '查詢'),
+    ('ja', 'クエリ')
+) AS copy(language_code, translation) ON TRUE
+WHERE translations.lang_key_id = keys.id
+  AND keys.lang_key = 'filter_mode_condition_expression'
+  AND translations.language_code = copy.language_code;
+
+INSERT INTO public.system_data_repair_records (migration, action, detail)
+SELECT 'filter_query_mode_label', 'completed', '{"file":"20261226000101_shorten_filter_query_mode_label.sql"}'::jsonb
+WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records
+    WHERE migration = 'filter_query_mode_label' AND action = 'completed');
+
 -- Generated migration-ledger baseline and version row, written by this acceptance block only after
 -- every completion marker is present and every final check comes back empty. These migrations are
 -- already embodied by this bootstrap. Hashes identify folded-in sources, not executed SQL.
@@ -12889,7 +13013,7 @@ DECLARE
     findings text;
 BEGIN
     SELECT string_agg(marker, ', ' ORDER BY marker) INTO missing_markers
-      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'row_comment_cleanup', 'row_ai_conversations', 'sort_default_unset', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths', 'user_group_id_generation', 'card_heading_layout', 'card_heading_icon', 'card_links_clickable']::text[]) AS marker
+      FROM unnest(ARRAY['wl58_row_actor_support', 'wl58_row_actor_marks_by_table_uid', 'wl58_row_actor_trigger_definitions', 'k116_login_names', 'password_reset_dummy_work', 'system_favorites_table', 'system_front_page_revisions_table', 'system_front_page_blocks_table', 'wl103_row_group_classifications', 'wl132_surviving_sign_in', 'wl52_drop_column_label_value_layout', 'system_dataset_appearance_table', 'wl157_migration_execution_evidence', 'dataset_card_appearance_cutover', 'wl157_application_update_admission', 'dataset_appearance_three_place_schema', 'wl164_publication_fields', 'wl163_dataset_kind_contracts', 'wl159_dataset_namespace', 'wl167_database_identity_schema', 'wl167_managed_timestamp_zones', 'article_bundle_storage', 'article_bundle_mutations', 'wl77_filterbar_preferences', 'wo41_first_run_readonly', 'article_presentations_editor', 'row_group_heading_order_appearance_field', 'saved_home_boxes', 'row_article_default_presentation', 'payment_receipt_access', 'lossless_lang_key_archive', 'japanese_interface_language', 'dataset_share_image_role', 'k94_strict_administrator_rule', 'row_updated_times', 'row_group_memberships_of_deleted_rows', 'row_access_rules_of_deleted_rows', 'comments_and_chats_bound_to_dataset_identity', 'row_submission_receipts_table', 'row_comment_cleanup', 'row_ai_conversations', 'sort_default_unset', 'wl157_application_update_refusal_keys', 'wo46_filterbar_display_and_clear', 'wo50_hero_sort_language_keys', 'wo50_legacy_finnish_sort_labels', 'filterbar_panel_language_keys', 'wl58_row_actor_columns', 'system_favorites_registry', 'system_front_page_blocks_registry', 'wl103_row_group_classifications_registry', 'wl144_registry_reference_key', 'dataset_media_hidden', 'wl157_application_update_capability', 'dataset_appearance_three_place_backfill', 'wl164_publication_column_metadata', 't919_registered_column_metadata', 't750_automatic_log_retention', 'record_title_headers_962', 'translation_object_sources_sec2', 'wl69_card_image_usage_storage', 'article_bundle_materialization', 'disclosure_appearance_defaults', 'function_lookup_paths', 'user_group_id_generation', 'card_heading_layout', 'card_heading_icon', 'card_links_clickable', 'filter_query_mode_label']::text[]) AS marker
      WHERE NOT EXISTS (SELECT 1 FROM public.system_data_repair_records AS record
                         WHERE record.migration = marker AND record.action = 'completed');
     IF missing_markers IS NOT NULL THEN
@@ -13199,6 +13323,9 @@ BEGIN
       ('20261223000109_record_database_release_card_heading_icon.sql', '731be5251bc516569eec78afe8b655d9b6bd79751f5f2ce2ff5003ff55f7c55b', 'bootstrap_baseline', 'bootstrap'),
       ('20261225000100_card_links_clickable.sql', '97224f89f5d5704506fd63dbfd71c11911746abe79578a0c669c1b53a21949f0', 'bootstrap_baseline', 'bootstrap'),
       ('20261225000109_record_database_release_card_links_clickable.sql', '1ca9f5bdecc9e8538b931ffd0fefa5a8334f0da4ffbd75daf5daaed18c0dd5ba', 'bootstrap_baseline', 'bootstrap'),
+      ('20261226000100_seed_filterbar_panel_language_keys.sql', 'ce62d96c3843cb6507d6e2068325a5fcb0060ef448feadcc9e42392d33b7b783', 'bootstrap_baseline', 'bootstrap'),
+      ('20261226000101_shorten_filter_query_mode_label.sql', '1c9d35bd3de6a2262b37a14a3cc411773fc542b45fad6948c251421a839d8d1c', 'bootstrap_baseline', 'bootstrap'),
+      ('20261226000109_record_database_release_filterbar_panel.sql', 'bf76f6f90a83007245c126465446fd5fa946a736b365bc18d63f88887efee6db', 'bootstrap_baseline', 'bootstrap'),
       ('20261227000100_allow_unsetting_dataset_sort_defaults.sql', '937ea303e76f1d165b4431aa00d65a174119e8f4d7a863d0e24addea55578e99', 'bootstrap_baseline', 'bootstrap'),
       ('20261227000101_seed_sort_default_unset_language_keys.sql', 'cc9b38cb48b9ce5fb60d450b549f1db8992ea05516023638845afdff93bf4c80', 'bootstrap_baseline', 'bootstrap'),
       ('20261227000102_seed_sort_column_time_language_keys.sql', 'b00ce68930c57b63a70950ff84f12ec593ae6ce955a5ad29d3810cbf941b7fca', 'bootstrap_baseline', 'bootstrap'),

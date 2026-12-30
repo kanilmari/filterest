@@ -99,5 +99,5 @@ test('masks reuse existing artwork, inherit text colour and reserve input space'
     expect(rule(search, '.dataset-search-input-shell > .dataset-search-input')).toContain('padding-inline-start: var(--dataset-search-input-start, 44px) !important');
     expect(search).toContain('inset-inline-start: 44px');
     expect(search).toContain('general/dataset-search-icon.svg');
-    expect(rule(source('./morphing_filterbar_content.css'), '.filterbar-panel-body .filterbar-text-search-row .dataset-search-input')).toContain('padding-inline: 44px !important');
+    expect(rule(source('./morphing_filterbar_content.css'), '.filterbar-panel-body .filterbar-text-search-row .dataset-search-input')).toContain('padding-inline: 12px 44px !important');
 });

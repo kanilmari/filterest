@@ -418,9 +418,14 @@
 
 .filterbar-panel-body .favefox-filterbar .filter-section {
   border-color: transparent;
+  border-bottom-color: var(--border_color, var(--fw-color-border));
   margin-bottom: 0;
   border-radius: 0;
   overflow: hidden;
+}
+
+.filterbar-panel-body .favefox-filterbar .filter-section:last-child {
+  border-bottom-color: transparent;
 }
 
 .filterbar-panel-body .favefox-filterbar--inline-open .filter-section--inline-open {
@@ -456,6 +461,10 @@
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
+  box-sizing: border-box;
+  /* The always-visible search row left the padded Text search section.
+     Keep the same 15px inset that column filter bodies still use. */
+  padding: 0 15px 12px;
 }
 
 .filterbar-panel-body .filterbar-text-search-controls {
@@ -469,7 +478,47 @@
 
 .filterbar-panel-body .filterbar-text-search-row .dataset-search-input {
   font-family: inherit;
-  padding-inline: 44px !important;
+  padding-inline: 12px 44px !important;
+}
+
+.filterbar-panel-body .filterbar-text-search-row .dataset-search-field-icon {
+  display: none;
+}
+
+.filterbar-disclosure-section.filterbar-filters-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+}
+
+.filterbar-filters-section > .filterbar-section-heading {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-width: 0;
+  padding-inline-end: 7.5rem;
+}
+
+.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button {
+  grid-column: 2; grid-row: 1; z-index: 1; align-self: stretch;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-inline-end: 12px; min-height: 36px; max-width: none; padding: 0 8px;
+  border: none; background: transparent; color: var(--fw-color-primary);
+  box-shadow: none; filter: none; white-space: nowrap;
+}
+.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button:hover:not(:disabled),
+.filterbar-filters-section > .filterbar-filters-clear-button.reset-search-button:active:not(:disabled) {
+  border: none; box-shadow: none; filter: none; color: var(--fw-color-primary);
+  background: color-mix(in srgb, var(--fw-color-primary) 12%, transparent);
+}
+
+.filterbar-filters-clear-icon {
+  width: 16px;
+  height: 16px;
+  background-color: currentcolor;
+}
+
+.filterbar-filters-section > .animated-disclosure-content-shell {
+  grid-column: 1 / -1;
 }
 
 .filterbar-panel-body .filterbar-text-search-row .dataset-search-submit-icon {

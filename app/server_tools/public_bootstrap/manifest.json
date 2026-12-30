@@ -278,6 +278,9 @@
     "20261223000109_record_database_release_card_heading_icon.sql",
     "20261225000100_card_links_clickable.sql",
     "20261225000109_record_database_release_card_links_clickable.sql",
+    "20261226000100_seed_filterbar_panel_language_keys.sql",
+    "20261226000101_shorten_filter_query_mode_label.sql",
+    "20261226000109_record_database_release_filterbar_panel.sql",
     "20261227000100_allow_unsetting_dataset_sort_defaults.sql",
     "20261227000101_seed_sort_default_unset_language_keys.sql",
     "20261227000102_seed_sort_column_time_language_keys.sql",
@@ -453,13 +456,13 @@
     "public.system_foreign_key_relations_1_m": 4,
     "public.system_functions": 50,
     "public.system_group_table_func_rights": 24,
-    "public.system_lang_key_sources": 59,
+    "public.system_lang_key_sources": 62,
     "public.system_lang_key_translations": 1678,
-    "public.system_lang_keys": 1663,
+    "public.system_lang_keys": 1673,
     "public.system_languages": 6,
     "public.system_permission_actions": 7,
     "public.system_permission_categories": 4,
-    "public.system_schema_migrations": 275,
+    "public.system_schema_migrations": 278,
     "public.system_table_folders": 14,
     "public.system_table_views": 13,
     "public.system_user_group_memberships": 2,
@@ -474,7 +477,7 @@
       "sha256": "7336729945cf39a3bf85af436c450f45f228bf6792e1a38cdc2d73d80adc4c03"
     },
     "server_tools/public_bootstrap/seed_data.sql": {
-      "sha256": "3353d5cac9ac1701d286ce8c2603a873d208b532ed1813efd96416cba1951686"
+      "sha256": "67f3f3a20d90424ecb937b4906f860d43a5163652bcd75f7879ec48ea6ce6930"
     }
   },
   "source_files": {
@@ -491,7 +494,7 @@
       "sha256": "235e4b887181e150bd436d035d2d268eb821d9e5d0b830b54eb444988f31d5d1"
     },
     "filterest/app/server_tools/public_bootstrap/generate_bootstrap.py": {
-      "sha256": "525574f519c81a86ebac5de71d42d47bb3f6732416133c985e7b1f2347b07877"
+      "sha256": "f4297352b27de5ae0d698c93765328b2cb86057c78e5ac0cdfd3ed2b3e41771d"
     },
     "filterest/app/server_tools/public_bootstrap/sql_identifier_validator.py": {
       "sha256": "748245fac4328a3608740c1b0fe948e6a09d6489d587143bd3b4c67064bea732"
@@ -530,7 +533,7 @@
       "sha256": "e93dc5f51e8b73a24771da1ca196b41b4be57f7a33c7938260e66d459b06ce96"
     },
     "filterest/app/server_tools/public_bootstrap/source/app_tables.lang_keys.sql": {
-      "sha256": "3bc7e9d90c7174bc03b502953e888d6ed67d93317677d84c27eb332b13360412"
+      "sha256": "d76fd2ca957ee27811d028ab4b14e2e907ffc4d445453250e2c1c66db6d9459a"
     },
     "filterest/app/server_tools/public_bootstrap/source/article_view.seed.sql": {
       "sha256": "48c5d8df03bc513121b5314eeb82fd4779534bf0af5e4f1c56e8c0e56a6a1b8c"
@@ -1380,6 +1383,15 @@
     },
     "filterest/app/server_tools/migrations/20261225000109_record_database_release_card_links_clickable.sql": {
       "sha256": "1ca9f5bdecc9e8538b931ffd0fefa5a8334f0da4ffbd75daf5daaed18c0dd5ba"
+    },
+    "filterest/app/server_tools/migrations/20261226000100_seed_filterbar_panel_language_keys.sql": {
+      "sha256": "ce62d96c3843cb6507d6e2068325a5fcb0060ef448feadcc9e42392d33b7b783"
+    },
+    "filterest/app/server_tools/migrations/20261226000101_shorten_filter_query_mode_label.sql": {
+      "sha256": "1c9d35bd3de6a2262b37a14a3cc411773fc542b45fad6948c251421a839d8d1c"
+    },
+    "filterest/app/server_tools/migrations/20261226000109_record_database_release_filterbar_panel.sql": {
+      "sha256": "bf76f6f90a83007245c126465446fd5fa946a736b365bc18d63f88887efee6db"
     },
     "filterest/app/server_tools/migrations/20261227000100_allow_unsetting_dataset_sort_defaults.sql": {
       "sha256": "937ea303e76f1d165b4431aa00d65a174119e8f4d7a863d0e24addea55578e99"
