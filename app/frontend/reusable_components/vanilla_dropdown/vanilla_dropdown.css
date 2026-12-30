@@ -49,9 +49,22 @@
   color: var(--text_color);
   padding: 0.7rem;
   cursor: inherit;
+  caret-color: transparent;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The wrapper owns focus feedback, including inside dialogs. */
+.vdw-input-wrapper > .vdw-dropdown-input:focus {
+  outline: none !important;
+  box-shadow: none;
+  transform: none;
+}
+
+.vdw-input-wrapper:has(> .vdw-dropdown-input:focus-visible) {
+  border-color: var(--interaction-focus-ring);
+  box-shadow: 0 0 0 1px var(--interaction-focus-ring);
 }
 
 .vdw-dropdown-chevron {
@@ -81,18 +94,10 @@
   overflow-y: auto;
   position: fixed;
   z-index: calc(var(--z-filterbar, 100001) + 10);
-  transition: opacity 0.2s ease-out;
-  /* fade-animaatiota varten */
-  opacity: 1;
-  /* oletustilassa näkyvä */
   box-shadow: 5px 5px 15px rgb(0 0 0 / 0.4);
   border-radius: var(--border_radius_small);
 }
 
-/* Fade-out-luokka: siirtymä liukuu pois */
-/* 
-    (Mahdollinen) hakukentän kääre. 
-  */
 .vdw-dropdown-search {
   padding: 0.25rem;
 }
@@ -173,8 +178,27 @@
   pointer-events: auto;
 }
 
-/* Hover-korostus (kun hiiri on päällä) */
-.vdw-option:hover {
+/* Keep the box over the page to absorb repeated presses during the fade. */
+.vdw-dropdown-list.vdw-dropdown-list--closing {
+  opacity: 0;
+  transition: opacity var(--vdw-close-fade-duration, 150ms) ease-out;
+  cursor: default;
+}
+
+.vdw-dropdown-list.vdw-dropdown-list--closing .vdw-dropdown-search,
+.vdw-dropdown-list.vdw-dropdown-list--closing .vdw-dropdown-options,
+.vdw-dropdown-list.vdw-dropdown-list--closing .vdw-dropdown-options * {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vdw-dropdown-list.vdw-dropdown-list--closing {
+    transition: none;
+  }
+}
+
+.vdw-option:hover,
+.vdw-option.vdw-option--chosen {
   background-color: var(--button_bg_color);
   color: var(--button_text_color);
 }

@@ -63,7 +63,8 @@
     white-space: nowrap;
 }
 
-.vdw-dropdown-list.sort-dropdown-menu .vdw-option:hover {
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option:hover,
+.vdw-dropdown-list.sort-dropdown-menu .vdw-option.vdw-option--chosen {
     background-color: var(--interaction-selection-hover-bg);
     color: var(--text_color);
 }

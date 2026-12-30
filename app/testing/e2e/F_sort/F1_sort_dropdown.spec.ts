@@ -3,7 +3,8 @@
 // Connects native dropdown interactions with listing and settings API evidence.
 // Keeps timestamp fixtures within the platform-managed create contract.
 import { test } from '../helpers/owned-listing-fixture';
-import { expect } from '@playwright/test';
+import { dropdownCases, prepareDropdownPage } from '../helpers/dropdown-appearance';
+import { expect, type Page } from '@playwright/test';
 import { login, loadCredentials, type TestCredentials } from '../helpers/auth';
 import { navigateToDataset, waitForDataLoaded } from '../helpers/navigation';
 import { switchToView } from '../helpers/view-switch';
@@ -13,6 +14,118 @@ import {
   dropTempDataset,
   openTempDataset,
 } from '../helpers/temp-dataset';
+
+type SelectionFrame = {
+  shown: boolean;
+  opacity: number;
+  selected?: string;
+  checked: (string | undefined)[];
+  chosen?: string;
+};
+
+type SelectionRecording = {
+  frames: SelectionFrame[];
+  hiddenAt?: number;
+  changes: number;
+  secondPress: boolean;
+  blurred: boolean;
+  replaced: boolean;
+};
+
+// Follow the original portal even if a refresh replaces the entire filter bar.
+async function recordSelection(page: Page, suffix: string, reduced: boolean, double = false) {
+  const menu = page.locator('[data-testid="sort-dropdown-list"]:visible').first();
+  const label = menu.getByTestId(`sort-dropdown-option-${suffix}`).locator('.vdw-option-label');
+  await label.scrollIntoViewIfNeeded();
+  const box = (await label.boundingBox())!;
+  const recording = await menu.evaluateHandle(list => {
+    const visible = (el: Element) => el.isConnected && el.getClientRects().length > 0
+      && getComputedStyle(el).visibility !== 'hidden';
+    let changes = 0, secondPress = false, blurred = false, replaced = false;
+    const onSort = () => { changes++; };
+    const onPress = (event: MouseEvent) => {
+      if (event.detail === 2 && event.target === list && list.classList.contains('vdw-dropdown-list--closing')) {
+        secondPress = true;
+      }
+    };
+    const onBlur = (event: FocusEvent) => {
+      if (event.target instanceof Element && event.target.matches('.vdw-dropdown-input')) blurred = true;
+    };
+    const result = new Promise<SelectionRecording>(resolve => {
+      list.addEventListener('click', () => {
+        const start = performance.now();
+        const sample = () => ({
+          shown: visible(list), opacity: Number(getComputedStyle(list).opacity),
+          selected: list.querySelector<HTMLElement>('.vdw-selected')?.dataset.testid,
+          checked: [...list.querySelectorAll('.vdw-option-check')].filter(el => el.textContent === '✓')
+            .map(el => el.parentElement?.dataset.testid),
+          chosen: list.querySelector<HTMLElement>('.vdw-option--chosen')?.dataset.testid,
+        });
+        const frames: SelectionFrame[] = [];
+        let hiddenAt: number | undefined;
+        function inspect() {
+          if (!visible(list)) hiddenAt ??= performance.now() - start;
+          if ([...document.querySelectorAll('[data-testid="sort-dropdown-list"]')]
+            .some(el => el !== list && visible(el))) replaced = true;
+        }
+        const observer = new MutationObserver(records => {
+          // A synchronous remove/reinsert can be invisible by the next frame.
+          if (records.some(record => [...record.removedNodes].some(node => node.contains(list)))) {
+            hiddenAt ??= performance.now() - start;
+          }
+          inspect();
+        });
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
+        window.addEventListener('dataset-sort-sync-changed', onSort);
+        document.addEventListener('mousedown', onPress, true);
+        document.addEventListener('blur', onBlur, true);
+        function frame() {
+          inspect();
+          frames.push(sample());
+          if (performance.now() - start < 410) {
+            requestAnimationFrame(frame);
+            return;
+          }
+          observer.disconnect();
+          window.removeEventListener('dataset-sort-sync-changed', onSort);
+          document.removeEventListener('mousedown', onPress, true);
+          document.removeEventListener('blur', onBlur, true);
+          resolve({ frames, hiddenAt, changes, secondPress, blurred, replaced });
+        }
+        requestAnimationFrame(frame);
+      }, { capture: true, once: true });
+    });
+    return { result };
+  });
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  if (double) await page.mouse.dblclick(x, y);
+  else await page.mouse.click(x, y);
+  const proof = await recording.evaluate(handle => handle.result);
+  await recording.dispose();
+  expect(proof.replaced).toBe(false);
+  expect(proof.changes).toBe(1);
+  if (double) {
+    expect(proof.secondPress).toBe(true);
+    expect(proof.blurred).toBe(false);
+  }
+  if (reduced) {
+    expect(proof.frames.every(frame => !frame.shown)).toBe(true);
+    return;
+  }
+  expect(proof.hiddenAt).toBeGreaterThanOrEqual(100);
+  expect(proof.hiddenAt).toBeLessThanOrEqual(400);
+  const first = proof.frames[0];
+  expect(first.shown).toBe(true);
+  expect(first.opacity).toBeGreaterThanOrEqual(0.9);
+  const expected = 'sort-dropdown-option-' + (suffix === 'empty' ? 'newest-desc' : suffix);
+  for (const frame of proof.frames.filter(frame => frame.shown)) {
+    expect(frame.selected).toBe(expected);
+    expect(frame.checked).toEqual([expected]);
+    expect(frame.chosen).toBe('sort-dropdown-option-' + suffix);
+  }
+  expect(proof.frames.some(frame => frame.shown && frame.opacity > 0.05 && frame.opacity < 0.95)).toBe(true);
+  expect(proof.frames.at(-1)?.shown).toBe(false);
+}
 
 test.use({ ownedListingRowCount: 8 });
 
@@ -26,6 +139,43 @@ test.describe('FX — Sort Dropdown', () => {
   test.beforeEach(async ({ page }) => {
     await login(page, credentials);
   });
+
+  for (const appearance of dropdownCases) {
+    test(`selection feedback and focus in ${appearance.name}`, async ({ page, ownedListingDataset }) => {
+      await prepareDropdownPage(page, appearance);
+      await openTempDataset(page, ownedListingDataset, 'table');
+      await waitForDataLoaded(page, ownedListingDataset);
+      await expect(page.locator('html')).toHaveAttribute('lang', appearance.language);
+      await expect(page.locator('body')).toHaveClass(new RegExp(`${appearance.theme}-mode`));
+      const trigger = page.locator('[data-testid="sort-dropdown-trigger"]:visible').first();
+      const menu = page.locator('[data-testid="sort-dropdown-list"]:visible');
+      await trigger.focus();
+      await trigger.press('Enter');
+      await expect(menu).toBeVisible();
+      await trigger.press('Enter');
+      await expect(menu).toHaveCount(0);
+      await expect(trigger).toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');
+      await expect(trigger).toHaveCSS('outline-style', 'none');
+      await expect(trigger).toHaveCSS('box-shadow', 'none');
+      await expect(trigger).toHaveCSS('transform', 'none');
+      await expect(trigger).toHaveCSS('border-top-width', '0px');
+      await expect(trigger.locator('..')).toHaveCSS('border-top-width', '1px');
+      await expect(trigger.locator('..')).not.toHaveCSS('box-shadow', 'none');
+
+      await trigger.click();
+      await recordSelection(page, 'newest-asc', appearance.reduced, !appearance.reduced);
+      await expect(trigger).toHaveAttribute('data-lang-key', 'sort_oldest');
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(trigger).not.toBeFocused();
+      await expect(page.locator('body')).not.toBeFocused();
+
+      await trigger.click();
+      await recordSelection(page, 'empty', appearance.reduced);
+      await expect(trigger).toHaveAttribute('data-lang-key', 'sort_newest');
+      await expect(trigger).toBeFocused();
+    });
+  }
 
   for (const theme of ['light', 'dark'] as const) {
     test(`Newest and Oldest show their primary headers in ${theme} theme`, async ({ page, context, ownedListingDataset }) => {
@@ -232,6 +382,8 @@ test.describe('FX — Sort Dropdown', () => {
           && response.request().method() === 'POST'
       ));
       await newestOption.locator('.sort-default-star').click();
+      await expect(sortBtn).not.toBeFocused();
+      await expect(newestOption).toBeVisible();
       const saveResponse = await saveResponsePromise;
       expect(saveResponse.ok()).toBe(true);
 

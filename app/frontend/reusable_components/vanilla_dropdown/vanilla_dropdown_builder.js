@@ -5,6 +5,12 @@
 
 import { createMaskIconSpan } from '../../icons/icon_mask_builder.js';
 
+export const SELECTION_CLOSE_FADE_MS = 150;
+
+function isReducedMotionPreferred() {
+	return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
+}
+
 /** Stable option suffix shared with browser specs; underscores become hyphens. */
 export function sanitizeTestIdPart(value) {
 	const normalized = String(value ?? '')
@@ -79,6 +85,10 @@ function resolveDropdownOptionLabel(option, translate) {
 /**
  * Pieni, hakutoiminnolla varustettu vanilla-dropdown-komponentti.
  *
+ * Return owned focus before change callbacks can rebuild the list. While
+ * fading, inert rows retain temporary click feedback independently of the
+ * committed selection. Even destruction lets the visible fade finish.
+ *
  * @param {Object} config
  * @param {HTMLElement} config.containerElement - HTML-elementti, johon dropdown sijoitetaan
  * @param {Array<Object>} config.options - Alkuperäiset valintavaihtoehdot [{ value, label, ... }]
@@ -127,7 +137,12 @@ export function createVanillaDropdown({
 	  throw new Error("containerElement puuttuu tai on virheellinen.");
 	}
   
-	const selection_close_delay_ms = 0; // odotetaan n ms
+	let isDestroyed = false;
+	let closingTimer = null;
+	let chosenValue = null;
+	let focusOwnedAtPress = false;
+	const optionRowsByValue = new Map();
+	const trailingActions = new Set();
 	const baseTestId = getDropdownTestIdBase(containerElement);
 	let currentOptions = attachStableOptionTestIds(options || [], baseTestId);
   
@@ -228,6 +243,70 @@ export function createVanillaDropdown({
   
 	let selectedValue = null;
   
+	const closingClass = 'vdw-dropdown-list--closing';
+	const isClosing = () => listWrapper.classList.contains(closingClass);
+	const widgetOwnsFocus = () => document.activeElement === inputEl
+	  || listWrapper.contains(document.activeElement);
+
+	function setContentsInert(on) {
+	  searchInput?.parentElement.toggleAttribute('inert', on);
+	  optionsList.toggleAttribute('inert', on);
+	}
+
+	function paintSelection() {
+	  const closing = isClosing();
+	  for (const [value, rows] of optionRowsByValue) {
+		const selected = value === selectedValue;
+		for (const { item, check } of rows) {
+		  item.classList.toggle('vdw-selected', selected);
+		  item.classList.toggle('vdw-option--chosen', closing && value === chosenValue);
+		  if (check) check.textContent = selected ? '✓' : '';
+		}
+	  }
+	}
+
+	function stopFade() {
+	  focusOwnedAtPress = false;
+	  chosenValue = null;
+	  if (!isClosing()) return;
+	  clearTimeout(closingTimer);
+	  closingTimer = null;
+	  listWrapper.classList.remove(closingClass);
+	  setContentsInert(false);
+	  paintSelection();
+	}
+
+	function finishSelection() {
+	  if (isDestroyed || listWrapper.style.display === 'none') {
+		chosenValue = null;
+		return;
+	  }
+	  if (isReducedMotionPreferred()) {
+		close();
+		return;
+	  }
+	  listWrapper.style.setProperty('--vdw-close-fade-duration', `${SELECTION_CLOSE_FADE_MS}ms`);
+	  listWrapper.classList.add(closingClass);
+	  setContentsInert(true);
+	  paintSelection();
+	  closingTimer = setTimeout(close, SELECTION_CLOSE_FADE_MS);
+	}
+
+	// Prevent a non-focusable row (or a second press on the fading box)
+	// from blurring the widget. Leave action buttons and search alone.
+	listWrapper.addEventListener('mousedown', (event) => {
+	  if (event.button !== 0) return;
+	  if (isClosing()) {
+		event.preventDefault();
+		return;
+	  }
+	  const path = event.composedPath();
+	  if (path.some(node => trailingActions.has(node))) return;
+	  if (!path.some(node => node instanceof Element && node.classList.contains('vdw-option'))) return;
+	  focusOwnedAtPress = widgetOwnsFocus();
+	  event.preventDefault();
+	});
+
 	// The chevron shares the trigger hit area without adding a tab stop.
 	inputWrapper.addEventListener('click', (e) => {
 	  e.stopPropagation();
@@ -247,6 +326,9 @@ export function createVanillaDropdown({
 	  if (typeof shouldKeepOpenOnOutsideClick === 'function' && shouldKeepOpenOnOutsideClick(e)) {
 		return;
 	  }
+	  // Synchronous change handlers can detach the clicked row before bubbling ends.
+	  const path = e.composedPath();
+	  if (path.includes(containerElement) || path.includes(listWrapper)) return;
 	  if (!containerElement.contains(e.target) && !listWrapper.contains(e.target)) {
 		close();
 	  }
@@ -328,6 +410,8 @@ export function createVanillaDropdown({
 	}
   
 	function renderList(filterText = "") {
+	  optionRowsByValue.clear();
+	  trailingActions.clear();
 	  optionsList.replaceChildren();
   
 	  const filtered = currentOptions.filter(o =>
@@ -362,6 +446,7 @@ export function createVanillaDropdown({
 		const leadingIcon = typeof renderOptionLeadingIcon === 'function'
 		  ? renderOptionLeadingIcon(opt)
 		  : null;
+		let check = null;
 		const hasTrailingAction = trailingAction instanceof HTMLElement;
 		const hasLeadingIcon = leadingIcon instanceof HTMLElement;
 		const optionText = resolveDropdownOptionLabel(opt, translate);
@@ -385,16 +470,16 @@ export function createVanillaDropdown({
 		  item.appendChild(optionLabel);
 		  if (hasTrailingAction) {
 			item.classList.add('vdw-option--with-trailing-action');
+			trailingActions.add(trailingAction);
 			trailingAction.addEventListener('click', (event) => {
 			  event.stopPropagation();
 			});
 			item.appendChild(trailingAction);
 		  }
 		  if (showSelectedCheck) {
-			const check = document.createElement('span');
+			check = document.createElement('span');
 			check.classList.add('vdw-option-check');
 			check.setAttribute('aria-hidden', 'true');
-			check.textContent = opt.value === selectedValue ? '✓' : '';
 			item.appendChild(check);
 		  }
 		} else {
@@ -402,36 +487,29 @@ export function createVanillaDropdown({
 		  if (opt.langKey) item.dataset.langKey = opt.langKey;
 		}
 
-		if (opt.value === selectedValue) {
-		  item.classList.add('vdw-selected');
-		}
-  
+		if (!optionRowsByValue.has(opt.value)) optionRowsByValue.set(opt.value, []);
+		optionRowsByValue.get(opt.value).push({ item, check });
+
 		item.addEventListener('click', () => {
+		  if (isDestroyed || isClosing() || inputEl.disabled) return;
+		  const returnFocus = focusOwnedAtPress || widgetOwnsFocus();
+		  focusOwnedAtPress = false;
+		  if (returnFocus && document.activeElement !== inputEl) {
+			inputEl.focus({ preventScroll: true });
+		  }
+		  chosenValue = opt.value;
 		  setValue(opt.value, true);
-  
-		  // Päivitetään valinnan ulkoinen korostus
-		  const allItems = optionsList.querySelectorAll('.vdw-option');
-		  allItems.forEach(el => {
-			el.classList.remove('vdw-selected');
-			const check = el.querySelector('.vdw-option-check');
-			if (check) check.textContent = '';
-		  });
-		  item.classList.add('vdw-selected');
-		  const selectedCheck = item.querySelector('.vdw-option-check');
-		  if (selectedCheck) selectedCheck.textContent = '✓';
-  
-		  // Odotetaan n ms ennen sulkemista
-		  setTimeout(() => {
-			close();
-		  }, selection_close_delay_ms);
+		  finishSelection();
 		});
-  
+
 		optionsList.appendChild(item);
 	  });
+	  paintSelection();
 	}
-  
+
         function setValue(value, triggerChange = false) {
           selectedValue = value;
+          paintSelection();
           const found = currentOptions.find(o => o.value === value);
 
           if (found && found.langKey) {
@@ -486,6 +564,8 @@ export function createVanillaDropdown({
 	}
 
 	function open() {
+	  if (isDestroyed || inputEl.disabled) return;
+	  stopFade();
 	  // Checked on every open: a dialog's form is usually built before it is
 	  // placed in the dialog.
 	  const listHost = resolveDropdownListHost(containerElement);
@@ -505,25 +585,28 @@ export function createVanillaDropdown({
 	}
   
 	function close() {
+	  stopFade();
 	  listWrapper.style.display = 'none';
 	  listWrapper.style.visibility = '';
 	  listWrapper.classList.remove('vdw-dropdown-list--open-upward');
 	  listWrapper.style.top = '';
 	  listWrapper.style.bottom = '';
 	  stopPositionTracking();
+	  if (isDestroyed) listWrapper.remove();
 	}
 
 	function destroy() {
-	  close();
+	  isDestroyed = true;
 	  document.removeEventListener('click', handleOutsideClick);
-	  listWrapper.remove();
+	  if (isClosing()) stopPositionTracking();
+	  else close();
 	  if (containerElement.__dropdown === instance) {
 		delete containerElement.__dropdown;
 	  }
 	}
   
 	function toggle() {
-	  if (listWrapper.style.display === 'none') {
+	  if (isClosing() || listWrapper.style.display === 'none') {
 		open();
 	  } else {
 		close();
