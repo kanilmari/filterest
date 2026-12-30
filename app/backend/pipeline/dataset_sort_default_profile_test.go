@@ -36,6 +36,15 @@ func TestDatasetSortDefaultRoutesKeepDistinctSecurityProfiles(t *testing.T) {
 	if adminDescriptor.ProfileName != "admin" || !adminDescriptor.AdminOnly {
 		t.Fatalf("administrator profile = %+v, want admin", adminDescriptor)
 	}
+
+	personalDelete := pipeline.DescribeRouteProfile("system_table_tools.DeletePersonalDatasetSortDefaultHandler")
+	if personalDelete.ProfileName != "login_only" || personalDelete.AdminOnly {
+		t.Fatalf("personal delete profile = %+v, want login_only", personalDelete)
+	}
+	adminDelete := pipeline.DescribeRouteProfile("system_table_tools.DeleteDatasetSortDefaultHandler")
+	if adminDelete.ProfileName != "admin" || !adminDelete.AdminOnly {
+		t.Fatalf("administrator delete profile = %+v, want admin", adminDelete)
+	}
 }
 
 func containsString(values []string, expected string) bool {

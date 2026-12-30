@@ -6,6 +6,7 @@
 import { createVanillaDropdown } from "../../../reusable_components/vanilla_dropdown/vanilla_dropdown_builder.js";
 import { getTranslationForKey } from "../../lang/translation_handler.js";
 import { bindDatasetLanguageRenderer } from "../../table_views/dataset_value_localizer.js";
+import { getLanguageWithBrowserFallback } from "../../state_stores/lang_preference_reader.js";
 import {
     getUnifiedTableState,
     setUnifiedTableState,
@@ -23,6 +24,7 @@ import {
     normalizeSortSelection,
     NEWEST_SORT_VALUE,
 } from "./sort_dropdown_builder_helpers.js";
+import { buildColumnSortLabel, resolveSortColumnKind } from "./sort_dropdown_label_builder.js";
 import {
     hasCachedSearchResults,
     sortCachedSearchResults,
@@ -30,7 +32,36 @@ import {
 import {
     applyDatasetSortDefault,
     createDatasetSortDefaultAction,
+    subscribeDatasetSortDefaultDisplay,
 } from "./dataset_sort_default_controller.js";
+
+function currentSortLabelOptions(columnLabels) {
+    return {
+        columnLabels,
+        language: getLanguageWithBrowserFallback(),
+        resolveSortColumnKind,
+    };
+}
+
+function paintSortOptionLabel(option, labelElement, optionText) {
+    labelElement.dataset.value = option.value;
+    if (option.labelName && option.labelDirection) {
+        const name = document.createElement("span");
+        name.classList.add("sort-option-name");
+        name.textContent = option.labelName;
+        const direction = document.createElement("span");
+        direction.classList.add("sort-option-direction");
+        direction.textContent = option.labelDirection;
+        if (option.labelJoined) {
+            direction.classList.add("sort-option-direction--joined");
+            labelElement.replaceChildren(name, direction);
+        } else {
+            labelElement.replaceChildren(name, document.createTextNode(" "), direction);
+        }
+        return;
+    }
+    labelElement.textContent = optionText;
+}
 
 export function createSortDropdown(tableName, columns, dataTypes, { allowPersistentDefault = true, allowedSortColumns = null, columnLabels = {} } = {}) {
     const wrapper = document.createElement("div");
@@ -46,17 +77,24 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
     wrapper.appendChild(dropdownContainer);
 
     const sortableColumns = filterSortableColumns(columns, dataTypes);
-    // An API-backed surface advertises the sorts it can actually execute, so its
-    // own list still decides there; ordinary datasets keep every option. A surface
-    // whose search ranks the way a dataset's does lists "" to offer search relevance.
-    const options = buildSortOptions(sortableColumns, columns)
+    const rebuildOptions = () => buildSortOptions(
+        sortableColumns,
+        columns,
+        dataTypes,
+        { ...currentSortLabelOptions(columnLabels), buildColumnSortLabel },
+    )
         .filter((option) => !allowedSortColumns || allowedSortColumns.includes(option.value.split(':')[0]))
         .map((option) => {
             const [column, direction] = option.value.split(':');
-            return columnLabels[column]
-                ? { ...option, label: `${columnLabels[column]} ${direction === 'DESC' ? '↓' : '↑'}`, langKey: undefined }
-                : option;
+            if (!columnLabels[column] || !direction) return option;
+            const parts = buildColumnSortLabel(column, direction, dataTypes[column], currentSortLabelOptions(columnLabels));
+            return { ...option, label: parts.label, labelName: parts.name, labelDirection: parts.directionExample, labelJoined: parts.directionJoined, langKey: undefined };
         });
+
+    // An API-backed surface advertises the sorts it can actually execute, so its
+    // own list still decides there; ordinary datasets keep every option. A surface
+    // whose search ranks the way a dataset's does lists "" to offer search relevance.
+    let options = rebuildOptions();
     // Relevance stays selectable whether or not a search is running: without a
     // search it is the dataset's ordinary order, and with one it ranks by how
     // well each row matches. A dataset without meaning vectors simply ranks by
@@ -126,6 +164,40 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
     }
 
     let dropdown;
+    function addTransientSelectedOption(value) {
+        if (!value || availableValues.has(value) || !representableValues.has(value)) return;
+        const [column, direction] = value.split(":");
+        const parts = buildColumnSortLabel(column, direction, dataTypes[column], currentSortLabelOptions(columnLabels));
+        options.push({
+            value,
+            label: parts.label,
+            labelName: parts.name,
+            labelDirection: parts.directionExample,
+            labelJoined: parts.directionJoined,
+            langKey: undefined,
+            group: column,
+            transient: true,
+        });
+        availableValues.add(value);
+    }
+
+    function syncSortInputTitle() {
+        if (!inputEl) return;
+        if (inputEl.value) inputEl.title = inputEl.value;
+        else inputEl.removeAttribute("title");
+    }
+
+    const refreshOpenSortCopy = () => {
+        const currentValue = dropdown.getValue();
+        options = rebuildOptions();
+        availableValues.clear();
+        options.forEach((option) => availableValues.add(option.value));
+        addTransientSelectedOption(currentValue);
+        dropdown.setOptions(contextualOptions());
+        dropdown.setValue(currentValue || "", false);
+        syncSortInputTitle();
+    };
+
     dropdown = createVanillaDropdown({
         containerElement: dropdownContainer,
         translate: (key) => getTranslationForKey(key, {
@@ -136,39 +208,34 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
         placeholder: "Select...",
         showClearButton: false,
         useSearch: false,
-        menuMaxWidth: 300,
-        renderOptionTrailingAction: (option, { close }) =>
-            !allowPersistentDefault || option.transient === true ? null : createDatasetSortDefaultAction(tableName, option, {
-                selectOption: async (value) => {
-                    dropdown.setValue(value, false);
-                    await applySortSelection(value);
-                },
-                closeDropdown: close,
-            }),
+        menuMaxWidth: 440,
+        menuClassName: "sort-dropdown-menu",
+        showSelectedCheck: true,
+        groupOptions: true,
+        renderOptionLabel: paintSortOptionLabel,
+        shouldKeepOpenOnOutsideClick: () => false,
+        renderOptionTrailingAction: (option) => {
+            if (!allowPersistentDefault) return null;
+            const control = createDatasetSortDefaultAction(tableName, option, {
+                refreshDefaultStars: () => dropdown.refreshLabels?.(),
+            });
+            return control;
+        },
         onChange: applySortSelection,
     });
 
     const inputEl = dropdownContainer.querySelector(".vdw-dropdown-input");
     if (inputEl) inputEl.dataset.langKey = "sort_select_placeholder";
 
-    const ensureSelectedOptionExists = (value) => {
-        if (!value || availableValues.has(value) || !representableValues.has(value)) return;
-        const [column, direction] = value.split(":");
-        options.push({
-            value,
-            label: `${column} ${direction === "DESC" ? "↓" : "↑"}`,
-            langKey: `${column}_${direction.toLowerCase()}`,
-            transient: true,
-        });
-        availableValues.add(value);
-        dropdown.setOptions(contextualOptions());
-    };
-
     const unsubscribeSortSelection = subscribeDatasetSortSelection(tableName, (value) => {
-        ensureSelectedOptionExists(value);
+        addTransientSelectedOption(value);
         dropdown.setOptions(contextualOptions());
         dropdown.setValue(value || "");
+        syncSortInputTitle();
     });
+    const unsubscribeDefaultDisplay = allowPersistentDefault
+        ? subscribeDatasetSortDefaultDisplay(tableName, () => dropdown.refreshLabels?.())
+        : () => {};
 
     if (allowPersistentDefault) void applyDatasetSortDefault(
         tableName,
@@ -176,14 +243,15 @@ export function createSortDropdown(tableName, columns, dataTypes, { allowPersist
         availableValues
     );
 
-    // The page translator updates input placeholders. The existing language
-    // renderer hook also refreshes the selected value without firing onChange.
+    // The page translator updates input placeholders. Rebuild generated labels
+    // so both the closed value and an open list follow a live language switch.
     bindDatasetLanguageRenderer(wrapper, () => {
-        dropdown.setValue(dropdown.getValue(), false);
+        refreshOpenSortCopy();
     });
 
     wrapper.destroy = () => {
         unsubscribeSortSelection();
+        unsubscribeDefaultDisplay();
         dropdown.destroy?.();
     };
 

@@ -351,8 +351,10 @@ BEGIN
             public.system_column_field_set_members,
             public.system_view_field_set_assignments
         TO basic_user;
+        GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+            public.system_dataset_sort_defaults
+        TO basic_user;
         GRANT SELECT, INSERT, UPDATE ON TABLE
-            public.system_dataset_sort_defaults,
             public.system_user_visual_preferences
         TO basic_user;
         GRANT USAGE, SELECT ON SEQUENCE

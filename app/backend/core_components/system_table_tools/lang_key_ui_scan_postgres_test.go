@@ -17,7 +17,7 @@ import (
 	"github.com/gorilla/sessions"
 )
 
-const uiScanFixturePath = "frontend/core_components/filterbar/top_row_buttons/sort_default_scope_modal_builder.js"
+const uiScanFixturePath = "frontend/core_components/filterbar/top_row_buttons/sort_default_star_builder.js"
 
 func uiScanPostgresFixture(t *testing.T) *sql.DB {
 	t.Helper()

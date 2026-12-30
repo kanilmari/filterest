@@ -24,6 +24,7 @@ func buildColumnDescription(overrides map[string]interface{}) map[string]interfa
 		"is_row_owner":               false,
 		"co_number":                  0,
 		"fco_number":                 0,
+		"sco_number":                 nil,
 		"is_multilingual":            false,
 		"editable_in_ui":             false,
 		"card_detail_icon_svg":       "",

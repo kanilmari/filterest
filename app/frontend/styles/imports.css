@@ -62,6 +62,7 @@
 
 /* --- Filter bar (see visual docs tab_content/filter_bar/) --- */
 @import url("../core_components/filterbar/filterbar.css");
+@import url("../core_components/filterbar/top_row_buttons/sort_dropdown.css");
 @import url("../core_components/filterbar/filterbar_calendar.css");
 @import url("../core_components/filterbar/filterbar_layout.css");
 @import url("../core_components/filterbar/shared_topbar.css");

@@ -102,6 +102,7 @@ const STABLE_CANDIDATE_ROUTE_SPECS = Object.freeze({
         { routeName: 'saveChildTabConfig', handlerName: 'system_table_tools.SaveChildTabConfigHandler' },
         { routeName: 'setCurrentProjectFolder', handlerName: 'dtt_system_table_folders.HandleSetCurrentProjectFolder' },
         { routeName: 'saveDatasetSortDefault', handlerName: 'system_table_tools.SaveDatasetSortDefaultHandler' },
+        { routeName: 'deleteDatasetSortDefault', handlerName: 'system_table_tools.DeleteDatasetSortDefaultHandler' },
         { routeName: 'saveSiteViewFieldSet', handlerName: 'system_table_tools.SaveSiteViewFieldSetHandler' },
         { routeName: 'assignSiteViewFieldSet', handlerName: 'system_table_tools.AssignSiteViewFieldSetHandler' },
         { routeName: 'resetSharedViewFieldSet', handlerName: 'system_table_tools.ResetSharedViewFieldSetHandler' },
@@ -128,6 +129,7 @@ const STABLE_CANDIDATE_ROUTE_SPECS = Object.freeze({
     authAndUser: Object.freeze([
         { routeName: 'getViewFieldSets', handlerName: 'system_table_tools.GetViewFieldSetsHandler' },
         { routeName: 'savePersonalDatasetSortDefault', handlerName: 'system_table_tools.SavePersonalDatasetSortDefaultHandler' },
+        { routeName: 'deletePersonalDatasetSortDefault', handlerName: 'system_table_tools.DeletePersonalDatasetSortDefaultHandler' },
         { routeName: 'savePersonalViewFieldSet', handlerName: 'system_table_tools.SavePersonalViewFieldSetHandler' },
         { routeName: 'assignPersonalViewFieldSet', handlerName: 'system_table_tools.AssignPersonalViewFieldSetHandler' },
         { routeName: 'resetPersonalViewFieldSet', handlerName: 'system_table_tools.ResetPersonalViewFieldSetHandler' },

@@ -227,6 +227,20 @@
     {
       "component": "Filterest original interface SVGs",
       "kind": "asset",
+      "path": "app/frontend/icons/general/site-default-globe-icon.svg",
+      "sha256": "dcc51c5f850c67658951413060ae7d26e9879786ae8140742820973beb21aefb",
+      "source_detail": "Original Filterest globe for the site-wide sort default: fill circles, an outline circle, an inner ring, and latitude and longitude lines that CSS can style separately."
+    },
+    {
+      "component": "Filterest original interface SVGs",
+      "kind": "asset",
+      "path": "app/frontend/icons/general/family-star-icon.svg",
+      "sha256": "88eac12cff4f08c8838d7d1bfd9d77241e076a8a43ea23da61477542ca152b5d",
+      "source_detail": "Owner-provided family_star.svg split into fill, outline and face paths; the fill uses the outer star silhouette so a selected dark-theme star can hide the outline without an inner seam. The empty M12,11.5Z dot was dropped and hardcoded fill was removed so CSS can style the parts independently."
+    },
+    {
+      "component": "Filterest original interface SVGs",
+      "kind": "asset",
       "path": "app/frontend/icons/general/filter-list-icon.svg",
       "sha256": "1d8cb800428950e289a562d96d91e862494fe4efc537975a03fea7c984bd8f23"
     },

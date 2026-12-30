@@ -83,6 +83,7 @@ describe('buildSortOptions', () => {
             value: `${IMAGE_FIRST_SORT_COLUMN}:DESC`,
             label: 'Rows with images first',
             langKey: 'sort_images_first',
+            group: 'images',
         });
         expect(options[2].value).toBe(NEWEST_SORT_VALUE);
         expect(options[3].value).toBe(`${NEWEST_SORT_COLUMN}:ASC`);
@@ -97,16 +98,20 @@ describe('buildSortOptions', () => {
     test('adds ASC and DESC entries for each sortable column', () => {
         const options = buildSortOptions(['priority']);
         expect(options).toHaveLength(6); // 4 default + 2
-        expect(options[4]).toEqual({
+        expect(options[4]).toMatchObject({
             value: 'priority:ASC',
-            label: 'priority \u2191',
-            langKey: 'priority_asc',
+            label: 'priority Ascending',
+            langKey: undefined,
+            legacyLangKey: 'priority_asc',
         });
-        expect(options[5]).toEqual({
+        expect(options[5]).toMatchObject({
             value: 'priority:DESC',
-            label: 'priority \u2193',
-            langKey: 'priority_desc',
+            label: 'priority Descending',
+            langKey: undefined,
+            legacyLangKey: 'priority_desc',
         });
+        expect(options[4].label).not.toMatch(/[↑↓]/);
+        expect(options[5].label).not.toMatch(/[↑↓]/);
     });
 
     test('preserves column order in output', () => {

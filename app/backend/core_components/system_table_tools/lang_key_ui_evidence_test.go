@@ -37,7 +37,7 @@ func TestUILiteralOnlyReviewedFullHelperArguments(t *testing.T) {
  const values = {property_only: ['array']};
  other.getTranslationForKey('member_only');
  t('about'); t('part_' + name);`
-	path := "app/frontend/core_components/filterbar/top_row_buttons/sort_default_scope_modal_builder.js"
+	path := "app/frontend/core_components/filterbar/top_row_buttons/sort_default_star_builder.js"
 	marked := 0
 	for _, source := range uiSources(t, path, raw, "status", "prefix_private", "comment_only", "property_only", "member_only", "about", "part_private") {
 		if source.literalUI {

@@ -37,6 +37,7 @@ vi.mock('../../endpoints/stable_endpoint_router.js', async importOriginal => ({
 }));
 vi.mock('../../filterbar/top_row_buttons/dataset_sort_default_controller.js', () => ({
     applyDatasetSortDefault: vi.fn(), createDatasetSortDefaultAction: vi.fn(() => null),
+    subscribeDatasetSortDefaultDisplay: vi.fn(() => () => {}),
 }));
 vi.mock('../../filterbar/top_row_buttons/sort_sync_state.js', () => ({
     getDatasetSortSelection: () => '__newest:DESC', emitDatasetSortSelection: vi.fn(),
@@ -82,9 +83,13 @@ test('selected sort, every built-in option and count follow live Finnish/English
         expect(trigger.value).toBe(label);
         expect(count.textContent).toBe(results);
         trigger.click();
-        for (const key of ['sort_newest', 'sort_oldest', 'sort_updated_newest', 'sort_updated_oldest', 'sort_images_first', 'search_relevance']) {
+        for (const key of ['sort_newest', 'sort_oldest', 'sort_images_first', 'search_relevance']) {
             const option = document.body.querySelector(`.vdw-option [data-lang-key="${key}"], .vdw-option[data-lang-key="${key}"]`);
             expect(option.textContent).toBe(copy[language][key]);
+        }
+        for (const direction of ['DESC', 'ASC']) {
+            const option = document.querySelector(`.vdw-option-label[data-value="updated:${direction}"]`);
+            expect(option.textContent).not.toMatch(/[→↑↓]/);
         }
         trigger.click();
     }

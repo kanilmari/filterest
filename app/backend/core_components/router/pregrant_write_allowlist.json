@@ -52,6 +52,15 @@
     "reason": "Saves a validated sorting preference only for the current non-guest user; it cannot change shared sorting defaults."
   },
   {
+    "path_pattern": "/api/dataset-sort-default/personal/delete",
+    "handler_name": "system_table_tools.DeletePersonalDatasetSortDefaultHandler",
+    "profile": "login_only",
+    "methods": [
+      "POST"
+    ],
+    "reason": "Removes only the current non-guest user's own sorting default; it cannot change the site-wide default."
+  },
+  {
     "path_pattern": "/api/image-source-picker/file",
     "handler_name": "image_source_picker.FileHandler",
     "profile": "login_only",

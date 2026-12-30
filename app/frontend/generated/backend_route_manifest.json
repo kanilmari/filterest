@@ -660,6 +660,41 @@
       ]
     },
     {
+      "path_pattern": "/api/admin/dataset-sort-default/delete",
+      "match_type": "exact",
+      "handler_name": "system_table_tools.DeleteDatasetSortDefaultHandler",
+      "methods": [
+        "POST"
+      ],
+      "method_source": "route_registration",
+      "scenarios": [
+        {
+          "name": "production",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "development",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "api_language",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "instance_info",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        }
+      ]
+    },
+    {
       "path_pattern": "/api/admin/dataset-ui-visibility",
       "match_type": "exact",
       "handler_name": "system_table_tools.AdminDatasetUIVisibilityHandler",
@@ -1813,7 +1848,25 @@
       "method_source": "route_registration",
       "scenarios": [
         {
+          "name": "production",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
           "name": "development",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "api_language",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "instance_info",
           "profile_name": "admin",
           "skip_stages": [],
           "admin_only": true
@@ -1961,7 +2014,25 @@
       "method_source": "route_registration",
       "scenarios": [
         {
+          "name": "production",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
           "name": "development",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "api_language",
+          "profile_name": "admin",
+          "skip_stages": [],
+          "admin_only": true
+        },
+        {
+          "name": "instance_info",
           "profile_name": "admin",
           "skip_stages": [],
           "admin_only": true
@@ -3676,6 +3747,53 @@
       "path_pattern": "/api/dataset-sort-default/personal",
       "match_type": "exact",
       "handler_name": "system_table_tools.SavePersonalDatasetSortDefaultHandler",
+      "methods": [
+        "POST"
+      ],
+      "method_source": "route_registration",
+      "scenarios": [
+        {
+          "name": "production",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "development",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "api_language",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        },
+        {
+          "name": "instance_info",
+          "profile_name": "login_only",
+          "skip_stages": [
+            "access_control",
+            "admin_check"
+          ],
+          "admin_only": false
+        }
+      ]
+    },
+    {
+      "path_pattern": "/api/dataset-sort-default/personal/delete",
+      "match_type": "exact",
+      "handler_name": "system_table_tools.DeletePersonalDatasetSortDefaultHandler",
       "methods": [
         "POST"
       ],
